@@ -1,0 +1,45 @@
+# ==========================================================================
+# PostgreSQL for CI and for anyone who prefers a container over a local
+# install.
+#
+# NOT required for local development on this machine: PostgreSQL 18 is
+# installed natively and the application connects to it directly.
+#
+# Usage:
+#   docker compose up -d
+#   docker compose down          # stop, keep data
+#   docker compose down -v       # stop and DELETE the volume
+#
+# There is no password default on purpose. Set POSTGRES_PASSWORD in the
+# environment (or in .env, which is git-ignored) and compose will fail loudly
+# if it is missing, rather than starting a database with a guessable password.
+# ==========================================================================
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: school-management-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-school_management}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      # Enforce password auth inside the container too. The postgres image
+      # otherwise defaults to trust for local connections.
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    ports:
+      # Bound to loopback only, so the database is not exposed on the network.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-school_management}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  postgres_data:
+    name: school_management_pgdata

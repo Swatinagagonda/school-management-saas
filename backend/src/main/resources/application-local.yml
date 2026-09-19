@@ -1,0 +1,33 @@
+# ==========================================================================
+# LOCAL DEVELOPMENT profile.
+# Contains NO secrets -- those come from the git-ignored .env at repo root.
+# This file is committed on purpose.
+# ==========================================================================
+
+spring:
+  jpa:
+    properties:
+      hibernate:
+        format_sql: true
+
+management:
+  endpoint:
+    health:
+      show-details: always
+
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    operations-sorter: method
+
+logging:
+  level:
+    com.schoolmanagement: DEBUG
+    org.flywaydb: INFO
+    # Uncomment when diagnosing a query problem:
+    # org.hibernate.SQL: DEBUG
+    # org.hibernate.orm.jdbc.bind: TRACE

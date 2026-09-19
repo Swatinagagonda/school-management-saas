@@ -1,0 +1,495 @@
+# API Design
+
+**Status:** Draft for approval — Phase 0
+**Base URL:** `/api/v1`
+**Last updated:** 2026-09-19
+
+---
+
+## 1. Conventions
+
+| Aspect | Rule |
+|---|---|
+| Style | REST over JSON; resources are plural nouns |
+| Versioning | Path-based: `/api/v1/...` |
+| Identifiers | **UUIDs in URLs**, never internal `BIGINT` ids |
+| Casing | `camelCase` in JSON, `snake_case` in the database |
+| Dates | ISO-8601. `2026-09-19` for dates, `2026-09-19T08:30:00Z` for instants |
+| Money | JSON string of a decimal (`"1500.00"`) — **never a JSON number**, which is a float and loses precision |
+| Auth | `Authorization: Bearer <accessToken>` |
+| Tenant | **Never** a parameter. Derived from the token, always |
+| Unknown fields | Rejected with 400 |
+| Mutating verbs | `POST` create, `PUT` full replace, `PATCH` partial, `DELETE` remove |
+
+### 1.1 The tenant is never in the URL
+
+There is no `/api/v1/schools/{schoolId}/students`. The school comes from the signed token
+and nothing else. A client cannot request another school's data because there is no
+parameter through which to ask.
+
+This is a deliberate design constraint. The moment a tenant id becomes a request parameter,
+every endpoint acquires an authorisation check that someone will eventually forget.
+
+**One exception:** `/api/v1/platform/**`, used by `SUPER_ADMIN`, takes an explicit school
+UUID. Those endpoints are separately guarded and fully audited.
+
+### 1.2 HTTP status codes
+
+| Code | Meaning |
+|---|---|
+| 200 | OK |
+| 201 | Created (with a `Location` header) |
+| 204 | No content (successful delete) |
+| 400 | Malformed request or validation failure |
+| 401 | Missing, invalid, or expired token |
+| 402 | Plan limit exceeded |
+| 403 | Authenticated but not permitted |
+| 404 | Not found **or not yours** (deliberately indistinguishable) |
+| 409 | Conflict (duplicate, version mismatch) |
+| 422 | Valid syntax, but violates a business rule |
+| 429 | Rate limited |
+| 500 | Internal error (generic message + correlation id) |
+
+**404 versus 403 for cross-tenant access.** Requesting another school's student returns
+**404**, not 403. A 403 would confirm the record exists — an information leak. Every
+tenant-scoped lookup filters by school first, so a foreign id is simply not found.
+
+---
+
+## 2. Response envelopes
+
+### 2.1 Success — single resource
+
+Returned bare, with no wrapper. Wrappers add ceremony without adding information.
+
+```json
+{
+  "id": "8f1e...-...",
+  "admissionNumber": "ADM-2026-0042",
+  "firstName": "Ayesha",
+  "lastName": "Khan",
+  "status": "ACTIVE"
+}
+```
+
+### 2.2 Success — collection
+
+```json
+{
+  "content": [ { "...": "..." } ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 247,
+  "totalPages": 13,
+  "first": true,
+  "last": false,
+  "sort": "lastName,asc"
+}
+```
+
+### 2.3 Error — one shape for the entire API
+
+```json
+{
+  "timestamp": "2026-09-19T08:30:00Z",
+  "status": 400,
+  "error": "VALIDATION_FAILED",
+  "message": "Request validation failed",
+  "path": "/api/v1/students",
+  "correlationId": "c1a2b3d4",
+  "fieldErrors": [
+    { "field": "email",       "message": "Enter a valid email address", "rejectedValue": "not-an-email" },
+    { "field": "dateOfBirth", "message": "Date of birth must be in the past" }
+  ]
+}
+```
+
+`fieldErrors` appears only for validation failures. `error` is a stable machine-readable
+code the frontend switches on; `message` is human-readable and may change.
+
+**A 500 response contains no stack trace, no SQL, and no class names** — only the generic
+message and the `correlationId`, which ties the client's report to the full server-side log.
+
+### 2.4 Error codes
+
+```
+VALIDATION_FAILED      INVALID_CREDENTIALS    TOKEN_EXPIRED        TOKEN_INVALID
+ACCOUNT_LOCKED         ACCOUNT_SUSPENDED      SCHOOL_SUSPENDED     ACCESS_DENIED
+RESOURCE_NOT_FOUND     DUPLICATE_RESOURCE     BUSINESS_RULE_VIOLATION
+PLAN_LIMIT_EXCEEDED    RATE_LIMIT_EXCEEDED    CONCURRENT_MODIFICATION
+INTERNAL_ERROR
+```
+
+---
+
+## 3. Pagination, sorting, filtering
+
+| Parameter | Default | Notes |
+|---|---|---|
+| `page` | 0 | Zero-based |
+| `size` | 20 | **Max 100**, enforced server-side |
+| `sort` | per-endpoint | `field,asc` / `field,desc`; repeatable |
+| `search` | — | Free text; fields documented per endpoint |
+
+The `size` cap is a security control as much as a performance one: without it, `size=1000000`
+is a trivial denial-of-service and a bulk-extraction tool.
+
+Filters are explicit, typed query parameters — never a generic query language, which would
+be an injection surface.
+
+---
+
+## 4. Authentication
+
+### `POST /api/v1/auth/register-school`
+Public. Creates a tenant and its first admin (TEN-1).
+
+Request:
+```json
+{
+  "schoolName": "Green Valley School",
+  "subdomain": "greenvalley",
+  "adminFirstName": "Sara",
+  "adminLastName": "Ahmed",
+  "adminEmail": "sara@greenvalley.edu.pk",
+  "password": "••••••••••",
+  "planCode": "FREE",
+  "timezone": "Asia/Karachi",
+  "currency": "PKR"
+}
+```
+`201` with the school and a note that email verification is pending.
+`409` if the subdomain or email is taken.
+
+### `POST /api/v1/auth/login`
+
+Request: `{ "email": "...", "password": "..." }`
+
+`200`:
+```json
+{
+  "accessToken": "eyJhbGciOi...",
+  "refreshToken": "8f3a9c...",
+  "tokenType": "Bearer",
+  "expiresIn": 900,
+  "user": {
+    "id": "...", "email": "...", "firstName": "Sara", "lastName": "Ahmed",
+    "roles": ["SCHOOL_ADMIN"],
+    "permissions": ["student:create", "student:read", "..."],
+    "school": { "id": "...", "name": "Green Valley School", "logoUrl": null,
+                "currency": "PKR", "timezone": "Asia/Karachi" },
+    "campuses": [ { "id": "...", "name": "Main Campus", "isPrimary": true } ],
+    "mustChangePassword": false
+  }
+}
+```
+
+| Failure | Status | Code |
+|---|---|---|
+| Wrong email **or** wrong password | 401 | `INVALID_CREDENTIALS` |
+| Locked after repeated failures | 423 | `ACCOUNT_LOCKED` |
+| User deactivated | 403 | `ACCOUNT_SUSPENDED` |
+| School suspended | 403 | `SCHOOL_SUSPENDED` |
+| Too many attempts | 429 | `RATE_LIMIT_EXCEEDED` |
+
+**One message for both wrong-email and wrong-password.** Distinguishing them turns the login
+endpoint into an account-enumeration oracle.
+
+### `POST /api/v1/auth/refresh`
+`{ "refreshToken": "..." }` returns a new access token **and a new refresh token**; the old
+one is revoked (ADR-005 rotation).
+
+If a **revoked** refresh token is presented, that indicates theft: the entire token family
+is revoked and the user must log in again.
+
+### `POST /api/v1/auth/logout`
+Revokes the presented refresh token server-side. `204`.
+
+### `GET /api/v1/auth/me`
+Returns the same `user` object as login. The frontend calls this on boot to restore session
+state without trusting anything cached client-side.
+
+### Also
+| Endpoint | Purpose |
+|---|---|
+| `POST /auth/forgot-password` | Always `204`, even for unknown emails (no enumeration) |
+| `POST /auth/reset-password` | `{ token, newPassword }`; single-use |
+| `POST /auth/change-password` | `{ currentPassword, newPassword }`; revokes other sessions |
+| `POST /auth/verify-email` | `{ token }` |
+
+### 4.1 Access token claims
+
+```json
+{
+  "sub": "user-uuid",
+  "uid": 1042,
+  "sid": 42,
+  "cid": [7, 8],
+  "roles": ["SCHOOL_ADMIN"],
+  "iat": 1758268200,
+  "exp": 1758269100,
+  "iss": "school-management",
+  "jti": "..."
+}
+```
+
+`sid` (school id) is the tenant claim. It is read only after signature verification, and it
+is the single source of truth for `TenantContext`.
+
+**Permissions are not in the token.** They would bloat it, and a revoked permission would
+stay valid until expiry. Permissions are loaded per request from cache.
+
+---
+
+## 5. Endpoint catalogue
+
+`P` = required permission. Listed by module; full request/response schemas are produced by
+springdoc-openapi at `/swagger-ui.html` and are the living contract.
+
+### 5.1 Dashboard
+| Method | Path | P | Notes |
+|---|---|---|---|
+| GET | `/dashboard/admin` | `dashboard:admin` | One aggregated payload (DSH-2) |
+| GET | `/dashboard/teacher` | `dashboard:teacher` | DSH-3 |
+| GET | `/dashboard/accountant` | `dashboard:finance` | DSH-4 |
+| GET | `/dashboard/parent` | — (parent) | DSH-5 |
+
+Example response (admin), every figure computed live:
+```json
+{
+  "students":   { "total": 847, "active": 831, "newThisMonth": 12 },
+  "staff":      { "total": 52, "teaching": 41 },
+  "attendance": { "date": "2026-09-19", "present": 782, "absent": 49,
+                  "percentage": 94.1, "notMarkedSections": 2 },
+  "finance":    { "currency": "PKR", "collectedThisMonth": "1842500.00",
+                  "invoicedThisMonth": "2210000.00", "outstanding": "612300.00" },
+  "enrollmentByClass": [ { "className": "Grade 1", "count": 84 } ],
+  "collectionTrend":   [ { "period": "2026-04", "invoiced": "2100000.00",
+                           "collected": "1980000.00" } ],
+  "attendanceTrend":   [ { "date": "2026-09-18", "percentage": 93.4 } ],
+  "recentAdmissions":  [ { "id": "...", "name": "Ali Raza", "class": "Grade 3-A",
+                           "admissionDate": "2026-09-17" } ],
+  "topDefaulters":     [ { "studentId": "...", "name": "Hina Malik",
+                           "outstanding": "45000.00", "oldestDueDate": "2026-06-10" } ]
+}
+```
+
+### 5.2 Students
+| Method | Path | P |
+|---|---|---|
+| GET | `/students` | `student:read` |
+| POST | `/students` | `student:create` |
+| GET | `/students/{id}` | `student:read` |
+| PUT | `/students/{id}` | `student:update` |
+| PATCH | `/students/{id}/status` | `student:update` |
+| DELETE | `/students/{id}` | `student:delete` |
+| POST | `/students/{id}/photo` | `student:update` |
+| GET | `/students/{id}/guardians` | `student:read` |
+| POST | `/students/{id}/guardians` | `student:update` |
+| DELETE | `/students/{id}/guardians/{gid}` | `student:update` |
+| GET | `/students/{id}/attendance` | `attendance:read` |
+| GET | `/students/{id}/invoices` | `invoice:read` |
+| GET | `/students/{id}/results` | `result:read` |
+| POST | `/students/{id}/enrollments` | `student:update` |
+| GET | `/students/export` | `student:read` |
+
+`GET /students` parameters: `page`, `size`, `sort`, `search` (name / admission no. / phone),
+`classId`, `sectionId`, `sessionId`, `campusId`, `status`, `gender`.
+
+`DELETE` returns `422 BUSINESS_RULE_VIOLATION` when the student has financial history
+(STU-7) — the correct action is deactivation, and the message says so.
+
+### 5.3 Staff
+`GET|POST /staff` · `GET|PUT|DELETE /staff/{id}` · `PATCH /staff/{id}/status` ·
+`GET|POST /staff/{id}/assignments` · `POST /staff/{id}/user-account`
+Permissions: `staff:read|create|update|delete`.
+
+### 5.4 Academics
+| Resource | Endpoints |
+|---|---|
+| Sessions | `GET|POST /academics/sessions`, `GET|PUT /academics/sessions/{id}`, `POST /academics/sessions/{id}/set-current` |
+| Classes | `GET|POST /academics/classes`, `GET|PUT|DELETE /academics/classes/{id}` |
+| Sections | `GET|POST /academics/sections`, `GET|PUT|DELETE /academics/sections/{id}`, `GET /academics/sections/{id}/students` |
+| Subjects | `GET|POST /academics/subjects`, `GET|PUT|DELETE /academics/subjects/{id}` |
+| Class-subject map | `GET|POST /academics/classes/{id}/subjects`, `DELETE .../subjects/{sid}` |
+
+### 5.5 Attendance
+| Method | Path | P |
+|---|---|---|
+| GET | `/attendance/roster` | `attendance:mark` |
+| POST | `/attendance/mark` | `attendance:mark` |
+| GET | `/attendance/register` | `attendance:read` |
+| GET | `/attendance/summary` | `attendance:read` |
+| GET | `/attendance/pending-sections` | `attendance:read` |
+
+`GET /attendance/roster?sectionId=&date=` returns the student list **with any existing marks
+already applied**, so the teacher sees and edits today's state rather than starting blank.
+
+`POST /attendance/mark` is idempotent (ATT-3):
+```json
+{
+  "sectionId": "...",
+  "date": "2026-09-19",
+  "records": [
+    { "studentId": "...", "status": "PRESENT" },
+    { "studentId": "...", "status": "ABSENT", "remarks": "Sick" }
+  ]
+}
+```
+Re-posting updates in place. `422` for a future date or a holiday (ATT-5);
+`403` if the caller is not the assigned teacher and not an admin (ATT-9).
+
+### 5.6 Fees
+| Method | Path | P |
+|---|---|---|
+| GET/POST | `/fees/heads` | `fee:manage` |
+| GET/POST | `/fees/structures` | `fee:manage` |
+| GET/PUT/DELETE | `/fees/structures/{id}` | `fee:manage` |
+| GET/POST | `/fees/concessions` | `fee:waive` |
+| POST | `/fees/invoices/generate` | `fee:generate` |
+| GET | `/fees/invoices` | `invoice:read` |
+| GET | `/fees/invoices/{id}` | `invoice:read` |
+| POST | `/fees/invoices/{id}/void` | `invoice:void` |
+| GET | `/fees/invoices/{id}/voucher` | `invoice:read` |
+| POST | `/fees/payments` | `fee:collect` |
+| GET | `/fees/payments` | `fee:collect` |
+| GET | `/fees/payments/{id}/receipt` | `fee:collect` |
+| POST | `/fees/payments/{id}/reverse` | `fee:reverse` |
+| GET | `/fees/outstanding/{studentId}` | `fee:collect` |
+| GET | `/fees/defaulters` | `report:financial` |
+| GET/POST | `/fees/expenses` | `expense:manage` |
+
+`POST /fees/invoices/generate`:
+```json
+{ "sessionId": "...", "billingPeriod": "2026-09", "classIds": ["..."], "dueDate": "2026-09-10" }
+```
+Returns a summary rather than the invoices:
+```json
+{ "generated": 812, "skippedExisting": 35, "failed": 0, "totalAmount": "2210000.00" }
+```
+`skippedExisting` is the visible face of FEE-5 — re-running is safe and says so.
+
+`POST /fees/payments` — the fee counter's hot path:
+```json
+{
+  "studentId": "...",
+  "amount": "15000.00",
+  "method": "CASH",
+  "paymentDate": "2026-09-19",
+  "allocations": [
+    { "invoiceId": "...", "amount": "12000.00" },
+    { "invoiceId": "...", "amount": "3000.00" }
+  ]
+}
+```
+If `allocations` is omitted, the server allocates oldest-invoice-first. The service asserts,
+inside the transaction, that allocations sum exactly to `amount`, that no invoice is
+over-allocated, and that every invoice belongs to that student and this school.
+`201` returns the payment with its receipt number and the updated invoice balances.
+
+### 5.7 Exams and results
+`GET|POST /exams` · `GET|PUT /exams/{id}` · `POST /exams/{id}/publish` ·
+`GET|POST /exams/{id}/schedules` · `GET /exams/{id}/marks-sheet?classId=&subjectId=` ·
+`POST /exams/{id}/marks` (bulk grid save) · `GET /exams/{id}/results?classId=&sectionId=` ·
+`GET /students/{id}/results?examId=`
+
+`POST /exams/{id}/publish` is the gate for EXM-8: before it, results are invisible to
+parents and students; after it, they are read-only and a notification goes out.
+
+### 5.8 Timetable
+`GET|POST /timetable/period-slots` · `GET /timetable?sectionId=&sessionId=` ·
+`GET /timetable/teacher/{staffId}` · `POST|PUT|DELETE /timetable/entries[/{id}]`
+
+A double-booking attempt returns `409 DUPLICATE_RESOURCE` naming the conflicting slot
+(TTB-3).
+
+### 5.9 Communication
+`GET|POST /notices` · `GET|PUT|DELETE /notices/{id}` · `POST /notices/{id}/publish` ·
+`GET /notifications` · `GET /notifications/unread-count` ·
+`PATCH /notifications/{id}/read` · `POST /notifications/read-all`
+
+### 5.10 Reports
+`GET /reports` (catalogue) · `GET /reports/students` · `GET /reports/attendance-summary` ·
+`GET /reports/fee-collection` · `GET /reports/defaulters` · `GET /reports/result-summary`
+Each accepts `format=json|csv` (`pdf` in v1.1).
+
+### 5.11 Settings
+`GET|PUT /settings/school` · `POST /settings/school/logo` ·
+`GET|POST /settings/campuses` · `GET|PUT|DELETE /settings/campuses/{id}` ·
+`GET|POST /settings/users` · `GET|PUT /settings/users/{id}` ·
+`PATCH /settings/users/{id}/status` · `POST /settings/users/{id}/reset-password` ·
+`GET|POST /settings/roles` · `GET|PUT|DELETE /settings/roles/{id}` ·
+`GET /settings/permissions` · `GET|PUT /settings/grade-bands` ·
+`GET|PUT /settings/numbering` · `GET|PUT /profile` · `GET /audit-log`
+
+### 5.12 Parent / student portal — **DEFERRED**
+
+> Not in the current build. `PARENT` and `STUDENT` roles are deferred (ADR-010), so these
+> endpoints are specified but not implemented. Kept here because the design constraint below
+> shapes how `student_guardian` is modelled in Phase 6.
+
+Separate paths, because the authorisation model differs fundamentally: these endpoints
+resolve the subject from the token rather than from a parameter.
+
+`GET /portal/children` · `GET /portal/children/{id}/attendance` ·
+`GET /portal/children/{id}/invoices` · `GET /portal/children/{id}/results` ·
+`GET /portal/children/{id}/timetable` · `POST /portal/payments/initiate` (v1.1) ·
+`GET /portal/notices`
+
+Every `{id}` here is verified against the caller's linked children. A parent requesting
+another family's child gets `404`.
+
+### 5.13 Platform (SUPER_ADMIN only)
+`GET /platform/schools` · `GET /platform/schools/{id}` ·
+`PATCH /platform/schools/{id}/status` · `PATCH /platform/schools/{id}/plan` ·
+`GET /platform/metrics` · `POST /platform/support-access` (time-boxed, audited — see
+`PRODUCT_REQUIREMENTS.md` 3.3)
+
+---
+
+## 6. Security rules applied to every endpoint
+
+1. **Deny by default.** The security configuration permits only `/auth/**` and health checks
+   anonymously. Everything else requires authentication, and each handler declares its
+   permission with `@PreAuthorize`.
+2. **The tenant comes from the token.** Never from a header, query parameter, or body.
+3. **Tenant-scoped lookups.** Repository methods take the tenant implicitly via `@TenantId`;
+   a foreign id yields empty, which becomes `404`.
+4. **Ownership checks beyond the tenant.** Teachers are additionally checked against
+   `teacher_assignments`; parents against `student_guardian`.
+5. **No entity serialisation.** DTOs only.
+6. **Unknown JSON fields rejected**, preventing mass assignment.
+7. **Rate limits** on `/auth/login`, `/auth/forgot-password`, and `/auth/register-school`.
+8. **Financial mutations are audited** with actor, before/after values, and IP.
+
+---
+
+## 7. Frontend integration
+
+A single Axios instance with three interceptors:
+
+1. **Request** — attach `Authorization` if a token is held.
+2. **Response, 401** — attempt one refresh, replay the original request, and queue any
+   concurrent requests so a burst of 401s produces exactly one refresh call. If refresh
+   fails, clear state and redirect to login.
+3. **Response, error** — normalise the error envelope into a typed `ApiError` so every
+   screen handles failures the same way.
+
+Tokens are held in memory, with the refresh token in an `httpOnly` cookie once we are on a
+single origin behind the reverse proxy (Phase 17). Access tokens are never written to
+`localStorage` in production — that is the difference between an XSS bug and an XSS breach.
+
+TanStack Query owns caching and invalidation. A mutation invalidates the affected query keys
+so lists and dashboards refresh without manual refetch plumbing.
+
+---
+
+## 8. Documentation and contract testing
+
+- springdoc-openapi serves Swagger UI at `/swagger-ui.html` in `local` only — **disabled in
+  production**, where it would be a free map of the attack surface.
+- The OpenAPI JSON is exported to `docs/openapi.json` in CI, so contract changes are visible
+  in diffs.
+- A Postman collection is generated from that spec and kept in `docs/postman/`.
+- Controller tests exercise the documented status codes, including the failure paths — a
+  documented `403` that is actually a `500` is a bug, and the test says so.

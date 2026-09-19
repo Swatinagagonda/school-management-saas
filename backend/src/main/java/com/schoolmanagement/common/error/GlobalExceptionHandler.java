@@ -1,0 +1,161 @@
+package com.schoolmanagement.common.error;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+// Spring Boot 4 uses Jackson 3, whose packages moved from
+// com.fasterxml.jackson.* to tools.jackson.*. Jackson 2 is still on the
+// classpath transitively, so importing the wrong one compiles but never
+// matches at runtime.
+import tools.jackson.databind.exc.MismatchedInputException;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Turns every exception into the single {@link ApiError} shape.
+ *
+ * <p>The rule that matters most is at the bottom: an unexpected exception is
+ * logged in full, but the client receives only a generic message and a
+ * correlation id. Stack traces, SQL, and internal class names never cross the
+ * API boundary -- they are a free map of the system for an attacker.
+ */
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /** Bean Validation failure on an @Valid request body. */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException ex,
+                                                     HttpServletRequest request) {
+        List<ApiError.FieldError> fieldErrors = ex.getBindingResult().getFieldErrors().stream()
+                .map(fe -> new ApiError.FieldError(
+                        fe.getField(),
+                        fe.getDefaultMessage(),
+                        fe.getRejectedValue()))
+                .toList();
+
+        return ResponseEntity.badRequest()
+                .body(ApiError.validation("Request validation failed", path(request), fieldErrors));
+    }
+
+    /** Bean Validation failure on a @RequestParam or @PathVariable. */
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ApiError> handleConstraintViolation(ConstraintViolationException ex,
+                                                              HttpServletRequest request) {
+        List<ApiError.FieldError> fieldErrors = ex.getConstraintViolations().stream()
+                .map(v -> new ApiError.FieldError(
+                        v.getPropertyPath().toString(),
+                        v.getMessage(),
+                        v.getInvalidValue()))
+                .toList();
+
+        return ResponseEntity.badRequest()
+                .body(ApiError.validation("Request validation failed", path(request), fieldErrors));
+    }
+
+    /**
+     * Unparseable JSON, a type mismatch, or -- because
+     * fail-on-unknown-properties is enabled -- an unexpected field.
+     * Rejecting unknown fields blocks mass-assignment style mistakes.
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiError> handleUnreadable(HttpMessageNotReadableException ex,
+                                                     HttpServletRequest request) {
+        String message = "Malformed request body";
+        if (ex.getCause() instanceof UnrecognizedPropertyException upe) {
+            message = "Unknown field: " + upe.getPropertyName();
+        } else if (ex.getCause() instanceof MismatchedInputException mie && mie.getPath() != null
+                && !mie.getPath().isEmpty()) {
+            String field = mie.getPath().getLast().getPropertyName();
+            if (field != null) {
+                message = "Invalid value for field: " + field;
+            }
+        }
+        return ResponseEntity.badRequest()
+                .body(ApiError.of(400, ErrorCode.MALFORMED_REQUEST, message, path(request)));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> handleTypeMismatch(MethodArgumentTypeMismatchException ex,
+                                                       HttpServletRequest request) {
+        String message = "Parameter has an invalid value: " + ex.getName();
+        return ResponseEntity.badRequest()
+                .body(ApiError.of(400, ErrorCode.MALFORMED_REQUEST, message, path(request)));
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ApiError> handleMissingParam(MissingServletRequestParameterException ex,
+                                                       HttpServletRequest request) {
+        String message = "Required parameter is missing: " + ex.getParameterName();
+        return ResponseEntity.badRequest()
+                .body(ApiError.of(400, ErrorCode.MALFORMED_REQUEST, message, path(request)));
+    }
+
+    /** No handler matched the URL. */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiError> handleNoResource(NoResourceFoundException ex,
+                                                     HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiError.of(404, ErrorCode.RESOURCE_NOT_FOUND, "Endpoint not found", path(request)));
+    }
+
+    /** A database constraint caught something the service layer did not. */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiError> handleDataIntegrity(DataIntegrityViolationException ex,
+                                                        HttpServletRequest request) {
+        // The underlying message can contain table and column names, so it is
+        // logged rather than returned to the client.
+        log.warn("Data integrity violation at {}", path(request), ex);
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiError.of(409, ErrorCode.DUPLICATE_RESOURCE,
+                        "The operation conflicts with existing data", path(request)));
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ApiError> handleOptimisticLock(OptimisticLockingFailureException ex,
+                                                         HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiError.of(409, ErrorCode.CONCURRENT_MODIFICATION,
+                        "This record was changed by someone else. Reload and try again.", path(request)));
+    }
+
+    /** Our own deliberate exceptions, which already carry status and code. */
+    @ExceptionHandler(ApiException.class)
+    public ResponseEntity<ApiError> handleApiException(ApiException ex, HttpServletRequest request) {
+        return ResponseEntity.status(ex.getStatus())
+                .body(ApiError.of(ex.getStatus().value(), ex.getErrorCode(), ex.getMessage(), path(request)));
+    }
+
+    /**
+     * Anything unanticipated.
+     *
+     * <p>Full detail goes to the log with a correlation id; the client gets the
+     * id and nothing else.
+     */
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiError> handleUnexpected(Exception ex, HttpServletRequest request) {
+        String correlationId = UUID.randomUUID().toString().substring(0, 8);
+        log.error("Unhandled exception [correlationId={}] at {}", correlationId, path(request), ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(ApiError.internal(path(request), correlationId));
+    }
+
+    private String path(HttpServletRequest request) {
+        return request.getRequestURI();
+    }
+}

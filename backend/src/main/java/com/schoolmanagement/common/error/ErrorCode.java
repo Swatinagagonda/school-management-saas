@@ -1,0 +1,30 @@
+package com.schoolmanagement.common.error;
+
+/**
+ * Stable, machine-readable error codes.
+ * <p>
+ * The frontend switches on these. Unlike the human-readable {@code message},
+ * a code must not change once released -- treat it as part of the API contract.
+ */
+public enum ErrorCode {
+
+    VALIDATION_FAILED,
+    MALFORMED_REQUEST,
+    RESOURCE_NOT_FOUND,
+    DUPLICATE_RESOURCE,
+    BUSINESS_RULE_VIOLATION,
+    CONCURRENT_MODIFICATION,
+
+    // Reserved for Phase 3 (authentication) and Phase 4 (multi-tenancy).
+    INVALID_CREDENTIALS,
+    TOKEN_EXPIRED,
+    TOKEN_INVALID,
+    ACCOUNT_LOCKED,
+    ACCOUNT_SUSPENDED,
+    SCHOOL_SUSPENDED,
+    ACCESS_DENIED,
+    PLAN_LIMIT_EXCEEDED,
+    RATE_LIMIT_EXCEEDED,
+
+    INTERNAL_ERROR
+}

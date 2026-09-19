@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   Design tokens
+   --------------------------------------------------------------------------
+   Tailwind v4 is configured in CSS, not in a JS config file. Everything
+   declared under @theme becomes a real Tailwind utility, so `bg-brand-600`
+   and `text-ink-500` work exactly like built-in classes.
+
+   These tokens are the whole design system. Screens compose them via the
+   primitives in src/components/ui -- no screen invents its own colour or
+   spacing. That consistency is what makes the product feel like one product
+   rather than a pile of pages.
+   ========================================================================== */
+
+@theme {
+  /* --- Brand -------------------------------------------------------------
+     Indigo. Trustworthy and calm, distinct from the blue every other admin
+     template uses. Our own choice, not taken from any reference product. */
+  --color-brand-50:  oklch(0.970 0.014 275);
+  --color-brand-100: oklch(0.936 0.032 276);
+  --color-brand-200: oklch(0.885 0.062 276);
+  --color-brand-300: oklch(0.811 0.105 277);
+  --color-brand-400: oklch(0.714 0.151 278);
+  --color-brand-500: oklch(0.621 0.188 280);
+  --color-brand-600: oklch(0.541 0.206 282);
+  --color-brand-700: oklch(0.470 0.192 283);
+  --color-brand-800: oklch(0.404 0.160 283);
+  --color-brand-900: oklch(0.357 0.128 281);
+  --color-brand-950: oklch(0.243 0.090 281);
+
+  /* --- Ink (neutral text and surfaces) ---------------------------------- */
+  --color-ink-50:  oklch(0.985 0.002 265);
+  --color-ink-100: oklch(0.967 0.003 265);
+  --color-ink-200: oklch(0.928 0.006 265);
+  --color-ink-300: oklch(0.871 0.009 265);
+  --color-ink-400: oklch(0.708 0.014 265);
+  --color-ink-500: oklch(0.556 0.015 265);
+  --color-ink-600: oklch(0.440 0.014 265);
+  --color-ink-700: oklch(0.371 0.013 265);
+  --color-ink-800: oklch(0.269 0.011 265);
+  --color-ink-900: oklch(0.208 0.010 265);
+  --color-ink-950: oklch(0.129 0.008 265);
+
+  /* --- Semantic status ---------------------------------------------------
+     Used for attendance, fee status, result pass/fail. Never the only signal:
+     every status also carries text or an icon, so the UI stays readable for
+     colour-blind users. */
+  --color-success-50:  oklch(0.962 0.034 163);
+  --color-success-100: oklch(0.925 0.065 163);
+  --color-success-500: oklch(0.696 0.150 163);
+  --color-success-600: oklch(0.596 0.132 163);
+  --color-success-700: oklch(0.508 0.111 163);
+
+  --color-warning-50:  oklch(0.973 0.042 85);
+  --color-warning-100: oklch(0.945 0.087 85);
+  --color-warning-500: oklch(0.769 0.160 70);
+  --color-warning-600: oklch(0.681 0.156 59);
+  --color-warning-700: oklch(0.570 0.140 52);
+
+  --color-danger-50:  oklch(0.968 0.018 18);
+  --color-danger-100: oklch(0.932 0.037 18);
+  --color-danger-500: oklch(0.637 0.208 25);
+  --color-danger-600: oklch(0.567 0.199 25);
+  --color-danger-700: oklch(0.492 0.175 25);
+
+  --color-info-50:  oklch(0.970 0.018 240);
+  --color-info-100: oklch(0.932 0.037 240);
+  --color-info-500: oklch(0.623 0.170 250);
+  --color-info-600: oklch(0.546 0.176 252);
+
+  /* --- Typography --------------------------------------------------------
+     A system font stack: zero network cost, renders natively on every
+     platform, and avoids the layout shift a web font causes. Tabular numerals
+     matter here -- fee amounts and marks must line up in columns. */
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+               Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  /* --- Radii -------------------------------------------------------------
+     Slightly softer than Tailwind's defaults; reads as friendly rather than
+     corporate, which suits a product used by teachers all day. */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+
+  /* --- Shadows -----------------------------------------------------------
+     Deliberately subtle. Heavy shadows on every card is the single clearest
+     sign of a generic dashboard template. */
+  --shadow-card: 0 1px 2px 0 rgb(16 24 40 / 0.04),
+                 0 1px 3px 0 rgb(16 24 40 / 0.06);
+  --shadow-raised: 0 4px 8px -2px rgb(16 24 40 / 0.06),
+                   0 2px 4px -2px rgb(16 24 40 / 0.04);
+  --shadow-overlay: 0 20px 24px -4px rgb(16 24 40 / 0.08),
+                    0 8px 8px -4px rgb(16 24 40 / 0.03);
+}
+
+/* ==========================================================================
+   Base layer
+   ========================================================================== */
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-ink-50 text-ink-900 font-sans antialiased;
+  }
+
+  /* A single, consistent focus ring everywhere. Accessibility is not a
+     Phase 15 retrofit -- keyboard users exist from day one. */
+  :focus-visible {
+    @apply outline-none ring-2 ring-brand-500 ring-offset-2 ring-offset-white;
+  }
+
+  /* Numeric columns (fees, marks, attendance counts) must align. */
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

@@ -1,0 +1,506 @@
+# Implementation Plan
+
+**Status:** Phase 1 complete — awaiting `START PHASE 2`
+**Last updated:** 2026-09-19
+
+This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
+draft; the phase numbers here are the ones that count, so "START PHASE 1" means
+**Backend foundation**.
+
+---
+
+## 1. How we work
+
+One phase at a time. No phase starts until the previous one runs and has been verified.
+
+### Per-phase loop
+
+| Step | Action |
+|---|---|
+| 1 | Inspect the existing code first |
+| 2 | Explain briefly what is being implemented, and why |
+| 3 | Design and write the Flyway migration |
+| 4 | Implement entity, repository, service, controller |
+| 5 | Add validation and error handling |
+| 6 | Build and run — fix every compilation and runtime error |
+| 7 | Test the APIs (JUnit + real HTTP calls) |
+| 8 | Build the React UI for the module, wired to the **real** API |
+| 9 | Test end to end in a browser |
+| 10 | Update documentation to match what was actually built |
+| 11 | Commit |
+| 12 | Report what was completed and what remains |
+
+### Standing rules
+
+- **No mock or placeholder data as a final state.** A screen talks to a real endpoint or it is not done.
+- **No broken buttons.** A control that exists, works.
+- **No TODO presented as complete.** Unfinished work is reported as unfinished.
+- **Nothing is claimed to work until it has been run**, with output shown — including failures.
+- **Errors get diagnosed, not guessed at.** Read the error, find the cause, fix the cause, re-run, verify.
+- **Existing code is read before it is changed.** The project is never wiped and recreated.
+- **No duplicate classes**, no unnecessary rewrites of working code, no dependencies without a reason.
+- **Secrets never enter git.**
+
+### Vertical slices (decision D1)
+
+Each module phase delivers backend **and** its React screens against the live API before the
+next phase begins. You get a working, demonstrable product at every phase boundary, and no
+module is ever backed by fake data.
+
+Phase 15 is therefore **cross-cutting frontend work** — shared UX, responsive polish,
+accessibility, performance — not "build the UI", which will already exist.
+
+---
+
+## 2. Phase map
+
+| Phase | Name | Backend | Frontend | Est. |
+|---|---|---|---|---|
+| 0 | Project inspection and architecture | — | — | **done** |
+| 1 | Backend foundation | Skeleton, config, error handling | Vite app + design system | **done** |
+| 2 | Database foundation | Flyway, `School`, `Plan`, base entities | — | 1 |
+| 3 | Authentication and security | JWT, Spring Security, users, roles | Login, protected routes | 2–3 |
+| 4 | Multi-tenancy | 4-layer isolation + RLS + isolation tests | Tenant-aware API client | 2 |
+| 5 | School administration | School profile, campuses, sessions, dashboard | App shell, sidebar, dashboard | 2 |
+| 6 | Students | Full CRUD + search/filter/paging | Students list, form, detail | 2–3 |
+| 7 | Teachers | Staff + teacher assignments | Teachers screens | 1–2 |
+| 8 | Classes, sections, subjects | Academic structure | Academics screens | 1–2 |
+| 9 | Attendance | Idempotent marking, register | Marking UI, register grid | 2 |
+| 10 | Fees | Structures, invoices, payments | Fee screens, collection counter | 3–4 |
+| 11 | Exams and results | Exams, marks, grading, publish | Marks grid, results | 2–3 |
+| 12 | Notices | Notices + in-app notifications | Notices screens, bell | 1 |
+| 13 | Timetable | Slots, entries, clash detection | Weekly grid | 1–2 |
+| 14 | Reports | Report endpoints + CSV | Report hub | 1–2 |
+| 15 | Complete React frontend integration | — | Responsive, a11y, polish, perf | 2 |
+| 16 | Testing and security review | Full test suite, OWASP pass | Frontend tests | 2–3 |
+| 17 | Production preparation | Deployment, backups, monitoring | Build pipeline | 2 |
+
+Estimates are working sessions, not calendar time. Phases 8 and 10 are most likely to run
+long — 8 because everything depends on it, 10 because it is money.
+
+---
+
+## 3. Phase 0 — Project inspection and architecture ✅
+
+**Done.** Findings in `ARCHITECTURE.md` section 1. In summary:
+
+- Toolchain verified by running it: JDK 25.0.2, Maven 3.9.12, Node 24.21.0, Git 2.55.0.
+- **PostgreSQL 18.6 installed and running** (service `postgresql-x64-18`, port 5432,
+  `scram-sha-256` auth, not on `PATH`). This corrects an earlier draft that reported it absent.
+- **An existing Spring Boot project was found and inspected**, not replaced:
+  Spring Boot 4.1.1, Java 25, `data-jpa` + `validation` + `webmvc` + `postgresql`.
+- `mvn compile` **succeeds**. `mvn spring-boot:run` **fails** with
+  `Failed to configure a DataSource` — expected, since no datasource is configured yet.
+- Docker is **not** installed; this affects Testcontainers only (Phase 16).
+- Decisions D1–D4 approved (see `ARCHITECTURE.md` section 9.1).
+
+**Outstanding before Phase 1:** the PostgreSQL password, supplied via `.env`.
+
+---
+
+## 4. Phase 1 — Backend foundation ✅ COMPLETE
+
+**Verified by running, not by assumption:**
+
+| Check | Result |
+|---|---|
+| `mvn compile` | Clean |
+| `mvn test` | **7/7 passing** (2 system, 5 error-handling) |
+| `mvn spring-boot:run` | Starts in ~8 s on the `local` profile |
+| `GET /actuator/health` | `UP`, including `db: PostgreSQL` |
+| `GET /api/v1/system/info` | Returns live data |
+| `GET` unknown endpoint | Correct 404 error envelope |
+| Flyway | **V1 applied** to `school_management` on PostgreSQL 18.6 |
+| `npm run build` | Clean |
+| `npm test` | **4/4 passing** |
+| Vite proxy → backend | `HTTP 200` with real JSON |
+| `.env` git-ignored | Confirmed; `.env.example` tracked |
+| No secrets staged | Confirmed by scanning staged diff |
+
+**Four Spring Boot 4 incompatibilities were found and fixed** — Flyway autoconfig module,
+Jackson 3 packages, relocated test slices, and a deprecated `HttpStatus` constant. All are
+documented in `DEVELOPMENT_GUIDE.md` section 0.
+
+**Deviation from the original plan:** Spring Security was **not** added in this phase.
+Adding the dependency without an authentication design forces a permit-all security chain,
+which is a foot-gun if it survives. It is added in Phase 3, where it belongs.
+
+**Migration numbering note:** `V1__enable_extensions.sql` was needed in this phase to prove
+the migration pipeline actually runs (an empty `db/migration` folder is not copied into the
+build, so Flyway silently did nothing). Platform tables therefore start at `V2` in Phase 2.
+
+### Original scope
+
+
+
+**Goal:** a correct, running skeleton on both sides, connected to the real database.
+
+**Concepts covered:** what Maven and the POM actually do; Spring Boot auto-configuration and
+why the app failed to start without a datasource; profiles and externalised configuration;
+why `ddl-auto: validate` rather than `update`; connection pooling; what Vite does.
+
+**Restructuring (decision D2) — done first, carefully:**
+
+- `git init` at `school-management-saas/`, with a root `.gitignore` before any commit.
+- Move `school-management/` to `backend/`.
+- Flatten `com.schoolmanagement.schoolmanagement` to `com.schoolmanagement`.
+- Clean the Initializr leftovers in `pom.xml` (empty `<name/>`, `<licenses>`, `<developers>`,
+  `<scm>` blocks, which produce build warnings).
+- Convert `application.properties` to `application.yml` with `local` / `test` / `prod` profiles.
+
+**Backend:**
+
+- Add dependencies: Spring Security, Flyway (`flyway-core` + `flyway-database-postgresql`),
+  Lombok, MapStruct, springdoc-openapi.
+- Package skeleton per `ARCHITECTURE.md` section 6.
+- Datasource wired to `school_management` from environment variables.
+- `GlobalExceptionHandler`, `ApiError`, `PageResponse<T>`, `BaseEntity`.
+- `/actuator/health`.
+- CORS configured for the Vite dev server.
+
+**Frontend:**
+
+- Vite + React 19 + TypeScript + Tailwind, at `frontend/`.
+- Design tokens (our own palette, typography, spacing, radii, shadows).
+- `components/ui` primitives: Button, Input, Select, Checkbox, Table, Card, Modal, Badge,
+  Toast, Skeleton, EmptyState, ErrorState, Pagination.
+- Axios instance with interceptors; TanStack Query provider; router skeleton.
+
+**Repository:** `.env.example` (committed, placeholders), `.env` (git-ignored),
+`README.md`, `docker-compose.yml` (for CI later — not required to develop).
+
+**Verification — each one run, not assumed:**
+
+- `school_management` database reachable; created if absent.
+- `mvn spring-boot:run` starts cleanly and `/actuator/health` returns `UP`.
+- `npm run dev` serves a page that successfully calls that endpoint through Axios (CORS working).
+- `git status` shows no `.env`, no `target/`, no `node_modules/`.
+
+**Exit criteria:** both applications run; the frontend has made one real HTTP call to the
+backend; first commit made.
+
+> The design system built here decides whether the product looks coherent or looks like a
+> generic admin template. Worth the time.
+
+---
+
+## 5. Phase 2 — Database foundation
+
+**Concepts:** relational modelling; primary and foreign keys; constraints as the last line
+of defence; indexes, and why PostgreSQL does not index foreign keys automatically;
+transactions; what an ORM does and where it surprises you; why migrations beat `ddl-auto`.
+
+**Work:** `V2__platform_tables.sql` (`plans`, `schools`, `number_sequences`);
+`BaseEntity` and `TenantAware` mapped superclasses; JPA auditing; `School` and `Plan`
+entities and repositories; plan seed data.
+
+**On JPA relationships** (your explicit requirement): relationships are **unidirectional
+`@ManyToOne` by default**. A bidirectional `@OneToMany` is added only where a genuine need
+exists, and never serialised — DTOs sit at the API boundary, so the infinite-recursion and
+lazy-loading problems that plague JPA + Jackson cannot occur.
+
+**Verification:** Flyway runs cleanly on the real `school_management` database; Hibernate
+`validate` passes, proving entities and schema agree; a repository test inserts and reads a school.
+
+**Exit criteria:** migrations applied, schema validated, tests passing.
+
+---
+
+## 6. Phase 3 — Authentication and security
+
+**Concepts:** authentication versus authorisation; the Spring Security filter chain and why
+order matters; `UserDetailsService`; BCrypt and why it is deliberately slow; salting;
+JWT structure and what a JWT *cannot* do (be revoked); why refresh tokens exist and why we
+rotate them; `@PreAuthorize`; stateless sessions.
+
+**Roles (per your brief):** `SUPER_ADMIN`, `SCHOOL_ADMIN`, `TEACHER`, `ACCOUNTANT`, `STAFF`.
+`PARENT` and `STUDENT` are deliberately deferred to the later portal work — but the model is
+**role-and-permission based, not role-enum based**, so adding them later is data, not a
+code change.
+
+**Work:** `V2__iam.sql`; `User`, `Role`, `Permission`, `RefreshToken`; `JwtService`,
+`JwtAuthenticationFilter`, `SecurityConfig`; login, refresh with rotation, logout, me,
+forgot/reset password; permission catalogue and system roles seeded; rate limiting and
+account lockout; React login page, `ProtectedRoute`, `useAuth`, 401-refresh interceptor.
+
+**Verification — every item an automated test:** valid login returns tokens · invalid login
+returns 401 with an identical message for wrong-email and wrong-password · expired token 401 ·
+tampered signature 401 · missing token on a protected endpoint 401 · insufficient permission
+403 · refresh rotates and revokes the old token · a reused revoked token kills the family ·
+lockout after N failures · **password hashes appear in no response and no log**.
+
+**Exit criteria:** all of the above pass; you can log in through the browser and reach a
+protected page.
+
+---
+
+## 7. Phase 4 — Multi-tenancy
+
+The phase that makes this a SaaS rather than an application. It gets disproportionate care.
+
+**Concepts:** what a tenant is; isolation strategies and their trade-offs; the discriminator
+column; Hibernate `@TenantId`; request-scoped context and why a `ThreadLocal` must be cleared
+in a `finally` block; PostgreSQL Row-Level Security; `SET LOCAL` versus `SET` — a distinction
+that is a security boundary, not a style choice; defence in depth.
+
+**The four layers (decision D3):**
+
+| Layer | Mechanism | Protects against |
+|---|---|---|
+| 1 | `schoolId` as a signed JWT claim — never a header, query param, or body field | Client tampering |
+| 2 | `TenantContext`, request-scoped, cleared in `finally` | Thread-pool leakage between requests |
+| 3 | Hibernate `@TenantId` — auto-filters every query, auto-populates every insert | A developer forgetting a filter |
+| 4 | PostgreSQL RLS policy on every tenant table | A bug anywhere above, or raw SQL |
+
+**Work:** `TenantContext`, `TenantContextFilter`, `@TenantId` on `TenantAware`, a connection
+customiser issuing `SET LOCAL app.current_school`; `V3__rls_policies.sql` and
+`V4__campuses_sessions.sql`; school registration creating school + campus + admin + roles +
+defaults in one transaction; plan-limit enforcement.
+
+**Verification — the isolation suite.** Create schools A and B with data in each. Then,
+authenticated as A:
+
+- list → sees only A's rows
+- fetch B's record by id → **404**
+- update B's record → **404**
+- delete B's record → **404**
+- create a record with B's `schoolId` in the body → ignored or rejected
+- **raw SQL with no `WHERE` clause** → returns only A's rows, proving RLS works independently
+- a test asserting **every table with a `school_id` column has an RLS policy**
+
+**Exit criteria:** the suite passes and runs on every commit. Requirement TEN-5 is not
+"designed" — it is continuously proven.
+
+---
+
+## 8. Phase 5 — School administration
+
+**Concepts:** aggregation queries; projections, and why we do not load entities to count
+them; avoiding N+1; designing an endpoint around a screen rather than around a table.
+
+**Work:** school profile and logo; campus CRUD; academic sessions and switching the current
+one; `DashboardService` with real aggregate queries; `/dashboard/admin`.
+Frontend: `AppShell`, role-filtered `Sidebar`, `Header` with campus and session switchers,
+breadcrumbs, KPI cards, charts, loading skeletons, onboarding empty states.
+
+**Verification:** every dashboard number traced to its SQL and checked by hand against seeded
+data; two schools show different numbers; response time measured; a `grep` confirms there are
+no hardcoded figures anywhere in the screen.
+
+---
+
+## 9. Phase 6 — Students
+
+The template every later module follows.
+
+**Concepts:** the entity–DTO boundary and why entities never reach the client; MapStruct;
+JPA relationships, cascade, orphan removal; lazy versus eager and the N+1 trap;
+Specifications for dynamic filtering; pagination; soft delete; file upload;
+`@Transactional` boundaries.
+
+**Work:** `V6__people.sql`; `Student`, `Guardian`, `StudentGuardian`, `Enrollment`;
+repositories with Specifications; `StudentService` (create with auto admission number, list,
+search, filter, update, deactivate, guarded delete, guardian linking, enrolment, photo);
+DTOs and validation; controller per `API_DESIGN.md` 5.2; students list, form and detail
+screens with all four UI states.
+
+**Verification:** full CRUD through the browser against the real API; validation errors render
+per-field; pagination and search work against 100+ seeded students; a teacher sees only their
+own students; cross-tenant access returns 404; no N+1 (asserted by query count).
+
+---
+
+## 10. Phase 7 — Teachers
+
+Mirrors Phase 6: staff records, designations, teacher-to-subject/class/section assignments,
+class-teacher designation, and optionally creating a linked login account.
+**New concept:** creating a `User` and a `Staff` row atomically in one transaction.
+
+---
+
+## 11. Phase 8 — Classes, sections and subjects
+
+**Concepts:** hierarchical modelling; composite unique constraints; join tables carrying
+attributes; referential integrity on delete.
+
+**Work:** `V5__academics.sql`; classes, sections, subjects, class-subject mapping; capacity
+enforcement; blocking deletion of a class that has enrolments.
+
+**Why it sits here:** attendance, fees, exams and timetable all depend on it. Built after
+students so enrolment is testable against real data, and before the modules that consume it.
+
+---
+
+## 12. Phase 9 — Attendance
+
+**Concepts:** unique constraints as concurrency control; upsert (`ON CONFLICT`); bulk
+operations in one transaction; date handling and timezones; pivoting rows into a grid.
+
+**Work:** `V7__attendance.sql`; roster endpoint pre-filled with existing marks; idempotent
+bulk marking; monthly register; percentage summaries; holiday and future-date rules;
+teacher-assignment authorisation; a fast, phone-friendly marking UI.
+
+**Verification:** double-submitting the same day creates no duplicates (enforced at the
+database level); concurrent submissions are safe; a teacher cannot mark a section they are
+not assigned to; the register matches hand-computed values.
+
+---
+
+## 13. Phase 10 — Fees
+
+The most commercially important and least forgiving phase.
+
+**Concepts:** `BigDecimal` and why `double` is disqualified for money; monetary rounding;
+idempotent bulk operations; transaction isolation; optimistic versus pessimistic locking;
+compensating entries instead of deletion; sequence generation under concurrency; the
+allocation pattern.
+
+**Work:** `V8__fees.sql`; fee heads, structures, concessions; idempotent bulk invoice
+generation; invoice numbering via `number_sequences`; payment recording with allocations and
+receipt numbering; partial payments; reversals as compensating records; defaulters with
+ageing; expenses; a fee-collection screen designed for counter speed.
+
+**Verification:** arithmetic checked to the paisa across partial payments; re-running
+generation produces zero duplicates; concurrent payments produce no duplicate receipt numbers;
+a reversal leaves both records and a correct balance; over-allocation rejected; every
+financial mutation appears in the audit log.
+
+> This phase gets the heaviest test coverage in the project. A fee bug is not a defect,
+> it is a lost customer.
+
+---
+
+## 14. Phase 11 — Exams and results
+
+**Concepts:** derived versus stored values; computing rank in SQL with window functions;
+draft/publish state machines; bulk grid entry.
+
+**Work:** `V9__exams.sql`; exams, schedules, marks grid entry with validation, computed
+totals/percentage/grade/rank, configurable grade bands, publish gate, results views.
+
+**Verification:** marks outside `0..max` rejected; absent handled distinctly from zero;
+unpublished results invisible to non-staff roles; ranks correct including ties.
+
+---
+
+## 15. Phase 12 — Notices
+
+**Concepts:** the ports-and-adapters pattern; `@Async`; event-driven design with
+`ApplicationEventPublisher`.
+
+**Work:** `V11__communication.sql`; notices with audience targeting and a publish gate;
+in-app notification inbox with unread count; a `NotificationChannel` port with an in-app
+adapter; system events wired from attendance, fees and results.
+
+Email, SMS and WhatsApp adapters are **specified but not implemented** until provider accounts
+exist. Until then the port has a logging adapter, and the UI says "in-app only" rather than
+implying delivery that is not happening.
+
+---
+
+## 16. Phase 13 — Timetable
+
+**Concepts:** partial unique indexes as business-rule enforcement; conflict detection;
+rendering a two-dimensional grid from a flat list.
+
+**Work:** `V10__timetable.sql`; period slots; entry CRUD; teacher double-booking prevented by
+the database, not by application checks; section and teacher grid views.
+
+---
+
+## 17. Phase 14 — Reports
+
+**Concepts:** report parameterisation; streaming large result sets without exhausting memory;
+CSV generation; when a materialised view is the right answer.
+
+**Work:** report catalogue endpoint; student list, attendance summary, fee collection,
+defaulters, result summary; CSV export; a parameter-driven report hub UI.
+
+---
+
+## 18. Phase 15 — Complete React frontend integration
+
+Because of vertical slices, every module already has working screens. This phase is the
+cross-cutting pass:
+
+- Responsive audit at 360 px, 768 px, 1280 px. Sidebar becomes a drawer; tables become card
+  lists on narrow screens; attendance and fee collection get dedicated mobile layouts, since
+  those are the screens actually used on a phone.
+- Accessibility pass: semantic HTML, labelled inputs, visible focus, 4.5:1 contrast, no
+  colour-only status encoding, keyboard-navigable forms.
+- Consistency pass: every screen uses the shared primitives; duplicated one-off components
+  are collapsed.
+- Performance: code splitting, lazy routes, bundle analysis, query cache tuning.
+- Global UX: toasts, confirmation dialogs, error boundaries, offline handling, PWA manifest.
+
+---
+
+## 19. Phase 16 — Testing and security review
+
+**Backend:** unit tests for business logic; `@DataJpaTest` for repositories and constraints;
+`@SpringBootTest` + MockMvc for controllers including failure paths; the tenant-isolation
+suite; the RLS-coverage test; query-count assertions for N+1.
+
+**Integration database:** Docker is not installed, so the default is a local
+`school_management_test` database rather than Testcontainers. If you install Docker Desktop
+before this phase, we use Testcontainers instead — better isolation, no local setup.
+
+**Frontend:** Vitest + React Testing Library for primitives and forms; MSW for API-level
+tests; a few end-to-end journeys (login, add student, mark attendance, collect a fee).
+
+**Security review:** a documented pass over the OWASP Top 10 against this codebase, each item
+with either a control or a stated accepted risk; security headers and CSP; CORS tightened per
+environment; refresh tokens moved to `httpOnly` cookies; audit log completed
+(`V12__audit.sql`); dependency scanning; secret scanning; Swagger disabled in production.
+
+---
+
+## 20. Phase 17 — Production preparation
+
+Multi-stage Dockerfile; production compose or cloud deployment; managed PostgreSQL; secrets
+via a platform secret store; TLS and reverse proxy; automated backups **and a restore drill**
+(a backup that has never been restored is not a backup); structured JSON logging; health and
+readiness probes; monitoring, alerting and error tracking; staging environment; documented
+rollback; load testing with index tuning against real query plans; onboarding docs and a
+support runbook; data retention and deletion policy.
+
+---
+
+## 21. Git strategy
+
+`main` always deployable. `feat/phase-N-<name>` per phase, merged on completion.
+
+```
+feat: initialize school management saas backend and frontend
+feat(auth): add JWT authentication with refresh token rotation
+feat(tenant): enforce isolation with @TenantId and postgres RLS
+feat(students): add student management module
+fix(fees): correct balance calculation on partial payment
+test(tenant): add cross-school isolation suite
+docs: update database design for attendance module
+```
+
+Commits at stable milestones, not mid-phase. `.env` is git-ignored from the first commit;
+a scanner enforces it from Phase 16.
+
+---
+
+## 22. Definition of done — every phase
+
+- [ ] Existing code inspected before changes
+- [ ] Concepts explained before implementation
+- [ ] Migration written and applied cleanly
+- [ ] Entity, repository, service, controller complete
+- [ ] Validation and centralised error handling in place
+- [ ] Backend starts with no errors
+- [ ] Automated tests written and **passing**, output shown including failures
+- [ ] APIs exercised over real HTTP
+- [ ] React UI built against the **real** API — no mock data
+- [ ] Loading, empty, error and populated states all present
+- [ ] Tenant isolation verified for every new endpoint
+- [ ] Permissions enforced and tested
+- [ ] Responsive at 360 px
+- [ ] Manually tested end to end in a browser
+- [ ] Documentation updated to match what was actually built
+- [ ] Committed with a meaningful message
+- [ ] Summary written: what was built, what to understand, what is next
