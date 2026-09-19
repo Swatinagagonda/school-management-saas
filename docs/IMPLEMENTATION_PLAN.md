@@ -1,6 +1,6 @@
 # Implementation Plan
 
-**Status:** Phase 4 complete — awaiting `START PHASE 5`
+**Status:** Phase 5 complete — awaiting `START PHASE 6`
 **Last updated:** 2026-09-19
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
@@ -61,7 +61,7 @@ accessibility, performance — not "build the UI", which will already exist.
 | 2 | Database foundation | Flyway, `School`, `Plan`, base entities | — | **done** |
 | 3 | Authentication and security | JWT, Spring Security, users, roles | Login, protected routes | **done** |
 | 4 | Multi-tenancy | 4-layer isolation + RLS + isolation tests | Tenant-aware API client | **done** |
-| 5 | School administration | School profile, campuses, sessions, dashboard | App shell, sidebar, dashboard | 2 |
+| 5 | School administration | School profile, campuses, sessions, dashboard | App shell, sidebar, dashboard | **done** |
 | 6 | Students | Full CRUD + search/filter/paging | Students list, form, detail | 2–3 |
 | 7 | Teachers | Staff + teacher assignments | Teachers screens | 1–2 |
 | 8 | Classes, sections, subjects | Academic structure | Academics screens | 1–2 |
@@ -399,7 +399,41 @@ authenticated as A:
 
 ---
 
-## 8. Phase 5 — School administration
+## 8. Phase 5 — School administration ✅ COMPLETE
+
+**Verified by running:**
+
+| Check | Result |
+|---|---|
+| `mvn test` | **83/83 passing** (was 66) |
+| `settings` JSONB round-trip | Works with Hibernate 7 + Jackson 3 |
+| `PUT /settings/school` | 200; settings persisted |
+| Campus beyond plan limit | **402 PLAN_LIMIT_EXCEEDED** |
+| Session with end before start | **422 BUSINESS_RULE_VIOLATION** |
+| Overlapping sessions | Refused, naming the clash |
+| Primary campus / current session | Exactly one, enforced by partial unique indexes |
+| Dashboard after profile update | `profileComplete` flips to true |
+| `npm run build` / `npm test` | Clean / 4/4 |
+| All six routes served | 200 |
+
+**DSH-1 satisfied honestly.** Every dashboard figure is a `COUNT` query scoped to the
+caller's tenant. Students and staff do not exist yet, so the dashboard does **not** report
+"0 students" — a zero is indistinguishable from real data. Those modules appear as
+unavailable setup tasks instead, and a test asserts that.
+
+**The `settings` JSONB column, pending since Phase 2, is now mapped** to a typed
+`SchoolSettings` record whose compact constructor applies defaults on read as well as
+write, so a document written by an older version gains sensible values rather than handing
+the code nulls.
+
+**Also fixed:** `TenantAwareTransactionManager` extends `JpaTransactionManager`, which logs
+every begin/commit/close at DEBUG. Since it lives under `com.schoolmanagement`, it
+inherited the package DEBUG level and buried real log messages under several lines per
+request. Pinned to INFO.
+
+### Original scope
+
+
 
 **Concepts:** aggregation queries; projections, and why we do not load entities to count
 them; avoiding N+1; designing an endpoint around a screen rather than around a table.

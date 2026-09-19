@@ -53,4 +53,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Query("SELECT COUNT(u) FROM User u WHERE u.schoolId IS NULL")
     long countPlatformUsers();
+
+    /**
+     * Active user count for one school.
+     *
+     * <p>Counts in the database rather than loading users and counting in
+     * Java: the difference is one integer over the wire versus every user row.
+     */
+    @Query("SELECT COUNT(u) FROM User u WHERE u.schoolId = :schoolId AND u.status = "
+            + "com.schoolmanagement.iam.user.UserStatus.ACTIVE")
+    long countActiveBySchoolId(@Param("schoolId") Long schoolId);
 }

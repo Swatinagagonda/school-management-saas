@@ -1,0 +1,42 @@
+package com.schoolmanagement.platform.school.dto;
+
+import com.schoolmanagement.platform.school.School;
+import com.schoolmanagement.platform.school.SchoolStatus;
+
+import java.time.Instant;
+import java.util.UUID;
+
+/**
+ * A school, as its own administrator sees it.
+ *
+ * <p>Exposes the UUID, never the sequential id, and no plan pricing: what a
+ * school pays is a platform concern shown on a billing screen, not part of
+ * its profile.
+ */
+public record SchoolResponse(
+        UUID id,
+        String name,
+        String code,
+        String subdomain,
+        SchoolStatus status,
+        Instant trialEndsAt,
+        String email,
+        String phone,
+        String address,
+        String city,
+        String country,
+        String logoUrl,
+        String timezone,
+        String currency,
+        String locale,
+        SchoolSettingsDto settings
+) {
+    public static SchoolResponse from(School school) {
+        return new SchoolResponse(
+                school.getUuid(), school.getName(), school.getCode(), school.getSubdomain(),
+                school.getStatus(), school.getTrialEndsAt(), school.getEmail(), school.getPhone(),
+                school.getAddress(), school.getCity(), school.getCountry(), school.getLogoUrl(),
+                school.getTimezone(), school.getCurrency(), school.getLocale(),
+                SchoolSettingsDto.from(school.getSettings()));
+    }
+}

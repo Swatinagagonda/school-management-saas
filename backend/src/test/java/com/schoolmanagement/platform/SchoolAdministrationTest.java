@@ -1,0 +1,316 @@
+package com.schoolmanagement.platform;
+
+import com.schoolmanagement.common.error.BusinessRuleException;
+import com.schoolmanagement.common.error.DuplicateResourceException;
+import com.schoolmanagement.common.error.ResourceNotFoundException;
+import com.schoolmanagement.dashboard.DashboardService;
+import com.schoolmanagement.dashboard.dto.DashboardResponse;
+import com.schoolmanagement.platform.campus.CampusResponse;
+import com.schoolmanagement.platform.campus.CampusService;
+import com.schoolmanagement.platform.campus.dto.CampusRequest;
+import com.schoolmanagement.platform.plan.PlanRepository;
+import com.schoolmanagement.platform.school.School;
+import com.schoolmanagement.platform.school.SchoolAdminService;
+import com.schoolmanagement.platform.school.SchoolRepository;
+import com.schoolmanagement.platform.school.dto.SchoolSettingsDto;
+import com.schoolmanagement.platform.school.dto.UpdateSchoolRequest;
+import com.schoolmanagement.platform.session.AcademicSessionService;
+import com.schoolmanagement.platform.session.dto.AcademicSessionRequest;
+import com.schoolmanagement.platform.session.dto.AcademicSessionResponse;
+import com.schoolmanagement.tenant.TenantContext;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * School administration: profile, campuses, sessions and the dashboard.
+ *
+ * <p>Not {@code @Transactional}: the tenant is resolved when a Hibernate
+ * Session opens, so each scenario needs its own transaction with the tenant
+ * already set. A test-wide transaction would pin everything to whichever
+ * tenant happened to be current first.
+ */
+@SpringBootTest
+@ActiveProfiles("test")
+@DisplayName("School administration")
+class SchoolAdministrationTest {
+
+    @Autowired private SchoolRepository schoolRepository;
+    @Autowired private PlanRepository planRepository;
+    @Autowired private SchoolAdminService schoolAdminService;
+    @Autowired private CampusService campusService;
+    @Autowired private AcademicSessionService sessionService;
+    @Autowired private DashboardService dashboardService;
+    @Autowired private TransactionTemplate transactionTemplate;
+
+    private Long schoolId;
+
+    @BeforeEach
+    void createSchool() {
+        TenantContext.clear();
+        var premium = planRepository.findByCode("PREMIUM").orElseThrow();
+        schoolId = transactionTemplate.execute(status -> {
+            String u = UUID.randomUUID().toString().substring(0, 8);
+            return schoolRepository.save(new School("Admin " + u, "AD" + u, "ad" + u, premium)).getId();
+        });
+    }
+
+    @AfterEach
+    void clearTenant() {
+        TenantContext.clear();
+    }
+
+    private <T> T as(java.util.function.Supplier<T> action) {
+        return TenantContext.runAs(schoolId, () -> transactionTemplate.execute(s -> action.get()));
+    }
+
+    private UpdateSchoolRequest profile(String name, String email, String phone, String address) {
+        return new UpdateSchoolRequest(name, email, phone, address, "Karachi", "Pakistan", null,
+                "Asia/Karachi", "PKR", "en",
+                new SchoolSettingsDto(Set.of(DayOfWeek.MONDAY, DayOfWeek.TUESDAY),
+                        DayOfWeek.MONDAY, "dd/MM/yyyy", "ADM"));
+    }
+
+    // =====================================================================
+    // School profile
+    // =====================================================================
+
+    @Test
+    @DisplayName("returns the caller's own school, resolved from the tenant")
+    void returnsOwnSchool() {
+        var response = as(() -> schoolAdminService.getCurrentSchool());
+
+        assertThat(response.id()).isNotNull();
+        assertThat(response.settings()).isNotNull();
+        assertThat(response.settings().workingDays()).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("updating the profile persists settings through the JSONB column")
+    void updatesProfileAndSettings() {
+        var updated = as(() -> schoolAdminService.updateCurrentSchool(
+                profile("Renamed School", "hello@school.test", "+92 300 0000000", "1 Main Road")));
+
+        assertThat(updated.name()).isEqualTo("Renamed School");
+        assertThat(updated.settings().workingDays())
+                .containsExactlyInAnyOrder(DayOfWeek.MONDAY, DayOfWeek.TUESDAY);
+
+        // Survives a reload, so it really went to the database.
+        var reloaded = as(() -> schoolAdminService.getCurrentSchool());
+        assertThat(reloaded.settings().admissionNumberPrefix()).isEqualTo("ADM");
+    }
+
+    @Test
+    @DisplayName("a school-admin operation without a tenant is refused, not silently empty")
+    void requiresATenant() {
+        TenantContext.clear();
+
+        assertThatThrownBy(() -> transactionTemplate.execute(
+                s -> schoolAdminService.getCurrentSchool()))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    // =====================================================================
+    // Campuses
+    // =====================================================================
+
+    @Test
+    @DisplayName("creating a campus and promoting it moves the primary flag")
+    void primaryFlagMoves() {
+        as(() -> campusService.create(new CampusRequest(
+                "First", "FIRST", null, null, null, null, true)));
+        as(() -> campusService.create(new CampusRequest(
+                "Second", "SECOND", null, null, null, null, true)));
+
+        List<CampusResponse> campuses = as(() -> campusService.list());
+
+        // Exactly one primary. A partial unique index enforces this, so the
+        // service cannot leave two behind even under concurrency.
+        assertThat(campuses).filteredOn(CampusResponse::primary)
+                .extracting(CampusResponse::name)
+                .containsExactly("Second");
+    }
+
+    @Test
+    @DisplayName("duplicate campus codes are rejected")
+    void rejectsDuplicateCampusCode() {
+        as(() -> campusService.create(new CampusRequest("A", "DUP", null, null, null, null, false)));
+
+        assertThatThrownBy(() -> as(() -> campusService.create(
+                new CampusRequest("B", "DUP", null, null, null, null, false))))
+                .isInstanceOf(DuplicateResourceException.class);
+    }
+
+    @Test
+    @DisplayName("the primary campus cannot be deactivated")
+    void cannotDeactivatePrimary() {
+        var primary = as(() -> campusService.create(
+                new CampusRequest("Main", "MAIN", null, null, null, null, true)));
+
+        assertThatThrownBy(() -> as(() -> {
+            campusService.deactivate(primary.id());
+            return null;
+        })).isInstanceOf(BusinessRuleException.class);
+    }
+
+    @Test
+    @DisplayName("a non-primary campus deactivates and drops out of the active list")
+    void deactivatesNonPrimary() {
+        as(() -> campusService.create(new CampusRequest("Main", "MAIN", null, null, null, null, true)));
+        var second = as(() -> campusService.create(
+                new CampusRequest("Annexe", "ANNEXE", null, null, null, null, false)));
+
+        as(() -> {
+            campusService.deactivate(second.id());
+            return null;
+        });
+
+        assertThat(as(() -> campusService.get(second.id())).active()).isFalse();
+    }
+
+    @Test
+    @DisplayName("the plan campus limit is enforced")
+    void enforcesPlanCampusLimit() {
+        // Move this school to FREE, which allows a single campus.
+        var free = planRepository.findByCode("FREE").orElseThrow();
+        transactionTemplate.execute(s -> {
+            School school = schoolRepository.findById(schoolId).orElseThrow();
+            school.setPlan(free);
+            return schoolRepository.save(school);
+        });
+
+        as(() -> campusService.create(new CampusRequest("Main", "MAIN", null, null, null, null, true)));
+
+        assertThatThrownBy(() -> as(() -> campusService.create(
+                new CampusRequest("Second", "SECOND", null, null, null, null, false))))
+                .isInstanceOf(CampusService.PlanLimitExceededException.class)
+                .hasMessageContaining("Upgrade");
+    }
+
+    // =====================================================================
+    // Academic sessions
+    // =====================================================================
+
+    @Test
+    @DisplayName("the first session created becomes current automatically")
+    void firstSessionBecomesCurrent() {
+        var created = as(() -> sessionService.create(new AcademicSessionRequest(
+                "2026-2027", LocalDate.of(2026, 4, 1), LocalDate.of(2027, 3, 31))));
+
+        assertThat(created.current()).isTrue();
+    }
+
+    @Test
+    @DisplayName("overlapping sessions are refused")
+    void rejectsOverlappingSessions() {
+        as(() -> sessionService.create(new AcademicSessionRequest(
+                "2026-2027", LocalDate.of(2026, 4, 1), LocalDate.of(2027, 3, 31))));
+
+        assertThatThrownBy(() -> as(() -> sessionService.create(new AcademicSessionRequest(
+                "Overlapping", LocalDate.of(2027, 1, 1), LocalDate.of(2027, 12, 31)))))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("overlap");
+    }
+
+    @Test
+    @DisplayName("an end date before the start date is refused")
+    void rejectsInvertedDates() {
+        assertThatThrownBy(() -> as(() -> sessionService.create(new AcademicSessionRequest(
+                "Backwards", LocalDate.of(2027, 4, 1), LocalDate.of(2026, 3, 31)))))
+                .isInstanceOf(BusinessRuleException.class);
+    }
+
+    @Test
+    @DisplayName("changing the current session demotes the previous one")
+    void onlyOneSessionIsCurrent() {
+        as(() -> sessionService.create(new AcademicSessionRequest(
+                "2026-2027", LocalDate.of(2026, 4, 1), LocalDate.of(2027, 3, 31))));
+        var next = as(() -> sessionService.create(new AcademicSessionRequest(
+                "2027-2028", LocalDate.of(2027, 4, 1), LocalDate.of(2028, 3, 31))));
+
+        as(() -> sessionService.setCurrent(next.id()));
+
+        List<AcademicSessionResponse> sessions = as(() -> sessionService.list());
+        assertThat(sessions).filteredOn(AcademicSessionResponse::current)
+                .extracting(AcademicSessionResponse::name)
+                .containsExactly("2027-2028");
+    }
+
+    @Test
+    @DisplayName("asking for the current session when none is set is a 404, not a null")
+    void noCurrentSessionIsNotFound() {
+        assertThatThrownBy(() -> as(() -> sessionService.getCurrent()))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    // =====================================================================
+    // Dashboard
+    // =====================================================================
+
+    @Test
+    @DisplayName("every dashboard figure reflects the data actually present")
+    void dashboardFiguresAreReal() {
+        as(() -> campusService.create(new CampusRequest("Main", "MAIN", null, null, null, null, true)));
+        as(() -> campusService.create(new CampusRequest("Annexe", "ANNEXE", null, null, null, null, false)));
+        as(() -> sessionService.create(new AcademicSessionRequest(
+                "2026-2027", LocalDate.of(2026, 4, 1), LocalDate.of(2027, 3, 31))));
+
+        DashboardResponse dashboard = as(() -> dashboardService.forCurrentSchool());
+
+        assertThat(dashboard.usage().campuses()).isEqualTo(2);
+        assertThat(dashboard.usage().academicSessions()).isEqualTo(1);
+        assertThat(dashboard.currentSession()).isNotNull();
+        assertThat(dashboard.currentSession().name()).isEqualTo("2026-2027");
+        assertThat(dashboard.subscription().planCode()).isEqualTo("PREMIUM");
+    }
+
+    @Test
+    @DisplayName("setup tasks are derived from data, not hardcoded")
+    void setupTasksReflectRealState() {
+        DashboardResponse before = as(() -> dashboardService.forCurrentSchool());
+        assertThat(taskDone(before, "CAMPUS")).isFalse();
+        assertThat(taskDone(before, "SCHOOL_PROFILE")).isFalse();
+
+        as(() -> campusService.create(new CampusRequest("Main", "MAIN", null, null, null, null, true)));
+        as(() -> schoolAdminService.updateCurrentSchool(
+                profile("Complete School", "hi@school.test", "+92 300 1111111", "2 Side Street")));
+
+        DashboardResponse after = as(() -> dashboardService.forCurrentSchool());
+        assertThat(taskDone(after, "CAMPUS")).isTrue();
+        assertThat(taskDone(after, "SCHOOL_PROFILE")).isTrue();
+    }
+
+    @Test
+    @DisplayName("modules that do not exist yet are marked unavailable, not reported as zero")
+    void unbuiltModulesAreMarkedUnavailable() {
+        DashboardResponse dashboard = as(() -> dashboardService.forCurrentSchool());
+
+        // "0 students" would be indistinguishable from real data.
+        assertThat(dashboard.setupTasks())
+                .filteredOn(task -> task.key().equals("STUDENTS"))
+                .singleElement()
+                .extracting(DashboardResponse.SetupTask::available)
+                .isEqualTo(false);
+    }
+
+    private boolean taskDone(DashboardResponse dashboard, String key) {
+        return dashboard.setupTasks().stream()
+                .filter(task -> task.key().equals(key))
+                .findFirst().orElseThrow()
+                .done();
+    }
+}

@@ -10,6 +10,8 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -103,10 +105,17 @@ public class School extends BaseEntity {
     @Column(name = "locale", nullable = false, length = 10)
     private String locale = "en";
 
-    // The settings JSONB column exists in the table but is not mapped yet.
-    // It is mapped in Phase 5, with the settings screens that populate it.
-    // Hibernate's schema validation ignores table columns the entity does not
-    // declare, so this is safe.
+    /**
+     * Per-school preferences, stored as JSONB.
+     *
+     * <p>{@code @JdbcTypeCode(SqlTypes.JSON)} tells Hibernate to serialise the
+     * record to JSON rather than trying to map it as an embeddable. Never
+     * null: a school always has settings, defaulted rather than absent, so no
+     * caller has to null-check them.
+     */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "settings", nullable = false, columnDefinition = "jsonb")
+    private SchoolSettings settings = SchoolSettings.defaults();
 
     protected School() {
         // Required by JPA.
@@ -239,6 +248,14 @@ public class School extends BaseEntity {
 
     public void setCurrency(String currency) {
         this.currency = currency;
+    }
+
+    public SchoolSettings getSettings() {
+        return settings;
+    }
+
+    public void setSettings(SchoolSettings settings) {
+        this.settings = settings == null ? SchoolSettings.defaults() : settings;
     }
 
     public String getLocale() {

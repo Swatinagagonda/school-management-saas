@@ -1,0 +1,209 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { AlertCircle, CalendarRange, Plus } from 'lucide-react'
+import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { z } from 'zod'
+import { ApiError } from '@/api/client'
+import { createSession, fetchSessions, setCurrentSession } from '@/api/endpoints/schoolAdmin'
+import type { AcademicSession } from '@/api/types'
+import { Badge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
+import { Card, CardBody, CardHeader } from '@/components/ui/Card'
+import { Input } from '@/components/ui/Input'
+import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
+import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+
+const schema = z
+  .object({
+    name: z.string().min(1, 'Session name is required').max(40),
+    startDate: z.string().min(1, 'Start date is required'),
+    endDate: z.string().min(1, 'End date is required'),
+  })
+  // Cross-field rule, checked here for instant feedback. The server enforces
+  // it independently, and also rejects overlaps with other sessions -- which
+  // only the server can know.
+  .refine((v) => new Date(v.endDate) > new Date(v.startDate), {
+    message: 'The end date must be after the start date',
+    path: ['endDate'],
+  })
+
+type FormValues = z.infer<typeof schema>
+
+export function SessionsPage() {
+  const queryClient = useQueryClient()
+  const [showForm, setShowForm] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+
+  const { data, isPending, isError, error, refetch } = useQuery({
+    queryKey: ['settings', 'sessions'],
+    queryFn: fetchSessions,
+  })
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<FormValues>({ resolver: zodResolver(schema) })
+
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: ['settings', 'sessions'] })
+    void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+  }
+
+  const createMutation = useMutation({ mutationFn: createSession, onSuccess: invalidate })
+  const setCurrentMutation = useMutation({ mutationFn: setCurrentSession, onSuccess: invalidate })
+
+  function openCreate() {
+    setFormError(null)
+    reset({ name: '', startDate: '', endDate: '' })
+    setShowForm(true)
+  }
+
+  async function onSubmit(values: FormValues) {
+    setFormError(null)
+    try {
+      await createMutation.mutateAsync(values)
+      setShowForm(false)
+    } catch (err) {
+      setFormError(err instanceof ApiError ? err.message : 'Could not create this session.')
+    }
+  }
+
+  async function onSetCurrent(session: AcademicSession) {
+    if (
+      !window.confirm(
+        `Make ${session.name} the current session? New records will be recorded against it.`,
+      )
+    ) {
+      return
+    }
+    try {
+      await setCurrentMutation.mutateAsync(session.id)
+    } catch (err) {
+      window.alert(err instanceof ApiError ? err.message : 'Could not change the current session.')
+    }
+  }
+
+  return (
+    <PageContainer>
+      <PageHeader
+        title="Academic sessions"
+        description="Attendance, fees and exams are all recorded against a session."
+        action={
+          <Button onClick={openCreate} leftIcon={<Plus className="size-4" aria-hidden="true" />}>
+            Add session
+          </Button>
+        }
+      />
+
+      {showForm && (
+        <Card className="mb-6">
+          <CardHeader title="New academic session" />
+          <CardBody>
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+              {formError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-md border border-danger-100 bg-danger-50 px-3 py-2.5 text-sm text-danger-700"
+                >
+                  <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  <span>{formError}</span>
+                </div>
+              )}
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Input
+                  label="Name"
+                  required
+                  placeholder="2026-2027"
+                  error={errors.name?.message}
+                  {...register('name')}
+                />
+                <Input
+                  label="Start date"
+                  type="date"
+                  required
+                  error={errors.startDate?.message}
+                  {...register('startDate')}
+                />
+                <Input
+                  label="End date"
+                  type="date"
+                  required
+                  error={errors.endDate?.message}
+                  {...register('endDate')}
+                />
+              </div>
+
+              <div className="flex justify-end gap-3">
+                <Button type="button" variant="secondary" onClick={() => setShowForm(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" isLoading={isSubmitting}>
+                  Add session
+                </Button>
+              </div>
+            </form>
+          </CardBody>
+        </Card>
+      )}
+
+      <Card>
+        <CardBody className="p-0">
+          {isPending && <TableSkeleton rows={3} columns={4} />}
+
+          {isError && (
+            <ErrorState
+              message={error instanceof ApiError ? error.message : 'An unexpected error occurred.'}
+              onRetry={() => void refetch()}
+            />
+          )}
+
+          {data && data.length === 0 && (
+            <EmptyState
+              icon={<CalendarRange className="size-6" aria-hidden="true" />}
+              title="No academic sessions yet"
+              description="Create one so attendance and fees have a year to belong to."
+              action={<Button onClick={openCreate}>Add session</Button>}
+            />
+          )}
+
+          {data && data.length > 0 && (
+            <ul className="divide-y divide-ink-200">
+              {data.map((session) => (
+                <li key={session.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-sm font-medium text-ink-900">{session.name}</p>
+                      {session.current && (
+                        <Badge tone="success" withDot>
+                          Current
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-xs text-ink-500">
+                      {session.startDate} to {session.endDate}
+                    </p>
+                  </div>
+
+                  {!session.current && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void onSetCurrent(session)}
+                      isLoading={setCurrentMutation.isPending}
+                    >
+                      Make current
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardBody>
+      </Card>
+    </PageContainer>
+  )
+}

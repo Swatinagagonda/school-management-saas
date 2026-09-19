@@ -172,6 +172,30 @@ class SchoolRepositoryTest {
     }
 
     @Test
+    @DisplayName("settings round-trip through the JSONB column")
+    void settingsRoundTripAsJsonb() {
+        School saved = schoolRepository.saveAndFlush(newSchool("Settings", "SET", "settingsrt"));
+
+        // Defaults are applied, never null.
+        assertThat(saved.getSettings()).isNotNull();
+        assertThat(saved.getSettings().workingDays()).contains(java.time.DayOfWeek.MONDAY);
+        assertThat(saved.getSettings().isWorkingDay(java.time.DayOfWeek.SUNDAY)).isFalse();
+
+        saved.setSettings(new com.schoolmanagement.platform.school.SchoolSettings(
+                java.util.Set.of(java.time.DayOfWeek.MONDAY, java.time.DayOfWeek.TUESDAY),
+                java.time.DayOfWeek.SUNDAY, "yyyy-MM-dd", "STU"));
+        schoolRepository.saveAndFlush(saved);
+        entityManager.clear();
+
+        School reloaded = schoolRepository.findById(saved.getId()).orElseThrow();
+        assertThat(reloaded.getSettings().workingDays())
+                .containsExactlyInAnyOrder(java.time.DayOfWeek.MONDAY, java.time.DayOfWeek.TUESDAY);
+        assertThat(reloaded.getSettings().weekStartsOn()).isEqualTo(java.time.DayOfWeek.SUNDAY);
+        assertThat(reloaded.getSettings().dateFormat()).isEqualTo("yyyy-MM-dd");
+        assertThat(reloaded.getSettings().admissionNumberPrefix()).isEqualTo("STU");
+    }
+
+    @Test
     @DisplayName("counts schools by status")
     void countsByStatus() {
         long before = schoolRepository.countByStatus(SchoolStatus.TRIAL);

@@ -27,6 +27,10 @@ springdoc:
 logging:
   level:
     com.schoolmanagement: DEBUG
+    # TenantAwareTransactionManager extends JpaTransactionManager, which logs
+    # every begin/commit/close at DEBUG. Inheriting the package level would
+    # bury real messages under several lines per request.
+    com.schoolmanagement.tenant.TenantAwareTransactionManager: INFO
     org.flywaydb: INFO
     # Uncomment when diagnosing a query problem:
     # org.hibernate.SQL: DEBUG

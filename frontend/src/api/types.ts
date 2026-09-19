@@ -115,3 +115,103 @@ export interface RegisterSchoolResponse {
   adminEmail: string
   message: string
 }
+
+/* -------------------------------------------------------------------------- */
+/* School administration                                                      */
+/* -------------------------------------------------------------------------- */
+
+export type DayOfWeek =
+  | 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY'
+  | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'
+
+export type SchoolStatus = 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'SUSPENDED' | 'CANCELLED'
+
+export interface SchoolSettings {
+  workingDays: DayOfWeek[]
+  weekStartsOn: DayOfWeek
+  dateFormat?: string
+  admissionNumberPrefix?: string
+}
+
+export interface School {
+  id: string
+  name: string
+  code: string
+  subdomain: string
+  status: SchoolStatus
+  trialEndsAt?: string
+  email?: string
+  phone?: string
+  address?: string
+  city?: string
+  country?: string
+  logoUrl?: string
+  timezone: string
+  currency: string
+  locale: string
+  settings: SchoolSettings
+}
+
+export type UpdateSchoolRequest = Omit<
+  School, 'id' | 'code' | 'subdomain' | 'status' | 'trialEndsAt'
+>
+
+export interface Campus {
+  id: string
+  name: string
+  code: string
+  address?: string
+  city?: string
+  phone?: string
+  email?: string
+  primary: boolean
+  active: boolean
+}
+
+export type CampusRequest = Omit<Campus, 'id' | 'active'>
+
+export interface AcademicSession {
+  id: string
+  name: string
+  startDate: string
+  endDate: string
+  current: boolean
+}
+
+export type AcademicSessionRequest = Pick<AcademicSession, 'name' | 'startDate' | 'endDate'>
+
+export interface SetupTask {
+  key: string
+  label: string
+  description: string
+  done: boolean
+  available: boolean
+  actionPath: string
+}
+
+export interface Dashboard {
+  school: {
+    name: string
+    code: string
+    status: SchoolStatus
+    currency: string
+    timezone: string
+    profileComplete: boolean
+  }
+  subscription: {
+    planCode: string
+    planName: string
+    maxStudents?: number
+    maxCampuses: number
+    trialEndsAt?: string
+    daysRemainingInTrial?: number
+  }
+  usage: {
+    campuses: number
+    maxCampuses: number
+    activeUsers: number
+    academicSessions: number
+  }
+  currentSession?: AcademicSession
+  setupTasks: SetupTask[]
+}

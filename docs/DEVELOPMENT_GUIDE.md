@@ -1,6 +1,6 @@
 # Development Guide
 
-**Status:** Phase 4 complete — everything below is built and verified
+**Status:** Phase 5 complete — everything below is built and verified
 **Last updated:** 2026-09-19
 
 > Every command in this guide has been run on this machine and works. Where something is
