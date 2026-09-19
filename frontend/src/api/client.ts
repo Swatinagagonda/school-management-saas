@@ -1,13 +1,18 @@
-import axios, { AxiosError, type AxiosInstance } from 'axios'
-import type { ApiErrorBody, ApiErrorCode, ApiFieldError } from './types'
+import axios, {
+  AxiosError,
+  type AxiosInstance,
+  type InternalAxiosRequestConfig,
+} from 'axios'
+import { tokenStore } from './tokenStore'
+import type { ApiErrorBody, ApiErrorCode, ApiFieldError, LoginResponse } from './types'
 
 /**
  * A normalised error that every screen can handle the same way.
  *
  * Axios throws a sprawling AxiosError whose useful parts are buried. Screens
- * should never have to dig through `err.response.data` and guess at shapes, so
- * the response interceptor converts everything -- including network failures
- * and timeouts -- into this one class.
+ * should never dig through `err.response.data` and guess at shapes, so the
+ * response interceptor converts everything -- including network failures and
+ * timeouts -- into this one class.
  */
 export class ApiError extends Error {
   readonly status: number
@@ -46,8 +51,8 @@ export class ApiError extends Error {
  *
  * Base URL is a relative "/api/v1" on purpose: in development the Vite dev
  * server proxies it to port 8080, and in production the reverse proxy serves
- * both from one origin. Same-origin requests avoid CORS entirely and let the
- * refresh token live in an httpOnly cookie later (Phase 3).
+ * both from one origin. Same-origin requests avoid CORS entirely and allow the
+ * refresh token to move into an httpOnly cookie later.
  */
 export const apiClient: AxiosInstance = axios.create({
   baseURL: '/api/v1',
@@ -55,6 +60,101 @@ export const apiClient: AxiosInstance = axios.create({
   headers: { 'Content-Type': 'application/json' },
   withCredentials: true,
 })
+
+/* -------------------------------------------------------------------------- */
+/* Request: attach the bearer token                                           */
+/* -------------------------------------------------------------------------- */
+
+apiClient.interceptors.request.use((config) => {
+  const token = tokenStore.getAccessToken()
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
+})
+
+/* -------------------------------------------------------------------------- */
+/* Response: refresh once on 401, then replay                                 */
+/* -------------------------------------------------------------------------- */
+
+/** Called when the session cannot be recovered. Set by the auth provider. */
+let onSessionExpired: (() => void) | null = null
+
+export function setSessionExpiredHandler(handler: () => void): void {
+  onSessionExpired = handler
+}
+
+/** Endpoints where a 401 is the answer, not a signal to refresh. */
+const NO_REFRESH_PATHS = ['/auth/login', '/auth/refresh', '/auth/logout']
+
+/**
+ * The in-flight refresh, if any.
+ *
+ * This single promise is what stops a burst of concurrent 401s from firing a
+ * refresh each. Because refresh tokens ROTATE server-side, parallel refreshes
+ * would invalidate one another and the second would look like token theft --
+ * logging the user out instead of recovering them.
+ */
+let refreshInFlight: Promise<string> | null = null
+
+async function refreshAccessToken(): Promise<string> {
+  const refreshToken = tokenStore.getRefreshToken()
+  if (!refreshToken) {
+    throw new ApiError(401, 'TOKEN_INVALID', 'Session expired')
+  }
+
+  // A bare axios call, not apiClient: using the instance would recurse back
+  // through this same interceptor.
+  const { data } = await axios.post<LoginResponse>('/api/v1/auth/refresh', { refreshToken }, {
+    headers: { 'Content-Type': 'application/json' },
+    withCredentials: true,
+  })
+
+  tokenStore.set(data.accessToken, data.refreshToken)
+  return data.accessToken
+}
+
+interface RetriableRequest extends InternalAxiosRequestConfig {
+  _retried?: boolean
+}
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError) => {
+    const original = error.config as RetriableRequest | undefined
+    const status = error.response?.status
+    const url = original?.url ?? ''
+
+    const canRefresh =
+      status === 401 &&
+      original != null &&
+      !original._retried &&
+      !NO_REFRESH_PATHS.some((path) => url.includes(path)) &&
+      tokenStore.getRefreshToken() != null
+
+    if (canRefresh) {
+      original._retried = true
+      try {
+        refreshInFlight ??= refreshAccessToken().finally(() => {
+          refreshInFlight = null
+        })
+        const newToken = await refreshInFlight
+
+        original.headers.Authorization = `Bearer ${newToken}`
+        return apiClient(original)
+      } catch {
+        // Refresh failed: the session is genuinely over.
+        tokenStore.clear()
+        onSessionExpired?.()
+        return Promise.reject(
+          new ApiError(401, 'TOKEN_EXPIRED', 'Your session has expired. Please sign in again.'),
+        )
+      }
+    }
+
+    return Promise.reject(toApiError(error))
+  },
+)
 
 function isApiErrorBody(data: unknown): data is ApiErrorBody {
   return (
@@ -66,42 +166,34 @@ function isApiErrorBody(data: unknown): data is ApiErrorBody {
   )
 }
 
-apiClient.interceptors.response.use(
-  (response) => response,
-  (error: AxiosError) => {
-    // The server answered with our standard error envelope.
-    if (error.response && isApiErrorBody(error.response.data)) {
-      const body = error.response.data
-      return Promise.reject(
-        new ApiError(body.status, body.error, body.message, body.fieldErrors ?? [], body.correlationId),
-      )
-    }
+function toApiError(error: AxiosError): ApiError {
+  // The server answered with our standard error envelope.
+  if (error.response && isApiErrorBody(error.response.data)) {
+    const body = error.response.data
+    return new ApiError(
+      body.status,
+      body.error,
+      body.message,
+      body.fieldErrors ?? [],
+      body.correlationId,
+    )
+  }
 
-    // The server answered, but not in a shape we recognise (a proxy error page,
-    // for example). Do not surface raw HTML to the user.
-    if (error.response) {
-      return Promise.reject(
-        new ApiError(
-          error.response.status,
-          'INTERNAL_ERROR',
-          'The server returned an unexpected response.',
-        ),
-      )
-    }
+  // The server answered, but not in a shape we recognise (a proxy error page,
+  // for example). Never surface raw HTML to the user.
+  if (error.response) {
+    return new ApiError(
+      error.response.status,
+      'INTERNAL_ERROR',
+      'The server returned an unexpected response.',
+    )
+  }
 
-    // No response at all: backend down, DNS failure, timeout, offline.
-    const message =
-      error.code === 'ECONNABORTED'
-        ? 'The request timed out. Please try again.'
-        : 'Could not reach the server. Check that the backend is running.'
+  // No response at all: backend down, DNS failure, timeout, offline.
+  const message =
+    error.code === 'ECONNABORTED'
+      ? 'The request timed out. Please try again.'
+      : 'Could not reach the server. Check that the backend is running.'
 
-    return Promise.reject(new ApiError(0, 'INTERNAL_ERROR', message))
-  },
-)
-
-/*
- * PHASE 3 will add a request interceptor attaching the bearer token, and a
- * 401 handler that refreshes once and replays the original request while
- * queueing any concurrent calls. Deliberately not stubbed here -- an empty
- * interceptor that looks like auth is worse than no interceptor at all.
- */
+  return new ApiError(0, 'INTERNAL_ERROR', message)
+}

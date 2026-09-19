@@ -6,7 +6,11 @@ import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import com.schoolmanagement.security.AuthenticatedUserLoader;
+import com.schoolmanagement.security.jwt.JwtService;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -30,17 +34,28 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>Uses a small controller defined inside the test rather than a real
  * endpoint, so these tests stay valid as the real API grows.
  */
-// The test controller below is a nested class, so component scanning does not
-// find it. It has to be registered explicitly with @Import.
-// GlobalExceptionHandler is picked up automatically -- @WebMvcTest includes
+// Scoping to TestController keeps real controllers (and their service
+// dependencies) out of this slice. The nested class still needs @Import,
+// because component scanning does not pick up classes nested in a test.
+// GlobalExceptionHandler is included automatically: @WebMvcTest loads
 // @RestControllerAdvice beans.
-@WebMvcTest
+@WebMvcTest(controllers = GlobalExceptionHandlerTest.TestController.class)
+@AutoConfigureMockMvc(addFilters = false)
 @Import(GlobalExceptionHandlerTest.TestController.class)
 @DisplayName("Global exception handling")
 class GlobalExceptionHandlerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    // JwtAuthenticationFilter is a Filter, so @WebMvcTest instantiates it, but
+    // its collaborators are @Service beans that a web slice does not load.
+    // Mocking them keeps the slice thin without excluding the filter.
+    @MockitoBean
+    private JwtService jwtService;
+
+    @MockitoBean
+    private AuthenticatedUserLoader authenticatedUserLoader;
 
     @Test
     @DisplayName("validation failure returns 400 with per-field details")

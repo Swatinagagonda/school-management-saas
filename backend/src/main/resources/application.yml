@@ -95,6 +95,19 @@ app:
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
 
+  jwt:
+    # NO DEFAULT on purpose. A missing JWT_SECRET must stop the application,
+    # not fall back to something predictable. JwtProperties additionally
+    # rejects a key shorter than 256 bits at startup.
+    secret: ${JWT_SECRET}
+    # ISO-8601 durations. Short access token because a JWT cannot be revoked;
+    # longer refresh token because that one is revocable server-side.
+    access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:PT15M}
+    refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:P7D}
+    issuer: school-management
+    max-failed-login-attempts: 5
+    lockout-duration: PT15M
+
 # API docs are OFF by default and switched on only in the local profile.
 # In production they would be a free map of the attack surface.
 springdoc:

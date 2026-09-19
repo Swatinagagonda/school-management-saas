@@ -1,6 +1,6 @@
 # Development Guide
 
-**Status:** Phase 2 complete — everything below is built and verified
+**Status:** Phase 3 complete — everything below is built and verified
 **Last updated:** 2026-09-19
 
 > Every command in this guide has been run on this machine and works. Where something is
@@ -22,6 +22,8 @@ cause confusing failures rather than clear ones.
 | **`HttpStatus.UNPROCESSABLE_ENTITY` deprecated** | Deprecation warning | Use `UNPROCESSABLE_CONTENT` (same 422, RFC 9110 naming) |
 | **`@AutoConfigureTestDatabase` moved** | `cannot find symbol` | Now `org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase` |
 | **`@DataJpaTest` moved** | `cannot find symbol` | Now `org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest` |
+| **`@AutoConfigureMockMvc` moved** | `cannot find symbol` | Now `org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc` |
+| **`@MockBean` removed** | `cannot find symbol` | Use `org.springframework.test.context.bean.override.mockito.MockitoBean` |
 
 Also: starters are renamed and split. `spring-boot-starter-web` is now
 `spring-boot-starter-webmvc`, and `spring-boot-starter-test` is split into per-slice
@@ -375,6 +377,19 @@ Testcontainers needs Docker, which is not installed. Phase 16 defaults to a loca
 
 ---
 
+## 9a. Traps that cost real time in Phase 3
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `NullPointerException: this.logger is null` when Tomcat starts a filter | `@Transactional` on a Filter makes Spring build a CGLIB proxy, and CGLIB skips constructors, so inline-initialised superclass fields are null | Never annotate a Filter as transactional. Put the work in a service the filter calls |
+| A revoked session is still usable after theft detection | The revocation ran, then an exception was thrown, and `@Transactional` rolled the revocation back | Commit it in `REQUIRES_NEW` on a **separate bean** — self-invocation bypasses the proxy and the annotation is ignored |
+| JWT key shorter than the value in `.env` | `openssl rand -base64` wraps its output; a stray `` reaches `.env`, and Java's properties parser treats `` as end of line | Strip `` and `
+` when generating. Log the key LENGTH at startup so truncation is visible |
+| `@WebMvcTest` context fails once Spring Security is added | The slice instantiates `Filter` beans but not the `@Service` beans they depend on | Add `@MockitoBean` for the collaborators and `@AutoConfigureMockMvc(addFilters = false)`; scope the slice with `@WebMvcTest(controllers = ...)` |
+| Entity UUID is null right after save | A DB `DEFAULT` with `insertable = false` is not populated until the row is re-read | Generate the UUID in Java so it exists as soon as the object does |
+
+---
+
 ## 10. Security rules — non-negotiable
 
 1. **Never commit secrets.** `.env` is git-ignored. Check `git status` before committing.
@@ -387,6 +402,8 @@ Testcontainers needs Docker, which is not installed. Phase 16 defaults to a loca
 6. **Never build SQL by string concatenation.**
 7. **Every endpoint declares its permission** with `@PreAuthorize`. Deny by default.
 8. **Every new tenant-scoped endpoint gets an isolation test** in the same commit.
+9. **Never distinguish "unknown account" from "wrong password."** One message for both, or the login endpoint becomes an account-enumeration oracle.
+10. **Refresh tokens are stored hashed**, never in plain text, for the same reason passwords are.
 
 If you accidentally commit a secret: rotate it immediately. Removing it from history is not
 enough — assume it is compromised the moment it is pushed.

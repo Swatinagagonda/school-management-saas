@@ -1,0 +1,122 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
+import { setSessionExpiredHandler } from '@/api/client'
+import * as authApi from '@/api/endpoints/auth'
+import { tokenStore } from '@/api/tokenStore'
+import type { AuthenticatedUser } from '@/api/types'
+
+interface AuthContextValue {
+  user: AuthenticatedUser | null
+  /** True until the initial session restore finishes. */
+  isInitialising: boolean
+  isAuthenticated: boolean
+  signIn: (email: string, password: string) => Promise<void>
+  signOut: () => Promise<void>
+  /** Permission check. Mirrors, but never replaces, the backend check. */
+  can: (permission: string) => boolean
+  hasRole: (role: string) => boolean
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null)
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<AuthenticatedUser | null>(null)
+  const [isInitialising, setIsInitialising] = useState(true)
+
+  /**
+   * Restores the session on page load.
+   *
+   * The access token lives in memory, so a reload always loses it. If a
+   * refresh token survived, it is exchanged for a fresh pair; otherwise the
+   * user is simply signed out. The server is the authority here -- we never
+   * trust a cached user object from storage.
+   */
+  useEffect(() => {
+    let cancelled = false
+
+    async function restore() {
+      const refreshToken = tokenStore.getRefreshToken()
+      if (!refreshToken) {
+        if (!cancelled) setIsInitialising(false)
+        return
+      }
+
+      try {
+        const session = await authApi.refresh(refreshToken)
+        tokenStore.set(session.accessToken, session.refreshToken)
+        if (!cancelled) setUser(session.user)
+      } catch {
+        tokenStore.clear()
+        if (!cancelled) setUser(null)
+      } finally {
+        if (!cancelled) setIsInitialising(false)
+      }
+    }
+
+    void restore()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // The Axios interceptor cannot reach React state, so it calls this when a
+  // refresh fails and the session is unrecoverable.
+  useEffect(() => {
+    setSessionExpiredHandler(() => setUser(null))
+  }, [])
+
+  const signIn = useCallback(async (email: string, password: string) => {
+    const session = await authApi.login({ email, password })
+    tokenStore.set(session.accessToken, session.refreshToken)
+    setUser(session.user)
+  }, [])
+
+  const signOut = useCallback(async () => {
+    try {
+      await authApi.logout(tokenStore.getRefreshToken())
+    } catch {
+      // Revoking server-side is best effort. Local state is cleared either
+      // way, so the user is never stuck in a half-signed-out state.
+    } finally {
+      tokenStore.clear()
+      setUser(null)
+    }
+  }, [])
+
+  const can = useCallback(
+    (permission: string) => user?.permissions.includes(permission) ?? false,
+    [user],
+  )
+
+  const hasRole = useCallback((role: string) => user?.roles.includes(role) ?? false, [user])
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user,
+      isInitialising,
+      isAuthenticated: user !== null,
+      signIn,
+      signOut,
+      can,
+      hasRole,
+    }),
+    [user, isInitialising, signIn, signOut, can, hasRole],
+  )
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+export function useAuth(): AuthContextValue {
+  const context = useContext(AuthContext)
+  if (!context) {
+    throw new Error('useAuth must be used inside an AuthProvider')
+  }
+  return context
+}

@@ -1,7 +1,14 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useId, type InputHTMLAttributes, type ReactNode, type Ref } from 'react'
 import { cn } from '@/lib/cn'
 
 interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
+  /**
+   * React 19 passes ref as an ordinary prop to function components, so no
+   * forwardRef wrapper is needed. Declared explicitly because
+   * InputHTMLAttributes does not include it, and React Hook Form's
+   * register() supplies one.
+   */
+  ref?: Ref<HTMLInputElement>
   label: string
   /** Validation message. Its presence switches the field into the error state. */
   error?: string
@@ -29,6 +36,7 @@ export function Input({
   hideLabel = false,
   className,
   required,
+  ref,
   ...rest
 }: InputProps) {
   const id = useId()
@@ -67,6 +75,7 @@ export function Input({
         )}
         <input
           id={id}
+          ref={ref}
           required={required}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}

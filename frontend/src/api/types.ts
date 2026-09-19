@@ -62,3 +62,36 @@ export interface SystemInfo {
   status: string
   serverTime: string
 }
+
+/* -------------------------------------------------------------------------- */
+/* Authentication                                                             */
+/* -------------------------------------------------------------------------- */
+
+export interface AuthenticatedUser {
+  id: string
+  email: string
+  firstName: string
+  lastName: string
+  fullName: string
+  roles: string[]
+  permissions: string[]
+  /** Absent for platform operators, who belong to no school. */
+  schoolId?: string
+  schoolName?: string
+  platformUser: boolean
+  mustChangePassword: boolean
+}
+
+export interface LoginResponse {
+  accessToken: string
+  refreshToken: string
+  tokenType: string
+  /** Access token lifetime, in seconds. */
+  expiresIn: number
+  user: AuthenticatedUser
+}
+
+export interface LoginRequest {
+  email: string
+  password: string
+}

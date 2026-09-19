@@ -3,7 +3,11 @@ package com.schoolmanagement.system;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import com.schoolmanagement.security.AuthenticatedUserLoader;
+import com.schoolmanagement.security.jwt.JwtService;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -17,12 +21,24 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * matters here: these tests run on a clean checkout before anyone has
  * configured a database password.
  */
+// addFilters = false: this slice tests the controller, not security.
+// Without it, Spring Security's default chain would 401 every request.
 @WebMvcTest(SystemController.class)
+@AutoConfigureMockMvc(addFilters = false)
 @DisplayName("GET /api/v1/system/info")
 class SystemControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    // JwtAuthenticationFilter is a Filter, so @WebMvcTest instantiates it, but
+    // its collaborators are @Service beans that a web slice does not load.
+    // Mocking them keeps the slice thin without excluding the filter.
+    @MockitoBean
+    private JwtService jwtService;
+
+    @MockitoBean
+    private AuthenticatedUserLoader authenticatedUserLoader;
 
     @Test
     @DisplayName("returns service metadata")

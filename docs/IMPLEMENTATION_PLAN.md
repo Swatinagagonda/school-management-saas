@@ -1,6 +1,6 @@
 # Implementation Plan
 
-**Status:** Phase 2 complete — awaiting `START PHASE 3`
+**Status:** Phase 3 complete — awaiting `START PHASE 4`
 **Last updated:** 2026-09-19
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
@@ -59,7 +59,7 @@ accessibility, performance — not "build the UI", which will already exist.
 | 0 | Project inspection and architecture | — | — | **done** |
 | 1 | Backend foundation | Skeleton, config, error handling | Vite app + design system | **done** |
 | 2 | Database foundation | Flyway, `School`, `Plan`, base entities | — | **done** |
-| 3 | Authentication and security | JWT, Spring Security, users, roles | Login, protected routes | 2–3 |
+| 3 | Authentication and security | JWT, Spring Security, users, roles | Login, protected routes | **done** |
 | 4 | Multi-tenancy | 4-layer isolation + RLS + isolation tests | Tenant-aware API client | 2 |
 | 5 | School administration | School profile, campuses, sessions, dashboard | App shell, sidebar, dashboard | 2 |
 | 6 | Students | Full CRUD + search/filter/paging | Students list, form, detail | 2–3 |
@@ -239,7 +239,51 @@ lazy-loading problems that plague JPA + Jackson cannot occur.
 
 ---
 
-## 6. Phase 3 — Authentication and security
+## 6. Phase 3 — Authentication and security ✅ COMPLETE
+
+**Verified by running:**
+
+| Check | Result |
+|---|---|
+| `mvn test` | **53/53 passing** (was 36) |
+| Migration `V3__iam.sql` | Applied; schema at **v3** |
+| Seeded | 40 permissions, 5 system roles |
+| Wrong password vs unknown email | **Identical** message and status |
+| Tampered / garbage token | 401 |
+| No token on protected endpoint | 401 |
+| Refresh | Rotates; old token revoked |
+| **Replay of a revoked token** | Whole chain revoked (theft response) |
+| Account lockout | After 5 failures, correct password also refused |
+| Suspended user / suspended school | 403, distinct codes |
+| Password change | Old password stops working; sessions revoked |
+| `npm run build` / `npm test` | Clean / 4/4 |
+| Login through Vite proxy | Works end to end |
+| Secrets in logs, source, git history | **Zero occurrences** |
+
+**Two real bugs were found by testing, not by review:**
+
+1. **Token-theft detection did nothing.** On replay of a revoked refresh token the code
+   revoked the chain and then threw — and `@Transactional` rolls back on a
+   RuntimeException, *undoing the revocation*. The stolen token kept working. Fixed with
+   `TokenRevocationService`, which commits in a `REQUIRES_NEW` transaction. It must be a
+   separate bean: Spring's transaction proxy is bypassed by self-invocation.
+2. **`@Transactional` on the JWT filter broke startup.** It made Spring create a CGLIB
+   proxy, and CGLIB skips constructors, leaving `GenericFilterBean.logger` null. Moved the
+   transactional work into `AuthenticatedUserLoader`.
+
+**Also found:** the JWT secret was being silently truncated. `openssl rand -base64 64`
+wraps its output, and the stray `` survived into `.env`; Java's properties parser treats
+`` as a line terminator, so Spring read 384 bits instead of 512. Regenerated without
+line wrapping. It was above the 256-bit minimum, so nothing errored — only the startup log
+revealed it.
+
+**Deliberately deferred:** forgot/reset password needs email delivery, which arrives in
+Phase 12. `changePassword` (authenticated) is implemented; `POST /auth/forgot-password` is
+not, and is not stubbed.
+
+### Original scope
+
+
 
 **Concepts:** authentication versus authorisation; the Spring Security filter chain and why
 order matters; `UserDetailsService`; BCrypt and why it is deliberately slow; salting;

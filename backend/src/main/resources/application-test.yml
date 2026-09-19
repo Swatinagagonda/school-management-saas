@@ -33,3 +33,13 @@ logging:
   level:
     com.schoolmanagement: INFO
     org.flywaydb: WARN
+
+app:
+  jwt:
+    # TEST-ONLY signing key. Not a secret: it protects nothing, signs nothing
+    # that leaves the test JVM, and is deliberately obvious so it can never be
+    # mistaken for a real credential. Production reads JWT_SECRET from the
+    # environment and has no default at all.
+    secret: dGVzdC1vbmx5LXNpZ25pbmcta2V5LW5vdC1hLXNlY3JldC1kby1ub3QtdXNlLWluLXByb2R1Y3Rpb24tMTIzNDU2
+    access-token-ttl: PT15M
+    refresh-token-ttl: P7D

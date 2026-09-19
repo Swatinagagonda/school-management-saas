@@ -1,0 +1,273 @@
+package com.schoolmanagement.iam.auth;
+
+import com.schoolmanagement.iam.auth.dto.ChangePasswordRequest;
+import com.schoolmanagement.iam.auth.dto.LoginRequest;
+import com.schoolmanagement.iam.auth.dto.LoginResponse;
+import com.schoolmanagement.iam.role.Role;
+import com.schoolmanagement.iam.role.RoleRepository;
+import com.schoolmanagement.iam.token.RefreshTokenRepository;
+import com.schoolmanagement.iam.user.User;
+import com.schoolmanagement.iam.user.UserRepository;
+import com.schoolmanagement.iam.user.UserStatus;
+import com.schoolmanagement.platform.plan.PlanRepository;
+import com.schoolmanagement.platform.school.School;
+import com.schoolmanagement.platform.school.SchoolRepository;
+import com.schoolmanagement.platform.school.SchoolStatus;
+import com.schoolmanagement.security.jwt.JwtService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * Security behaviour of the authentication flow, against real PostgreSQL.
+ *
+ * <p>These are the tests that matter most in the whole project so far: each one
+ * corresponds to a way the system could leak accounts or sessions.
+ */
+@SpringBootTest
+@ActiveProfiles("test")
+@Transactional
+@DisplayName("Authentication")
+class AuthServiceIntegrationTest {
+
+    private static final String PASSWORD = "CorrectHorseBattery9";
+
+    @Autowired private AuthService authService;
+    @Autowired private UserRepository userRepository;
+    @Autowired private RoleRepository roleRepository;
+    @Autowired private SchoolRepository schoolRepository;
+    @Autowired private PlanRepository planRepository;
+    @Autowired private RefreshTokenRepository refreshTokenRepository;
+    @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired private JwtService jwtService;
+
+    private User user;
+    private School school;
+
+    @BeforeEach
+    void setUp() {
+        var plan = planRepository.findByCode("FREE").orElseThrow();
+        String unique = UUID.randomUUID().toString().substring(0, 8);
+
+        school = schoolRepository.saveAndFlush(
+                new School("Test School " + unique, "T" + unique, "t" + unique, plan));
+
+        Role adminRole = roleRepository.findSystemRoleByCode("SCHOOL_ADMIN").orElseThrow();
+
+        user = new User(school.getId(), "user-" + unique + "@example.com",
+                passwordEncoder.encode(PASSWORD), "Test", "User");
+        user.addRole(adminRole);
+        user = userRepository.saveAndFlush(user);
+    }
+
+    private LoginRequest login(String password) {
+        return new LoginRequest(user.getEmail(), password);
+    }
+
+    // =====================================================================
+
+    @Test
+    @DisplayName("valid credentials return an access and refresh token pair")
+    void validLoginReturnsTokens() {
+        LoginResponse response = authService.login(login(PASSWORD), "127.0.0.1", "test");
+
+        assertThat(response.accessToken()).isNotBlank();
+        assertThat(response.refreshToken()).isNotBlank();
+        assertThat(response.tokenType()).isEqualTo("Bearer");
+        assertThat(response.expiresIn()).isEqualTo(900);
+        assertThat(response.user().email()).isEqualTo(user.getEmail());
+        assertThat(response.user().roles()).contains("SCHOOL_ADMIN");
+    }
+
+    @Test
+    @DisplayName("the issued access token verifies and carries the tenant claim")
+    void accessTokenCarriesTenantClaim() {
+        LoginResponse response = authService.login(login(PASSWORD), "127.0.0.1", "test");
+
+        var claims = jwtService.parseAndVerify(response.accessToken());
+
+        assertThat(claims.getSubject()).isEqualTo(user.getUuid().toString());
+        assertThat(claims.get("uid", Long.class)).isEqualTo(user.getId());
+        assertThat(claims.get("sid", Long.class)).isEqualTo(school.getId());
+        assertThat(claims.getIssuer()).isEqualTo("school-management");
+    }
+
+    @Test
+    @DisplayName("a wrong password and an unknown email give the SAME message")
+    void failuresAreIndistinguishable() {
+        Throwable wrongPassword = org.assertj.core.api.Assertions.catchThrowable(
+                () -> authService.login(login("WrongPassword123"), "127.0.0.1", "test"));
+
+        Throwable unknownEmail = org.assertj.core.api.Assertions.catchThrowable(
+                () -> authService.login(
+                        new LoginRequest("nobody@example.com", "WrongPassword123"), "127.0.0.1", "test"));
+
+        // Identical message and type: the endpoint cannot be used to discover
+        // which email addresses are registered.
+        assertThat(wrongPassword).isInstanceOf(AuthService.AuthenticationFailedException.class);
+        assertThat(unknownEmail).isInstanceOf(AuthService.AuthenticationFailedException.class);
+        assertThat(wrongPassword.getMessage()).isEqualTo(unknownEmail.getMessage());
+    }
+
+    @Test
+    @DisplayName("the password hash is never exposed in the response")
+    void hashIsNeverExposed() {
+        LoginResponse response = authService.login(login(PASSWORD), "127.0.0.1", "test");
+
+        assertThat(response.toString()).doesNotContain(user.getPasswordHash());
+        assertThat(response.user().toString()).doesNotContain(user.getPasswordHash());
+        assertThat(user.toString()).doesNotContain(user.getPasswordHash());
+    }
+
+    @Test
+    @DisplayName("passwords are stored as BCrypt, never in plain text")
+    void passwordsAreBcryptHashed() {
+        User stored = userRepository.findById(user.getId()).orElseThrow();
+
+        assertThat(stored.getPasswordHash()).startsWith("$2a$12$");
+        assertThat(stored.getPasswordHash()).isNotEqualTo(PASSWORD);
+        assertThat(passwordEncoder.matches(PASSWORD, stored.getPasswordHash())).isTrue();
+    }
+
+    @Test
+    @DisplayName("repeated failures lock the account, and the lock is enforced")
+    void repeatedFailuresLockTheAccount() {
+        for (int attempt = 0; attempt < 5; attempt++) {
+            assertThatThrownBy(() -> authService.login(login("WrongPassword123"), "127.0.0.1", "test"))
+                    .isInstanceOf(AuthService.AuthenticationFailedException.class);
+        }
+
+        // Even the CORRECT password is now refused, with a distinct exception.
+        assertThatThrownBy(() -> authService.login(login(PASSWORD), "127.0.0.1", "test"))
+                .isInstanceOf(AuthService.AccountLockedException.class);
+
+        assertThat(userRepository.findById(user.getId()).orElseThrow().isLockedOut()).isTrue();
+    }
+
+    @Test
+    @DisplayName("a successful login clears the failure counter")
+    void successfulLoginClearsFailureCounter() {
+        assertThatThrownBy(() -> authService.login(login("WrongPassword123"), "127.0.0.1", "test"));
+        assertThat(userRepository.findById(user.getId()).orElseThrow().getFailedLoginAttempts()).isEqualTo(1);
+
+        authService.login(login(PASSWORD), "127.0.0.1", "test");
+
+        User reloaded = userRepository.findById(user.getId()).orElseThrow();
+        assertThat(reloaded.getFailedLoginAttempts()).isZero();
+        assertThat(reloaded.getLastLoginAt()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("a suspended user cannot sign in even with the right password")
+    void suspendedUserCannotLogIn() {
+        user.setStatus(UserStatus.SUSPENDED);
+        userRepository.saveAndFlush(user);
+
+        assertThatThrownBy(() -> authService.login(login(PASSWORD), "127.0.0.1", "test"))
+                .isInstanceOf(AuthService.AccountSuspendedException.class);
+    }
+
+    @Test
+    @DisplayName("a user of a suspended school cannot sign in")
+    void suspendedSchoolBlocksLogin() {
+        school.setStatus(SchoolStatus.SUSPENDED);
+        schoolRepository.saveAndFlush(school);
+
+        assertThatThrownBy(() -> authService.login(login(PASSWORD), "127.0.0.1", "test"))
+                .isInstanceOf(AuthService.SchoolSuspendedException.class);
+    }
+
+    @Test
+    @DisplayName("refresh rotates the token and revokes the old one")
+    void refreshRotatesTheToken() {
+        LoginResponse first = authService.login(login(PASSWORD), "127.0.0.1", "test");
+
+        LoginResponse second = authService.refresh(first.refreshToken(), "127.0.0.1", "test");
+
+        assertThat(second.refreshToken()).isNotEqualTo(first.refreshToken());
+
+        var oldToken = refreshTokenRepository
+                .findByTokenHash(jwtService.hashRefreshToken(first.refreshToken()))
+                .orElseThrow();
+        assertThat(oldToken.isRevoked()).isTrue();
+        assertThat(oldToken.getReplacedById()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("an unknown refresh token is rejected")
+    void unknownRefreshTokenRejected() {
+        assertThatThrownBy(() -> authService.refresh("not-a-real-token", "127.0.0.1", "test"))
+                .isInstanceOf(AuthService.AuthenticationFailedException.class);
+    }
+
+    @Test
+    @DisplayName("refresh tokens are stored hashed, never in plain text")
+    void refreshTokensAreStoredHashed() {
+        LoginResponse response = authService.login(login(PASSWORD), "127.0.0.1", "test");
+
+        // The raw value must not be findable; only its hash is stored.
+        assertThat(refreshTokenRepository.findByTokenHash(response.refreshToken())).isEmpty();
+        assertThat(refreshTokenRepository
+                .findByTokenHash(jwtService.hashRefreshToken(response.refreshToken()))).isPresent();
+    }
+
+    @Test
+    @DisplayName("logout revokes the session")
+    void logoutRevokesSession() {
+        LoginResponse response = authService.login(login(PASSWORD), "127.0.0.1", "test");
+
+        authService.logout(response.refreshToken());
+
+        assertThatThrownBy(() -> authService.refresh(response.refreshToken(), "127.0.0.1", "test"))
+                .isInstanceOf(AuthService.AuthenticationFailedException.class);
+    }
+
+    @Test
+    @DisplayName("changing the password requires the current one")
+    void changePasswordRequiresCurrentPassword() {
+        assertThatThrownBy(() -> authService.changePassword(
+                user.getId(), new ChangePasswordRequest("WrongCurrent1", "BrandNewPassword9")))
+                .isInstanceOf(AuthService.AuthenticationFailedException.class);
+    }
+
+    @Test
+    @DisplayName("the new password must differ from the current one")
+    void newPasswordMustDiffer() {
+        assertThatThrownBy(() -> authService.changePassword(
+                user.getId(), new ChangePasswordRequest(PASSWORD, PASSWORD)))
+                .isInstanceOf(com.schoolmanagement.common.error.BusinessRuleException.class);
+    }
+
+    @Test
+    @DisplayName("changing the password works and the old one stops working")
+    void changePasswordWorks() {
+        String newPassword = "AnotherStrongPass7";
+
+        authService.changePassword(user.getId(), new ChangePasswordRequest(PASSWORD, newPassword));
+
+        assertThatThrownBy(() -> authService.login(login(PASSWORD), "127.0.0.1", "test"))
+                .isInstanceOf(AuthService.AuthenticationFailedException.class);
+
+        assertThat(authService.login(login(newPassword), "127.0.0.1", "test").accessToken()).isNotBlank();
+    }
+
+    @Test
+    @DisplayName("a SCHOOL_ADMIN has school permissions but never platform:manage")
+    void schoolAdminCannotManageThePlatform() {
+        LoginResponse response = authService.login(login(PASSWORD), "127.0.0.1", "test");
+
+        assertThat(response.user().permissions())
+                .contains("student:create", "fee:collect")
+                .doesNotContain("platform:manage");
+    }
+}

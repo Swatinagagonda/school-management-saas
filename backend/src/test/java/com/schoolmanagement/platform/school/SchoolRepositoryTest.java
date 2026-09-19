@@ -45,10 +45,6 @@ class SchoolRepositoryTest {
         School saved = schoolRepository.saveAndFlush(
                 newSchool("Green Valley School", "GVS", "greenvalley"));
 
-        // The uuid column has a database default, so the value only exists
-        // after the row is written. A refresh pulls it back into the entity.
-        entityManager.refresh(saved);
-
         assertThat(saved.getId()).isNotNull();
         assertThat(saved.getUuid()).isNotNull();
         assertThat(saved.getName()).isEqualTo("Green Valley School");
@@ -70,7 +66,6 @@ class SchoolRepositoryTest {
     @DisplayName("finds a school by its public UUID")
     void findsByUuid() {
         School saved = schoolRepository.saveAndFlush(newSchool("Lookup", "LKP", "lookup"));
-        entityManager.refresh(saved);
 
         assertThat(schoolRepository.findByUuid(saved.getUuid()))
                 .isPresent()

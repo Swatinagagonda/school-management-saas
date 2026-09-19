@@ -1,0 +1,21 @@
+import { apiClient } from '../client'
+import type { AuthenticatedUser, LoginRequest, LoginResponse } from '../types'
+
+export async function login(payload: LoginRequest): Promise<LoginResponse> {
+  const { data } = await apiClient.post<LoginResponse>('/auth/login', payload)
+  return data
+}
+
+export async function refresh(refreshToken: string): Promise<LoginResponse> {
+  const { data } = await apiClient.post<LoginResponse>('/auth/refresh', { refreshToken })
+  return data
+}
+
+export async function logout(refreshToken: string | null): Promise<void> {
+  await apiClient.post('/auth/logout', refreshToken ? { refreshToken } : undefined)
+}
+
+export async function fetchCurrentUser(): Promise<AuthenticatedUser> {
+  const { data } = await apiClient.get<AuthenticatedUser>('/auth/me')
+  return data
+}

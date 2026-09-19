@@ -1,0 +1,27 @@
+package com.schoolmanagement.iam.auth.dto;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * The authenticated user, as returned by login and by /auth/me.
+ *
+ * <p>Contains no password hash, no token, and no internal database id. The
+ * frontend uses permissions to decide which navigation and actions to render;
+ * the backend independently enforces the same permissions, because anything
+ * the client decides can be bypassed.
+ */
+public record AuthenticatedUserResponse(
+        UUID id,
+        String email,
+        String firstName,
+        String lastName,
+        String fullName,
+        List<String> roles,
+        List<String> permissions,
+        UUID schoolId,
+        String schoolName,
+        boolean platformUser,
+        boolean mustChangePassword
+) {
+}
