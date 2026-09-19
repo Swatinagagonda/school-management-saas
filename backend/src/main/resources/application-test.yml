@@ -12,14 +12,16 @@
 spring:
   datasource:
     url: ${DB_TEST_URL:jdbc:postgresql://localhost:5432/school_management_test}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
+    username: ${DB_APP_USERNAME}
+    password: ${DB_APP_PASSWORD}
     hikari:
       pool-name: SchoolManagementTestPool
       maximum-pool-size: 5
 
   flyway:
     enabled: true
+    user: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     # Tests own this database, so wiping and rebuilding it is safe and makes
     # every run start from a known schema. NEVER enable this for any other
     # profile: clean drops every table.

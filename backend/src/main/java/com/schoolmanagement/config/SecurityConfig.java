@@ -98,6 +98,7 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/refresh",
+                                "/api/v1/auth/register-school",
                                 "/api/v1/system/info").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
 

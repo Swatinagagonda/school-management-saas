@@ -134,6 +134,33 @@ public class GlobalExceptionHandler {
                         "This record was changed by someone else. Reload and try again.", path(request)));
     }
 
+    /**
+     * Authorisation failure raised by method security ({@code @PreAuthorize}).
+     *
+     * <p>Needed explicitly: a method-security denial is thrown from inside the
+     * controller invocation, so this advice sees it before Spring Security's
+     * ExceptionTranslationFilter would. Without this handler it falls through
+     * to the catch-all below and a legitimate 403 is reported as a 500.
+     */
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<ApiError> handleAccessDenied(
+            org.springframework.security.access.AccessDeniedException ex,
+            HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ApiError.of(403, ErrorCode.ACCESS_DENIED,
+                        "You do not have permission to perform this action", path(request)));
+    }
+
+    /** Authentication failure surfacing from inside a handler. */
+    @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)
+    public ResponseEntity<ApiError> handleAuthentication(
+            org.springframework.security.core.AuthenticationException ex,
+            HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(ApiError.of(401, ErrorCode.TOKEN_INVALID,
+                        "Authentication is required to access this resource", path(request)));
+    }
+
     /** Our own deliberate exceptions, which already carry status and code. */
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ApiError> handleApiException(ApiException ex, HttpServletRequest request) {

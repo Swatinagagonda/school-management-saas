@@ -1,6 +1,8 @@
 package com.schoolmanagement.support;
 
 import com.schoolmanagement.config.JpaConfig;
+import com.schoolmanagement.config.TenantConfig;
+import com.schoolmanagement.tenant.TenantIdentifierResolver;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
@@ -30,11 +32,23 @@ import java.lang.annotation.Target;
  * <p>Each test method runs in a transaction that is rolled back afterwards, so
  * tests do not see one another's data.
  *
- * <p>{@code JpaConfig} is imported explicitly. {@code @DataJpaTest} is a
- * <em>slice</em>: it loads only JPA infrastructure, not arbitrary
- * {@code @Configuration} classes. Without this import
- * {@code @EnableJpaAuditing} and the {@code AuditorAware} bean never activate,
- * and every insert fails on a null {@code created_at}.
+ * <p>Three configurations are imported explicitly, because
+ * {@code @DataJpaTest} is a <em>slice</em>: it loads only JPA infrastructure,
+ * not arbitrary {@code @Configuration} classes.
+ *
+ * <ul>
+ *   <li>{@code JpaConfig} -- without it {@code @EnableJpaAuditing} and the
+ *       {@code AuditorAware} bean never activate, and every insert fails on a
+ *       null {@code created_at}.</li>
+ *   <li>{@code TenantIdentifierResolver} -- entities extending
+ *       {@code TenantAware} carry {@code @TenantId}, so Hibernate refuses to
+ *       build a SessionFactory at all without a resolver:
+ *       "SessionFactory configured for multi-tenancy, but no tenant identifier
+ *       specified".</li>
+ *   <li>{@code TenantConfig} -- supplies the transaction manager that
+ *       publishes the tenant to the PostgreSQL session, so row-level security
+ *       behaves in tests exactly as it does in production.</li>
+ * </ul>
  */
 @Documented
 @Inherited
@@ -42,7 +56,7 @@ import java.lang.annotation.Target;
 @Target(ElementType.TYPE)
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import(JpaConfig.class)
+@Import({JpaConfig.class, TenantConfig.class, TenantIdentifierResolver.class})
 @ActiveProfiles("test")
 public @interface PostgresDataJpaTest {
 }

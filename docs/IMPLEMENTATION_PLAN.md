@@ -1,6 +1,6 @@
 # Implementation Plan
 
-**Status:** Phase 3 complete — awaiting `START PHASE 4`
+**Status:** Phase 4 complete — awaiting `START PHASE 5`
 **Last updated:** 2026-09-19
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
@@ -60,7 +60,7 @@ accessibility, performance — not "build the UI", which will already exist.
 | 1 | Backend foundation | Skeleton, config, error handling | Vite app + design system | **done** |
 | 2 | Database foundation | Flyway, `School`, `Plan`, base entities | — | **done** |
 | 3 | Authentication and security | JWT, Spring Security, users, roles | Login, protected routes | **done** |
-| 4 | Multi-tenancy | 4-layer isolation + RLS + isolation tests | Tenant-aware API client | 2 |
+| 4 | Multi-tenancy | 4-layer isolation + RLS + isolation tests | Tenant-aware API client | **done** |
 | 5 | School administration | School profile, campuses, sessions, dashboard | App shell, sidebar, dashboard | 2 |
 | 6 | Students | Full CRUD + search/filter/paging | Students list, form, detail | 2–3 |
 | 7 | Teachers | Staff + teacher assignments | Teachers screens | 1–2 |
@@ -272,8 +272,10 @@ lazy-loading problems that plague JPA + Jackson cannot occur.
    transactional work into `AuthenticatedUserLoader`.
 
 **Also found:** the JWT secret was being silently truncated. `openssl rand -base64 64`
-wraps its output, and the stray `` survived into `.env`; Java's properties parser treats
-`` as a line terminator, so Spring read 384 bits instead of 512. Regenerated without
+wraps its output, and the stray `
+` survived into `.env`; Java's properties parser treats
+`
+` as a line terminator, so Spring read 384 bits instead of 512. Regenerated without
 line wrapping. It was above the 256-bit minimum, so nothing errored — only the startup log
 revealed it.
 
@@ -311,7 +313,54 @@ protected page.
 
 ---
 
-## 7. Phase 4 — Multi-tenancy
+## 7. Phase 4 — Multi-tenancy ✅ COMPLETE
+
+**Verified by running:**
+
+| Check | Result |
+|---|---|
+| `mvn test` | **66/66 passing** (was 53) |
+| Tenant isolation suite | **13/13**, including raw-SQL bypass attempts |
+| Migrations `V4`, `V5` | Applied; schema at **v5** |
+| Two schools registered via API | Both `201` |
+| A listing campuses | Sees only its own |
+| A fetching B's campus by id | **404** (not 403) |
+| Raw `SELECT * FROM campuses` as A | Returns only A's rows |
+| Raw `INSERT` with B's school_id | **Rejected by policy** |
+| Raw `UPDATE` with no WHERE as A | Touched 1 row, B unchanged |
+| No tenant set | Returns nothing (fails closed) |
+| App role is superuser / BYPASSRLS | **false / false** (asserted by a test) |
+| `npm run build` / `npm test` | Clean / 4/4 |
+| Registration via Vite proxy | `201` |
+
+**The most important finding: RLS was going to be decorative.** The application connected
+as `postgres`, which is a superuser, and **superusers bypass every row-level security
+policy**. Every policy would have been silently inert while appearing to work. Fixed by
+creating a dedicated non-superuser role (`school_app`) that the application uses, while
+Flyway keeps the superuser credentials it needs for DDL. A test now asserts the runtime
+role has neither `rolsuper` nor `rolbypassrls`, so this cannot regress unnoticed.
+
+**Second finding: Hibernate resolves the tenant when the Session opens, not per
+operation.** School registration is the one flow where the tenant does not exist yet when
+the transaction begins, so setting the context part-way through had no effect — the campus
+insert was stamped `NO_TENANT` and PostgreSQL rejected it, which is the machinery working
+correctly. Registration is therefore two transactions with a compensating delete
+(`TenantBootstrap`), so a failure never leaves a half-built tenant.
+
+**Third finding:** `@PreAuthorize` denials were returning **500 instead of 403**, because
+method security throws inside the controller and the catch-all `Exception` handler caught
+it before Spring Security could. Fixed with explicit handlers.
+
+**Deliberate exemptions from RLS**, documented in `V5__tenant_isolation.sql`: `users`,
+`roles`, `permissions` and the join tables. Authentication must find an account *before* a
+tenant is known, so a policy keyed on `app.current_school` would make login impossible, and
+one with an escape hatch for the auth path would be a hole. These are scoped explicitly in
+the service layer instead. This is the weakest point in the tenancy design and is revisited
+in Phase 16, when login can be scoped by subdomain.
+
+### Original scope
+
+
 
 The phase that makes this a SaaS rather than an application. It gets disproportionate care.
 

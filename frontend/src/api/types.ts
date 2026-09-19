@@ -95,3 +95,23 @@ export interface LoginRequest {
   email: string
   password: string
 }
+
+export interface RegisterSchoolRequest {
+  schoolName: string
+  subdomain: string
+  adminFirstName: string
+  adminLastName: string
+  adminEmail: string
+  password: string
+  planCode?: string
+}
+
+export interface RegisterSchoolResponse {
+  schoolId: string
+  schoolName: string
+  subdomain: string
+  planCode: string
+  adminUserId: string
+  adminEmail: string
+  message: string
+}

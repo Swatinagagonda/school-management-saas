@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router-dom'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
+import { RegisterSchoolPage } from '@/features/auth/RegisterSchoolPage'
 import { SystemStatusPage } from '@/features/system/SystemStatusPage'
 
 /**
@@ -13,6 +14,10 @@ export const router = createBrowserRouter([
   {
     path: '/login',
     element: <LoginPage />,
+  },
+  {
+    path: '/register',
+    element: <RegisterSchoolPage />,
   },
   {
     path: '/',

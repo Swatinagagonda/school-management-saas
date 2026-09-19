@@ -1,6 +1,6 @@
 # Development Guide
 
-**Status:** Phase 3 complete — everything below is built and verified
+**Status:** Phase 4 complete — everything below is built and verified
 **Last updated:** 2026-09-19
 
 > Every command in this guide has been run on this machine and works. Where something is
@@ -377,13 +377,50 @@ Testcontainers needs Docker, which is not installed. Phase 16 defaults to a loca
 
 ---
 
+## 9b. Tenancy rules — read before adding any table
+
+Every business table from Phase 6 onwards belongs to a school, and there are four
+non-negotiable steps. Miss any one and the isolation is weaker than it looks.
+
+1. The entity extends **`TenantAware`**, not `BaseEntity`.
+2. The migration gives it `school_id BIGINT NOT NULL REFERENCES schools(id)`.
+3. The migration adds `CREATE INDEX ... (school_id)` — it appears in every query.
+4. The migration enables RLS, **`FORCE`** RLS, and creates the `tenant_isolation` policy.
+
+`TenantIsolationTest.everyTenantTableIsProtected` fails the build if step 4 is missed,
+naming the table.
+
+| Trap | Why it bites |
+|---|---|
+| Connecting as a superuser | Superusers and `BYPASSRLS` roles **ignore every policy**. The app must use `DB_APP_USERNAME`; a test asserts this |
+| Forgetting `FORCE ROW LEVEL SECURITY` | Without it the table *owner* is exempt from its own policies |
+| Using `SET` instead of `set_config(..., true)` | Session-scoped settings survive into the next request that borrows the pooled connection — a cross-tenant leak caused by one boolean |
+| Changing tenant mid-transaction | Hibernate reads the tenant when the **Session opens**. Set the context *before* the transaction starts |
+| Not clearing the ThreadLocal | Servlet threads are pooled; a leftover value is inherited by the next request |
+| Treating "no tenant" as "all tenants" | Fail **closed**: `NO_TENANT` is `-1`, which matches nothing |
+
+### Creating the application role
+
+```bash
+psql -U postgres -d school_management
+CREATE ROLE school_app LOGIN PASSWORD '<generated>';
+-- Privileges are granted by migration V5.
+```
+
+Repeat for `school_management_test`. Put the password in `.env` as `DB_APP_PASSWORD`.
+
+---
+
 ## 9a. Traps that cost real time in Phase 3
 
 | Symptom | Cause | Fix |
 |---|---|---|
 | `NullPointerException: this.logger is null` when Tomcat starts a filter | `@Transactional` on a Filter makes Spring build a CGLIB proxy, and CGLIB skips constructors, so inline-initialised superclass fields are null | Never annotate a Filter as transactional. Put the work in a service the filter calls |
 | A revoked session is still usable after theft detection | The revocation ran, then an exception was thrown, and `@Transactional` rolled the revocation back | Commit it in `REQUIRES_NEW` on a **separate bean** — self-invocation bypasses the proxy and the annotation is ignored |
-| JWT key shorter than the value in `.env` | `openssl rand -base64` wraps its output; a stray `` reaches `.env`, and Java's properties parser treats `` as end of line | Strip `` and `
+| JWT key shorter than the value in `.env` | `openssl rand -base64` wraps its output; a stray `
+` reaches `.env`, and Java's properties parser treats `
+` as end of line | Strip `
+` and `
 ` when generating. Log the key LENGTH at startup so truncation is visible |
 | `@WebMvcTest` context fails once Spring Security is added | The slice instantiates `Filter` beans but not the `@Service` beans they depend on | Add `@MockitoBean` for the collaborators and `@AutoConfigureMockMvc(addFilters = false)`; scope the slice with `@WebMvcTest(controllers = ...)` |
 | Entity UUID is null right after save | A DB `DEFAULT` with `insertable = false` is not populated until the row is re-read | Generate the UUID in Java so it exists as soon as the object does |

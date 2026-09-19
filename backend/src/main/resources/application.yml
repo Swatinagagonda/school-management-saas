@@ -36,10 +36,14 @@ spring:
   profiles:
     default: local
 
+  # The APPLICATION connects as a NON-superuser role, because PostgreSQL
+  # row-level security is bypassed entirely by superusers and by any role with
+  # BYPASSRLS. Connecting as postgres would leave every policy in
+  # V5__tenant_isolation.sql silently doing nothing.
   datasource:
     url: ${DB_URL}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
+    username: ${DB_APP_USERNAME}
+    password: ${DB_APP_PASSWORD}
     hikari:
       pool-name: SchoolManagementPool
       maximum-pool-size: ${DB_POOL_MAX:10}
@@ -61,8 +65,12 @@ spring:
           time_zone: UTC
         format_sql: true
 
+  # Flyway keeps the superuser credentials: migrations need DDL rights that
+  # the application role deliberately does not have.
   flyway:
     enabled: true
+    user: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     locations: classpath:db/migration
     baseline-on-migrate: false
     validate-on-migrate: true

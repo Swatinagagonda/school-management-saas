@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { AlertCircle, GraduationCap, Lock, Mail } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { ApiError } from '@/api/client'
 import { Button } from '@/components/ui/Button'
@@ -113,8 +113,11 @@ export function LoginPage() {
           </form>
         </div>
 
-        <p className="mt-6 text-center text-xs text-ink-400">
-          School registration arrives in the next phase.
+        <p className="mt-6 text-center text-sm text-ink-500">
+          New school?{' '}
+          <Link to="/register" className="font-medium text-brand-600 hover:text-brand-700">
+            Register here
+          </Link>
         </p>
       </div>
     </div>

@@ -1,5 +1,11 @@
 import { apiClient } from '../client'
-import type { AuthenticatedUser, LoginRequest, LoginResponse } from '../types'
+import type {
+  AuthenticatedUser,
+  LoginRequest,
+  LoginResponse,
+  RegisterSchoolRequest,
+  RegisterSchoolResponse,
+} from '../types'
 
 export async function login(payload: LoginRequest): Promise<LoginResponse> {
   const { data } = await apiClient.post<LoginResponse>('/auth/login', payload)
@@ -17,5 +23,13 @@ export async function logout(refreshToken: string | null): Promise<void> {
 
 export async function fetchCurrentUser(): Promise<AuthenticatedUser> {
   const { data } = await apiClient.get<AuthenticatedUser>('/auth/me')
+  return data
+}
+
+/** Self-service school signup. Public: the caller has no account yet. */
+export async function registerSchool(
+  payload: RegisterSchoolRequest,
+): Promise<RegisterSchoolResponse> {
+  const { data } = await apiClient.post<RegisterSchoolResponse>('/auth/register-school', payload)
   return data
 }

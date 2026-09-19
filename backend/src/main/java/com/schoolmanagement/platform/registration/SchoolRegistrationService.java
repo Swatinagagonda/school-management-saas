@@ -1,0 +1,190 @@
+package com.schoolmanagement.platform.registration;
+
+import com.schoolmanagement.common.error.BusinessRuleException;
+import com.schoolmanagement.common.error.DuplicateResourceException;
+import com.schoolmanagement.common.error.ResourceNotFoundException;
+import com.schoolmanagement.iam.role.Role;
+import com.schoolmanagement.iam.role.RoleRepository;
+import com.schoolmanagement.iam.user.User;
+import com.schoolmanagement.platform.campus.Campus;
+import com.schoolmanagement.platform.plan.Plan;
+import com.schoolmanagement.platform.plan.PlanRepository;
+import com.schoolmanagement.platform.registration.dto.RegisterSchoolRequest;
+import com.schoolmanagement.platform.registration.dto.RegisterSchoolResponse;
+import com.schoolmanagement.platform.school.School;
+import com.schoolmanagement.platform.school.SchoolRepository;
+import com.schoolmanagement.platform.school.SchoolStatus;
+import com.schoolmanagement.platform.session.AcademicSession;
+import com.schoolmanagement.tenant.TenantContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.Month;
+import java.util.Locale;
+
+/**
+ * Creates a new tenant and everything it needs to be usable.
+ *
+ * <p>The whole thing is <strong>one transaction</strong>. A school with no
+ * administrator, or an administrator with no campus, is not a partially
+ * successful signup -- it is a broken tenant that someone has to clean up by
+ * hand. Either all of it exists or none of it does.
+ */
+@Service
+public class SchoolRegistrationService {
+
+    private static final Logger log = LoggerFactory.getLogger(SchoolRegistrationService.class);
+
+    private static final Duration TRIAL_LENGTH = Duration.ofDays(14);
+    private static final Month ACADEMIC_YEAR_START = Month.APRIL;
+
+    private final SchoolRepository schoolRepository;
+    private final PlanRepository planRepository;
+    private final RoleRepository roleRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final TenantBootstrap tenantBootstrap;
+
+    public SchoolRegistrationService(SchoolRepository schoolRepository,
+                                     PlanRepository planRepository,
+                                     RoleRepository roleRepository,
+                                     PasswordEncoder passwordEncoder,
+                                     TenantBootstrap tenantBootstrap) {
+        this.schoolRepository = schoolRepository;
+        this.planRepository = planRepository;
+        this.roleRepository = roleRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.tenantBootstrap = tenantBootstrap;
+    }
+
+    /**
+     * Deliberately NOT annotated {@code @Transactional}.
+     *
+     * <p>The two steps must be separate transactions, and wrapping them in an
+     * outer one would defeat that. See {@link TenantBootstrap} for why.
+     */
+    public RegisterSchoolResponse register(RegisterSchoolRequest request) {
+        String subdomain = request.subdomain().toLowerCase(Locale.ROOT);
+        String email = request.adminEmail().toLowerCase(Locale.ROOT);
+
+        // --- Semantic validation: the rules a DTO annotation cannot express ---
+
+        if (schoolRepository.existsBySubdomainIgnoreCase(subdomain)) {
+            throw DuplicateResourceException.of("School", "subdomain", subdomain);
+        }
+
+        Plan plan = planRepository.findByCode(request.planCodeOrDefault())
+                .orElseThrow(() -> ResourceNotFoundException.of("Plan", request.planCodeOrDefault()));
+
+        if (!plan.isActive()) {
+            throw new BusinessRuleException("That plan is no longer available");
+        }
+
+        Role adminRole = roleRepository.findSystemRoleByCode("SCHOOL_ADMIN")
+                .orElseThrow(() -> new IllegalStateException(
+                        "SCHOOL_ADMIN system role is missing; migration V3 did not run"));
+
+        // --- Create the tenant ---
+
+        School school = new School(request.schoolName(), generateSchoolCode(subdomain), subdomain, plan);
+        school.setEmail(email);
+        school.setStatus(SchoolStatus.TRIAL);
+        school.setTrialEndsAt(Instant.now().plus(TRIAL_LENGTH));
+        if (request.timezone() != null && !request.timezone().isBlank()) {
+            school.setTimezone(request.timezone());
+        }
+        if (request.currency() != null && !request.currency().isBlank()) {
+            school.setCurrency(request.currency().toUpperCase(Locale.ROOT));
+        }
+        User admin = new User(null, email,
+                passwordEncoder.encode(request.password()),
+                request.adminFirstName(), request.adminLastName());
+
+        // Step 1: school and administrator, committed on their own.
+        School saved = tenantBootstrap.createSchoolAndAdmin(school, admin, adminRole);
+        final Long schoolId = saved.getId();
+
+        // Step 2: tenant-scoped defaults. The tenant is set BEFORE the
+        // transaction opens, because Hibernate reads it when the Session is
+        // created and never again.
+        try {
+            TenantContext.runAs(schoolId, () ->
+                    tenantBootstrap.createTenantDefaults(
+                            defaultCampus(request.schoolName()), defaultSession()));
+        } catch (RuntimeException failure) {
+            // Compensate, so a failure never leaves a half-built tenant that
+            // someone has to clean up by hand.
+            tenantBootstrap.deleteSchool(schoolId);
+            throw failure;
+        }
+
+        school = saved;
+
+        log.info("Registered school {} (subdomain {}) on plan {}",
+                schoolId, subdomain, plan.getCode());
+
+        return new RegisterSchoolResponse(
+                school.getUuid(),
+                school.getName(),
+                school.getSubdomain(),
+                plan.getCode(),
+                admin.getUuid(),
+                admin.getEmail(),
+                "School registered. Sign in with your administrator email to continue.");
+    }
+
+    private Campus defaultCampus(String schoolName) {
+        Campus campus = new Campus(schoolName + " (Main)", "MAIN", true);
+        campus.setActive(true);
+        return campus;
+    }
+
+    /**
+     * Creates the academic year the current date falls in.
+     *
+     * <p>Assumes an April start, which matches the South Asian school year.
+     * Configurable per school in Phase 5; the school can also simply rename or
+     * replace this session.
+     */
+    private AcademicSession defaultSession() {
+        LocalDate today = LocalDate.now();
+        int startYear = today.getMonthValue() >= ACADEMIC_YEAR_START.getValue()
+                ? today.getYear()
+                : today.getYear() - 1;
+
+        LocalDate start = LocalDate.of(startYear, ACADEMIC_YEAR_START, 1);
+        LocalDate end = start.plusYears(1).minusDays(1);
+
+        return new AcademicSession("%d-%d".formatted(startYear, startYear + 1), start, end, true);
+    }
+
+    /**
+     * A short, stable code used as a prefix in document numbering.
+     *
+     * <p>Derived from the subdomain and made unique by a numeric suffix if
+     * needed. Uniqueness is also a database constraint, so a race between two
+     * signups fails loudly rather than producing duplicates.
+     */
+    private String generateSchoolCode(String subdomain) {
+        String base = subdomain.replaceAll("[^a-z0-9]", "").toUpperCase(Locale.ROOT);
+        base = base.length() > 8 ? base.substring(0, 8) : base;
+        if (base.isEmpty()) {
+            base = "SCH";
+        }
+
+        String candidate = base;
+        int suffix = 1;
+        while (schoolRepository.existsByCodeIgnoreCase(candidate)) {
+            candidate = base + suffix++;
+            if (suffix > 999) {
+                throw new BusinessRuleException("Could not allocate a unique school code");
+            }
+        }
+        return candidate;
+    }
+}

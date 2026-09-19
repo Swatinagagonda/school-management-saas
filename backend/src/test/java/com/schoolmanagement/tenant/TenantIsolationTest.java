@@ -1,0 +1,276 @@
+package com.schoolmanagement.tenant;
+
+import com.schoolmanagement.platform.campus.Campus;
+import com.schoolmanagement.platform.campus.CampusRepository;
+import com.schoolmanagement.platform.plan.PlanRepository;
+import com.schoolmanagement.platform.school.School;
+import com.schoolmanagement.platform.school.SchoolRepository;
+import com.schoolmanagement.platform.session.AcademicSession;
+import com.schoolmanagement.platform.session.AcademicSessionRepository;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * School A actively attacking School B.
+ *
+ * <p>This is the suite that makes the tenancy claim real. Requirement TEN-5 is
+ * not "designed" -- it is proven on every commit, including the raw-SQL case
+ * that bypasses Hibernate entirely.
+ *
+ * <p>Deliberately NOT annotated {@code @Transactional}: the tenant is resolved
+ * when a Hibernate Session opens, so each scenario needs its own transaction
+ * with its own tenant. A test-wide transaction would pin every scenario to
+ * whichever tenant happened to be current first, and the suite would pass
+ * without testing anything.
+ */
+@SpringBootTest
+@ActiveProfiles("test")
+@DisplayName("Tenant isolation")
+class TenantIsolationTest {
+
+    @Autowired private SchoolRepository schoolRepository;
+    @Autowired private PlanRepository planRepository;
+    @Autowired private CampusRepository campusRepository;
+    @Autowired private AcademicSessionRepository sessionRepository;
+    @Autowired private TransactionTemplate transactionTemplate;
+    @Autowired private EntityManager entityManager;
+
+    private Long schoolA;
+    private Long schoolB;
+    private UUID campusA;
+    private UUID campusB;
+
+    @BeforeEach
+    void createTwoTenants() {
+        TenantContext.clear();
+        var plan = planRepository.findByCode("FREE").orElseThrow();
+
+        schoolA = transactionTemplate.execute(status -> {
+            String u = UUID.randomUUID().toString().substring(0, 8);
+            return schoolRepository.save(new School("A " + u, "A" + u, "a" + u, plan)).getId();
+        });
+        schoolB = transactionTemplate.execute(status -> {
+            String u = UUID.randomUUID().toString().substring(0, 8);
+            return schoolRepository.save(new School("B " + u, "B" + u, "b" + u, plan)).getId();
+        });
+
+        campusA = createCampusAs(schoolA, "Campus A");
+        campusB = createCampusAs(schoolB, "Campus B");
+    }
+
+    @AfterEach
+    void cleanUp() {
+        TenantContext.clear();
+    }
+
+    /** Creates a campus while acting as the given tenant. */
+    private UUID createCampusAs(Long schoolId, String name) {
+        return TenantContext.runAs(schoolId, () ->
+                transactionTemplate.execute(status ->
+                        campusRepository.save(new Campus(name, "MAIN", true)).getUuid()));
+    }
+
+    private <T> T as(Long schoolId, java.util.function.Supplier<T> action) {
+        return TenantContext.runAs(schoolId, () -> transactionTemplate.execute(status -> action.get()));
+    }
+
+    // =====================================================================
+    // Layer 3 -- Hibernate @TenantId
+    // =====================================================================
+
+    @Test
+    @DisplayName("listing returns only the caller's own rows")
+    void listingIsScopedToTheTenant() {
+        List<Campus> seenByA = as(schoolA, () -> campusRepository.findAll());
+        List<Campus> seenByB = as(schoolB, () -> campusRepository.findAll());
+
+        assertThat(seenByA).extracting(Campus::getUuid).containsExactly(campusA);
+        assertThat(seenByB).extracting(Campus::getUuid).containsExactly(campusB);
+    }
+
+    @Test
+    @DisplayName("fetching another tenant's record by id returns empty, not the record")
+    void cannotFetchAnotherTenantsRecord() {
+        assertThat(as(schoolA, () -> campusRepository.findByUuid(campusB))).isEmpty();
+        assertThat(as(schoolB, () -> campusRepository.findByUuid(campusA))).isEmpty();
+
+        // Control: each tenant can still see its own.
+        assertThat(as(schoolA, () -> campusRepository.findByUuid(campusA))).isPresent();
+    }
+
+    @Test
+    @DisplayName("a derived query cannot reach across tenants either")
+    void derivedQueriesAreScoped() {
+        // Both tenants have a campus with code MAIN. Each must see only its own.
+        assertThat(as(schoolA, () -> campusRepository.findByCode("MAIN")))
+                .get().extracting(Campus::getUuid).isEqualTo(campusA);
+        assertThat(as(schoolB, () -> campusRepository.findByCode("MAIN")))
+                .get().extracting(Campus::getUuid).isEqualTo(campusB);
+    }
+
+    @Test
+    @DisplayName("counts are scoped to the tenant")
+    void countsAreScoped() {
+        assertThat(as(schoolA, () -> campusRepository.count())).isEqualTo(1);
+        assertThat(as(schoolB, () -> campusRepository.count())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("deleting another tenant's record affects nothing")
+    void cannotDeleteAnotherTenantsRecord() {
+        as(schoolA, () -> {
+            campusRepository.findByUuid(campusB).ifPresent(campusRepository::delete);
+            return null;
+        });
+
+        // B's campus is untouched.
+        assertThat(as(schoolB, () -> campusRepository.findByUuid(campusB))).isPresent();
+    }
+
+    @Test
+    @DisplayName("a new row is stamped with the acting tenant, not a supplied one")
+    void insertsAreStampedWithTheActingTenant() {
+        UUID created = as(schoolA, () ->
+                campusRepository.save(new Campus("Second A", "SECOND", false)).getUuid());
+
+        assertThat(as(schoolA, () -> campusRepository.findByUuid(created))).isPresent();
+        assertThat(as(schoolB, () -> campusRepository.findByUuid(created))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("with no tenant set, tenant-scoped queries return nothing (fail closed)")
+    void noTenantMeansNoRows() {
+        TenantContext.clear();
+
+        List<Campus> all = transactionTemplate.execute(status -> campusRepository.findAll());
+
+        // The dangerous alternative -- treating "no tenant" as "all tenants" --
+        // would turn any missing filter into a full cross-tenant dump.
+        assertThat(all).isEmpty();
+    }
+
+    @Test
+    @DisplayName("academic sessions are isolated the same way")
+    void academicSessionsAreIsolated() {
+        as(schoolA, () -> sessionRepository.save(
+                new AcademicSession("2026-2027", LocalDate.of(2026, 4, 1), LocalDate.of(2027, 3, 31), true)));
+        as(schoolB, () -> sessionRepository.save(
+                new AcademicSession("2026-2027", LocalDate.of(2026, 4, 1), LocalDate.of(2027, 3, 31), true)));
+
+        assertThat(as(schoolA, () -> sessionRepository.findAll())).hasSize(1);
+        assertThat(as(schoolB, () -> sessionRepository.findAll())).hasSize(1);
+    }
+
+    // =====================================================================
+    // Layer 4 -- PostgreSQL row-level security
+    // =====================================================================
+
+    @Test
+    @DisplayName("RAW SQL with no WHERE clause still returns only the tenant's rows")
+    void rawSqlCannotBypassIsolation() {
+        // This is the layer-4 proof. It bypasses Hibernate's filter entirely:
+        // if only @TenantId were protecting us, this would return every campus
+        // in the database.
+        List<?> seenByA = as(schoolA, () ->
+                entityManager.createNativeQuery("SELECT id FROM campuses").getResultList());
+        List<?> seenByB = as(schoolB, () ->
+                entityManager.createNativeQuery("SELECT id FROM campuses").getResultList());
+
+        assertThat(seenByA).hasSize(1);
+        assertThat(seenByB).hasSize(1);
+        assertThat(seenByA).isNotEqualTo(seenByB);
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot INSERT a row for another tenant")
+    void rawSqlCannotWriteAcrossTenants() {
+        // WITH CHECK on the policy is what blocks this. Without it, a tenant
+        // could write into another tenant's data even while unable to read it.
+        assertThatThrownBy(() -> as(schoolA, () -> entityManager.createNativeQuery("""
+                        INSERT INTO campuses
+                          (uuid, school_id, name, code, is_primary, is_active,
+                           created_at, updated_at, version)
+                        VALUES (gen_random_uuid(), :other, 'Injected', 'HACK', false, true,
+                                NOW(), NOW(), 0)
+                        """)
+                .setParameter("other", schoolB)
+                .executeUpdate()))
+                .isInstanceOf(Exception.class);
+
+        assertThat(as(schoolB, () -> campusRepository.findByCode("HACK"))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot UPDATE another tenant's rows")
+    void rawSqlCannotUpdateAcrossTenants() {
+        Integer updated = as(schoolA, () -> entityManager
+                .createNativeQuery("UPDATE campuses SET name = 'Hijacked'")
+                .executeUpdate());
+
+        // Only A's own row was reachable, so B's name is unchanged.
+        assertThat(updated).isEqualTo(1);
+        assertThat(as(schoolB, () -> campusRepository.findByUuid(campusB)))
+                .get().extracting(Campus::getName).isEqualTo("Campus B");
+    }
+
+    // =====================================================================
+    // Coverage -- the test that catches a forgotten policy
+    // =====================================================================
+
+    @Test
+    @DisplayName("every table with a school_id column has an RLS policy")
+    void everyTenantTableIsProtected() {
+        // Without this, adding a table in a later phase and forgetting the
+        // policy would be a silent, undetectable hole. Here it is a build
+        // failure naming the table.
+        @SuppressWarnings("unchecked")
+        List<String> unprotected = transactionTemplate.execute(status ->
+                entityManager.createNativeQuery("""
+                        SELECT c.table_name
+                        FROM information_schema.columns c
+                        JOIN information_schema.tables t
+                          ON t.table_name = c.table_name AND t.table_schema = c.table_schema
+                        WHERE c.table_schema = 'public'
+                          AND c.column_name = 'school_id'
+                          AND t.table_type = 'BASE TABLE'
+                          AND c.table_name NOT IN (
+                                SELECT tablename FROM pg_policies WHERE schemaname = 'public')
+                          AND c.table_name NOT IN ('users', 'roles', 'number_sequences')
+                        ORDER BY c.table_name
+                        """).getResultList());
+
+        assertThat(unprotected)
+                .as("These tables carry school_id but have no row-level security policy. "
+                        + "Add one, or add a documented exemption in V5__tenant_isolation.sql.")
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("the application role does not bypass row-level security")
+    void applicationRoleDoesNotBypassRls() {
+        // If the app ever connects as a superuser again, every policy above
+        // silently stops protecting anything. This catches that immediately.
+        Object[] role = (Object[]) transactionTemplate.execute(status ->
+                entityManager.createNativeQuery("""
+                        SELECT rolsuper, rolbypassrls
+                        FROM pg_roles WHERE rolname = current_user
+                        """).getSingleResult());
+
+        assertThat((Boolean) role[0]).as("application role must not be a superuser").isFalse();
+        assertThat((Boolean) role[1]).as("application role must not have BYPASSRLS").isFalse();
+    }
+}
