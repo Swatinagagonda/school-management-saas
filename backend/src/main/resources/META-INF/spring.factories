@@ -1,0 +1,4 @@
+# EnvironmentPostProcessor implementations must be registered here: they run
+# before the application context exists, so component scanning cannot find them.
+org.springframework.boot.env.EnvironmentPostProcessor=\
+com.schoolmanagement.config.ConfigDiagnostics

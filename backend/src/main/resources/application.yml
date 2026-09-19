@@ -15,10 +15,23 @@ spring:
   application:
     name: school-management
 
-  # Reads ../.env (repo root) as a properties file. "optional:" means the app
-  # still starts if the file is absent -- e.g. in CI where real env vars are set.
+  # Reads .env as a properties file.
+  #
+  # These paths resolve against the PROCESS WORKING DIRECTORY, which differs by
+  # launch method: Maven's spring-boot:run forces it to backend/, while a jar
+  # launch or an IDE run uses wherever you started it. Listing every realistic
+  # location makes the app behave identically however it is started.
+  #
+  # "optional:" means a missing file is skipped silently, so ConfigDiagnostics
+  # logs which file was actually loaded -- otherwise a missing .env surfaces
+  # much later as a confusing 'url must start with "jdbc"' error.
+  #
+  # Real OS environment variables still win over anything in .env.
   config:
-    import: "optional:file:../.env[.properties]"
+    import:
+      - "optional:file:./backend/.env[.properties]"   # cwd = repo root
+      - "optional:file:../.env[.properties]"          # cwd = backend/  (canonical)
+      - "optional:file:./.env[.properties]"           # cwd = repo root, or backend/.env
 
   profiles:
     default: local
