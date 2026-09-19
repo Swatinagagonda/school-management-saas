@@ -1,0 +1,35 @@
+# ==========================================================================
+# TEST profile.
+#
+# Points at a SEPARATE database (school_management_test) so tests never touch
+# development data. Credentials are reused from .env -- no secret is stored
+# here, and none should ever be.
+#
+# Docker is not installed on this machine, so Testcontainers is not used.
+# If Docker is added later, this profile is the single place that changes.
+# ==========================================================================
+
+spring:
+  datasource:
+    url: ${DB_TEST_URL:jdbc:postgresql://localhost:5432/school_management_test}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      pool-name: SchoolManagementTestPool
+      maximum-pool-size: 5
+
+  flyway:
+    enabled: true
+    # Tests own this database, so wiping and rebuilding it is safe and makes
+    # every run start from a known schema. NEVER enable this for any other
+    # profile: clean drops every table.
+    clean-disabled: false
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+logging:
+  level:
+    com.schoolmanagement: INFO
+    org.flywaydb: WARN

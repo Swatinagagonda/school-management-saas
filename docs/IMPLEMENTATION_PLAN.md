@@ -1,6 +1,6 @@
 # Implementation Plan
 
-**Status:** Phase 1 complete — awaiting `START PHASE 2`
+**Status:** Phase 2 complete — awaiting `START PHASE 3`
 **Last updated:** 2026-09-19
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
@@ -58,7 +58,7 @@ accessibility, performance — not "build the UI", which will already exist.
 |---|---|---|---|---|
 | 0 | Project inspection and architecture | — | — | **done** |
 | 1 | Backend foundation | Skeleton, config, error handling | Vite app + design system | **done** |
-| 2 | Database foundation | Flyway, `School`, `Plan`, base entities | — | 1 |
+| 2 | Database foundation | Flyway, `School`, `Plan`, base entities | — | **done** |
 | 3 | Authentication and security | JWT, Spring Security, users, roles | Login, protected routes | 2–3 |
 | 4 | Multi-tenancy | 4-layer isolation + RLS + isolation tests | Tenant-aware API client | 2 |
 | 5 | School administration | School profile, campuses, sessions, dashboard | App shell, sidebar, dashboard | 2 |
@@ -184,7 +184,40 @@ backend; first commit made.
 
 ---
 
-## 5. Phase 2 — Database foundation
+## 5. Phase 2 — Database foundation ✅ COMPLETE
+
+**Verified by running:**
+
+| Check | Result |
+|---|---|
+| `mvn test` | **36/36 passing** (was 7) |
+| Migration `V2__platform_tables.sql` | Applied to `school_management`, schema now at **v2** |
+| Tables created | `plans`, `schools`, `number_sequences` |
+| Seed data | 4 plans (FREE / STARTER / STANDARD / PREMIUM) |
+| Hibernate `validate` | Passes — entities and schema agree |
+| Backend startup | UP in 11s, `db: UP` |
+
+**Repository tests run against real PostgreSQL**, not an in-memory substitute
+(`@AutoConfigureTestDatabase(replace = NONE)` against a dedicated
+`school_management_test` database). An embedded database would not enforce our CHECK
+constraints, would not have `JSONB` or `gen_random_uuid()`, and — critically for Phase 4 —
+has no row-level security.
+
+**Three problems found and fixed during the phase:**
+
+1. `CHAR(3)` in SQL maps to `bpchar`, but Hibernate expects `varchar` for a `String`.
+   `ddl-auto: validate` caught it at startup, which is exactly its job. Changed to
+   `VARCHAR(3)` — also better, since `CHAR` pads with trailing spaces.
+2. `@DataJpaTest` is a slice and does not load arbitrary `@Configuration` classes, so
+   `@EnableJpaAuditing` never activated and every insert failed on a null `created_at`.
+   Fixed with an explicit `@Import(JpaConfig.class)`.
+3. A test looping over invalid values failed on the second iteration: a constraint
+   violation aborts the entire PostgreSQL transaction. Converted to `@ParameterizedTest`
+   so each case gets its own transaction.
+
+### Original scope
+
+
 
 **Concepts:** relational modelling; primary and foreign keys; constraints as the last line
 of defence; indexes, and why PostgreSQL does not index foreign keys automatically;

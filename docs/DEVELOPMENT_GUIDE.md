@@ -1,6 +1,6 @@
 # Development Guide
 
-**Status:** Phase 1 complete — everything below is built and verified
+**Status:** Phase 2 complete — everything below is built and verified
 **Last updated:** 2026-09-19
 
 > Every command in this guide has been run on this machine and works. Where something is
@@ -20,6 +20,8 @@ cause confusing failures rather than clear ones.
 | **Jackson 3** (`tools.jackson.*`) replaces Jackson 2 (`com.fasterxml.jackson.*`) for HTTP | Code compiles, but `instanceof` checks against Jackson exceptions never match — Jackson 2 is still on the classpath transitively | Import from `tools.jackson.databind.*`. Annotations stay at `com.fasterxml.jackson.annotation.*` |
 | **Test slices moved package** | `package org.springframework.boot.test.autoconfigure.web.servlet does not exist` | `@WebMvcTest` is now `org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest` |
 | **`HttpStatus.UNPROCESSABLE_ENTITY` deprecated** | Deprecation warning | Use `UNPROCESSABLE_CONTENT` (same 422, RFC 9110 naming) |
+| **`@AutoConfigureTestDatabase` moved** | `cannot find symbol` | Now `org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase` |
+| **`@DataJpaTest` moved** | `cannot find symbol` | Now `org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest` |
 
 Also: starters are renamed and split. `spring-boot-starter-web` is now
 `spring-boot-starter-webmvc`, and `spring-boot-starter-test` is split into per-slice
@@ -91,7 +93,10 @@ Generate a JWT secret (never reuse the example one):
 openssl rand -base64 48
 ```
 
-### Database
+### Databases
+
+Two are used: `school_management` for development, and `school_management_test` for
+automated tests, so tests never touch your development data.
 
 The `school_management` database is expected to exist. To check:
 
@@ -103,7 +108,13 @@ If it is missing:
 
 ```bash
 "/c/Program Files/PostgreSQL/18/bin/createdb.exe" -U postgres -h localhost school_management
+"/c/Program Files/PostgreSQL/18/bin/createdb.exe" -U postgres -h localhost school_management_test
 ```
+
+Repository tests run against **real PostgreSQL**, not an in-memory database. An embedded
+database would not enforce our CHECK constraints, would not have `JSONB` or
+`gen_random_uuid()`, and has no row-level security — so a test passing against it would
+prove very little about production.
 
 **You never create tables by hand.** Flyway owns the schema and runs automatically on
 application startup.
