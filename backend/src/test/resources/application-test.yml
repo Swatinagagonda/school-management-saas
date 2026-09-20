@@ -1,6 +1,12 @@
 # ==========================================================================
 # TEST profile.
 #
+# Lives in src/test/resources on purpose, so it is on the TEST classpath only
+# and is never packaged into the deployable jar. It previously sat in
+# src/main/resources and shipped with the application -- which meant the
+# production artifact carried a profile with Flyway clean ENABLED (clean drops
+# every table) and a hardcoded signing key. Neither belongs in a release.
+#
 # Points at a SEPARATE database (school_management_test) so tests never touch
 # development data. Credentials are reused from .env -- no secret is stored
 # here, and none should ever be.

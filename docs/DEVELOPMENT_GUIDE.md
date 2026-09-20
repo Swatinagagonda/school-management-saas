@@ -432,6 +432,47 @@ Repeat for `school_management_test`. Put the password in `.env` as `DB_APP_PASSW
 
 ---
 
+## 9c. Production deployment safety
+
+Audited 2026-09-20. Two gaps were found and closed; both are covered below.
+
+**The production profile must be set explicitly.**
+
+```bash
+SPRING_PROFILES_ACTIVE=prod java -jar school-management.jar
+```
+
+Configuration no longer defaults to `local`. A deployment that omits the
+variable falls back to `default`, which carries no bootstrap account, no
+Swagger, no debug logging and no relaxed health details. Misconfiguration
+fails safe rather than falling back to the most permissive setting.
+`mvn spring-boot:run` still activates `local`, via the Maven plugin.
+
+**What writes data at startup, in any environment:**
+
+| Source | Writes | Guard |
+|---|---|---|
+| Flyway `V1`–`V7` | Plans, permissions, system roles — product reference data | Runs everywhere; contains no synthetic records |
+| `PlatformAdminBootstrap` | One platform admin | `@Profile("local")` **and** `BOOTSTRAP_ADMIN_*` set **and** no platform user exists |
+| Anything else | Nothing | There is no `data.sql`, no `import.sql`, no other runner |
+
+**Never do these:**
+
+- Do not put a profile config file in `src/main/resources` unless it is meant
+  to ship. `application-test.yml` lived there and was packaged into the jar,
+  carrying `clean-disabled: false` — Flyway clean drops every table. It now
+  lives in `src/test/resources`.
+- Do not set `BOOTSTRAP_ADMIN_*` in a production environment. It is inert
+  under `prod`, but it should not be there to begin with.
+- Do not run `mvn package` without `clean` when checking what ships: stale
+  files in `target/classes` are packaged even after the source is removed.
+
+**Synthetic data lives only in the local databases** (`school_management`,
+`school_management_test`) on a developer machine. A production instance gets
+schools only when a real person completes the public signup form.
+
+---
+
 ## 10. Security rules — non-negotiable
 
 1. **Never commit secrets.** `.env` is git-ignored. Check `git status` before committing.

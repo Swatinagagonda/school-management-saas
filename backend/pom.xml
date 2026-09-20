@@ -186,6 +186,15 @@
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 				<configuration>
+					<!--
+					  `mvn spring-boot:run` activates the local profile here,
+					  rather than application.yml defaulting to it. A jar started
+					  without SPRING_PROFILES_ACTIVE then gets base configuration
+					  only: no bootstrap account, no Swagger, no debug logging.
+					-->
+					<profiles>
+						<profile>local</profile>
+					</profiles>
 					<excludes>
 						<exclude>
 							<groupId>org.projectlombok</groupId>
