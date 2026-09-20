@@ -299,12 +299,26 @@ class SchoolAdministrationTest {
     void unbuiltModulesAreMarkedUnavailable() {
         DashboardResponse dashboard = as(() -> dashboardService.forCurrentSchool());
 
-        // "0 students" would be indistinguishable from real data.
+        // Classes and sections are not built yet. Reporting "0 classes" would
+        // be indistinguishable from a school that genuinely has none.
+        assertThat(dashboard.setupTasks())
+                .filteredOn(task -> task.key().equals("CLASSES"))
+                .singleElement()
+                .extracting(DashboardResponse.SetupTask::available)
+                .isEqualTo(false);
+    }
+
+    @Test
+    @DisplayName("a module becomes a real task once it is built")
+    void builtModulesBecomeActionable() {
+        DashboardResponse dashboard = as(() -> dashboardService.forCurrentSchool());
+
+        // Students shipped, so this is now completable rather than upcoming.
         assertThat(dashboard.setupTasks())
                 .filteredOn(task -> task.key().equals("STUDENTS"))
                 .singleElement()
                 .extracting(DashboardResponse.SetupTask::available)
-                .isEqualTo(false);
+                .isEqualTo(true);
     }
 
     private boolean taskDone(DashboardResponse dashboard, String key) {

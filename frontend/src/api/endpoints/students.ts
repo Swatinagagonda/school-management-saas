@@ -1,0 +1,76 @@
+import { apiClient } from '../client'
+import type {
+  GuardianRequest,
+  PageResponse,
+  StudentDetail,
+  StudentFilters,
+  StudentRequest,
+  StudentSummary,
+  UpdateStudentStatus,
+} from '../types'
+
+export async function fetchStudents(
+  filters: StudentFilters,
+): Promise<PageResponse<StudentSummary>> {
+  // Undefined values are dropped rather than sent as "undefined" strings,
+  // which the backend would try to parse as an enum and reject.
+  const params: Record<string, string | number> = {}
+  if (filters.search) params.search = filters.search
+  if (filters.status) params.status = filters.status
+  if (filters.gender) params.gender = filters.gender
+  if (filters.campusId) params.campusId = filters.campusId
+  params.page = filters.page ?? 0
+  params.size = filters.size ?? 20
+  params.sort = filters.sort ?? 'lastName,asc'
+
+  const { data } = await apiClient.get<PageResponse<StudentSummary>>('/students', { params })
+  return data
+}
+
+export async function fetchStudent(id: string): Promise<StudentDetail> {
+  const { data } = await apiClient.get<StudentDetail>(`/students/${id}`)
+  return data
+}
+
+export async function admitStudent(payload: StudentRequest): Promise<StudentDetail> {
+  const { data } = await apiClient.post<StudentDetail>('/students', payload)
+  return data
+}
+
+export async function updateStudent(
+  id: string,
+  payload: StudentRequest,
+): Promise<StudentDetail> {
+  const { data } = await apiClient.put<StudentDetail>(`/students/${id}`, payload)
+  return data
+}
+
+export async function changeStudentStatus(
+  id: string,
+  payload: UpdateStudentStatus,
+): Promise<StudentDetail> {
+  const { data } = await apiClient.patch<StudentDetail>(`/students/${id}/status`, payload)
+  return data
+}
+
+export async function archiveStudent(id: string): Promise<void> {
+  await apiClient.delete(`/students/${id}`)
+}
+
+export async function addGuardian(
+  studentId: string,
+  payload: GuardianRequest,
+): Promise<StudentDetail> {
+  const { data } = await apiClient.post<StudentDetail>(`/students/${studentId}/guardians`, payload)
+  return data
+}
+
+export async function removeGuardian(
+  studentId: string,
+  guardianId: string,
+): Promise<StudentDetail> {
+  const { data } = await apiClient.delete<StudentDetail>(
+    `/students/${studentId}/guardians/${guardianId}`,
+  )
+  return data
+}

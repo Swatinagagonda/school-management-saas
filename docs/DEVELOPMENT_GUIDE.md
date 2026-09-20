@@ -1,7 +1,7 @@
 # Development Guide
 
-**Status:** Phase 5 complete — everything below is built and verified
-**Last updated:** 2026-09-19
+**Status:** Phase 6 complete — everything below is built and verified
+**Last updated:** 2026-09-20
 
 > Every command in this guide has been run on this machine and works. Where something is
 > not yet implemented, it says so explicitly rather than being quietly omitted.
@@ -398,6 +398,8 @@ naming the table.
 | Changing tenant mid-transaction | Hibernate reads the tenant when the **Session opens**. Set the context *before* the transaction starts |
 | Not clearing the ThreadLocal | Servlet threads are pooled; a leftover value is inherited by the next request |
 | Treating "no tenant" as "all tenants" | Fail **closed**: `NO_TENANT` is `-1`, which matches nothing |
+| `Specification.allOf(null, ...)` | Rejects a null element outright rather than skipping it. Strip nulls before combining |
+| `findAll()` to build a lookup map | Loads every row in the tenant. Use an `IN (:ids)` query for a page |
 
 ### Creating the application role
 

@@ -215,3 +215,122 @@ export interface Dashboard {
   currentSession?: AcademicSession
   setupTasks: SetupTask[]
 }
+
+/* -------------------------------------------------------------------------- */
+/* Students                                                                   */
+/* -------------------------------------------------------------------------- */
+
+export type Gender = 'MALE' | 'FEMALE' | 'OTHER'
+
+export type StudentStatus =
+  | 'ACTIVE' | 'INACTIVE' | 'GRADUATED' | 'TRANSFERRED' | 'WITHDRAWN'
+
+export type Relationship =
+  | 'FATHER' | 'MOTHER' | 'GUARDIAN' | 'GRANDPARENT' | 'SIBLING' | 'OTHER'
+
+export interface GuardianResponse {
+  id: string
+  firstName: string
+  lastName: string
+  fullName: string
+  phone: string
+  alternatePhone?: string
+  email?: string
+  occupation?: string
+  address?: string
+  relationship: Relationship
+  primary: boolean
+  emergencyContact: boolean
+  canPickup: boolean
+}
+
+export interface GuardianRequest {
+  firstName: string
+  lastName: string
+  phone: string
+  alternatePhone?: string
+  email?: string
+  occupation?: string
+  nationalId?: string
+  address?: string
+  relationship: Relationship
+  primary: boolean
+  emergencyContact: boolean
+  canPickup: boolean
+}
+
+/** A row in the students list. Deliberately narrower than the detail view. */
+export interface StudentSummary {
+  id: string
+  admissionNumber: string
+  firstName: string
+  lastName: string
+  fullName: string
+  gender: Gender
+  dateOfBirth: string
+  age: number
+  status: StudentStatus
+  campusName?: string
+  primaryGuardianName?: string
+  primaryGuardianPhone?: string
+}
+
+export interface StudentDetail {
+  id: string
+  admissionNumber: string
+  firstName: string
+  lastName: string
+  fullName: string
+  dateOfBirth: string
+  age: number
+  gender: Gender
+  bloodGroup?: string
+  nationality?: string
+  religion?: string
+  photoUrl?: string
+  phone?: string
+  email?: string
+  address?: string
+  city?: string
+  admissionDate: string
+  status: StudentStatus
+  campusId?: string
+  campusName?: string
+  guardians: GuardianResponse[]
+  createdAt: string
+  updatedAt: string
+}
+
+/** Note: no admissionNumber or status -- both are server-controlled. */
+export interface StudentRequest {
+  firstName: string
+  lastName: string
+  dateOfBirth: string
+  gender: Gender
+  admissionDate: string
+  campusId?: string
+  bloodGroup?: string
+  nationality?: string
+  religion?: string
+  photoUrl?: string
+  phone?: string
+  email?: string
+  address?: string
+  city?: string
+  guardians?: GuardianRequest[]
+}
+
+export interface StudentFilters {
+  search?: string
+  status?: StudentStatus
+  gender?: Gender
+  campusId?: string
+  page?: number
+  size?: number
+  sort?: string
+}
+
+export interface UpdateStudentStatus {
+  status: StudentStatus
+  reason?: string
+}

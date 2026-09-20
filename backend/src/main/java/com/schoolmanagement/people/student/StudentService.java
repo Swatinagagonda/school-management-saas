@@ -1,0 +1,411 @@
+package com.schoolmanagement.people.student;
+
+import com.schoolmanagement.common.dto.PageResponse;
+import com.schoolmanagement.common.error.ApiException;
+import com.schoolmanagement.common.error.BusinessRuleException;
+import com.schoolmanagement.common.error.ErrorCode;
+import com.schoolmanagement.common.error.ResourceNotFoundException;
+import com.schoolmanagement.common.numbering.NumberSequenceService;
+import com.schoolmanagement.people.guardian.Guardian;
+import com.schoolmanagement.people.guardian.GuardianRepository;
+import com.schoolmanagement.people.guardian.StudentGuardian;
+import com.schoolmanagement.people.guardian.StudentGuardianRepository;
+import com.schoolmanagement.people.guardian.dto.GuardianRequest;
+import com.schoolmanagement.people.student.dto.StudentDetail;
+import com.schoolmanagement.people.student.dto.StudentRequest;
+import com.schoolmanagement.people.student.dto.StudentSummary;
+import com.schoolmanagement.people.student.dto.UpdateStudentStatusRequest;
+import com.schoolmanagement.platform.campus.Campus;
+import com.schoolmanagement.platform.campus.CampusRepository;
+import com.schoolmanagement.platform.plan.Plan;
+import com.schoolmanagement.platform.school.School;
+import com.schoolmanagement.platform.school.SchoolRepository;
+import com.schoolmanagement.tenant.TenantContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Student management for the caller's school.
+ *
+ * <p>No method takes a school id and none checks ownership: the repository is
+ * tenant-filtered by Hibernate and the rows are protected by a PostgreSQL
+ * policy. A student belonging to another school is not found, so a foreign id
+ * yields 404 rather than 403 -- a 403 would confirm the record exists.
+ */
+@Service
+public class StudentService {
+
+    private static final Logger log = LoggerFactory.getLogger(StudentService.class);
+
+    private final StudentRepository studentRepository;
+    private final GuardianRepository guardianRepository;
+    private final StudentGuardianRepository studentGuardianRepository;
+    private final CampusRepository campusRepository;
+    private final SchoolRepository schoolRepository;
+    private final NumberSequenceService numberSequenceService;
+    private final StudentMapper mapper;
+
+    public StudentService(StudentRepository studentRepository,
+                          GuardianRepository guardianRepository,
+                          StudentGuardianRepository studentGuardianRepository,
+                          CampusRepository campusRepository,
+                          SchoolRepository schoolRepository,
+                          NumberSequenceService numberSequenceService,
+                          StudentMapper mapper) {
+        this.studentRepository = studentRepository;
+        this.guardianRepository = guardianRepository;
+        this.studentGuardianRepository = studentGuardianRepository;
+        this.campusRepository = campusRepository;
+        this.schoolRepository = schoolRepository;
+        this.numberSequenceService = numberSequenceService;
+        this.mapper = mapper;
+    }
+
+    // =====================================================================
+    // Read
+    // =====================================================================
+
+    @Transactional(readOnly = true)
+    public PageResponse<StudentSummary> search(String search,
+                                               StudentStatus status,
+                                               Gender gender,
+                                               UUID campusId,
+                                               Pageable pageable) {
+        Page<Student> page = studentRepository.findAll(
+                StudentSpecifications.filter(search, status, gender, campusId), pageable);
+
+        // Guardians for the whole page in ONE query, then grouped in memory.
+        // Asking per student would be 20 extra queries on the most-visited
+        // screen in the product.
+        List<Long> studentIds = page.getContent().stream().map(Student::getId).toList();
+        var guardiansByStudent = loadGuardiansFor(studentIds);
+
+        return PageResponse.from(page, student -> {
+            List<StudentGuardian> links =
+                    guardiansByStudent.getOrDefault(student.getId(), List.of());
+            return mapper.toSummary(student,
+                    mapper.primaryGuardianName(links),
+                    mapper.primaryGuardianPhone(links));
+        });
+    }
+
+    @Transactional(readOnly = true)
+    public StudentDetail get(UUID id) {
+        Student student = find(id);
+        List<StudentGuardian> links = studentGuardianRepository.findByStudentId(student.getId());
+        return mapper.toDetail(student, mapper.toGuardianResponses(links));
+    }
+
+    // =====================================================================
+    // Write
+    // =====================================================================
+
+    @Transactional
+    public StudentDetail admit(StudentRequest request) {
+        enforcePlanStudentLimit();
+        validateDates(request);
+
+        School school = currentSchool();
+        String prefix = school.getSettings().admissionNumberPrefix();
+        String admissionNumber = numberSequenceService.next(NumberSequenceService.ADMISSION, prefix);
+
+        Student student = new Student(
+                admissionNumber, request.firstName(), request.lastName(),
+                request.dateOfBirth(), request.gender(), request.admissionDate());
+
+        applyOptionalFields(student, request);
+        student.setCampus(resolveCampus(request.campusId()));
+
+        Student saved = studentRepository.save(student);
+
+        List<StudentGuardian> links = attachGuardians(saved, request.guardians());
+
+        log.info("Admitted student {} ({})", saved.getId(), admissionNumber);
+        return mapper.toDetail(saved, mapper.toGuardianResponses(links));
+    }
+
+    @Transactional
+    public StudentDetail update(UUID id, StudentRequest request) {
+        validateDates(request);
+        Student student = find(id);
+
+        student.setFirstName(request.firstName());
+        student.setLastName(request.lastName());
+        student.setDateOfBirth(request.dateOfBirth());
+        student.setGender(request.gender());
+        student.setAdmissionDate(request.admissionDate());
+        applyOptionalFields(student, request);
+
+        if (request.campusId() != null) {
+            student.setCampus(resolveCampus(request.campusId()));
+        }
+
+        Student saved = studentRepository.save(student);
+        List<StudentGuardian> links = studentGuardianRepository.findByStudentId(saved.getId());
+        return mapper.toDetail(saved, mapper.toGuardianResponses(links));
+    }
+
+    @Transactional
+    public StudentDetail changeStatus(UUID id, UpdateStudentStatusRequest request) {
+        Student student = find(id);
+        StudentStatus previous = student.getStatus();
+
+        student.setStatus(request.status());
+        Student saved = studentRepository.save(student);
+
+        log.info("Student {} status changed from {} to {}{}",
+                saved.getId(), previous, request.status(),
+                request.reason() == null ? "" : " (" + request.reason() + ")");
+
+        List<StudentGuardian> links = studentGuardianRepository.findByStudentId(saved.getId());
+        return mapper.toDetail(saved, mapper.toGuardianResponses(links));
+    }
+
+    /**
+     * Soft-deletes a student.
+     *
+     * <p>Never a hard delete. A student accumulates attendance, invoices and
+     * results; removing the row would either cascade those away or fail on a
+     * foreign key, and either outcome is worse than an archived record. The
+     * row stays and drops out of every list via a partial index.
+     */
+    @Transactional
+    public void delete(UUID id) {
+        Student student = find(id);
+
+        if (student.isDeleted()) {
+            return;
+        }
+
+        student.markDeleted();
+        studentRepository.save(student);
+        log.info("Student {} archived", student.getId());
+    }
+
+    // =====================================================================
+    // Guardians
+    // =====================================================================
+
+    @Transactional
+    public StudentDetail addGuardian(UUID studentId, GuardianRequest request) {
+        Student student = find(studentId);
+        attachGuardians(student, List.of(request));
+
+        List<StudentGuardian> links = studentGuardianRepository.findByStudentId(student.getId());
+        return mapper.toDetail(student, mapper.toGuardianResponses(links));
+    }
+
+    @Transactional
+    public StudentDetail removeGuardian(UUID studentId, UUID guardianId) {
+        Student student = find(studentId);
+        Guardian guardian = guardianRepository.findByUuid(guardianId)
+                .orElseThrow(() -> ResourceNotFoundException.of("Guardian", guardianId));
+
+        StudentGuardian link = studentGuardianRepository
+                .findByStudentIdAndGuardianId(student.getId(), guardian.getId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "That guardian is not linked to this student"));
+
+        studentGuardianRepository.delete(link);
+        studentGuardianRepository.flush();
+
+        // The guardian record itself survives if other children reference it.
+        // Removing it would break a sibling's contact details.
+        if (studentGuardianRepository.countByGuardianId(guardian.getId()) == 0) {
+            guardian.markDeleted();
+            guardianRepository.save(guardian);
+        }
+
+        List<StudentGuardian> links = studentGuardianRepository.findByStudentId(student.getId());
+        return mapper.toDetail(student, mapper.toGuardianResponses(links));
+    }
+
+    // =====================================================================
+    // Helpers
+    // =====================================================================
+
+    private Student find(UUID id) {
+        return studentRepository.findByUuid(id)
+                .filter(student -> !student.isDeleted())
+                .orElseThrow(() -> ResourceNotFoundException.of("Student", id));
+    }
+
+    private School currentSchool() {
+        Long schoolId = TenantContext.require();
+        return schoolRepository.findById(schoolId)
+                .orElseThrow(() -> ResourceNotFoundException.of("School", schoolId));
+    }
+
+    /**
+     * Cross-field rules a DTO annotation cannot express.
+     *
+     * <p>{@code @Past} can check that a birth date is in the past, but only
+     * the service can see both dates at once.
+     */
+    private void validateDates(StudentRequest request) {
+        if (request.admissionDate().isBefore(request.dateOfBirth())) {
+            throw new BusinessRuleException("Admission date cannot be before the date of birth");
+        }
+    }
+
+    private void applyOptionalFields(Student student, StudentRequest request) {
+        student.setBloodGroup(request.bloodGroup());
+        student.setNationality(request.nationality());
+        student.setReligion(request.religion());
+        student.setPhotoUrl(request.photoUrl());
+        student.setPhone(request.phone());
+        student.setEmail(request.email());
+        student.setAddress(request.address());
+        student.setCity(request.city());
+    }
+
+    /**
+     * Resolves the campus, defaulting to the school's primary one.
+     *
+     * <p>A foreign campus id simply is not found -- the repository is
+     * tenant-filtered -- so this cannot be used to attach a student to another
+     * school's campus.
+     */
+    private Campus resolveCampus(UUID campusId) {
+        if (campusId == null) {
+            return campusRepository.findByPrimaryTrue().orElse(null);
+        }
+        return campusRepository.findByUuid(campusId)
+                .orElseThrow(() -> ResourceNotFoundException.of("Campus", campusId));
+    }
+
+    /**
+     * Links guardians, reusing any already on file with the same phone number.
+     *
+     * <p>Reuse matters: creating a second record for a parent who already has
+     * a child here would split the family fee report and mean a phone number
+     * change had to be made twice.
+     */
+    private List<StudentGuardian> attachGuardians(Student student, List<GuardianRequest> requests) {
+        if (requests == null || requests.isEmpty()) {
+            return List.of();
+        }
+
+        List<StudentGuardian> created = new ArrayList<>();
+
+        for (GuardianRequest request : requests) {
+            Guardian guardian = guardianRepository
+                    .findByPhoneAndDeletedAtIsNull(request.phone())
+                    .orElseGet(() -> guardianRepository.save(newGuardian(request)));
+
+            if (studentGuardianRepository
+                    .findByStudentIdAndGuardianId(student.getId(), guardian.getId())
+                    .isPresent()) {
+                throw new BusinessRuleException(
+                        "%s is already linked to this student".formatted(guardian.fullName()));
+            }
+
+            StudentGuardian link = new StudentGuardian(student, guardian, request.relationship());
+            link.setEmergencyContact(request.emergencyContact());
+            link.setCanPickup(request.canPickup());
+
+            if (request.primary()) {
+                demoteExistingPrimary(student);
+                link.setPrimary(true);
+            }
+
+            created.add(studentGuardianRepository.save(link));
+        }
+
+        // If nothing was marked primary and the student has no primary yet,
+        // promote the first. A student with no primary contact is unreachable,
+        // which defeats the point of recording guardians at all.
+        ensurePrimaryExists(student);
+
+        return studentGuardianRepository.findByStudentId(student.getId());
+    }
+
+    private Guardian newGuardian(GuardianRequest request) {
+        Guardian guardian = new Guardian(request.firstName(), request.lastName(), request.phone());
+        guardian.setAlternatePhone(request.alternatePhone());
+        guardian.setEmail(request.email());
+        guardian.setOccupation(request.occupation());
+        guardian.setNationalId(request.nationalId());
+        guardian.setAddress(request.address());
+        return guardian;
+    }
+
+    /**
+     * Demotes the current primary before another is promoted.
+     *
+     * <p>Flushed immediately: a partial unique index allows only one primary
+     * per student, so promoting first would violate it mid-transaction.
+     */
+    private void demoteExistingPrimary(Student student) {
+        studentGuardianRepository.findPrimaryForStudent(student.getId())
+                .ifPresent(existing -> {
+                    existing.setPrimary(false);
+                    studentGuardianRepository.saveAndFlush(existing);
+                });
+    }
+
+    private void ensurePrimaryExists(Student student) {
+        if (studentGuardianRepository.findPrimaryForStudent(student.getId()).isPresent()) {
+            return;
+        }
+        studentGuardianRepository.findByStudentId(student.getId()).stream()
+                .findFirst()
+                .ifPresent(first -> {
+                    first.setPrimary(true);
+                    studentGuardianRepository.save(first);
+                });
+    }
+
+    /**
+     * Refuses to exceed the student allowance of the school's plan.
+     *
+     * <p>402 rather than 403: the caller is permitted to admit students, their
+     * subscription simply does not stretch that far. Only ACTIVE students
+     * count, so archiving a leaver frees a place.
+     */
+    private void enforcePlanStudentLimit() {
+        Plan plan = currentSchool().getPlan();
+
+        if (plan.hasUnlimitedStudents()) {
+            return;
+        }
+
+        long current = studentRepository.countByStatusAndDeletedAtIsNull(StudentStatus.ACTIVE);
+        if (!plan.allowsStudentCount(current + 1)) {
+            throw new PlanLimitExceededException(
+                    "The %s plan allows %d students. Upgrade to admit more."
+                            .formatted(plan.getName(), plan.getMaxStudents()));
+        }
+    }
+
+    /** 402 Payment Required: a subscription limit, not a permission failure. */
+    public static class PlanLimitExceededException extends ApiException {
+        public PlanLimitExceededException(String message) {
+            super(HttpStatus.PAYMENT_REQUIRED, ErrorCode.PLAN_LIMIT_EXCEEDED, message);
+        }
+    }
+
+    /**
+     * Guardians for a whole page of students in one query, grouped by student.
+     *
+     * <p>One query for the page rather than one per row. At 20 rows that is
+     * the difference between 2 queries and 21.
+     */
+    private java.util.Map<Long, List<StudentGuardian>> loadGuardiansFor(List<Long> studentIds) {
+        if (studentIds.isEmpty()) {
+            return java.util.Map.of();
+        }
+        return studentGuardianRepository.findAllByStudentIdIn(studentIds).stream()
+                .collect(java.util.stream.Collectors.groupingBy(
+                        link -> link.getStudent().getId()));
+    }
+}

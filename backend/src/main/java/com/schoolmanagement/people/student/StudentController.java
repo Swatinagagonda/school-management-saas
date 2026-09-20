@@ -1,0 +1,156 @@
+package com.schoolmanagement.people.student;
+
+import com.schoolmanagement.common.dto.PageResponse;
+import com.schoolmanagement.people.guardian.dto.GuardianRequest;
+import com.schoolmanagement.people.student.dto.StudentDetail;
+import com.schoolmanagement.people.student.dto.StudentRequest;
+import com.schoolmanagement.people.student.dto.StudentSummary;
+import com.schoolmanagement.people.student.dto.UpdateStudentStatusRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.net.URI;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Students of the caller's school.
+ *
+ * <p>No school id parameter anywhere, and no ownership check in any method:
+ * the tenant comes from the verified token, Hibernate filters every query by
+ * it, and a PostgreSQL policy enforces the same rule independently.
+ */
+@RestController
+@RequestMapping("/api/v1/students")
+@Tag(name = "Students", description = "Students of the authenticated user's school")
+public class StudentController {
+
+    /**
+     * Hard cap on page size.
+     *
+     * <p>A security control as much as a performance one: without it,
+     * {@code size=1000000} is both a denial-of-service and a bulk-extraction
+     * tool for personal data about children.
+     */
+    private static final int MAX_PAGE_SIZE = 100;
+
+    private static final List<String> SORTABLE_FIELDS =
+            List.of("firstName", "lastName", "admissionNumber", "admissionDate", "createdAt");
+
+    private final StudentService studentService;
+
+    public StudentController(StudentService studentService) {
+        this.studentService = studentService;
+    }
+
+    @GetMapping
+    @PreAuthorize("hasAuthority('student:read')")
+    @Operation(summary = "Search students with paging, sorting and filters")
+    public ResponseEntity<PageResponse<StudentSummary>> list(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) StudentStatus status,
+            @RequestParam(required = false) Gender gender,
+            @RequestParam(required = false) UUID campusId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "lastName,asc") String sort) {
+
+        return ResponseEntity.ok(
+                studentService.search(search, status, gender, campusId, pageable(page, size, sort)));
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('student:read')")
+    @Operation(summary = "Fetch one student of your school")
+    public ResponseEntity<StudentDetail> get(@PathVariable UUID id) {
+        return ResponseEntity.ok(studentService.get(id));
+    }
+
+    @PostMapping
+    @PreAuthorize("hasAuthority('student:create')")
+    @Operation(summary = "Admit a student; the admission number is generated server-side")
+    public ResponseEntity<StudentDetail> admit(@Valid @RequestBody StudentRequest request) {
+        StudentDetail created = studentService.admit(request);
+        return ResponseEntity.created(URI.create("/api/v1/students/" + created.id())).body(created);
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('student:update')")
+    @Operation(summary = "Update a student")
+    public ResponseEntity<StudentDetail> update(@PathVariable UUID id,
+                                                @Valid @RequestBody StudentRequest request) {
+        return ResponseEntity.ok(studentService.update(id, request));
+    }
+
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAuthority('student:update')")
+    @Operation(summary = "Change a student's status (graduate, transfer, withdraw)")
+    public ResponseEntity<StudentDetail> changeStatus(
+            @PathVariable UUID id, @Valid @RequestBody UpdateStudentStatusRequest request) {
+        return ResponseEntity.ok(studentService.changeStatus(id, request));
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('student:delete')")
+    @Operation(summary = "Archive a student (soft delete; history is preserved)")
+    public ResponseEntity<Void> delete(@PathVariable UUID id) {
+        studentService.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/guardians")
+    @PreAuthorize("hasAuthority('student:update')")
+    @Operation(summary = "Attach a guardian, reusing an existing record if the phone matches")
+    public ResponseEntity<StudentDetail> addGuardian(@PathVariable UUID id,
+                                                     @Valid @RequestBody GuardianRequest request) {
+        return ResponseEntity.ok(studentService.addGuardian(id, request));
+    }
+
+    @DeleteMapping("/{id}/guardians/{guardianId}")
+    @PreAuthorize("hasAuthority('student:update')")
+    @Operation(summary = "Unlink a guardian from this student")
+    public ResponseEntity<StudentDetail> removeGuardian(@PathVariable UUID id,
+                                                        @PathVariable UUID guardianId) {
+        return ResponseEntity.ok(studentService.removeGuardian(id, guardianId));
+    }
+
+    /**
+     * Builds a Pageable from request parameters, refusing anything unsafe.
+     *
+     * <p>The sort field is checked against an allow-list. Passing a raw client
+     * string into a Sort lets a caller order by any mapped property, which
+     * leaks information (ordering by a field reveals its relative values) and
+     * can be used to probe the schema.
+     */
+    private Pageable pageable(int page, int size, String sort) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.clamp(size, 1, MAX_PAGE_SIZE);
+
+        String[] parts = sort.split(",", 2);
+        String field = parts[0].trim();
+        if (!SORTABLE_FIELDS.contains(field)) {
+            field = "lastName";
+        }
+        Sort.Direction direction = parts.length > 1 && parts[1].trim().equalsIgnoreCase("desc")
+                ? Sort.Direction.DESC
+                : Sort.Direction.ASC;
+
+        return PageRequest.of(safePage, safeSize, Sort.by(direction, field));
+    }
+}

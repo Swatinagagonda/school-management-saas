@@ -1,7 +1,7 @@
 # Implementation Plan
 
-**Status:** Phase 5 complete — awaiting `START PHASE 6`
-**Last updated:** 2026-09-19
+**Status:** Phase 6 complete — awaiting `START PHASE 7`
+**Last updated:** 2026-09-20
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
 draft; the phase numbers here are the ones that count, so "START PHASE 1" means
@@ -62,7 +62,7 @@ accessibility, performance — not "build the UI", which will already exist.
 | 3 | Authentication and security | JWT, Spring Security, users, roles | Login, protected routes | **done** |
 | 4 | Multi-tenancy | 4-layer isolation + RLS + isolation tests | Tenant-aware API client | **done** |
 | 5 | School administration | School profile, campuses, sessions, dashboard | App shell, sidebar, dashboard | **done** |
-| 6 | Students | Full CRUD + search/filter/paging | Students list, form, detail | 2–3 |
+| 6 | Students | Full CRUD + search/filter/paging | Students list, form, detail | **done** |
 | 7 | Teachers | Staff + teacher assignments | Teachers screens | 1–2 |
 | 8 | Classes, sections, subjects | Academic structure | Academics screens | 1–2 |
 | 9 | Attendance | Idempotent marking, register | Marking UI, register grid | 2 |
@@ -449,7 +449,50 @@ no hardcoded figures anywhere in the screen.
 
 ---
 
-## 9. Phase 6 — Students
+## 9. Phase 6 — Students ✅ COMPLETE
+
+**Verified by running:**
+
+| Check | Result |
+|---|---|
+| `mvn test` | **107/107 passing** (was 83) |
+| Tenant isolation suite | **17/17**, now covering students and number sequences |
+| Migration `V6` | Applied; schema at **v6** |
+| Admission numbers | `ALP-2026-000001`, `...000002` — sequential, prefix from school settings |
+| Guardian reuse across siblings | Same guardian UUID for both children |
+| Cross-tenant student fetch | **404**; School B's list is empty |
+| Raw SQL read/write of students across tenants | Blocked by policy |
+| Admission before date of birth | **422** |
+| Missing required fields | **400** with 5 per-field errors |
+| `size=100000` | Capped at 100 |
+| Dashboard | `activeStudents: 2`, STUDENTS task now `done` |
+| `npm run build` / `npm test` | Clean / 4/4 |
+
+**MapStruct's first real use.** The `unmappedTargetPolicy=ERROR` compiler argument
+configured back in Phase 1 is now active, so a forgotten field is a build error. The
+"options not recognized by any processor" warning that has appeared since Phase 1
+disappeared, exactly as predicted — it was only ever because no `@Mapper` existed yet.
+
+**Enrolment is deliberately absent.** Linking a student to a class and section needs the
+academics tables, which arrive in Phase 8. Creating an enrolments table now would mean a
+foreign key to a table that does not exist. Class and section filters on the list screen
+arrive with it.
+
+**Two problems found by running the code:**
+
+1. `Specification.allOf` **rejects** a null element rather than skipping it, so an absent
+   filter threw instead of contributing no predicate. Nulls are now stripped before combining.
+2. A Phase 5 test asserting "students are unavailable" correctly went red once students
+   shipped. Updated to assert an actually-unbuilt module, plus a new test that students are
+   now actionable — so the dashboard's honesty is still enforced.
+
+**Also:** `number_sequences` carried `school_id` since Phase 2 but predated the policy
+machinery and was exempted in the coverage test. V6 gives it a policy and the exemption is
+removed, so only `users` and `roles` remain exempt (documented in V5).
+
+### Original scope
+
+
 
 The template every later module follows.
 

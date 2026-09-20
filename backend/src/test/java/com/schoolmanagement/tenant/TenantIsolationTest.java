@@ -1,6 +1,9 @@
 package com.schoolmanagement.tenant;
 
 import com.schoolmanagement.platform.campus.Campus;
+import com.schoolmanagement.people.student.Gender;
+import com.schoolmanagement.people.student.Student;
+import com.schoolmanagement.people.student.StudentRepository;
 import com.schoolmanagement.platform.campus.CampusRepository;
 import com.schoolmanagement.platform.plan.PlanRepository;
 import com.schoolmanagement.platform.school.School;
@@ -45,6 +48,7 @@ class TenantIsolationTest {
     @Autowired private SchoolRepository schoolRepository;
     @Autowired private PlanRepository planRepository;
     @Autowired private CampusRepository campusRepository;
+    @Autowired private StudentRepository studentRepository;
     @Autowired private AcademicSessionRepository sessionRepository;
     @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private EntityManager entityManager;
@@ -228,6 +232,78 @@ class TenantIsolationTest {
     }
 
     // =====================================================================
+    // Students -- the standing rule applied to every new tenant table
+    // =====================================================================
+
+    /** Admits a student while acting as the given tenant. */
+    private java.util.UUID admitStudentAs(Long schoolId, String name) {
+        return TenantContext.runAs(schoolId, () -> transactionTemplate.execute(status ->
+                studentRepository.save(new Student(
+                        "ADM-" + java.util.UUID.randomUUID().toString().substring(0, 8),
+                        name, "Pupil", java.time.LocalDate.of(2015, 1, 1),
+                        Gender.OTHER, java.time.LocalDate.of(2024, 4, 1))).getUuid()));
+    }
+
+    @Test
+    @DisplayName("students are isolated between schools")
+    void studentsAreIsolated() {
+        java.util.UUID studentA = admitStudentAs(schoolA, "Alpha");
+        java.util.UUID studentB = admitStudentAs(schoolB, "Beta");
+
+        assertThat(as(schoolA, () -> studentRepository.findAll())).hasSize(1);
+        assertThat(as(schoolB, () -> studentRepository.findAll())).hasSize(1);
+
+        assertThat(as(schoolA, () -> studentRepository.findByUuid(studentB))).isEmpty();
+        assertThat(as(schoolB, () -> studentRepository.findByUuid(studentA))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot read another school's students")
+    void rawSqlCannotReadStudentsAcrossTenants() {
+        admitStudentAs(schoolA, "Alpha");
+        admitStudentAs(schoolB, "Beta");
+
+        List<?> seenByA = as(schoolA, () ->
+                entityManager.createNativeQuery("SELECT id FROM students").getResultList());
+
+        // If only @TenantId protected us, this would return both students.
+        assertThat(seenByA).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot insert a student for another school")
+    void rawSqlCannotWriteStudentsAcrossTenants() {
+        assertThatThrownBy(() -> as(schoolA, () -> entityManager.createNativeQuery("""
+                        INSERT INTO students
+                          (uuid, school_id, admission_number, first_name, last_name,
+                           date_of_birth, gender, admission_date, status,
+                           created_at, updated_at, version)
+                        VALUES (gen_random_uuid(), :other, 'HACK-1', 'Injected', 'Row',
+                                DATE '2015-01-01', 'OTHER', DATE '2024-04-01', 'ACTIVE',
+                                NOW(), NOW(), 0)
+                        """)
+                .setParameter("other", schoolB)
+                .executeUpdate()))
+                .isInstanceOf(Exception.class);
+
+        assertThat(as(schoolB, () -> studentRepository.findByAdmissionNumber("HACK-1"))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("admission number sequences are isolated per school")
+    void numberSequencesAreIsolated() {
+        admitStudentAs(schoolA, "Alpha");
+
+        // number_sequences carries school_id and gained a policy in V6, so one
+        // school cannot read or advance another school's counters.
+        List<?> seenByB = as(schoolB, () ->
+                entityManager.createNativeQuery("SELECT school_id FROM number_sequences")
+                        .getResultList());
+
+        assertThat(seenByB).isEmpty();
+    }
+
+    // =====================================================================
     // Coverage -- the test that catches a forgotten policy
     // =====================================================================
 
@@ -249,7 +325,7 @@ class TenantIsolationTest {
                           AND t.table_type = 'BASE TABLE'
                           AND c.table_name NOT IN (
                                 SELECT tablename FROM pg_policies WHERE schemaname = 'public')
-                          AND c.table_name NOT IN ('users', 'roles', 'number_sequences')
+                          AND c.table_name NOT IN ('users', 'roles')
                         ORDER BY c.table_name
                         """).getResultList());
 

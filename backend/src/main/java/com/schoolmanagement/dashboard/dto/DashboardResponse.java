@@ -53,7 +53,9 @@ public record DashboardResponse(
             long campuses,
             int maxCampuses,
             long activeUsers,
-            long academicSessions
+            long academicSessions,
+            long activeStudents,
+            Integer maxStudents
     ) {
     }
 

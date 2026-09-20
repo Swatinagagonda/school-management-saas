@@ -3,6 +3,8 @@ package com.schoolmanagement.dashboard;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
 import com.schoolmanagement.dashboard.dto.DashboardResponse;
 import com.schoolmanagement.iam.user.UserRepository;
+import com.schoolmanagement.people.student.StudentRepository;
+import com.schoolmanagement.people.student.StudentStatus;
 import com.schoolmanagement.platform.campus.CampusRepository;
 import com.schoolmanagement.platform.plan.Plan;
 import com.schoolmanagement.platform.school.School;
@@ -39,15 +41,18 @@ public class DashboardService {
     private final CampusRepository campusRepository;
     private final AcademicSessionRepository sessionRepository;
     private final UserRepository userRepository;
+    private final StudentRepository studentRepository;
 
     public DashboardService(SchoolRepository schoolRepository,
                             CampusRepository campusRepository,
                             AcademicSessionRepository sessionRepository,
-                            UserRepository userRepository) {
+                            UserRepository userRepository,
+                            StudentRepository studentRepository) {
         this.schoolRepository = schoolRepository;
         this.campusRepository = campusRepository;
         this.sessionRepository = sessionRepository;
         this.userRepository = userRepository;
+        this.studentRepository = studentRepository;
     }
 
     @Transactional(readOnly = true)
@@ -63,6 +68,8 @@ public class DashboardService {
         long campuses = campusRepository.count();
         long sessions = sessionRepository.count();
         long activeUsers = userRepository.countActiveBySchoolId(schoolId);
+        long activeStudents =
+                studentRepository.countByStatusAndDeletedAtIsNull(StudentStatus.ACTIVE);
 
         AcademicSession current = sessionRepository.findByCurrentTrue().orElse(null);
         boolean profileComplete = isProfileComplete(school);
@@ -79,11 +86,12 @@ public class DashboardService {
                         daysRemainingInTrial(school)),
 
                 new DashboardResponse.UsageSummary(
-                        campuses, plan.getMaxCampuses(), activeUsers, sessions),
+                        campuses, plan.getMaxCampuses(), activeUsers, sessions,
+                        activeStudents, plan.getMaxStudents()),
 
                 current == null ? null : AcademicSessionResponse.from(current),
 
-                setupTasks(profileComplete, campuses, sessions, activeUsers, current));
+                setupTasks(profileComplete, campuses, sessions, activeUsers, activeStudents, current));
     }
 
     /**
@@ -123,6 +131,7 @@ public class DashboardService {
                                                          long campuses,
                                                          long sessions,
                                                          long activeUsers,
+                                                         long activeStudents,
                                                          AcademicSession current) {
         return List.of(
                 new DashboardResponse.SetupTask(
@@ -150,9 +159,10 @@ public class DashboardService {
                         "Arriving with the academics module.",
                         false, false, "/academics/classes"),
 
+                // Now a real, completable task: the students module exists.
                 new DashboardResponse.SetupTask(
                         "STUDENTS", "Admit your students",
-                        "Arriving with the students module.",
-                        false, false, "/students"));
+                        "Add your students so attendance and fees have someone to record against.",
+                        activeStudents > 0, true, "/students"));
     }
 }
