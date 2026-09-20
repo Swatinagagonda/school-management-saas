@@ -1,6 +1,6 @@
 # Implementation Plan
 
-**Status:** Phase 7 complete — awaiting `START PHASE 8`
+**Status:** Phase 8 complete — awaiting `START PHASE 9`
 **Last updated:** 2026-09-20
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
@@ -571,16 +571,58 @@ class-teacher designation, and optionally creating a linked login account.
 
 ---
 
-## 11. Phase 8 — Classes, sections and subjects
+## 11. Phase 8 — Classes, sections and subjects — **COMPLETE**
 
 **Concepts:** hierarchical modelling; composite unique constraints; join tables carrying
 attributes; referential integrity on delete.
 
-**Work:** `V5__academics.sql`; classes, sections, subjects, class-subject mapping; capacity
-enforcement; blocking deletion of a class that has enrolments.
+**Delivered:** `V8__academics.sql` (not `V5` as drafted — the migration number moved as
+earlier phases landed) creating `school_classes`, `sections`, `subjects`, `class_subjects`,
+`enrollments` and `teacher_assignments`, each with an RLS policy. Backend: entities,
+repositories, `AcademicStructureService`, `EnrollmentService`, `TeacherAssignmentService`,
+three controllers. Frontend: Classes & sections, Subjects, Curriculum, Section roster.
+
+Student enrolment and teacher assignments were both deferred here from earlier phases and are
+now built, which is what makes Phase 9 possible at all.
 
 **Why it sits here:** attendance, fees, exams and timetable all depend on it. Built after
 students so enrolment is testable against real data, and before the modules that consume it.
+
+### What the database enforces rather than the service
+
+Three rules are constraints, because a check in Java is a race under concurrent requests:
+
+| Rule | Mechanism |
+|---|---|
+| One enrolment per student per session | `uq_enrollments_student_session` |
+| One roll number per section per session | partial unique index, `WHERE roll_number IS NOT NULL` |
+| One teacher per subject per section per session | `uq_teacher_assignment_subject_slot` |
+
+The services check them too, so the ordinary case gets a clear message, and translate the
+constraint violation when two requests genuinely race.
+
+**Section capacity is deliberately NOT one of these.** "No more than 40 in a section" is a
+count across rows, which no unique index can express. Two simultaneous enrolments can both
+pass the check and leave a section one over its limit. That is accepted: a register with 41
+children is a note for the office, not corruption, and the alternative is locking the section
+on every admission.
+
+### A consequence worth remembering
+
+`uq_enrollments_student_session` means a transfer **cannot** be modelled as "close the old
+enrolment, open a new one" — the second insert would be rejected. `Enrollment.moveTo()`
+mutates the row instead, updating both `section_id` and the denormalised `class_id` together
+so the two cannot drift apart. The enrolment id survives a transfer, which is what attendance
+and invoices in later phases need.
+
+### Verified
+
+37 new tests in `AcademicsServiceTest`, 4 added to `TenantIsolationTest`; 170 in the suite,
+all passing. Verified over live HTTP as well: capacity refusal, duplicate roll number (409),
+assigning a subject outside the curriculum (422), deletion guards, transfer keeping one row,
+and a second school receiving 404 — never 403 — for every one of School A's academics
+resources. A `TEACHER` login was confirmed to hold `academics:read` and to receive 403 on
+class creation, teacher assignment and enrolment.
 
 ---
 

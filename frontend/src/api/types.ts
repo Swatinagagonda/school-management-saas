@@ -440,3 +440,126 @@ export interface UpdateStaffStatus {
   status: StaffStatus
   reason?: string
 }
+
+/* -------------------------------------------------------------------------- */
+/* Academics (Phase 8)                                                         */
+/* -------------------------------------------------------------------------- */
+
+export type SubjectType = 'CORE' | 'ELECTIVE' | 'ACTIVITY'
+
+export type EnrollmentStatus = 'ENROLLED' | 'TRANSFERRED_OUT' | 'COMPLETED' | 'WITHDRAWN'
+
+export interface SectionResponse {
+  id: string
+  name: string
+  /** "Grade 5 - A", as the backend composes it. */
+  displayName: string
+  /** Null means no limit. */
+  capacity: number | null
+  /** Seats taken in the current session. */
+  occupied: number
+  classTeacherId: string | null
+  classTeacherName: string | null
+}
+
+export interface SchoolClassResponse {
+  id: string
+  name: string
+  numericLevel: number
+  displayOrder: number
+  campusId: string | null
+  campusName: string | null
+  sections: SectionResponse[]
+  totalStudents: number
+}
+
+export interface ClassRequest {
+  name: string
+  numericLevel: number
+  campusId?: string
+}
+
+export interface SectionRequest {
+  name: string
+  capacity?: number | null
+  classTeacherId?: string | null
+}
+
+export interface SubjectResponse {
+  id: string
+  name: string
+  code: string
+  subjectType: SubjectType
+  /** How many classes study it; the backend refuses deletion while above zero. */
+  classCount: number
+}
+
+export interface SubjectRequest {
+  name: string
+  code: string
+  subjectType: SubjectType
+}
+
+export interface ClassSubjectResponse {
+  subjectId: string
+  subjectName: string
+  subjectCode: string
+  maxMarks: number
+  passingMarks: number
+  elective: boolean
+  teacherId: string | null
+  teacherName: string | null
+}
+
+export interface ClassSubjectRequest {
+  subjectId: string
+  maxMarks: number
+  passingMarks: number
+  elective: boolean
+}
+
+export interface EnrollmentResponse {
+  id: string
+  studentId: string
+  admissionNumber: string
+  studentName: string
+  classId: string
+  className: string
+  sectionId: string
+  sectionName: string
+  sessionName: string
+  rollNumber: string | null
+  enrolledOn: string
+  status: EnrollmentStatus
+}
+
+export interface EnrollmentRequest {
+  studentId: string
+  sectionId: string
+  rollNumber?: string
+  enrolledOn?: string
+}
+
+export interface TransferRequest {
+  sectionId: string
+  rollNumber?: string
+}
+
+export interface TeacherAssignmentResponse {
+  id: string
+  staffId: string
+  teacherName: string
+  employeeNumber: string
+  sectionId: string
+  sectionName: string
+  subjectId: string
+  subjectName: string
+  subjectCode: string
+  sessionName: string
+}
+
+export interface TeacherAssignmentRequest {
+  staffId: string
+  sectionId: string
+  subjectId: string
+}

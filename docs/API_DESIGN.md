@@ -304,14 +304,67 @@ Example response (admin), every figure computed live:
 `GET|POST /staff/{id}/assignments` · `POST /staff/{id}/user-account`
 Permissions: `staff:read|create|update|delete`.
 
-### 5.4 Academics
-| Resource | Endpoints |
-|---|---|
-| Sessions | `GET|POST /academics/sessions`, `GET|PUT /academics/sessions/{id}`, `POST /academics/sessions/{id}/set-current` |
-| Classes | `GET|POST /academics/classes`, `GET|PUT|DELETE /academics/classes/{id}` |
-| Sections | `GET|POST /academics/sections`, `GET|PUT|DELETE /academics/sections/{id}`, `GET /academics/sections/{id}/students` |
-| Subjects | `GET|POST /academics/subjects`, `GET|PUT|DELETE /academics/subjects/{id}` |
-| Class-subject map | `GET|POST /academics/classes/{id}/subjects`, `DELETE .../subjects/{sid}` |
+### 5.4 Academics — **IMPLEMENTED (Phase 8)**
+
+| Resource | Endpoints | Permission |
+|---|---|---|
+| Sessions | `GET|POST /academics/sessions`, `GET /academics/sessions/current`, `PUT /academics/sessions/{id}`, `POST /academics/sessions/{id}/set-current` | `academics:read` / `academics:manage` |
+| Classes | `GET|POST /academics/classes`, `PUT|DELETE /academics/classes/{id}` | `academics:read` / `academics:manage` |
+| Sections | `GET /academics/sections`, `POST /academics/classes/{classId}/sections`, `PUT|DELETE /academics/sections/{id}` | `academics:read` / `academics:manage` |
+| Subjects | `GET|POST /academics/subjects`, `PUT|DELETE /academics/subjects/{id}` | `academics:read` / `academics:manage` |
+| Curriculum | `GET|POST /academics/classes/{classId}/subjects`, `DELETE /academics/classes/{classId}/subjects/{subjectId}` | `academics:read` / `academics:manage` |
+
+There is no `GET /academics/classes/{id}`: the list returns each class with its sections and
+live occupancy already, so a single-class fetch would be a second round trip for data the
+client has. `GET /academics/sections/{id}/students` is likewise absent — the register is an
+enrolment concern and lives at `GET /enrollments/sections/{sectionId}`.
+
+**Deletion is refused, not cascaded.** A class or section with any enrolment returns 422 with
+an explanation; a subject in any curriculum does the same. Attendance, invoices and results
+resolve through those rows, so removing them would strand history.
+
+### 5.4a Enrolments — **IMPLEMENTED (Phase 8)**
+
+| Method | Path | Permission |
+|---|---|---|
+| POST | `/enrollments` | `student:update` |
+| POST | `/enrollments/{id}/transfer` | `student:update` |
+| PATCH | `/enrollments/{id}/status` | `student:update` |
+| GET | `/enrollments/sections/{sectionId}` | `student:read` |
+| GET | `/enrollments/students/{studentId}` | `student:read` |
+| GET | `/enrollments/students/{studentId}/current` | `student:read` |
+
+Guarded by the **student** permissions, not the academics ones: placing a child is a
+student-record action performed by the clerk who admits them.
+
+No request carries a session id. The enrolment always targets the school's current session —
+letting a client name the session would put back-dating someone into a closed year one
+request away.
+
+A transfer **updates the existing row** rather than closing it and opening another, because
+`uq_enrollments_student_session` allows a student only one enrolment per session. The
+enrolment id is therefore stable across a transfer, and anything already referencing it stays
+attached to the student. The roll number is cleared, since it may be taken in the new section.
+
+Refusals: 422 when the section is full, the student is not active, the enrolment is already
+in that section, or the date is in the future; 409 when the roll number is taken.
+
+### 5.4b Teacher assignments — **IMPLEMENTED (Phase 8)**
+
+| Method | Path | Permission |
+|---|---|---|
+| POST | `/teacher-assignments` | `academics:manage` |
+| DELETE | `/teacher-assignments/{id}` | `academics:manage` |
+| GET | `/teacher-assignments/sections/{sectionId}` | `academics:read` |
+| GET | `/teacher-assignments/teachers/{staffId}` | `staff:read` |
+
+**These rows are an authorisation input.** Phase 9 reads them to decide which registers a
+teacher may mark and Phase 11 whose marks they may enter, so writing is gated on
+`academics:manage` — a permission the `TEACHER` role does not hold. A teacher who could
+create an assignment would have granted themselves access to a section.
+
+Refusals (all 422): the staff member is not active teaching staff; the subject is not in that
+class's curriculum; another teacher already holds that subject in that section.
 
 ### 5.5 Attendance
 | Method | Path | P |

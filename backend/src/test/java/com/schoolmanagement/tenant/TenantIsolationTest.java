@@ -1,5 +1,11 @@
 package com.schoolmanagement.tenant;
 
+import com.schoolmanagement.academics.schoolclass.SchoolClass;
+import com.schoolmanagement.academics.schoolclass.SchoolClassRepository;
+import com.schoolmanagement.academics.section.Section;
+import com.schoolmanagement.academics.section.SectionRepository;
+import com.schoolmanagement.people.enrollment.Enrollment;
+import com.schoolmanagement.people.enrollment.EnrollmentRepository;
 import com.schoolmanagement.platform.campus.Campus;
 import com.schoolmanagement.people.staff.Staff;
 import com.schoolmanagement.people.staff.StaffRepository;
@@ -54,6 +60,9 @@ class TenantIsolationTest {
     @Autowired private StudentRepository studentRepository;
     @Autowired private StaffRepository staffRepository;
     @Autowired private AcademicSessionRepository sessionRepository;
+    @Autowired private SchoolClassRepository schoolClassRepository;
+    @Autowired private SectionRepository sectionRepository;
+    @Autowired private EnrollmentRepository enrollmentRepository;
     @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private EntityManager entityManager;
 
@@ -354,6 +363,92 @@ class TenantIsolationTest {
                 .createNativeQuery("SELECT basic_salary FROM staff").getResultList());
 
         assertThat(salariesSeenByA).isEmpty();
+    }
+
+    // =====================================================================
+    // Academics -- classes, sections, subjects, enrolments, assignments
+    // =====================================================================
+
+    /** Builds a whole academic structure for one tenant and enrols a student. */
+    private UUID enrolAStudentAs(Long schoolId) {
+        return TenantContext.runAs(schoolId, () -> transactionTemplate.execute(status -> {
+            sessionRepository.save(new AcademicSession(
+                    "2026-2027", LocalDate.of(2026, 4, 1), LocalDate.of(2027, 3, 31), true));
+
+            SchoolClass grade = schoolClassRepository.save(new SchoolClass("Grade 5", 5));
+            Section section = sectionRepository.save(new Section(grade, "A", 30));
+            Student student = studentRepository.save(new Student(
+                    "ADM-" + UUID.randomUUID().toString().substring(0, 8),
+                    "Pupil", "One", LocalDate.of(2015, 1, 1),
+                    Gender.OTHER, LocalDate.of(2024, 4, 1)));
+
+            return enrollmentRepository.save(new Enrollment(
+                    student,
+                    sessionRepository.findByCurrentTrue().orElseThrow(),
+                    section,
+                    LocalDate.of(2026, 4, 1))).getUuid();
+        }));
+    }
+
+    @Test
+    @DisplayName("classes and sections are isolated between schools")
+    void academicStructureIsIsolated() {
+        UUID classA = as(schoolA, () ->
+                schoolClassRepository.save(new SchoolClass("Grade 5", 5)).getUuid());
+        UUID classB = as(schoolB, () ->
+                schoolClassRepository.save(new SchoolClass("Grade 5", 5)).getUuid());
+
+        // Both schools have a "Grade 5"; neither can see the other's.
+        assertThat(as(schoolA, () -> schoolClassRepository.findByUuid(classB))).isEmpty();
+        assertThat(as(schoolB, () -> schoolClassRepository.findByUuid(classA))).isEmpty();
+        assertThat(as(schoolA, () -> schoolClassRepository.findAll())).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("enrolments are isolated, so one school cannot see another's registers")
+    void enrolmentsAreIsolated() {
+        UUID enrolmentA = enrolAStudentAs(schoolA);
+        UUID enrolmentB = enrolAStudentAs(schoolB);
+
+        assertThat(as(schoolA, () -> enrollmentRepository.findByUuid(enrolmentB))).isEmpty();
+        assertThat(as(schoolB, () -> enrollmentRepository.findByUuid(enrolmentA))).isEmpty();
+        assertThat(as(schoolA, () -> enrollmentRepository.findAll())).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot read another school's enrolments or class lists")
+    void rawSqlCannotReadAcademicsAcrossTenants() {
+        enrolAStudentAs(schoolA);
+        enrolAStudentAs(schoolB);
+
+        // The layer-4 proof for the tables added in V8: Hibernate is bypassed
+        // entirely here, so only the PostgreSQL policy is doing the work.
+        for (String table : List.of("school_classes", "sections", "enrollments")) {
+            List<?> seenByA = as(schoolA, () -> entityManager
+                    .createNativeQuery("SELECT id FROM " + table).getResultList());
+
+            assertThat(seenByA).as("%s must be filtered by the tenant policy", table).hasSize(1);
+        }
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot enrol a student into another school")
+    void rawSqlCannotWriteEnrolmentsAcrossTenants() {
+        // WITH CHECK blocks this. Without it, one school could write a child
+        // into another school's register while unable to read it back.
+        assertThatThrownBy(() -> as(schoolA, () -> entityManager.createNativeQuery("""
+                        INSERT INTO school_classes
+                          (uuid, school_id, name, numeric_level, display_order,
+                           created_at, updated_at, version)
+                        VALUES (gen_random_uuid(), :other, 'Injected', 1, 1,
+                                NOW(), NOW(), 0)
+                        """)
+                .setParameter("other", schoolB)
+                .executeUpdate()))
+                .isInstanceOf(Exception.class);
+
+        assertThat(as(schoolB, () -> schoolClassRepository.findByNameAndDeletedAtIsNull("Injected")))
+                .isEmpty();
     }
 
     // =====================================================================

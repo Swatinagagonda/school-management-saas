@@ -241,7 +241,6 @@ Index on `token_hash`.
 |---|---|---|
 | uuid | UUID UNIQUE | Exposed in the API |
 | admission_number | VARCHAR(30) NOT NULL | Unique per school |
-| roll_number | VARCHAR(20) NULL | Unique per section per session |
 | first_name, last_name | VARCHAR(80) NOT NULL | |
 | date_of_birth | DATE NOT NULL | CHECK: in the past |
 | gender | VARCHAR(10) | CHECK in (`MALE`,`FEMALE`,`OTHER`) |
@@ -266,18 +265,34 @@ Index: `(school_id, phone)`.
 Composite PK `(student_id, guardian_id)`.
 Partial unique index: exactly one primary guardian per student.
 
-**`enrollments`** — `student_id`, `session_id`, `class_id`, `section_id`, `roll_number`,
-`enrolled_on`, `status`.
+**`enrollments`** (V8) — `student_id`, `session_id`, `class_id`, `section_id`, `roll_number`,
+`enrolled_on`, `status` (`ENROLLED`/`TRANSFERRED_OUT`/`COMPLETED`/`WITHDRAWN`).
 Unique: `(school_id, student_id, session_id)` — one section per student per session (A7).
-Indexes: `(school_id, section_id, session_id)`, `(school_id, session_id, status)`.
+Partial unique index on `(school_id, section_id, session_id, roll_number)`
+`WHERE roll_number IS NOT NULL`, so roll numbers are unique within a section but optional.
+Indexes: `(section_id, session_id)`, `(class_id, session_id)`, `(student_id)`.
+FKs to `school_classes` and `sections` are `ON DELETE RESTRICT`: a class or section with
+students cannot be removed out from under its history.
+
+`roll_number` lives here, not on `students`. A roll number is a position in a particular
+register for a particular year, not a property of the child — it changes when they move
+section and is meaningless outside a session.
+
+`class_id` is **deliberately denormalised** — a section already knows its class. "How many
+students in Grade 5?" is a common question, and answering it through a join on every
+attendance and fee query is wasted work. `Enrollment.moveTo()` updates both columns together
+so they cannot drift apart.
 
 **`staff`** — `employee_number` (unique per school), name fields, `date_of_birth`, `gender`,
 `phone`, `email`, `photo_url`, `designation`, `department`, `type` (`TEACHING`/
 `NON_TEACHING`/`ADMIN`), `joining_date`, `qualification`, `experience_years`,
 `basic_salary NUMERIC(12,2)`, `status`, `user_id NULL`, `campus_id`.
 
-**`teacher_assignments`** — `staff_id`, `section_id`, `subject_id`, `session_id`.
-Unique: `(school_id, staff_id, section_id, subject_id, session_id)`.
+**`teacher_assignments`** (V8) — `staff_id`, `section_id`, `subject_id`, `session_id`.
+Unique: `(school_id, staff_id, section_id, subject_id, session_id)`, plus
+`uq_teacher_assignment_subject_slot` on `(school_id, section_id, subject_id, session_id)` —
+at most **one** teacher owns a given subject in a given section, so two people can never hold
+the same marks.
 This table answers "which students may this teacher touch?" — it is the basis of
 teacher-level authorisation, so it is queried on nearly every teacher request and is indexed
 accordingly.
@@ -500,26 +515,39 @@ auditor requires gapless sequences, we revisit this with a different design.
 
 Flyway, forward-only. A migration that has been applied anywhere is never edited.
 
+Applied so far (this table records what shipped, not what was drafted — the numbering
+diverged from the Phase 0 sketch as work landed, and Flyway numbers are immutable):
+
 | Version | Contents | Phase |
 |---|---|---|
 | `V1__enable_extensions.sql` | `pg_trgm` extension | **1 (done)** |
-| `V2__platform_tables.sql` | `plans`, `schools`, `number_sequences` | 2 |
-| `V3__iam.sql` | `users`, `roles`, `permissions`, join tables, token tables | 3 |
-| `V4__rls_policies.sql` | RLS enable + policies for all tables so far | 4 |
-| `V5__campuses_sessions.sql` | `campuses`, `academic_sessions` | 4 |
-| `V6__academics.sql` | classes, sections, subjects, class_subjects | 8 |
-| `V7__people.sql` | students, guardians, student_guardian, enrollments, staff, teacher_assignments | 6–7 |
-| `V8__attendance.sql` | attendance_records, settings, holidays | 9 |
-| `V9__fees.sql` | fee heads, structures, concessions, invoices, payments, expenses | 10 |
-| `V10__exams.sql` | exams, schedules, results, grade_bands | 11 |
-| `V11__timetable.sql` | period_slots, timetable_entries | 12 |
-| `V12__communication.sql` | notices, notifications, deliveries | 13 |
-| `V13__audit.sql` | audit_log | 17 |
-| `R__seed_permissions.sql` | Repeatable: permission catalogue and system roles | ongoing |
+| `V2__platform_tables.sql` | `plans`, `schools`, `number_sequences` | **2 (done)** |
+| `V3__iam.sql` | `users`, `roles`, `permissions`, join tables, `refresh_tokens` | **3 (done)** |
+| `V4__campuses_and_sessions.sql` | `campuses`, `academic_sessions` | **4 (done)** |
+| `V5__tenant_isolation.sql` | `school_app` grants, RLS enable + policies | **4 (done)** |
+| `V6__students_and_guardians.sql` | `students`, `guardians`, `student_guardian` + RLS | **6 (done)** |
+| `V7__staff.sql` | `staff` + RLS | **7 (done)** |
+| `V8__academics.sql` | `school_classes`, `sections`, `subjects`, `class_subjects`, `enrollments`, `teacher_assignments` + RLS on all six | **8 (done)** |
+
+Planned:
+
+| Version | Contents | Phase |
+|---|---|---|
+| `V9__attendance.sql` | attendance_records, settings, holidays | 9 |
+| `V10__fees.sql` | fee heads, structures, concessions, invoices, payments, expenses | 10 |
+| `V11__exams.sql` | exams, schedules, results, grade_bands | 11 |
+| `V12__communication.sql` | notices, notifications, deliveries | 12 |
+| `V13__timetable.sql` | period_slots, timetable_entries | 13 |
+| `V14__audit.sql` | audit_log | 17 |
+
+RLS grants for tables created after V5 need no `GRANT` of their own: V5 sets
+`ALTER DEFAULT PRIVILEGES` for `school_app`, so every table Flyway creates afterwards is
+reachable automatically. Each feature migration still enables and forces RLS itself.
 
 Each feature migration ends by enabling RLS on the tables it created. **A table without an
-RLS policy is a security bug**, so Phase 18 adds a test that fails if any table carrying
-`school_id` lacks one. That test is cheap and catches the most likely future mistake.
+RLS policy is a security bug**, so `TenantIsolationTest.everyTenantTableIsProtected` fails the
+build naming any table that carries `school_id` and has no policy. It is already in place and
+covered the six tables V8 added without needing to be changed.
 
 `spring.jpa.hibernate.ddl-auto` is `validate` in every profile. Hibernate never alters the
 schema.

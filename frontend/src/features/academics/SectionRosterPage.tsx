@@ -1,0 +1,338 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { AlertCircle, ArrowLeft, UserPlus, Users } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { ApiError } from '@/api/client'
+import {
+  changeEnrollmentStatus,
+  enrolStudent,
+  fetchClasses,
+  fetchRoster,
+  fetchSections,
+  transferEnrollment,
+} from '@/api/endpoints/academics'
+import { fetchStudents } from '@/api/endpoints/students'
+import type { EnrollmentResponse } from '@/api/types'
+import { Badge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
+import { Card, CardBody, CardHeader } from '@/components/ui/Card'
+import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
+import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { useAuth } from '@/features/auth/AuthProvider'
+
+/**
+ * The register for one section: who is in it, and the actions on that list.
+ *
+ * Capacity is shown against occupancy because the server refuses an enrolment
+ * into a full section, and a clerk should see that coming rather than meet it
+ * as an error.
+ */
+export function SectionRosterPage() {
+  const { id: sectionId = '' } = useParams()
+  const queryClient = useQueryClient()
+  const { can } = useAuth()
+  const canPlace = can('student:update')
+
+  const [error, setError] = useState<string | null>(null)
+  const [studentToEnrol, setStudentToEnrol] = useState('')
+  const [rollNumber, setRollNumber] = useState('')
+  const [transferring, setTransferring] = useState<EnrollmentResponse | null>(null)
+  const [transferTarget, setTransferTarget] = useState('')
+
+  const rosterQuery = useQuery({
+    queryKey: ['academics', 'roster', sectionId],
+    queryFn: () => fetchRoster(sectionId),
+    enabled: Boolean(sectionId),
+  })
+
+  const classesQuery = useQuery({ queryKey: ['academics', 'classes'], queryFn: fetchClasses })
+  const sectionsQuery = useQuery({ queryKey: ['academics', 'sections'], queryFn: fetchSections })
+
+  const section = sectionsQuery.data?.find((entry) => entry.id === sectionId)
+
+  // Students who could be placed here. The full list is fetched once and the
+  // already-enrolled are filtered out client-side, which is honest about the
+  // fact that it is a convenience: the server still refuses a double
+  // enrolment if this list is stale.
+  const studentsQuery = useQuery({
+    queryKey: ['students', 'for-enrolment'],
+    queryFn: () => fetchStudents({ status: 'ACTIVE', page: 0, size: 100, sort: 'lastName,asc' }),
+    enabled: canPlace,
+  })
+
+  const enrolledIds = useMemo(
+    () => new Set(rosterQuery.data?.map((entry) => entry.studentId) ?? []),
+    [rosterQuery.data],
+  )
+
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: ['academics'] })
+    void queryClient.invalidateQueries({ queryKey: ['students'] })
+  }
+
+  const enrol = useMutation({
+    mutationFn: () =>
+      enrolStudent({
+        studentId: studentToEnrol,
+        sectionId,
+        rollNumber: rollNumber || undefined,
+      }),
+    onSuccess: () => {
+      invalidate()
+      setStudentToEnrol('')
+      setRollNumber('')
+    },
+  })
+
+  const transfer = useMutation({
+    mutationFn: () => transferEnrollment(transferring!.id, { sectionId: transferTarget }),
+    onSuccess: () => {
+      invalidate()
+      setTransferring(null)
+      setTransferTarget('')
+    },
+  })
+
+  const withdraw = useMutation({
+    mutationFn: (id: string) => changeEnrollmentStatus(id, 'WITHDRAWN'),
+    onSuccess: invalidate,
+  })
+
+  async function run(action: () => Promise<unknown>, fallback: string) {
+    setError(null)
+    try {
+      await action()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : fallback)
+    }
+  }
+
+  async function onWithdraw(entry: EnrollmentResponse) {
+    if (
+      !window.confirm(
+        `Withdraw ${entry.studentName} from ${entry.sectionName}? Their record is kept.`,
+      )
+    ) {
+      return
+    }
+    await run(() => withdraw.mutateAsync(entry.id), 'Could not withdraw this student.')
+  }
+
+  const selectStyles =
+    'w-full rounded-md border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900'
+
+  const occupied = rosterQuery.data?.length ?? 0
+  const isFull = section?.capacity != null && occupied >= section.capacity
+
+  return (
+    <PageContainer>
+      <Link
+        to="/academics/classes"
+        className="mb-3 inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-ink-900"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        Classes
+      </Link>
+
+      <PageHeader
+        title={section?.displayName ?? 'Section roster'}
+        description={
+          section
+            ? section.capacity == null
+              ? `${occupied} students · no capacity limit${
+                  section.classTeacherName ? ` · ${section.classTeacherName}` : ''
+                }`
+              : `${occupied} of ${section.capacity} seats${
+                  section.classTeacherName ? ` · ${section.classTeacherName}` : ''
+                }`
+            : undefined
+        }
+      />
+
+      {error && (
+        <div
+          role="alert"
+          className="mb-4 flex items-start gap-2 rounded-md border border-danger-100 bg-danger-50 px-3 py-2.5 text-sm text-danger-700"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {canPlace && (
+        <Card className="mb-6">
+          <CardHeader title="Enrol a student" />
+          <CardBody>
+            {isFull && (
+              <p className="mb-3 rounded-md bg-warning-50 px-3 py-2 text-sm text-warning-700">
+                This section is full. Increase its capacity before enrolling anyone else.
+              </p>
+            )}
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-1.5 sm:col-span-2">
+                <label htmlFor="student" className="block text-sm font-medium text-ink-700">
+                  Student
+                </label>
+                <select
+                  id="student"
+                  className={selectStyles}
+                  value={studentToEnrol}
+                  onChange={(e) => setStudentToEnrol(e.target.value)}
+                >
+                  <option value="">Choose a student</option>
+                  {studentsQuery.data?.content
+                    .filter((student) => !enrolledIds.has(student.id))
+                    .map((student) => (
+                      <option key={student.id} value={student.id}>
+                        {student.fullName} ({student.admissionNumber})
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="rollNumber" className="block text-sm font-medium text-ink-700">
+                  Roll number
+                </label>
+                <input
+                  id="rollNumber"
+                  className={selectStyles}
+                  value={rollNumber}
+                  onChange={(e) => setRollNumber(e.target.value)}
+                  placeholder="Optional"
+                />
+              </div>
+            </div>
+
+            <div className="mt-4 flex justify-end">
+              <Button
+                disabled={!studentToEnrol || isFull}
+                isLoading={enrol.isPending}
+                leftIcon={<UserPlus className="size-4" aria-hidden="true" />}
+                onClick={() => void run(() => enrol.mutateAsync(), 'Could not enrol this student.')}
+              >
+                Enrol
+              </Button>
+            </div>
+          </CardBody>
+        </Card>
+      )}
+
+      {transferring && (
+        <Card className="mb-6">
+          <CardHeader title={`Transfer ${transferring.studentName}`} />
+          <CardBody>
+            <div className="space-y-1.5">
+              <label htmlFor="target" className="block text-sm font-medium text-ink-700">
+                Move to
+              </label>
+              <select
+                id="target"
+                className={selectStyles}
+                value={transferTarget}
+                onChange={(e) => setTransferTarget(e.target.value)}
+              >
+                <option value="">Choose a section</option>
+                {classesQuery.data?.flatMap((schoolClass) =>
+                  schoolClass.sections
+                    .filter((candidate) => candidate.id !== sectionId)
+                    .map((candidate) => (
+                      <option key={candidate.id} value={candidate.id}>
+                        {candidate.displayName}
+                      </option>
+                    )),
+                )}
+              </select>
+              <p className="text-xs text-ink-500">
+                The roll number is cleared, because it may already be taken in the new section.
+              </p>
+            </div>
+
+            <div className="mt-4 flex justify-end gap-3">
+              <Button variant="secondary" onClick={() => setTransferring(null)}>
+                Cancel
+              </Button>
+              <Button
+                disabled={!transferTarget}
+                isLoading={transfer.isPending}
+                onClick={() =>
+                  void run(() => transfer.mutateAsync(), 'Could not transfer this student.')
+                }
+              >
+                Transfer
+              </Button>
+            </div>
+          </CardBody>
+        </Card>
+      )}
+
+      <Card>
+        <CardHeader title="Register" />
+        <CardBody className="p-0">
+          {rosterQuery.isPending && <TableSkeleton rows={5} columns={3} />}
+
+          {rosterQuery.isError && (
+            <ErrorState
+              message={
+                rosterQuery.error instanceof ApiError
+                  ? rosterQuery.error.message
+                  : 'An unexpected error occurred.'
+              }
+              onRetry={() => void rosterQuery.refetch()}
+            />
+          )}
+
+          {rosterQuery.data && rosterQuery.data.length === 0 && (
+            <EmptyState
+              icon={<Users className="size-6" aria-hidden="true" />}
+              title="Nobody in this section yet"
+              description="Enrol students to build the register."
+            />
+          )}
+
+          {rosterQuery.data && rosterQuery.data.length > 0 && (
+            <ul className="divide-y divide-ink-200">
+              {rosterQuery.data.map((entry) => (
+                <li key={entry.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <Link
+                        to={`/students/${entry.studentId}`}
+                        className="truncate text-sm font-medium text-ink-900 hover:text-brand-700"
+                      >
+                        {entry.studentName}
+                      </Link>
+                      {entry.rollNumber && <Badge tone="neutral">Roll {entry.rollNumber}</Badge>}
+                    </div>
+                    <p className="mt-0.5 text-xs text-ink-500">
+                      {entry.admissionNumber} · enrolled {entry.enrolledOn}
+                    </p>
+                  </div>
+
+                  {canPlace && (
+                    <div className="flex gap-2">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setTransferring(entry)
+                          setTransferTarget('')
+                        }}
+                      >
+                        Transfer
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => void onWithdraw(entry)}>
+                        Withdraw
+                      </Button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardBody>
+      </Card>
+    </PageContainer>
+  )
+}

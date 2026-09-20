@@ -1,0 +1,301 @@
+package com.schoolmanagement.people.enrollment;
+
+import com.schoolmanagement.academics.AcademicStructureService;
+import com.schoolmanagement.academics.section.Section;
+import com.schoolmanagement.common.error.BusinessRuleException;
+import com.schoolmanagement.common.error.DuplicateResourceException;
+import com.schoolmanagement.common.error.ResourceNotFoundException;
+import com.schoolmanagement.people.enrollment.dto.EnrollmentRequest;
+import com.schoolmanagement.people.enrollment.dto.EnrollmentResponse;
+import com.schoolmanagement.people.enrollment.dto.TransferRequest;
+import com.schoolmanagement.people.enrollment.dto.UpdateEnrollmentStatusRequest;
+import com.schoolmanagement.people.student.Student;
+import com.schoolmanagement.people.student.StudentRepository;
+import com.schoolmanagement.platform.session.AcademicSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Places students in sections for the current academic session.
+ *
+ * <p>The join between the people module and the academics module, and the row
+ * every operational feature resolves through: Phase 9 takes attendance against
+ * an enrolment, Phase 10 bills against one, Phase 11 records results against
+ * one.
+ *
+ * <p>Two rules are enforced by the database rather than by checks here, because
+ * a check in Java is a race under concurrent requests:
+ * <ul>
+ *   <li>one enrolment per student per session -- {@code uq_enrollments_student_session}</li>
+ *   <li>one roll number per section per session -- {@code uq_enrollments_roll_number}</li>
+ * </ul>
+ * The service checks them anyway so the common case yields a clear message,
+ * and translates the constraint violation when two requests race.
+ */
+@Service
+public class EnrollmentService {
+
+    private static final Logger log = LoggerFactory.getLogger(EnrollmentService.class);
+
+    private final EnrollmentRepository enrollmentRepository;
+    private final StudentRepository studentRepository;
+    private final AcademicStructureService academics;
+
+    public EnrollmentService(EnrollmentRepository enrollmentRepository,
+                             StudentRepository studentRepository,
+                             AcademicStructureService academics) {
+        this.enrollmentRepository = enrollmentRepository;
+        this.studentRepository = studentRepository;
+        this.academics = academics;
+    }
+
+    /**
+     * Enrols a student into a section for the current session.
+     *
+     * <p>Capacity is checked here rather than by a constraint: "no more than 40
+     * in a section" is a count across rows, which no unique index can express.
+     * Two simultaneous requests can therefore both pass the check and take the
+     * section one over its limit. That is accepted deliberately -- a register
+     * with 41 children is a note for the office, not a corruption, and the
+     * alternative is locking the section on every admission.
+     */
+    @Transactional
+    public EnrollmentResponse enrol(EnrollmentRequest request) {
+        AcademicSession session = academics.requireCurrentSession();
+        Student student = findStudent(request.studentId());
+        Section section = academics.findSection(request.sectionId());
+
+        if (!student.getStatus().isCurrentlyEnrolled()) {
+            throw new BusinessRuleException(
+                    "%s is %s and cannot be enrolled. Reactivate the student first."
+                            .formatted(student.fullName(),
+                                    student.getStatus().name().toLowerCase()));
+        }
+
+        enrollmentRepository.findByStudentIdAndSessionId(student.getId(), session.getId())
+                .ifPresent(existing -> {
+                    throw new BusinessRuleException(
+                            "%s is already enrolled in %s for %s. Transfer them instead."
+                                    .formatted(student.fullName(),
+                                            existing.getSection().displayName(),
+                                            session.getName()));
+                });
+
+        long occupied = enrollmentRepository.countOccupiedSeats(section.getId(), session.getId());
+        if (!section.canAccept(occupied)) {
+            throw new BusinessRuleException(
+                    "%s is full (%d of %d). Increase its capacity or choose another section."
+                            .formatted(section.displayName(), occupied, section.getCapacity()));
+        }
+
+        LocalDate enrolledOn = request.enrolledOn() == null ? LocalDate.now() : request.enrolledOn();
+        if (enrolledOn.isAfter(LocalDate.now())) {
+            throw new BusinessRuleException("An enrolment cannot be dated in the future");
+        }
+
+        Enrollment enrollment = new Enrollment(student, session, section, enrolledOn);
+        assignRollNumber(enrollment, section, session, request.rollNumber());
+
+        Enrollment saved = save(enrollment);
+        log.info("Enrolled student {} into section {} for session {}",
+                student.getId(), section.getId(), session.getId());
+
+        return toResponse(saved);
+    }
+
+    /**
+     * Moves an enrolment to a different section.
+     *
+     * <p>Updates the existing row instead of closing it and opening another.
+     * It has to: {@code uq_enrollments_student_session} allows a student only
+     * one row per session, so a second enrolment would be rejected outright.
+     * Attendance and invoices already pointing at this enrolment therefore
+     * stay attached to the student, which is what the office expects.
+     */
+    @Transactional
+    public EnrollmentResponse transfer(UUID enrollmentId, TransferRequest request) {
+        Enrollment enrollment = find(enrollmentId);
+        AcademicSession session = academics.requireCurrentSession();
+        Section target = academics.findSection(request.sectionId());
+
+        if (!enrollment.getSession().getId().equals(session.getId())) {
+            throw new BusinessRuleException(
+                    "Only enrolments in the current session can be transferred");
+        }
+        if (enrollment.getStatus() != EnrollmentStatus.ENROLLED) {
+            throw new BusinessRuleException(
+                    "This enrolment is %s and cannot be transferred"
+                            .formatted(enrollment.getStatus().name().toLowerCase()));
+        }
+        if (enrollment.getSection().getId().equals(target.getId())) {
+            throw new BusinessRuleException(
+                    "The student is already in %s".formatted(target.displayName()));
+        }
+
+        long occupied = enrollmentRepository.countOccupiedSeats(target.getId(), session.getId());
+        if (!target.canAccept(occupied)) {
+            throw new BusinessRuleException(
+                    "%s is full (%d of %d). Increase its capacity or choose another section."
+                            .formatted(target.displayName(), occupied, target.getCapacity()));
+        }
+
+        String from = enrollment.getSection().displayName();
+        enrollment.moveTo(target);
+
+        // The old roll number belongs to the old section's numbering and may
+        // already be taken in the new one, so it is never carried across
+        // silently.
+        enrollment.setRollNumber(null);
+        assignRollNumber(enrollment, target, session, request.rollNumber());
+
+        Enrollment saved = save(enrollment);
+        log.info("Transferred enrolment {} from {} to {}",
+                enrollment.getId(), from, target.displayName());
+
+        return toResponse(saved);
+    }
+
+    /**
+     * Closes out an enrolment.
+     *
+     * <p>Never a delete. Attendance, invoices and results reference this row,
+     * and a school that removed it would lose the history behind a leaver's
+     * character certificate.
+     */
+    @Transactional
+    public EnrollmentResponse changeStatus(UUID enrollmentId,
+                                           UpdateEnrollmentStatusRequest request) {
+        Enrollment enrollment = find(enrollmentId);
+
+        if (enrollment.getStatus() == request.status()) {
+            return toResponse(enrollment);
+        }
+        if (request.status() == EnrollmentStatus.ENROLLED) {
+            long occupied = enrollmentRepository.countOccupiedSeats(
+                    enrollment.getSection().getId(), enrollment.getSession().getId());
+            if (!enrollment.getSection().canAccept(occupied)) {
+                throw new BusinessRuleException(
+                        "%s is full, so this enrolment cannot be reinstated"
+                                .formatted(enrollment.getSection().displayName()));
+            }
+        }
+
+        enrollment.setStatus(request.status());
+        return toResponse(enrollmentRepository.save(enrollment));
+    }
+
+    /** The register for a section: who to mark present in Phase 9. */
+    @Transactional(readOnly = true)
+    public List<EnrollmentResponse> roster(UUID sectionId) {
+        Section section = academics.findSection(sectionId);
+        AcademicSession session = academics.requireCurrentSession();
+
+        return enrollmentRepository
+                .findEnrolledInSection(section.getId(), session.getId()).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    /** Every year a student has been placed in, newest first. */
+    @Transactional(readOnly = true)
+    public List<EnrollmentResponse> historyFor(UUID studentId) {
+        Student student = findStudent(studentId);
+        return enrollmentRepository.findByStudentIdOrderByEnrolledOnDesc(student.getId()).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    /** Where a student sits this year, if anywhere. */
+    @Transactional(readOnly = true)
+    public EnrollmentResponse currentFor(UUID studentId) {
+        Student student = findStudent(studentId);
+        AcademicSession session = academics.requireCurrentSession();
+
+        return enrollmentRepository.findByStudentIdAndSessionId(student.getId(), session.getId())
+                .map(this::toResponse)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "%s is not enrolled for %s".formatted(student.fullName(), session.getName())));
+    }
+
+    // =====================================================================
+    // Internals
+    // =====================================================================
+
+    /**
+     * Saves and turns a losing race into a readable message.
+     *
+     * <p>The pre-checks above catch the ordinary case. This catches the one
+     * where two clerks enrol the same child, or claim the same roll number,
+     * at the same moment: the second INSERT hits a unique index and would
+     * otherwise surface as a 500.
+     */
+    private Enrollment save(Enrollment enrollment) {
+        try {
+            return enrollmentRepository.saveAndFlush(enrollment);
+        } catch (DataIntegrityViolationException exception) {
+            String detail = String.valueOf(exception.getMostSpecificCause().getMessage());
+
+            if (detail.contains("uq_enrollments_roll_number")) {
+                throw DuplicateResourceException.of(
+                        "Roll number", "value", enrollment.getRollNumber());
+            }
+            if (detail.contains("uq_enrollments_student_session")) {
+                throw new BusinessRuleException(
+                        "That student is already enrolled for this session");
+            }
+            throw exception;
+        }
+    }
+
+    private void assignRollNumber(Enrollment enrollment, Section section,
+                                 AcademicSession session, String requested) {
+        if (requested == null || requested.isBlank()) {
+            return;
+        }
+        String rollNumber = requested.trim();
+
+        boolean taken = enrollmentRepository
+                .findEnrolledInSection(section.getId(), session.getId()).stream()
+                .filter(other -> !other.getId().equals(enrollment.getId()))
+                .anyMatch(other -> rollNumber.equalsIgnoreCase(other.getRollNumber()));
+
+        if (taken) {
+            throw DuplicateResourceException.of("Roll number", "value", rollNumber);
+        }
+        enrollment.setRollNumber(rollNumber);
+    }
+
+    private Enrollment find(UUID id) {
+        return enrollmentRepository.findByUuid(id)
+                .orElseThrow(() -> ResourceNotFoundException.of("Enrolment", id));
+    }
+
+    private Student findStudent(UUID id) {
+        return studentRepository.findByUuid(id)
+                .filter(student -> !student.isDeleted())
+                .orElseThrow(() -> ResourceNotFoundException.of("Student", id));
+    }
+
+    private EnrollmentResponse toResponse(Enrollment enrollment) {
+        return new EnrollmentResponse(
+                enrollment.getUuid(),
+                enrollment.getStudent().getUuid(),
+                enrollment.getStudent().getAdmissionNumber(),
+                enrollment.getStudent().fullName(),
+                enrollment.getSchoolClass().getUuid(),
+                enrollment.getSchoolClass().getName(),
+                enrollment.getSection().getUuid(),
+                enrollment.getSection().displayName(),
+                enrollment.getSession().getName(),
+                enrollment.getRollNumber(),
+                enrollment.getEnrolledOn(),
+                enrollment.getStatus());
+    }
+}

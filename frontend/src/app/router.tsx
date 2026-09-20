@@ -1,5 +1,9 @@
 import { createBrowserRouter } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
+import { ClassesPage } from '@/features/academics/ClassesPage'
+import { CurriculumPage } from '@/features/academics/CurriculumPage'
+import { SectionRosterPage } from '@/features/academics/SectionRosterPage'
+import { SubjectsPage } from '@/features/academics/SubjectsPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
 import { RegisterSchoolPage } from '@/features/auth/RegisterSchoolPage'
@@ -49,6 +53,13 @@ export const router = createBrowserRouter([
       { path: 'staff/new', element: <StaffFormPage /> },
       { path: 'staff/:id', element: <StaffDetailPage /> },
       { path: 'staff/:id/edit', element: <StaffFormPage /> },
+
+      // Academics: classes and their sections, the subject catalogue, each
+      // class's curriculum, and the register for one section.
+      { path: 'academics/classes', element: <ClassesPage /> },
+      { path: 'academics/classes/:id/curriculum', element: <CurriculumPage /> },
+      { path: 'academics/sections/:id', element: <SectionRosterPage /> },
+      { path: 'academics/subjects', element: <SubjectsPage /> },
 
       { path: 'settings/school', element: <SchoolProfilePage /> },
       { path: 'settings/campuses', element: <CampusesPage /> },
