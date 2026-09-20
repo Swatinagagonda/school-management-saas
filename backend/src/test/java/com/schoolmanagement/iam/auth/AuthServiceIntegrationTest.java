@@ -90,6 +90,43 @@ class AuthServiceIntegrationTest {
     }
 
     @Test
+    @DisplayName("the same email at two schools does not break login")
+    void sharedEmailAcrossSchoolsStillLogsIn() {
+        // Email is unique PER SCHOOL, not globally, so this is a legitimate
+        // situation: one person teaching at two schools. Looking the address
+        // up as a single result throws NonUniqueResultException and turns a
+        // valid login into a 500 for BOTH people.
+        var plan = planRepository.findByCode("FREE").orElseThrow();
+        String unique = UUID.randomUUID().toString().substring(0, 8);
+        String sharedEmail = "shared-" + unique + "@example.com";
+        String otherPassword = "DifferentPass99";
+
+        School otherSchool = schoolRepository.saveAndFlush(
+                new School("Other " + unique, "O" + unique, "o" + unique, plan));
+        Role adminRole = roleRepository.findSystemRoleByCode("SCHOOL_ADMIN").orElseThrow();
+
+        User atThisSchool = new User(school.getId(), sharedEmail,
+                passwordEncoder.encode(PASSWORD), "Here", "Person");
+        atThisSchool.addRole(adminRole);
+        userRepository.saveAndFlush(atThisSchool);
+
+        User atOtherSchool = new User(otherSchool.getId(), sharedEmail,
+                passwordEncoder.encode(otherPassword), "There", "Person");
+        atOtherSchool.addRole(adminRole);
+        userRepository.saveAndFlush(atOtherSchool);
+
+        // Each person signs in with their own password and reaches their own
+        // school, rather than either of them getting a 500.
+        LoginResponse first = authService.login(
+                new LoginRequest(sharedEmail, PASSWORD), "127.0.0.1", "test");
+        assertThat(first.user().schoolName()).isEqualTo(school.getName());
+
+        LoginResponse second = authService.login(
+                new LoginRequest(sharedEmail, otherPassword), "127.0.0.1", "test");
+        assertThat(second.user().schoolName()).isEqualTo(otherSchool.getName());
+    }
+
+    @Test
     @DisplayName("the issued access token verifies and carries the tenant claim")
     void accessTokenCarriesTenantClaim() {
         LoginResponse response = authService.login(login(PASSWORD), "127.0.0.1", "test");

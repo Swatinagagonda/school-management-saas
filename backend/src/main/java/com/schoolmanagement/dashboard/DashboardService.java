@@ -3,6 +3,9 @@ package com.schoolmanagement.dashboard;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
 import com.schoolmanagement.dashboard.dto.DashboardResponse;
 import com.schoolmanagement.iam.user.UserRepository;
+import com.schoolmanagement.people.staff.StaffRepository;
+import com.schoolmanagement.people.staff.StaffStatus;
+import com.schoolmanagement.people.staff.StaffType;
 import com.schoolmanagement.people.student.StudentRepository;
 import com.schoolmanagement.people.student.StudentStatus;
 import com.schoolmanagement.platform.campus.CampusRepository;
@@ -42,17 +45,20 @@ public class DashboardService {
     private final AcademicSessionRepository sessionRepository;
     private final UserRepository userRepository;
     private final StudentRepository studentRepository;
+    private final StaffRepository staffRepository;
 
     public DashboardService(SchoolRepository schoolRepository,
                             CampusRepository campusRepository,
                             AcademicSessionRepository sessionRepository,
                             UserRepository userRepository,
-                            StudentRepository studentRepository) {
+                            StudentRepository studentRepository,
+                            StaffRepository staffRepository) {
         this.schoolRepository = schoolRepository;
         this.campusRepository = campusRepository;
         this.sessionRepository = sessionRepository;
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
+        this.staffRepository = staffRepository;
     }
 
     @Transactional(readOnly = true)
@@ -70,6 +76,9 @@ public class DashboardService {
         long activeUsers = userRepository.countActiveBySchoolId(schoolId);
         long activeStudents =
                 studentRepository.countByStatusAndDeletedAtIsNull(StudentStatus.ACTIVE);
+        long activeStaff = staffRepository.countByStatusAndDeletedAtIsNull(StaffStatus.ACTIVE);
+        long teachers = staffRepository.countByStaffTypeAndStatusAndDeletedAtIsNull(
+                StaffType.TEACHING, StaffStatus.ACTIVE);
 
         AcademicSession current = sessionRepository.findByCurrentTrue().orElse(null);
         boolean profileComplete = isProfileComplete(school);
@@ -87,11 +96,12 @@ public class DashboardService {
 
                 new DashboardResponse.UsageSummary(
                         campuses, plan.getMaxCampuses(), activeUsers, sessions,
-                        activeStudents, plan.getMaxStudents()),
+                        activeStudents, plan.getMaxStudents(), activeStaff, teachers),
 
                 current == null ? null : AcademicSessionResponse.from(current),
 
-                setupTasks(profileComplete, campuses, sessions, activeUsers, activeStudents, current));
+                setupTasks(profileComplete, campuses, sessions, activeUsers,
+                        activeStudents, activeStaff, current));
     }
 
     /**
@@ -132,6 +142,7 @@ public class DashboardService {
                                                          long sessions,
                                                          long activeUsers,
                                                          long activeStudents,
+                                                         long activeStaff,
                                                          AcademicSession current) {
         return List.of(
                 new DashboardResponse.SetupTask(
@@ -149,10 +160,11 @@ public class DashboardService {
                         "Attendance, fees and exams are all recorded against a session.",
                         current != null && sessions > 0, true, "/settings/sessions"),
 
+                // Now a real, completable task: the staff module exists.
                 new DashboardResponse.SetupTask(
-                        "TEAM", "Invite your team",
-                        "Give teachers and accountants their own sign-in.",
-                        activeUsers > 1, false, "/settings/users"),
+                        "TEAM", "Add your teachers and staff",
+                        "Record your employees and give them their own sign-in.",
+                        activeStaff > 0, true, "/staff"),
 
                 new DashboardResponse.SetupTask(
                         "CLASSES", "Create classes and sections",

@@ -1,6 +1,6 @@
 # Development Guide
 
-**Status:** Phase 6 complete — everything below is built and verified
+**Status:** Phase 7 complete — everything below is built and verified
 **Last updated:** 2026-09-20
 
 > Every command in this guide has been run on this machine and works. Where something is
@@ -400,6 +400,9 @@ naming the table.
 | Treating "no tenant" as "all tenants" | Fail **closed**: `NO_TENANT` is `-1`, which matches nothing |
 | `Specification.allOf(null, ...)` | Rejects a null element outright rather than skipping it. Strip nulls before combining |
 | `findAll()` to build a lookup map | Loads every row in the tenant. Use an `IN (:ids)` query for a page |
+| `Optional<T>` from a query that is unique **per tenant** | Throws `NonUniqueResultException` across tenants. Return a `List` when the uniqueness is scoped |
+| Tests reusing fixed emails or codes | They pass once, then fail on the second run. Suffix fixtures per run |
+| `BigDecimal` in a response DTO | Jackson writes a JSON number, which is a double downstream. Annotate `@JsonFormat(shape = STRING)` |
 
 ### Creating the application role
 

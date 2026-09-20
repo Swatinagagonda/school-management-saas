@@ -1,6 +1,6 @@
 # Implementation Plan
 
-**Status:** Phase 6 complete — awaiting `START PHASE 7`
+**Status:** Phase 7 complete — awaiting `START PHASE 8`
 **Last updated:** 2026-09-20
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
@@ -63,7 +63,7 @@ accessibility, performance — not "build the UI", which will already exist.
 | 4 | Multi-tenancy | 4-layer isolation + RLS + isolation tests | Tenant-aware API client | **done** |
 | 5 | School administration | School profile, campuses, sessions, dashboard | App shell, sidebar, dashboard | **done** |
 | 6 | Students | Full CRUD + search/filter/paging | Students list, form, detail | **done** |
-| 7 | Teachers | Staff + teacher assignments | Teachers screens | 1–2 |
+| 7 | Teachers | Staff + teacher assignments | Teachers screens | **done** |
 | 8 | Classes, sections, subjects | Academic structure | Academics screens | 1–2 |
 | 9 | Attendance | Idempotent marking, register | Marking UI, register grid | 2 |
 | 10 | Fees | Structures, invoices, payments | Fee screens, collection counter | 3–4 |
@@ -513,7 +513,57 @@ own students; cross-tenant access returns 404; no N+1 (asserted by query count).
 
 ---
 
-## 10. Phase 7 — Teachers
+## 10. Phase 7 — Teachers and staff ✅ COMPLETE
+
+**Verified by running:**
+
+| Check | Result |
+|---|---|
+| `mvn test` | **129/129 passing** (was 107) |
+| Tenant isolation suite | **20/20**, now covering staff and salaries |
+| Migration `V7` | Applied; schema at **v7** |
+| Employee numbers | `EMP-2026-000001` — sequential |
+| Hire with login | Account created atomically, `mustChangePassword` true |
+| New teacher signs in | Gets `student:read`, **not** `fee:collect` |
+| **Grant `SUPER_ADMIN`** | **400**, rejected at the DTO |
+| Resign a teacher | Login **suspended**, sessions revoked, login now 403 |
+| Teacher picker after resignation | Correctly empty |
+| Cross-tenant staff fetch | **404**; School B sees 0 |
+| Raw SQL read of salaries across tenants | Blocked |
+| Salary serialisation | `"82500.50"` — string, precision and trailing zero intact |
+| List response | Contains **zero** occurrences of `basicSalary` |
+| `npm run build` / `npm test` | Clean / 4/4 |
+
+**A real production bug surfaced.** Email is unique *per school*, not globally, so the same
+address may legitimately exist at two schools. But `login` looked it up as a single result,
+which throws `NonUniqueResultException` — turning a valid login into a **500 for both
+people**. The lookup now returns a list and login disambiguates by testing the credential
+against each candidate. A regression test covers it. The proper fix is subdomain-scoped
+login, still planned for Phase 16.
+
+It only appeared because the staff tests reused fixed email addresses across runs. Those
+tests now generate a per-run suffix, so they no longer depend on a clean database.
+
+**Salary was being sent as a JSON number** (`82500.5`), contradicting both
+`API_DESIGN.md` and the frontend type. A JSON number is a double in most parsers, so
+precision and the trailing zero were lost on the way to a payslip. Now annotated to
+serialise as a string.
+
+**Access ends with employment.** Resigning, terminating or suspending someone also
+suspends their login and revokes every session. Leaving the account alive until somebody
+remembers is precisely how former employees keep access for months.
+
+**Privilege escalation is blocked at two layers:** the DTO pattern rejects any role
+outside the grantable set, and the service checks an allow-list before looking the role
+up. A school administrator cannot mint a platform operator from a request body.
+
+**`teacher_assignments` is deliberately absent.** An assignment links a teacher to a
+section and a subject, and neither exists until Phase 8. It arrives there, and Phase 9
+uses it to decide which classes a teacher may mark attendance for.
+
+### Original scope
+
+
 
 Mirrors Phase 6: staff records, designations, teacher-to-subject/class/section assignments,
 class-teacher designation, and optionally creating a linked login account.

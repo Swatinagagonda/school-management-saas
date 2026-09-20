@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -24,14 +25,22 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmailAndSchoolId(@Param("email") String email, @Param("schoolId") Long schoolId);
 
     /**
-     * Finds any user with this email, regardless of school.
+     * Every user with this email, across all schools.
      *
-     * <p>Used by login, where the school is not yet known. It is deliberately
-     * NOT exposed through an endpoint: it would let a caller probe which
-     * emails exist across the whole platform.
+     * <p>Returns a LIST, not an Optional. Email is unique per school, not
+     * globally -- the same person may legitimately hold an account at two
+     * schools -- so an Optional here throws NonUniqueResultException and turns
+     * a legitimate login into a 500 for both people.
+     *
+     * <p>Login is given an email and nothing else, so it disambiguates by
+     * testing the credential against each candidate. The proper fix is to
+     * scope login by subdomain, which is planned for Phase 16.
+     *
+     * <p>Deliberately NOT exposed through an endpoint: it would let a caller
+     * probe which emails exist across the whole platform.
      */
     @Query("SELECT u FROM User u WHERE LOWER(u.email) = LOWER(:email)")
-    Optional<User> findAnyByEmail(@Param("email") String email);
+    List<User> findAllByEmail(@Param("email") String email);
 
     Optional<User> findByUuid(UUID uuid);
 

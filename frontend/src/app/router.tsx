@@ -7,6 +7,9 @@ import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { CampusesPage } from '@/features/settings/CampusesPage'
 import { SchoolProfilePage } from '@/features/settings/SchoolProfilePage'
 import { SessionsPage } from '@/features/settings/SessionsPage'
+import { StaffDetailPage } from '@/features/staff/StaffDetailPage'
+import { StaffFormPage } from '@/features/staff/StaffFormPage'
+import { StaffListPage } from '@/features/staff/StaffListPage'
 import { AddGuardianPage } from '@/features/students/AddGuardianPage'
 import { StudentDetailPage } from '@/features/students/StudentDetailPage'
 import { StudentFormPage } from '@/features/students/StudentFormPage'
@@ -40,6 +43,12 @@ export const router = createBrowserRouter([
       { path: 'students/:id', element: <StudentDetailPage /> },
       { path: 'students/:id/edit', element: <StudentFormPage /> },
       { path: 'students/:id/guardians/new', element: <AddGuardianPage /> },
+
+      // Teachers and staff.
+      { path: 'staff', element: <StaffListPage /> },
+      { path: 'staff/new', element: <StaffFormPage /> },
+      { path: 'staff/:id', element: <StaffDetailPage /> },
+      { path: 'staff/:id/edit', element: <StaffFormPage /> },
 
       { path: 'settings/school', element: <SchoolProfilePage /> },
       { path: 'settings/campuses', element: <CampusesPage /> },

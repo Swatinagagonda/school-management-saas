@@ -1,0 +1,151 @@
+package com.schoolmanagement.people.staff;
+
+import com.schoolmanagement.common.dto.PageResponse;
+import com.schoolmanagement.people.staff.dto.StaffDetail;
+import com.schoolmanagement.people.staff.dto.StaffRequest;
+import com.schoolmanagement.people.staff.dto.StaffSummary;
+import com.schoolmanagement.people.staff.dto.UpdateStaffStatusRequest;
+import com.schoolmanagement.people.student.Gender;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.net.URI;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Staff of the caller's school.
+ *
+ * <p>No school id parameter anywhere, and no ownership check in any method:
+ * the tenant comes from the verified token, Hibernate filters every query by
+ * it, and a PostgreSQL policy enforces the same rule independently.
+ */
+@RestController
+@RequestMapping("/api/v1/staff")
+@Tag(name = "Staff", description = "Teachers and other employees of your school")
+public class StaffController {
+
+    /**
+     * Hard cap on page size. A security control as much as a performance one:
+     * without it, {@code size=1000000} is both a denial of service and a bulk
+     * extraction tool for personal data.
+     */
+    private static final int MAX_PAGE_SIZE = 100;
+
+    private static final List<String> SORTABLE_FIELDS =
+            List.of("firstName", "lastName", "employeeNumber", "joiningDate", "designation", "createdAt");
+
+    private final StaffService staffService;
+
+    public StaffController(StaffService staffService) {
+        this.staffService = staffService;
+    }
+
+    @GetMapping
+    @PreAuthorize("hasAuthority('staff:read')")
+    @Operation(summary = "Search staff with paging, sorting and filters")
+    public ResponseEntity<PageResponse<StaffSummary>> list(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) StaffType type,
+            @RequestParam(required = false) StaffStatus status,
+            @RequestParam(required = false) Gender gender,
+            @RequestParam(required = false) UUID campusId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "lastName,asc") String sort) {
+
+        return ResponseEntity.ok(staffService.search(
+                search, type, status, gender, campusId, pageable(page, size, sort)));
+    }
+
+    /**
+     * Teachers who can be given a class.
+     *
+     * <p>A separate endpoint rather than a filter on the list, because the
+     * academics module needs the full set for a picker, not a page of it.
+     */
+    @GetMapping("/teachers")
+    @PreAuthorize("hasAuthority('staff:read')")
+    @Operation(summary = "Active teaching staff, for class and subject assignment")
+    public ResponseEntity<List<StaffSummary>> teachers() {
+        return ResponseEntity.ok(staffService.listAvailableTeachers());
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('staff:read')")
+    @Operation(summary = "Fetch one staff member of your school")
+    public ResponseEntity<StaffDetail> get(@PathVariable UUID id) {
+        return ResponseEntity.ok(staffService.get(id));
+    }
+
+    @PostMapping
+    @PreAuthorize("hasAuthority('staff:create')")
+    @Operation(summary = "Hire a staff member; the employee number is generated server-side")
+    public ResponseEntity<StaffDetail> hire(@Valid @RequestBody StaffRequest request) {
+        StaffDetail created = staffService.hire(request);
+        return ResponseEntity.created(URI.create("/api/v1/staff/" + created.id())).body(created);
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('staff:update')")
+    @Operation(summary = "Update a staff member")
+    public ResponseEntity<StaffDetail> update(@PathVariable UUID id,
+                                              @Valid @RequestBody StaffRequest request) {
+        return ResponseEntity.ok(staffService.update(id, request));
+    }
+
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAuthority('staff:update')")
+    @Operation(summary = "Change employment status; a departure also suspends their login")
+    public ResponseEntity<StaffDetail> changeStatus(
+            @PathVariable UUID id, @Valid @RequestBody UpdateStaffStatusRequest request) {
+        return ResponseEntity.ok(staffService.changeStatus(id, request));
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('staff:delete')")
+    @Operation(summary = "Archive a staff member (soft delete; history is preserved)")
+    public ResponseEntity<Void> archive(@PathVariable UUID id) {
+        staffService.archive(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Builds a Pageable, refusing anything unsafe.
+     *
+     * <p>The sort field is checked against an allow-list: passing a raw client
+     * string lets a caller order by any mapped property, including salary,
+     * which leaks its relative values even when the field itself is hidden.
+     */
+    private Pageable pageable(int page, int size, String sort) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.clamp(size, 1, MAX_PAGE_SIZE);
+
+        String[] parts = sort.split(",", 2);
+        String field = parts[0].trim();
+        if (!SORTABLE_FIELDS.contains(field)) {
+            field = "lastName";
+        }
+        Sort.Direction direction = parts.length > 1 && parts[1].trim().equalsIgnoreCase("desc")
+                ? Sort.Direction.DESC
+                : Sort.Direction.ASC;
+
+        return PageRequest.of(safePage, safeSize, Sort.by(direction, field));
+    }
+}

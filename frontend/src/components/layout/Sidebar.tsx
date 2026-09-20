@@ -49,7 +49,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'People',
     items: [
       { label: 'Students', to: '/students', icon: GraduationCap, permission: 'student:read' },
-      { label: 'Teachers', to: '/staff', icon: Users, permission: 'staff:read', upcoming: true },
+      { label: 'Teachers & staff', to: '/staff', icon: Users, permission: 'staff:read' },
     ],
   },
   {

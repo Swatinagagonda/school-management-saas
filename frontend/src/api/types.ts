@@ -334,3 +334,109 @@ export interface UpdateStudentStatus {
   status: StudentStatus
   reason?: string
 }
+
+/* -------------------------------------------------------------------------- */
+/* Staff                                                                      */
+/* -------------------------------------------------------------------------- */
+
+export type StaffType = 'TEACHING' | 'NON_TEACHING' | 'ADMIN'
+
+export type StaffStatus =
+  | 'ACTIVE' | 'ON_LEAVE' | 'RESIGNED' | 'TERMINATED' | 'SUSPENDED'
+
+/** Roles a school administrator may grant. SUPER_ADMIN is deliberately absent. */
+export type GrantableRole = 'SCHOOL_ADMIN' | 'TEACHER' | 'ACCOUNTANT' | 'STAFF'
+
+export interface CreateLoginRequest {
+  email: string
+  initialPassword: string
+  roleCode: GrantableRole
+}
+
+/** A row in the staff list. Salary is deliberately absent. */
+export interface StaffSummary {
+  id: string
+  employeeNumber: string
+  firstName: string
+  lastName: string
+  fullName: string
+  designation: string
+  department?: string
+  staffType: StaffType
+  status: StaffStatus
+  phone: string
+  email?: string
+  campusName?: string
+  hasLogin: boolean
+}
+
+export interface StaffDetail {
+  id: string
+  employeeNumber: string
+  firstName: string
+  lastName: string
+  fullName: string
+  gender: Gender
+  dateOfBirth?: string
+  age?: number
+  phone: string
+  email?: string
+  address?: string
+  city?: string
+  photoUrl?: string
+  designation: string
+  department?: string
+  staffType: StaffType
+  joiningDate: string
+  yearsOfService: number
+  qualification?: string
+  experienceYears?: number
+  /** A decimal string, never a JSON number: a number would be a float. */
+  basicSalary?: string
+  status: StaffStatus
+  campusId?: string
+  campusName?: string
+  hasLogin: boolean
+  loginEmail?: string
+  roles: string[]
+  createdAt: string
+  updatedAt: string
+}
+
+/** Note: no employeeNumber or status -- both are server-controlled. */
+export interface StaffRequest {
+  firstName: string
+  lastName: string
+  gender: Gender
+  phone: string
+  designation: string
+  staffType: StaffType
+  joiningDate: string
+  dateOfBirth?: string
+  campusId?: string
+  email?: string
+  address?: string
+  city?: string
+  photoUrl?: string
+  department?: string
+  qualification?: string
+  experienceYears?: number
+  basicSalary?: string
+  login?: CreateLoginRequest
+}
+
+export interface StaffFilters {
+  search?: string
+  type?: StaffType
+  status?: StaffStatus
+  gender?: Gender
+  campusId?: string
+  page?: number
+  size?: number
+  sort?: string
+}
+
+export interface UpdateStaffStatus {
+  status: StaffStatus
+  reason?: string
+}

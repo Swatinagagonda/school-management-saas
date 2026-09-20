@@ -1,6 +1,9 @@
 package com.schoolmanagement.tenant;
 
 import com.schoolmanagement.platform.campus.Campus;
+import com.schoolmanagement.people.staff.Staff;
+import com.schoolmanagement.people.staff.StaffRepository;
+import com.schoolmanagement.people.staff.StaffType;
 import com.schoolmanagement.people.student.Gender;
 import com.schoolmanagement.people.student.Student;
 import com.schoolmanagement.people.student.StudentRepository;
@@ -49,6 +52,7 @@ class TenantIsolationTest {
     @Autowired private PlanRepository planRepository;
     @Autowired private CampusRepository campusRepository;
     @Autowired private StudentRepository studentRepository;
+    @Autowired private StaffRepository staffRepository;
     @Autowired private AcademicSessionRepository sessionRepository;
     @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private EntityManager entityManager;
@@ -301,6 +305,55 @@ class TenantIsolationTest {
                         .getResultList());
 
         assertThat(seenByB).isEmpty();
+    }
+
+    // =====================================================================
+    // Staff
+    // =====================================================================
+
+    private java.util.UUID hireStaffAs(Long schoolId, String name) {
+        return TenantContext.runAs(schoolId, () -> transactionTemplate.execute(status ->
+                staffRepository.save(new Staff(
+                        "EMP-" + java.util.UUID.randomUUID().toString().substring(0, 8),
+                        name, "Employee", Gender.OTHER, "+923000000000",
+                        "Teacher", StaffType.TEACHING,
+                        java.time.LocalDate.of(2024, 4, 1))).getUuid()));
+    }
+
+    @Test
+    @DisplayName("staff are isolated between schools")
+    void staffAreIsolated() {
+        java.util.UUID staffA = hireStaffAs(schoolA, "Alpha");
+        java.util.UUID staffB = hireStaffAs(schoolB, "Beta");
+
+        assertThat(as(schoolA, () -> staffRepository.findAll())).hasSize(1);
+        assertThat(as(schoolA, () -> staffRepository.findByUuid(staffB))).isEmpty();
+        assertThat(as(schoolB, () -> staffRepository.findByUuid(staffA))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot read another school's staff")
+    void rawSqlCannotReadStaffAcrossTenants() {
+        hireStaffAs(schoolA, "Alpha");
+        hireStaffAs(schoolB, "Beta");
+
+        List<?> seenByA = as(schoolA, () ->
+                entityManager.createNativeQuery("SELECT id FROM staff").getResultList());
+
+        assertThat(seenByA).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot read another school's salaries")
+    void rawSqlCannotReadSalariesAcrossTenants() {
+        hireStaffAs(schoolB, "Beta");
+
+        // Salary is the most sensitive column in this table, so it gets its
+        // own explicit proof rather than relying on the row test above.
+        List<?> salariesSeenByA = as(schoolA, () -> entityManager
+                .createNativeQuery("SELECT basic_salary FROM staff").getResultList());
+
+        assertThat(salariesSeenByA).isEmpty();
     }
 
     // =====================================================================

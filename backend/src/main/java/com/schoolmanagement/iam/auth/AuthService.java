@@ -75,9 +75,12 @@ public class AuthService {
 
     @Transactional
     public LoginResponse login(LoginRequest request, String ipAddress, String userAgent) {
-        Optional<User> maybeUser = userRepository.findAnyByEmail(request.email());
+        // A list, not an Optional. Email is unique per school, not globally,
+        // so the same address can legitimately exist at two schools. Treating
+        // that as a single result throws and turns a valid login into a 500.
+        List<User> candidates = userRepository.findAllByEmail(request.email());
 
-        if (maybeUser.isEmpty()) {
+        if (candidates.isEmpty()) {
             // Hash anyway, so a request for an unknown account takes about as
             // long as one for a known account. Without this the response time
             // alone reveals which emails exist.
@@ -86,7 +89,7 @@ public class AuthService {
             throw new AuthenticationFailedException(GENERIC_CREDENTIAL_FAILURE);
         }
 
-        User user = maybeUser.get();
+        User user = selectCandidate(candidates, request.password());
 
         if (user.isLockedOut()) {
             log.warn("Login attempt on locked account {}", user.getId());
@@ -125,6 +128,34 @@ public class AuthService {
         userRepository.save(user);
 
         return issueTokens(user, school, ipAddress, userAgent);
+    }
+
+    /**
+     * Picks which account a credential belongs to.
+     *
+     * <p>With one candidate this is trivial. With several -- the same email at
+     * two schools -- login has nothing else to go on, so it tests the password
+     * against each and takes the one that matches. That reveals nothing an
+     * attacker does not already have: they supplied both values.
+     *
+     * <p>If none matches, the first is returned so the caller records a failed
+     * attempt against a real account and the lockout counter still works.
+     *
+     * <p>The proper fix is to scope login by subdomain, so the tenant is known
+     * before the credential is checked. That is planned for Phase 16.
+     */
+    private User selectCandidate(List<User> candidates, String rawPassword) {
+        if (candidates.size() == 1) {
+            return candidates.getFirst();
+        }
+
+        log.warn("{} accounts share this email across schools; disambiguating by credential",
+                candidates.size());
+
+        return candidates.stream()
+                .filter(candidate -> passwordEncoder.matches(rawPassword, candidate.getPasswordHash()))
+                .findFirst()
+                .orElseGet(candidates::getFirst);
     }
 
     /**

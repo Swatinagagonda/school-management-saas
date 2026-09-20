@@ -55,7 +55,9 @@ public record DashboardResponse(
             long activeUsers,
             long academicSessions,
             long activeStudents,
-            Integer maxStudents
+            Integer maxStudents,
+            long activeStaff,
+            long teachers
     ) {
     }
 
