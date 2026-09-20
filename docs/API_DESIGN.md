@@ -423,7 +423,53 @@ Statuses are `PRESENT`, `ABSENT`, `LATE`, `HALF_DAY`, `EXCUSED`. Percentages are
 numerator and the denominator. They are serialised as JSON **strings**, like every other
 decimal in this API.
 
-### 5.6 Fees
+### 5.6 Fees — **IMPLEMENTED (Phase 10)**
+
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/fees/heads` | `invoice:read` |
+| POST·PUT·DELETE | `/fees/heads`, `/fees/heads/{id}` | `fee:manage` |
+| GET | `/fees/structures` | `invoice:read` |
+| POST·PUT·DELETE | `/fees/structures`, `/fees/structures/{id}` | `fee:manage` |
+| GET | `/fees/concessions/students/{studentId}` | `invoice:read` |
+| POST·DELETE | `/fees/concessions`, `/fees/concessions/{id}` | `fee:waive` |
+| POST | `/fees/invoices/generate` | `fee:generate` |
+| GET | `/fees/invoices`, `/fees/invoices/{id}`, `/fees/invoices/students/{id}` | `invoice:read` |
+| POST | `/fees/invoices/{id}/void` | `invoice:void` |
+| POST | `/fees/invoices/refresh-overdue` | `fee:manage` |
+| POST | `/finance/payments` | `fee:collect` |
+| POST | `/finance/payments/{id}/reverse` | `fee:reverse` |
+| GET | `/finance/payments`, `/finance/payments/{id}`, `/finance/payments/students/{id}` | `invoice:read` |
+| GET·POST·PUT·DELETE | `/finance/expenses` | `expense:manage` |
+| GET | `/finance/defaulters`, `/finance/summary` | `report:financial` |
+
+**Every monetary amount is a JSON string with exactly two decimals** — `"5000.00"`, never
+`5000.0`. A JSON number is parsed as a double by most clients, losing precisely the accuracy
+`BigDecimal` and `NUMERIC(12,2)` exist to preserve. The fixed scale is part of the contract:
+`0` and `0.00` must never both appear in the same field.
+
+`POST /fees/invoices/generate` is idempotent (FEE-5). Re-running a period returns
+`generated: 0` with `skippedAlreadyInvoiced` equal to the cohort size, so an operator can see
+that nothing was double-billed rather than having to guess.
+
+`POST /finance/payments` with an empty `allocations` array settles the student's **oldest
+outstanding invoices first**, which is what a clerk taking a round sum means. Supplying
+allocations explicitly requires them to sum to the payment exactly; a mismatch is refused
+rather than silently creating or destroying money inside the ledger. Overpayment is refused
+outright — a parent wallet is FEE-17, deferred to v1.2, and holding the surplus silently would
+be a poor stand-in.
+
+`POST /finance/payments/{id}/reverse` creates a **compensating entry** (FEE-12): a new receipt
+with the negative amount and mirror-image allocations. Nothing is deleted, the original is
+marked `REVERSED`, and both rows stay visible — the parent is holding a printed receipt.
+
+**Refusals.** `422` for overpayment, mismatched allocations, an allocation exceeding an
+invoice balance, a cheque or transfer without a reference number, a future payment date, a
+duplicate fee head in a structure, a percentage concession above 100, reversing twice, and
+voiding an invoice that has payments against it. `403` when an ACCOUNTANT attempts a reversal
+or a void.
+
+### 5.6a Fees — original draft
 | Method | Path | P |
 |---|---|---|
 | GET/POST | `/fees/heads` | `fee:manage` |

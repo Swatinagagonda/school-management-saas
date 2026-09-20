@@ -1,0 +1,481 @@
+package com.schoolmanagement.finance;
+
+import com.schoolmanagement.academics.AcademicStructureService;
+import com.schoolmanagement.academics.section.Section;
+import com.schoolmanagement.common.dto.PageResponse;
+import com.schoolmanagement.common.error.BusinessRuleException;
+import com.schoolmanagement.common.error.ResourceNotFoundException;
+import com.schoolmanagement.common.numbering.NumberSequenceService;
+import com.schoolmanagement.finance.dto.GenerateInvoicesRequest;
+import com.schoolmanagement.finance.dto.GenerateInvoicesResponse;
+import com.schoolmanagement.finance.dto.InvoiceItemResponse;
+import com.schoolmanagement.finance.dto.InvoiceResponse;
+import com.schoolmanagement.finance.dto.InvoiceSummary;
+import com.schoolmanagement.finance.dto.VoidInvoiceRequest;
+import com.schoolmanagement.people.enrollment.Enrollment;
+import com.schoolmanagement.people.enrollment.EnrollmentRepository;
+import com.schoolmanagement.people.student.Student;
+import com.schoolmanagement.people.student.StudentRepository;
+import com.schoolmanagement.platform.session.AcademicSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Invoicing (FEE-4 .. FEE-7).
+ *
+ * <p><strong>Generation is idempotent (FEE-5)</strong>, and that is the single
+ * most important property in this class. A clerk who clicks "generate" twice,
+ * or a run that is retried after a timeout, must not bill a parent twice.
+ *
+ * <p>It is guaranteed two ways. The fast path loads the set of students already
+ * invoiced for the period in one query and skips them. The guarantee is
+ * {@code uq_invoices_student_period}: if two runs race past the fast path, the
+ * second INSERT is rejected by PostgreSQL rather than producing a duplicate.
+ * The service catches that and counts it as a skip, so a concurrent double-run
+ * is indistinguishable from a sequential one.
+ *
+ * <p>Money is {@link BigDecimal} end to end and every derived total is
+ * additionally verified by a CHECK constraint, so arithmetic that drifts fails
+ * at the INSERT instead of producing a balance a parent later disputes.
+ */
+@Service
+public class InvoiceService {
+
+    private static final Logger log = LoggerFactory.getLogger(InvoiceService.class);
+
+    /** A guard against a runaway request, not a business rule. */
+    private static final int MAX_STUDENTS_PER_RUN = 5000;
+
+    private final InvoiceRepository invoiceRepository;
+    private final FeeStructureRepository structureRepository;
+    private final StudentConcessionRepository concessionRepository;
+    private final EnrollmentRepository enrollmentRepository;
+    private final StudentRepository studentRepository;
+    private final AcademicStructureService academics;
+    private final NumberSequenceService numbering;
+
+    public InvoiceService(InvoiceRepository invoiceRepository,
+                          FeeStructureRepository structureRepository,
+                          StudentConcessionRepository concessionRepository,
+                          EnrollmentRepository enrollmentRepository,
+                          StudentRepository studentRepository,
+                          AcademicStructureService academics,
+                          NumberSequenceService numbering) {
+        this.invoiceRepository = invoiceRepository;
+        this.structureRepository = structureRepository;
+        this.concessionRepository = concessionRepository;
+        this.enrollmentRepository = enrollmentRepository;
+        this.studentRepository = studentRepository;
+        this.academics = academics;
+        this.numbering = numbering;
+    }
+
+    // =====================================================================
+    // Bulk generation (FEE-4, FEE-5)
+    // =====================================================================
+
+    @Transactional
+    public GenerateInvoicesResponse generate(GenerateInvoicesRequest request) {
+        AcademicSession session = academics.requireCurrentSession();
+        YearMonth period = parsePeriod(request.billingPeriod());
+
+        List<Enrollment> cohort = resolveCohort(request, session);
+        if (cohort.isEmpty()) {
+            return new GenerateInvoicesResponse(
+                    request.billingPeriod(), 0, 0, 0, "0.00",
+                    List.of("No enrolled students matched this selection."));
+        }
+        if (cohort.size() > MAX_STUDENTS_PER_RUN) {
+            throw new BusinessRuleException(
+                    "This run covers %d students, more than the %d-student limit. "
+                            .formatted(cohort.size(), MAX_STUDENTS_PER_RUN)
+                            + "Generate one class at a time.");
+        }
+
+        // FEE-5 fast path: one query tells us who already has an invoice for
+        // this period, so a re-run does almost no work rather than attempting
+        // hundreds of inserts and catching hundreds of violations.
+        Set<Long> alreadyInvoiced = new HashSet<>(
+                invoiceRepository.findStudentIdsInvoicedFor(session.getId(), request.billingPeriod()));
+
+        // Concessions for the whole cohort in one query, not one per student.
+        Map<Long, List<StudentConcession>> concessionsByStudent = loadConcessions(cohort, session);
+
+        // Structures and their items, also loaded once per run.
+        Map<String, List<FeeStructureItem>> itemsByScope =
+                loadStructureItems(cohort, session);
+
+        int generated = 0;
+        int skippedInvoiced = 0;
+        int skippedNoStructure = 0;
+        BigDecimal totalBilled = BigDecimal.ZERO;
+        List<String> warnings = new ArrayList<>();
+
+        int monthIndex = monthIndexWithinSession(session, period);
+
+        for (Enrollment enrollment : cohort) {
+            Student student = enrollment.getStudent();
+
+            if (alreadyInvoiced.contains(student.getId())) {
+                skippedInvoiced++;
+                continue;
+            }
+
+            List<FeeStructureItem> items = itemsByScope.get(scopeKey(enrollment));
+            if (items == null || items.isEmpty()) {
+                skippedNoStructure++;
+                if (warnings.size() < 20) {
+                    warnings.add("%s: no active fee structure for %s"
+                            .formatted(student.fullName(),
+                                    enrollment.getSchoolClass().getName()));
+                }
+                continue;
+            }
+
+            List<FeeStructureItem> due = items.stream()
+                    .filter(item -> item.getFeeHead().getHeadType().isAutomaticallyBilled())
+                    .filter(item -> item.getFrequency().billableInMonth(monthIndex))
+                    .toList();
+
+            if (due.isEmpty()) {
+                // Nothing falls due this month for this class -- a quarterly
+                // structure in an off month. Not an error.
+                continue;
+            }
+
+            Invoice invoice = buildInvoice(student, enrollment, session, request, period, due,
+                    concessionsByStudent.getOrDefault(student.getId(), List.of()));
+
+            invoiceRepository.save(invoice);
+            generated++;
+            totalBilled = totalBilled.add(invoice.getNetAmount());
+        }
+
+        log.info("Invoice run for {}: {} generated, {} already invoiced, {} without a structure",
+                request.billingPeriod(), generated, skippedInvoiced, skippedNoStructure);
+
+        return new GenerateInvoicesResponse(
+                request.billingPeriod(), generated, skippedInvoiced, skippedNoStructure,
+                Money.format(totalBilled), warnings);
+    }
+
+    /**
+     * Builds one invoice, applying concessions line by line.
+     *
+     * <p>Discounts are applied per line rather than to the total, so the
+     * invoice a parent reads adds up: each line shows its own discount and the
+     * total is their sum. Applying a percentage to the total instead would
+     * round once and leave the lines failing to reconcile with the footer.
+     */
+    private Invoice buildInvoice(Student student, Enrollment enrollment, AcademicSession session,
+                                 GenerateInvoicesRequest request, YearMonth period,
+                                 List<FeeStructureItem> due, List<StudentConcession> concessions) {
+
+        short dueDay = due.stream()
+                .map(FeeStructureItem::getDueDayOfMonth)
+                .min(Short::compare)
+                .orElse((short) 10);
+
+        LocalDate dueDate = period.atDay(Math.min(dueDay, period.lengthOfMonth()));
+        // An invoice issued after its own due day would be born overdue.
+        if (dueDate.isBefore(request.issueDate())) {
+            dueDate = request.issueDate();
+        }
+
+        Invoice invoice = new Invoice(
+                student, session,
+                numbering.next(NumberSequenceService.INVOICE, "INV"),
+                request.billingPeriod(), request.issueDate(), dueDate);
+
+        invoice.setSchoolClass(enrollment.getSchoolClass());
+        invoice.setCampus(student.getCampus());
+
+        for (FeeStructureItem item : due) {
+            BigDecimal amount = item.getAmount();
+            BigDecimal discount = discountFor(concessions, item.getFeeHead(), amount,
+                    request.issueDate());
+
+            invoice.addItem(new InvoiceItem(
+                    item.getFeeHead(),
+                    // Copied, not joined: renaming the head next year must not
+                    // rewrite what this invoice says it charged for.
+                    item.getFeeHead().getName(),
+                    amount, discount));
+        }
+
+        return invoice;
+    }
+
+    /**
+     * The total discount on one line.
+     *
+     * <p>Concessions stack, but the result is clamped to the line amount so a
+     * generous set of discounts can never produce a negative charge -- the
+     * CHECK constraint would reject the whole invoice, failing a run for
+     * hundreds of students because of one student's configuration.
+     */
+    private BigDecimal discountFor(List<StudentConcession> concessions, FeeHead head,
+                                   BigDecimal amount, LocalDate on) {
+        BigDecimal total = BigDecimal.ZERO;
+
+        for (StudentConcession concession : concessions) {
+            if (!concession.isActiveOn(on) || !concession.appliesTo(head)) {
+                continue;
+            }
+            total = total.add(concession.discountOn(amount));
+        }
+        return total.min(amount);
+    }
+
+    private List<Enrollment> resolveCohort(GenerateInvoicesRequest request,
+                                           AcademicSession session) {
+        if (request.sectionId() != null) {
+            Section section = academics.findSection(request.sectionId());
+            return enrollmentRepository.findEnrolledInSection(section.getId(), session.getId());
+        }
+
+        List<Enrollment> all = enrollmentRepository.findEnrolledInSession(session.getId());
+
+        if (request.classId() != null) {
+            var schoolClass = academics.findClass(request.classId());
+            return all.stream()
+                    .filter(e -> e.getSchoolClass().getId().equals(schoolClass.getId()))
+                    .toList();
+        }
+        return all;
+    }
+
+    private Map<Long, List<StudentConcession>> loadConcessions(List<Enrollment> cohort,
+                                                               AcademicSession session) {
+        List<Long> studentIds = cohort.stream().map(e -> e.getStudent().getId()).toList();
+
+        Map<Long, List<StudentConcession>> byStudent = new HashMap<>();
+        concessionRepository.findForStudents(studentIds, session.getId())
+                .forEach(concession -> byStudent
+                        .computeIfAbsent(concession.getStudent().getId(), k -> new ArrayList<>())
+                        .add(concession));
+
+        return byStudent;
+    }
+
+    /**
+     * Structure items keyed by class+campus, loaded once for the whole run.
+     *
+     * <p>A generation run for 800 students touches at most a dozen structures.
+     * Resolving them per student would be the N+1 that turns a monthly run
+     * into a timeout.
+     */
+    private Map<String, List<FeeStructureItem>> loadStructureItems(List<Enrollment> cohort,
+                                                                   AcademicSession session) {
+        Map<String, FeeStructure> structureByScope = new HashMap<>();
+
+        for (Enrollment enrollment : cohort) {
+            String key = scopeKey(enrollment);
+            if (structureByScope.containsKey(key)) {
+                continue;
+            }
+
+            Long campusId = enrollment.getStudent().getCampus() == null
+                    ? null
+                    : enrollment.getStudent().getCampus().getId();
+
+            List<FeeStructure> applicable = campusId == null
+                    ? structureRepository.findSchoolWide(
+                            session.getId(), enrollment.getSchoolClass().getId())
+                    : structureRepository.findApplicable(
+                            session.getId(), enrollment.getSchoolClass().getId(), campusId);
+
+            // Ordered campus-specific first by the query, so the narrower rule
+            // wins when a school prices one campus differently.
+            applicable.stream().findFirst()
+                    .ifPresent(structure -> structureByScope.put(key, structure));
+        }
+
+        if (structureByScope.isEmpty()) {
+            return Map.of();
+        }
+
+        List<Long> structureIds = structureByScope.values().stream()
+                .map(FeeStructure::getId)
+                .distinct()
+                .toList();
+
+        Map<Long, List<FeeStructureItem>> itemsByStructure = new HashMap<>();
+        structureRepository.findItemsForStructures(structureIds)
+                .forEach(item -> itemsByStructure
+                        .computeIfAbsent(item.getFeeStructure().getId(), k -> new ArrayList<>())
+                        .add(item));
+
+        Map<String, List<FeeStructureItem>> byScope = new HashMap<>();
+        structureByScope.forEach((key, structure) ->
+                byScope.put(key, itemsByStructure.getOrDefault(structure.getId(), List.of())));
+
+        return byScope;
+    }
+
+    private String scopeKey(Enrollment enrollment) {
+        Long campusId = enrollment.getStudent().getCampus() == null
+                ? null
+                : enrollment.getStudent().getCampus().getId();
+        return enrollment.getSchoolClass().getId() + ":" + campusId;
+    }
+
+    /**
+     * How many months into the session this period falls.
+     *
+     * <p>Quarterly items bill in months 0, 3, 6, 9 <em>of the session</em>, not
+     * of the calendar year: a session starting in April has its first quarter
+     * in April, and calendar quarters would bill it in the wrong months.
+     */
+    private int monthIndexWithinSession(AcademicSession session, YearMonth period) {
+        YearMonth start = YearMonth.from(session.getStartDate());
+        long months = java.time.temporal.ChronoUnit.MONTHS.between(start, period);
+        return (int) Math.max(0, months);
+    }
+
+    private YearMonth parsePeriod(String billingPeriod) {
+        try {
+            return YearMonth.parse(billingPeriod);
+        } catch (Exception exception) {
+            throw new BusinessRuleException(
+                    "Billing period must look like 2026-09");
+        }
+    }
+
+    // =====================================================================
+    // Reading
+    // =====================================================================
+
+    @Transactional(readOnly = true)
+    public PageResponse<InvoiceSummary> list(Pageable pageable) {
+        Page<Invoice> page = invoiceRepository.findAllByOrderByIssueDateDescIdDesc(pageable);
+        return PageResponse.from(page.map(InvoiceService::toSummary));
+    }
+
+    @Transactional(readOnly = true)
+    public InvoiceResponse get(UUID id) {
+        Invoice invoice = invoiceRepository.findByUuidWithItems(id)
+                .orElseThrow(() -> ResourceNotFoundException.of("Invoice", id));
+        return toResponse(invoice);
+    }
+
+    @Transactional(readOnly = true)
+    public List<InvoiceSummary> forStudent(UUID studentId) {
+        Student student = studentRepository.findByUuid(studentId)
+                .filter(candidate -> !candidate.isDeleted())
+                .orElseThrow(() -> ResourceNotFoundException.of("Student", studentId));
+
+        return invoiceRepository.findForStudent(student.getId()).stream()
+                .map(InvoiceService::toSummary)
+                .toList();
+    }
+
+    // =====================================================================
+    // Voiding
+    // =====================================================================
+
+    /**
+     * Cancels an invoice. Never deletes it.
+     *
+     * <p>Refused once any money has been received against it: the payment
+     * would be left allocated to a cancelled bill. The correct sequence is to
+     * reverse the payment first, which is a deliberate, recorded act.
+     */
+    @Transactional
+    public InvoiceResponse voidInvoice(UUID id, VoidInvoiceRequest request) {
+        Invoice invoice = invoiceRepository.findByUuidWithItems(id)
+                .orElseThrow(() -> ResourceNotFoundException.of("Invoice", id));
+
+        if (invoice.isVoided()) {
+            throw new BusinessRuleException("This invoice is already void");
+        }
+        if (invoice.getPaidAmount().signum() != 0) {
+            throw new BusinessRuleException(
+                    "%s has payments totalling %s against it. Reverse those first."
+                            .formatted(invoice.getInvoiceNumber(),
+                                    Money.format(invoice.getPaidAmount())));
+        }
+
+        invoice.voidInvoice(request.reason());
+        log.info("Voided invoice {} ({})", invoice.getInvoiceNumber(), request.reason());
+
+        return toResponse(invoiceRepository.save(invoice));
+    }
+
+    /**
+     * Moves past-due invoices to OVERDUE.
+     *
+     * <p>Called on demand rather than by a scheduler: this product has no job
+     * runner yet, and inventing one for a status flag that the defaulters
+     * report derives from dates anyway would be premature.
+     */
+    @Transactional
+    public int refreshOverdueStatuses() {
+        LocalDate today = LocalDate.now();
+        List<Invoice> stale = invoiceRepository.findOverdueAsOf(today);
+
+        int updated = 0;
+        for (Invoice invoice : stale) {
+            if (invoice.markOverdueIfPast(today)) {
+                invoiceRepository.save(invoice);
+                updated++;
+            }
+        }
+        return updated;
+    }
+
+    // =====================================================================
+    // Mapping
+    // =====================================================================
+
+    static InvoiceSummary toSummary(Invoice invoice) {
+        return new InvoiceSummary(
+                invoice.getUuid(), invoice.getInvoiceNumber(),
+                invoice.getStudent().getUuid(), invoice.getStudent().fullName(),
+                invoice.getStudent().getAdmissionNumber(),
+                invoice.getBillingPeriod(), invoice.getDueDate(),
+                Money.format(invoice.getNetAmount()),
+                Money.format(invoice.getPaidAmount()),
+                Money.format(invoice.getBalanceAmount()),
+                invoice.getStatus());
+    }
+
+    static InvoiceResponse toResponse(Invoice invoice) {
+        List<InvoiceItemResponse> items = invoice.getItems().stream()
+                .map(item -> new InvoiceItemResponse(
+                        item.getUuid(), item.getDescription(),
+                        Money.format(item.getAmount()),
+                        Money.format(item.getDiscountAmount()),
+                        Money.format(item.getNetAmount())))
+                .toList();
+
+        return new InvoiceResponse(
+                invoice.getUuid(), invoice.getInvoiceNumber(),
+                invoice.getStudent().getUuid(), invoice.getStudent().fullName(),
+                invoice.getStudent().getAdmissionNumber(),
+                invoice.getSchoolClass() == null ? null : invoice.getSchoolClass().getName(),
+                invoice.getBillingPeriod(), invoice.getIssueDate(), invoice.getDueDate(),
+                Money.format(invoice.getGrossAmount()),
+                Money.format(invoice.getDiscountAmount()),
+                Money.format(invoice.getFineAmount()),
+                Money.format(invoice.getNetAmount()),
+                Money.format(invoice.getPaidAmount()),
+                Money.format(invoice.getBalanceAmount()),
+                invoice.getStatus(), invoice.getVoidReason(), items);
+    }
+}

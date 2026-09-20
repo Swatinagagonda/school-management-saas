@@ -7,6 +7,10 @@ import { SubjectsPage } from '@/features/academics/SubjectsPage'
 import { AttendanceOverviewPage } from '@/features/attendance/AttendanceOverviewPage'
 import { AttendanceRegisterPage } from '@/features/attendance/AttendanceRegisterPage'
 import { MarkAttendancePage } from '@/features/attendance/MarkAttendancePage'
+import { DefaultersPage } from '@/features/finance/DefaultersPage'
+import { FeeCollectionPage } from '@/features/finance/FeeCollectionPage'
+import { FinanceOverviewPage } from '@/features/finance/FinanceOverviewPage'
+import { InvoicesPage } from '@/features/finance/InvoicesPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
 import { RegisterSchoolPage } from '@/features/auth/RegisterSchoolPage'
@@ -69,6 +73,13 @@ export const router = createBrowserRouter([
       { path: 'attendance', element: <AttendanceOverviewPage /> },
       { path: 'attendance/mark', element: <MarkAttendancePage /> },
       { path: 'attendance/register', element: <AttendanceRegisterPage /> },
+
+      // Fees and finance: the counter, the billing run, who owes what, and
+      // the simple ledger.
+      { path: 'fees', element: <FeeCollectionPage /> },
+      { path: 'fees/invoices', element: <InvoicesPage /> },
+      { path: 'fees/defaulters', element: <DefaultersPage /> },
+      { path: 'finance', element: <FinanceOverviewPage /> },
 
       { path: 'settings/school', element: <SchoolProfilePage /> },
       { path: 'settings/campuses', element: <CampusesPage /> },

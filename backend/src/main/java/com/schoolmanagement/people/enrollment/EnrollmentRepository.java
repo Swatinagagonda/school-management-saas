@@ -49,4 +49,17 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
     @Query("SELECT COUNT(e) FROM Enrollment e WHERE e.session.id = :sessionId "
             + "AND e.status = com.schoolmanagement.people.enrollment.EnrollmentStatus.ENROLLED")
     long countEnrolledInSession(@Param("sessionId") Long sessionId);
+
+    /**
+     * Every enrolled student in a session, with student and class fetched.
+     *
+     * <p>Bulk fee generation walks this list once and must not trigger a query
+     * per student for the name or the class -- at 800 students that is 1,600
+     * extra round trips inside one transaction.
+     */
+    @Query("SELECT e FROM Enrollment e JOIN FETCH e.student JOIN FETCH e.schoolClass "
+            + "WHERE e.session.id = :sessionId "
+            + "AND e.status = com.schoolmanagement.people.enrollment.EnrollmentStatus.ENROLLED "
+            + "ORDER BY e.schoolClass.displayOrder, e.student.firstName")
+    List<Enrollment> findEnrolledInSession(@Param("sessionId") Long sessionId);
 }

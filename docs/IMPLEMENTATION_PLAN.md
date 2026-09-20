@@ -1,6 +1,6 @@
 # Implementation Plan
 
-**Status:** Phase 9 complete — awaiting `START PHASE 10`
+**Status:** Phase 10 complete — awaiting `START PHASE 11`
 **Last updated:** 2026-09-20
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
@@ -705,6 +705,64 @@ financial mutation appears in the audit log.
 
 > This phase gets the heaviest test coverage in the project. A fee bug is not a defect,
 > it is a lost customer.
+
+### Phase 10 — **COMPLETE**
+
+**Delivered:** `V10__fees.sql` creating `fee_heads`, `fee_structures`, `fee_structure_items`,
+`student_concessions`, `invoices`, `invoice_items`, `payments`, `payment_allocations` and
+`expenses`, each with an RLS policy. Backend: `FeeSetupService`, `InvoiceService`,
+`PaymentService`, `ExpenseService`, `FinanceReportService`, two controllers. Frontend: the
+fee counter, the billing run, the aged defaulters report, and the ledger overview.
+
+**Assumption A5 was confirmed at the start of this phase: a simple income/expense ledger, not
+double-entry.** There is no chart of accounts and no journal. A posting layer can be added on
+top later without rewriting billing, which is why this was the cheap direction to be wrong in.
+Online payment stays deferred (FEE-16, assumption A9); `ONLINE` and `WALLET` exist in the
+method enum as placeholders only.
+
+#### Idempotent generation is a constraint, not a code path
+
+`uq_invoices_student_period (school_id, student_id, session_id, billing_period)` is what makes
+FEE-5 true. Generation additionally loads the set of already-invoiced students in one query and
+skips them, so a re-run does almost no work — but the constraint is the guarantee, and the fast
+path is only the efficient route to it.
+
+#### Derived totals are verified by the database
+
+`net = gross - discount + fine` and `balance = net - paid` are CHECK constraints, not
+conventions. Arithmetic that drifts fails at the INSERT rather than storing a balance a parent
+later disputes. Discounts are applied **per line**, so the invoice a parent reads adds up:
+applying a percentage to the total would round once and leave the lines failing to reconcile
+with the footer.
+
+#### Payments are signed, and reversals are rows
+
+A reversal (FEE-12) is a new payment carrying the negative amount with mirror-image
+allocations. `SUM(amount)` over a student is therefore their true net payment. A CHECK
+constraint ties the sign to `reversal_of_id`, and `uq_payments_reversal` makes a double refund
+impossible even under a race.
+
+> **A bug this design caused, and the test that caught it.** The collections query originally
+> filtered `status = COMPLETED`, which dropped the original +5,000 once it was marked REVERSED
+> while keeping its -5,000 twin — reporting a net loss on money that was merely refunded.
+> REVERSED is now included deliberately. It also keeps cash accounting honest across periods:
+> money taken in April and refunded in June shows +5,000 in April and -5,000 in June, rather
+> than retroactively erasing April.
+
+#### Permissions draw the line the roles already drew
+
+`fee:collect` takes money all day. Reversing needs `fee:reverse` and voiding needs
+`invoice:void` — neither of which the seeded ACCOUNTANT role holds. Undoing a receipt a parent
+is holding is an administrator's act, and V3 already encoded that.
+
+**Verified:** 38 tests in `FeeServiceTest`, 4 added to `TenantIsolationTest`; 253 in the suite,
+all passing. Over live HTTP: three partial payments of 1500.50 + 1000.25 + 1499.25 settled a
+4,000.00 invoice to exactly 0.00; generation run three times produced 2 invoices then skipped 2
+twice; a pay→reverse→pay cycle left the ledger at the correct 5,000.00 with all three rows
+intact; overpayment, unreferenced cheques, double reversal and voiding a paid invoice were all
+refused with specific messages; an ACCOUNTANT collected (201) but was refused reversal and
+voiding (403); a second school saw 404 on every finance resource and 0.00 in its own revenue
+summary.
 
 ---
 

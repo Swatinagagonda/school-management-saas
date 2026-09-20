@@ -4,12 +4,15 @@ import {
   CalendarDays,
   CalendarRange,
   ClipboardCheck,
+  FileText,
   GraduationCap,
   Layers,
   LayoutDashboard,
   Receipt,
   Settings,
+  TriangleAlert,
   Users,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
@@ -66,7 +69,12 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Finance',
-    items: [{ label: 'Fees', to: '/fees', icon: Receipt, permission: 'fee:collect', upcoming: true }],
+    items: [
+      { label: 'Fee collection', to: '/fees', icon: Receipt, permission: 'fee:collect' },
+      { label: 'Invoices', to: '/fees/invoices', icon: FileText, permission: 'invoice:read' },
+      { label: 'Defaulters', to: '/fees/defaulters', icon: TriangleAlert, permission: 'report:financial' },
+      { label: 'Overview', to: '/finance', icon: Wallet, permission: 'report:financial' },
+    ],
   },
   {
     label: 'Administration',

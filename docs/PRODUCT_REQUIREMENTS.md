@@ -489,7 +489,7 @@ Stated explicitly so you can correct any of them before Phase 1 begins.
 | A2 | Language is English-only for v1.0; the UI is i18n-ready but not translated | Urdu/RTL support would need to start in Phase 1, not later |
 | A3 | Academic session is a single year with terms; not a semester system | Exam and promotion models change |
 | A4 | Attendance is daily per student; period-wise is a later addition | Attendance schema would need a period dimension from the start |
-| A5 | Accounting in v1.0 is a simple income/expense ledger, **not** double-entry | Double-entry is a major redesign — please confirm early |
+| A5 | Accounting in v1.0 is a simple income/expense ledger, **not** double-entry | **CONFIRMED at the start of Phase 10.** Built as a simple ledger; a double-entry posting layer can be added on top later without rewriting billing |
 | A6 | Fees are billed monthly by default, with other frequencies supported | Billing period logic changes |
 | A7 | One student belongs to one section at a time within a session | Many-to-many enrolment would change the schema |
 | A8 | A parent may have several children, possibly across campuses of the same school | Parent-child linking model changes |

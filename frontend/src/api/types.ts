@@ -717,3 +717,271 @@ export interface AttendanceSettingsRequest {
   notifyGuardianOnAbsence: boolean
   allowHolidayOverride: boolean
 }
+
+/* -------------------------------------------------------------------------- */
+/* Fees and finance (Phase 10)                                                 */
+/*                                                                            */
+/* Every monetary amount is a STRING, never a number. A JSON number would be   */
+/* parsed as a double and lose exactly the precision the backend's BigDecimal  */
+/* and NUMERIC(12,2) exist to preserve.                                        */
+/* -------------------------------------------------------------------------- */
+
+export type FeeHeadType = 'RECURRING' | 'ONE_TIME' | 'OPTIONAL'
+
+export type FeeFrequency = 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'ONE_TIME'
+
+export type ConcessionType = 'PERCENTAGE' | 'FIXED'
+
+export type InvoiceStatus =
+  | 'DRAFT'
+  | 'ISSUED'
+  | 'PARTIALLY_PAID'
+  | 'PAID'
+  | 'OVERDUE'
+  | 'VOID'
+
+export type PaymentMethod =
+  | 'CASH'
+  | 'CHEQUE'
+  | 'BANK_TRANSFER'
+  | 'CARD'
+  | 'ONLINE'
+  | 'WALLET'
+
+export type PaymentStatus = 'COMPLETED' | 'PENDING' | 'FAILED' | 'REVERSED'
+
+export interface FeeHeadResponse {
+  id: string
+  name: string
+  code: string
+  headType: FeeHeadType
+  defaultAmount: string | null
+  refundable: boolean
+  displayOrder: number
+}
+
+export interface FeeHeadRequest {
+  name: string
+  code: string
+  headType: FeeHeadType
+  defaultAmount?: string
+  refundable: boolean
+  displayOrder: number
+}
+
+export interface FeeStructureItemResponse {
+  id: string
+  feeHeadId: string
+  feeHeadName: string
+  feeHeadCode: string
+  amount: string
+  frequency: FeeFrequency
+  dueDayOfMonth: number
+}
+
+export interface FeeStructureItemRequest {
+  feeHeadId: string
+  amount: string
+  frequency: FeeFrequency
+  dueDayOfMonth: number
+}
+
+export interface FeeStructureResponse {
+  id: string
+  name: string
+  classId: string
+  className: string
+  campusId: string | null
+  campusName: string | null
+  active: boolean
+  items: FeeStructureItemResponse[]
+  monthlyTotal: string
+}
+
+export interface FeeStructureRequest {
+  name: string
+  classId: string
+  campusId?: string
+  items: FeeStructureItemRequest[]
+}
+
+export interface ConcessionResponse {
+  id: string
+  studentId: string
+  studentName: string
+  feeHeadId: string | null
+  feeHeadName: string | null
+  concessionType: ConcessionType
+  value: string
+  reason: string
+  validFrom: string
+  validTo: string | null
+}
+
+export interface ConcessionRequest {
+  studentId: string
+  feeHeadId?: string
+  concessionType: ConcessionType
+  value: string
+  reason: string
+  validFrom: string
+  validTo?: string
+}
+
+export interface GenerateInvoicesRequest {
+  billingPeriod: string
+  issueDate: string
+  classId?: string
+  sectionId?: string
+}
+
+export interface GenerateInvoicesResponse {
+  billingPeriod: string
+  generated: number
+  skippedAlreadyInvoiced: number
+  skippedNoStructure: number
+  totalBilled: string
+  warnings: string[]
+}
+
+export interface InvoiceItemResponse {
+  id: string
+  description: string
+  amount: string
+  discountAmount: string
+  netAmount: string
+}
+
+export interface InvoiceResponse {
+  id: string
+  invoiceNumber: string
+  studentId: string
+  studentName: string
+  admissionNumber: string
+  className: string | null
+  billingPeriod: string
+  issueDate: string
+  dueDate: string
+  grossAmount: string
+  discountAmount: string
+  fineAmount: string
+  netAmount: string
+  paidAmount: string
+  balanceAmount: string
+  status: InvoiceStatus
+  voidReason: string | null
+  items: InvoiceItemResponse[]
+}
+
+export interface InvoiceSummary {
+  id: string
+  invoiceNumber: string
+  studentId: string
+  studentName: string
+  admissionNumber: string
+  billingPeriod: string
+  dueDate: string
+  netAmount: string
+  paidAmount: string
+  balanceAmount: string
+  status: InvoiceStatus
+}
+
+export interface PaymentAllocationRequest {
+  invoiceId: string
+  amount: string
+}
+
+export interface RecordPaymentRequest {
+  studentId: string
+  amount: string
+  method: PaymentMethod
+  referenceNumber?: string
+  paymentDate?: string
+  notes?: string
+  /** Empty means "settle oldest invoices first". */
+  allocations: PaymentAllocationRequest[]
+}
+
+export interface PaymentAllocationResponse {
+  invoiceId: string
+  invoiceNumber: string
+  allocatedAmount: string
+  invoiceBalanceAfter: string
+}
+
+export interface PaymentResponse {
+  id: string
+  receiptNumber: string
+  studentId: string
+  studentName: string
+  admissionNumber: string
+  amount: string
+  method: PaymentMethod
+  referenceNumber: string | null
+  paymentDate: string
+  status: PaymentStatus
+  reversal: boolean
+  reversalOfReceipt: string | null
+  notes: string | null
+  allocations: PaymentAllocationResponse[]
+}
+
+export interface ExpenseRequest {
+  category: string
+  description: string
+  amount: string
+  expenseDate: string
+  paymentMethod: PaymentMethod
+  vendor?: string
+  referenceNumber?: string
+  campusId?: string
+}
+
+export interface ExpenseResponse {
+  id: string
+  category: string
+  description: string
+  amount: string
+  expenseDate: string
+  paymentMethod: PaymentMethod
+  vendor: string | null
+  referenceNumber: string | null
+  campusId: string | null
+  campusName: string | null
+}
+
+export interface DefaulterRow {
+  studentId: string
+  studentName: string
+  admissionNumber: string
+  className: string | null
+  guardianPhone: string | null
+  overdueInvoices: number
+  totalOutstanding: string
+  current0To30: string
+  days31To60: string
+  days61To90: string
+  over90Days: string
+  oldestDebtDays: number
+}
+
+export interface DefaulterReport {
+  asOf: string
+  studentCount: number
+  totalOutstanding: string
+  rows: DefaulterRow[]
+}
+
+export interface CollectionSummary {
+  from: string
+  to: string
+  billed: string
+  collected: string
+  outstanding: string
+  expenses: string
+  /** Collected minus spent. NOT profit -- there are no accruals here. */
+  netPosition: string
+  collectedByMethod: Record<string, string>
+  expensesByCategory: { category: string; amount: string }[]
+}

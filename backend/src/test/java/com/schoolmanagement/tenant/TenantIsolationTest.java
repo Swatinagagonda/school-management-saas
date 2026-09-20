@@ -1,5 +1,15 @@
 package com.schoolmanagement.tenant;
 
+import com.schoolmanagement.finance.FeeHead;
+import com.schoolmanagement.finance.FeeHeadRepository;
+import com.schoolmanagement.finance.FeeHeadType;
+import com.schoolmanagement.finance.Invoice;
+import com.schoolmanagement.finance.InvoiceItem;
+import com.schoolmanagement.finance.InvoiceRepository;
+import com.schoolmanagement.finance.Payment;
+import com.schoolmanagement.finance.PaymentAllocation;
+import com.schoolmanagement.finance.PaymentMethod;
+import com.schoolmanagement.finance.PaymentRepository;
 import com.schoolmanagement.attendance.AttendanceRecord;
 import com.schoolmanagement.attendance.AttendanceRecordRepository;
 import com.schoolmanagement.attendance.AttendanceSettings;
@@ -37,6 +47,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -74,6 +85,9 @@ class TenantIsolationTest {
     @Autowired private AttendanceRecordRepository attendanceRepository;
     @Autowired private HolidayRepository holidayRepository;
     @Autowired private AttendanceSettingsRepository settingsRepository;
+    @Autowired private FeeHeadRepository feeHeadRepository;
+    @Autowired private InvoiceRepository invoiceRepository;
+    @Autowired private PaymentRepository paymentRepository;
     @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private EntityManager entityManager;
 
@@ -553,6 +567,104 @@ class TenantIsolationTest {
 
         assertThat(as(schoolB, () -> settingsRepository.findFirstBy())).isEmpty();
         assertThat(as(schoolA, () -> settingsRepository.findFirstBy())).isPresent();
+    }
+
+    // =====================================================================
+    // Finance -- the most sensitive data in the product
+    // =====================================================================
+
+    /** Bills one student and takes a payment, as the given tenant. */
+    private UUID billAndPayAs(Long schoolId) {
+        return TenantContext.runAs(schoolId, () -> transactionTemplate.execute(status -> {
+            AcademicSession session = sessionRepository.save(new AcademicSession(
+                    "2026-2027", LocalDate.of(2026, 4, 1), LocalDate.of(2027, 3, 31), true));
+
+            Student student = studentRepository.save(new Student(
+                    "ADM-" + UUID.randomUUID().toString().substring(0, 8),
+                    "Pupil", "One", LocalDate.of(2015, 1, 1),
+                    Gender.OTHER, LocalDate.of(2024, 4, 1)));
+
+            FeeHead head = feeHeadRepository.save(
+                    new FeeHead("Tuition", "TUITION", FeeHeadType.RECURRING));
+
+            Invoice invoice = new Invoice(student, session,
+                    "INV-" + UUID.randomUUID().toString().substring(0, 8),
+                    "2026-04", LocalDate.of(2026, 4, 1), LocalDate.of(2026, 4, 10));
+            invoice.addItem(new InvoiceItem(head, "Tuition",
+                    new BigDecimal("5000.00"), BigDecimal.ZERO));
+            invoiceRepository.save(invoice);
+
+            Payment payment = new Payment(student,
+                    "RCP-" + UUID.randomUUID().toString().substring(0, 8),
+                    new BigDecimal("5000.00"), PaymentMethod.CASH, LocalDate.of(2026, 4, 5));
+            payment.addAllocation(new PaymentAllocation(invoice, new BigDecimal("5000.00")));
+
+            return paymentRepository.save(payment).getUuid();
+        }));
+    }
+
+    @Test
+    @DisplayName("invoices and payments are isolated between schools")
+    void financeIsIsolated() {
+        UUID paymentA = billAndPayAs(schoolA);
+        UUID paymentB = billAndPayAs(schoolB);
+
+        // A school's billing is the most commercially sensitive data it holds.
+        assertThat(as(schoolA, () -> paymentRepository.findByUuid(paymentB))).isEmpty();
+        assertThat(as(schoolB, () -> paymentRepository.findByUuid(paymentA))).isEmpty();
+
+        assertThat(as(schoolA, () -> invoiceRepository.findAll())).hasSize(1);
+        assertThat(as(schoolB, () -> invoiceRepository.findAll())).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot read another school's invoices or payments")
+    void rawSqlCannotReadFinanceAcrossTenants() {
+        billAndPayAs(schoolA);
+        billAndPayAs(schoolB);
+
+        // Layer-4 proof for V10: Hibernate is bypassed entirely here, so only
+        // the PostgreSQL policy is doing the work.
+        for (String table : List.of("invoices", "invoice_items", "payments",
+                "payment_allocations", "fee_heads")) {
+            List<?> seenByA = as(schoolA, () -> entityManager
+                    .createNativeQuery("SELECT id FROM " + table).getResultList());
+
+            assertThat(seenByA).as("%s must be filtered by the tenant policy", table).hasSize(1);
+        }
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot read another school's revenue totals")
+    void rawSqlCannotAggregateAcrossTenants() {
+        billAndPayAs(schoolB);
+
+        // An aggregate leaks just as much as a row dump: knowing a competitor
+        // collected 4.2m this month is the whole secret.
+        List<?> totals = as(schoolA, () -> entityManager
+                .createNativeQuery("SELECT amount FROM payments").getResultList());
+
+        assertThat(totals).isEmpty();
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot write an invoice into another school")
+    void rawSqlCannotWriteFinanceAcrossTenants() {
+        // WITH CHECK blocks this. Without it, one school could fabricate a
+        // bill in another school's ledger while unable to read it back.
+        assertThatThrownBy(() -> as(schoolA, () -> entityManager.createNativeQuery("""
+                        INSERT INTO fee_heads
+                          (uuid, school_id, name, code, head_type, is_refundable,
+                           display_order, created_at, updated_at, version)
+                        VALUES (gen_random_uuid(), :other, 'Injected', 'HACK', 'RECURRING',
+                                false, 0, NOW(), NOW(), 0)
+                        """)
+                .setParameter("other", schoolB)
+                .executeUpdate()))
+                .isInstanceOf(Exception.class);
+
+        assertThat(as(schoolB, () -> feeHeadRepository.findByCodeAndDeletedAtIsNull("HACK")))
+                .isEmpty();
     }
 
     // =====================================================================

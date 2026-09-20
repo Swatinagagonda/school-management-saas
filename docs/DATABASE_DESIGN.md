@@ -429,8 +429,37 @@ payment amount, inside the transaction.
 > represent 0.1 exactly; in a fee ledger that produces balances that are off by a paisa and
 > then diverge. Plan prices use `BIGINT` minor units for the same reason.
 
-**`expenses`** — `category`, `description`, `amount`, `expense_date`, `payment_method`,
-`vendor`, `recorded_by`, `campus_id`. The income side of the simple ledger (assumption A5).
+**`expenses`** (V10) — `category`, `description`, `amount`, `expense_date`, `payment_method`,
+`vendor`, `reference_number`, `recorded_by`, `campus_id`. The outgoing side of the simple
+ledger (assumption A5, **confirmed at the start of Phase 10**). `category` is free text, not an
+enum: every school breaks its costs down differently.
+
+#### What actually shipped in V10, and why
+
+**`payments.amount` is signed.** A reversal carries the negative of what it undoes, so
+`SUM(amount)` over a student is their true net payment with no status gymnastics in reports. A
+CHECK ties the sign to `reversal_of_id`:
+```sql
+CONSTRAINT ck_payments_amount_sign CHECK (
+    (reversal_of_id IS NULL AND amount > 0)
+    OR (reversal_of_id IS NOT NULL AND amount < 0)
+)
+```
+`uq_payments_reversal UNIQUE (reversal_of_id)` makes a double refund impossible even when two
+clerks reverse the same receipt simultaneously.
+
+**Derived totals are CHECK constraints, not conventions.** `ck_invoices_net` and
+`ck_invoices_balance` verify `net = gross - discount + fine` and `balance = net - paid` on
+every write, so code that computes them wrongly fails at the INSERT instead of quietly storing
+a balance a parent will later dispute.
+
+**`fee_structures` needs two partial unique indexes**, for the same reason `holidays` did: a
+NULL `campus_id` means "all campuses", and NULLs do not compare equal in a plain UNIQUE, so the
+school-wide structure could otherwise be created any number of times.
+
+**`invoice_items.description` is copied, not joined.** Renaming a fee head next year must not
+retroactively change what last year's invoices say they charged for — an issued invoice is a
+historical document.
 
 ### 5.6 Exams and results
 
@@ -549,12 +578,12 @@ diverged from the Phase 0 sketch as work landed, and Flyway numbers are immutabl
 | `V7__staff.sql` | `staff` + RLS | **7 (done)** |
 | `V8__academics.sql` | `school_classes`, `sections`, `subjects`, `class_subjects`, `enrollments`, `teacher_assignments` + RLS on all six | **8 (done)** |
 | `V9__attendance.sql` | `attendance_records`, `attendance_settings`, `holidays` + RLS on all three | **9 (done)** |
+| `V10__fees.sql` | `fee_heads`, `fee_structures`, `fee_structure_items`, `student_concessions`, `invoices`, `invoice_items`, `payments`, `payment_allocations`, `expenses` + RLS on all nine | **10 (done)** |
 
 Planned:
 
 | Version | Contents | Phase |
 |---|---|---|
-| `V10__fees.sql` | fee heads, structures, concessions, invoices, payments, expenses | 10 |
 | `V11__exams.sql` | exams, schedules, results, grade_bands | 11 |
 | `V12__communication.sql` | notices, notifications, deliveries | 12 |
 | `V13__timetable.sql` | period_slots, timetable_entries | 13 |

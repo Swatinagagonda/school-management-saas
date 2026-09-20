@@ -1,0 +1,73 @@
+package com.schoolmanagement.finance;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
+
+    Optional<Invoice> findByUuid(UUID uuid);
+
+    @Query("SELECT i FROM Invoice i LEFT JOIN FETCH i.items WHERE i.uuid = :uuid")
+    Optional<Invoice> findByUuidWithItems(@Param("uuid") UUID uuid);
+
+    Optional<Invoice> findByInvoiceNumber(String invoiceNumber);
+
+    /**
+     * Which students already have an invoice for a period.
+     *
+     * <p>FEE-5's fast path. Generation loads this set once and skips those
+     * students, so a re-run does almost no work instead of attempting hundreds
+     * of inserts and catching hundreds of constraint violations. The unique
+     * constraint is still the guarantee; this is the efficient path to it.
+     */
+    @Query("SELECT i.student.id FROM Invoice i "
+            + "WHERE i.session.id = :sessionId AND i.billingPeriod = :period")
+    List<Long> findStudentIdsInvoicedFor(@Param("sessionId") Long sessionId,
+                                         @Param("period") String period);
+
+    @EntityGraph(attributePaths = "student")
+    Page<Invoice> findAllByOrderByIssueDateDescIdDesc(Pageable pageable);
+
+    @Query("SELECT i FROM Invoice i WHERE i.student.id = :studentId "
+            + "ORDER BY i.issueDate DESC, i.id DESC")
+    List<Invoice> findForStudent(@Param("studentId") Long studentId);
+
+    /** Outstanding invoices for a student, oldest due first: the allocation order. */
+    @Query("SELECT i FROM Invoice i WHERE i.student.id = :studentId "
+            + "AND i.status IN (com.schoolmanagement.finance.InvoiceStatus.ISSUED, "
+            + "com.schoolmanagement.finance.InvoiceStatus.PARTIALLY_PAID, "
+            + "com.schoolmanagement.finance.InvoiceStatus.OVERDUE) "
+            + "AND i.balanceAmount > 0 "
+            + "ORDER BY i.dueDate ASC, i.id ASC")
+    List<Invoice> findOutstandingForStudent(@Param("studentId") Long studentId);
+
+    /** Defaulters (FEE-14): unpaid and past due. */
+    @Query("SELECT i FROM Invoice i JOIN FETCH i.student "
+            + "WHERE i.status IN (com.schoolmanagement.finance.InvoiceStatus.ISSUED, "
+            + "com.schoolmanagement.finance.InvoiceStatus.PARTIALLY_PAID, "
+            + "com.schoolmanagement.finance.InvoiceStatus.OVERDUE) "
+            + "AND i.dueDate < :asOf AND i.balanceAmount > 0 "
+            + "ORDER BY i.dueDate ASC")
+    List<Invoice> findOverdueAsOf(@Param("asOf") LocalDate asOf);
+
+    @Query("SELECT COALESCE(SUM(i.netAmount), 0) FROM Invoice i "
+            + "WHERE i.status <> com.schoolmanagement.finance.InvoiceStatus.VOID "
+            + "AND i.issueDate BETWEEN :from AND :to")
+    BigDecimal sumBilledBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    @Query("SELECT COALESCE(SUM(i.balanceAmount), 0) FROM Invoice i "
+            + "WHERE i.status IN (com.schoolmanagement.finance.InvoiceStatus.ISSUED, "
+            + "com.schoolmanagement.finance.InvoiceStatus.PARTIALLY_PAID, "
+            + "com.schoolmanagement.finance.InvoiceStatus.OVERDUE)")
+    BigDecimal sumOutstanding();
+}
