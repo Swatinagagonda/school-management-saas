@@ -4,6 +4,9 @@ import { ClassesPage } from '@/features/academics/ClassesPage'
 import { CurriculumPage } from '@/features/academics/CurriculumPage'
 import { SectionRosterPage } from '@/features/academics/SectionRosterPage'
 import { SubjectsPage } from '@/features/academics/SubjectsPage'
+import { AttendanceOverviewPage } from '@/features/attendance/AttendanceOverviewPage'
+import { AttendanceRegisterPage } from '@/features/attendance/AttendanceRegisterPage'
+import { MarkAttendancePage } from '@/features/attendance/MarkAttendancePage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
 import { RegisterSchoolPage } from '@/features/auth/RegisterSchoolPage'
@@ -60,6 +63,12 @@ export const router = createBrowserRouter([
       { path: 'academics/classes/:id/curriculum', element: <CurriculumPage /> },
       { path: 'academics/sections/:id', element: <SectionRosterPage /> },
       { path: 'academics/subjects', element: <SubjectsPage /> },
+
+      // Attendance: the outstanding-registers overview, the marking screen
+      // and the monthly grid.
+      { path: 'attendance', element: <AttendanceOverviewPage /> },
+      { path: 'attendance/mark', element: <MarkAttendancePage /> },
+      { path: 'attendance/register', element: <AttendanceRegisterPage /> },
 
       { path: 'settings/school', element: <SchoolProfilePage /> },
       { path: 'settings/campuses', element: <CampusesPage /> },

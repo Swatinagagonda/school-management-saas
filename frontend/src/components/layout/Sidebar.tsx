@@ -1,6 +1,7 @@
 import {
   BookOpen,
   Building2,
+  CalendarDays,
   CalendarRange,
   ClipboardCheck,
   GraduationCap,
@@ -59,7 +60,8 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Classes', to: '/academics/classes', icon: Layers, permission: 'academics:read' },
       { label: 'Subjects', to: '/academics/subjects', icon: BookOpen, permission: 'academics:read' },
-      { label: 'Attendance', to: '/attendance', icon: ClipboardCheck, permission: 'attendance:read', upcoming: true },
+      { label: 'Attendance', to: '/attendance', icon: ClipboardCheck, permission: 'attendance:read' },
+      { label: 'Register', to: '/attendance/register', icon: CalendarDays, permission: 'attendance:read' },
     ],
   },
   {

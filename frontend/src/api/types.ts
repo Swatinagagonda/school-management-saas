@@ -563,3 +563,157 @@ export interface TeacherAssignmentRequest {
   sectionId: string
   subjectId: string
 }
+
+/* -------------------------------------------------------------------------- */
+/* Attendance (Phase 9)                                                        */
+/* -------------------------------------------------------------------------- */
+
+export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'HALF_DAY' | 'EXCUSED'
+
+export type HolidayType = 'PUBLIC' | 'RELIGIOUS' | 'SCHOOL' | 'EMERGENCY'
+
+export interface AttendanceRosterEntry {
+  studentId: string
+  admissionNumber: string
+  studentName: string
+  rollNumber: string | null
+  /** Null means not yet marked -- deliberately not defaulted to PRESENT. */
+  status: AttendanceStatus | null
+  remarks: string | null
+}
+
+export interface AttendanceRosterResponse {
+  sectionId: string
+  sectionName: string
+  date: string
+  alreadyMarked: boolean
+  markable: boolean
+  blockedReason: string | null
+  overridable: boolean
+  students: AttendanceRosterEntry[]
+}
+
+export interface StudentAttendanceEntry {
+  studentId: string
+  status: AttendanceStatus
+  remarks?: string
+}
+
+export interface MarkAttendanceRequest {
+  sectionId: string
+  date: string
+  records: StudentAttendanceEntry[]
+  override: boolean
+}
+
+export interface MarkAttendanceResponse {
+  sectionId: string
+  date: string
+  created: number
+  updated: number
+  present: number
+  absent: number
+  late: number
+  halfDay: number
+  excused: number
+  notifiableAbsences: number
+}
+
+export interface RegisterDayCell {
+  date: string
+  status: AttendanceStatus | null
+  working: boolean
+  holiday: boolean
+}
+
+export interface RegisterRow {
+  studentId: string
+  admissionNumber: string
+  studentName: string
+  rollNumber: string | null
+  days: RegisterDayCell[]
+  presentDays: number
+  absentDays: number
+  lateDays: number
+  halfDays: number
+  excusedDays: number
+  countedDays: number
+  percentage: string
+}
+
+export interface RegisterResponse {
+  sectionId: string
+  sectionName: string
+  from: string
+  to: string
+  dates: string[]
+  rows: RegisterRow[]
+  schoolDays: number
+}
+
+export interface AttendanceSummaryResponse {
+  studentId: string
+  studentName: string
+  admissionNumber: string
+  from: string
+  to: string
+  presentDays: number
+  absentDays: number
+  lateDays: number
+  halfDays: number
+  excusedDays: number
+  countedDays: number
+  percentage: string
+  minimumPercentage: string
+  belowMinimum: boolean
+}
+
+export interface PendingSectionResponse {
+  sectionId: string
+  sectionName: string
+  classTeacherName: string | null
+  enrolledStudents: number
+  marked: boolean
+  markedCount: number
+}
+
+export interface HolidayResponse {
+  id: string
+  date: string
+  name: string
+  holidayType: HolidayType
+  campusId: string | null
+  campusName: string | null
+  wholeSchool: boolean
+}
+
+export interface HolidayRequest {
+  date: string
+  name: string
+  holidayType: HolidayType
+  campusId?: string
+}
+
+/** ISO weekday names, matching java.time.DayOfWeek. */
+export type WeekDay =
+  | 'MONDAY'
+  | 'TUESDAY'
+  | 'WEDNESDAY'
+  | 'THURSDAY'
+  | 'FRIDAY'
+  | 'SATURDAY'
+  | 'SUNDAY'
+
+export interface AttendanceSettingsResponse {
+  workingDays: WeekDay[]
+  minimumPercentage: string
+  notifyGuardianOnAbsence: boolean
+  allowHolidayOverride: boolean
+}
+
+export interface AttendanceSettingsRequest {
+  workingDays: WeekDay[]
+  minimumPercentage: string
+  notifyGuardianOnAbsence: boolean
+  allowHolidayOverride: boolean
+}

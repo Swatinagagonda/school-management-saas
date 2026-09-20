@@ -366,31 +366,62 @@ create an assignment would have granted themselves access to a section.
 Refusals (all 422): the staff member is not active teaching staff; the subject is not in that
 class's curriculum; another teacher already holds that subject in that section.
 
-### 5.5 Attendance
-| Method | Path | P |
-|---|---|---|
-| GET | `/attendance/roster` | `attendance:mark` |
-| POST | `/attendance/mark` | `attendance:mark` |
-| GET | `/attendance/register` | `attendance:read` |
-| GET | `/attendance/summary` | `attendance:read` |
-| GET | `/attendance/pending-sections` | `attendance:read` |
+### 5.5 Attendance — **IMPLEMENTED (Phase 9)**
 
-`GET /attendance/roster?sectionId=&date=` returns the student list **with any existing marks
-already applied**, so the teacher sees and edits today's state rather than starting blank.
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/attendance/roster?sectionId=&date=` | `attendance:mark` |
+| POST | `/attendance/mark` | `attendance:mark` |
+| GET | `/attendance/register?sectionId=&from=&to=` | `attendance:read` |
+| GET | `/attendance/summary/{studentId}?from=&to=` | `attendance:read` |
+| GET | `/attendance/sections?date=` | `attendance:read` |
+| GET | `/attendance/settings` | `attendance:read` |
+| PUT | `/attendance/settings` | `academics:manage` |
+| GET | `/attendance/holidays?from=&to=` | `attendance:read` |
+| POST | `/attendance/holidays` | `academics:manage` |
+| DELETE | `/attendance/holidays/{id}` | `academics:manage` |
+
+The status endpoint is `/attendance/sections`, not `/attendance/pending-sections` as drafted:
+it returns **every** section with a `marked` flag rather than only the outstanding ones, so
+the screen can show "14 of 18 taken" instead of a list that silently shrinks. `date` defaults
+to today on both it and the roster.
+
+`GET /attendance/roster` returns the student list **with any existing marks already applied**,
+so the teacher edits today's state rather than starting blank. An unmarked student has a
+`null` status — deliberately not defaulted to `PRESENT`, which would let an untouched register
+be submitted as a full house. It also returns `markable`, `blockedReason` and `overridable`,
+computed server-side so the UI does not re-implement the calendar rules and drift from them.
 
 `POST /attendance/mark` is idempotent (ATT-3):
 ```json
 {
   "sectionId": "...",
-  "date": "2026-09-19",
+  "date": "2026-09-14",
+  "override": false,
   "records": [
     { "studentId": "...", "status": "PRESENT" },
     { "studentId": "...", "status": "ABSENT", "remarks": "Sick" }
   ]
 }
 ```
-Re-posting updates in place. `422` for a future date or a holiday (ATT-5);
-`403` if the caller is not the assigned teacher and not an admin (ATT-9).
+Re-posting updates in place, guaranteed by `uq_attendance_student_date`. The response reports
+`created` and `updated` separately, which is how idempotence is observable from outside: the
+same register submitted twice returns all-created then all-updated.
+
+**Refusals.** `422` for a future date, a non-working day, a declared holiday (ATT-5), a
+student not enrolled in that section, the same student listed twice, or a section with nobody
+enrolled. `403` when the caller is neither the section's class teacher nor assigned to it
+(ATT-9), and `403` when a non-administrator requests an override.
+
+**Overrides** need three things at once: the school must have `allowHolidayOverride` enabled,
+the request must set `override: true`, and the caller must hold `academics:manage`. A future
+date is refused at every permission level — attendance records what happened, and there is no
+legitimate reason to record tomorrow.
+
+Statuses are `PRESENT`, `ABSENT`, `LATE`, `HALF_DAY`, `EXCUSED`. Percentages are weighted:
+`LATE` counts as a full day, `HALF_DAY` as 0.5, and `EXCUSED` is excluded from both the
+numerator and the denominator. They are serialised as JSON **strings**, like every other
+decimal in this API.
 
 ### 5.6 Fees
 | Method | Path | P |

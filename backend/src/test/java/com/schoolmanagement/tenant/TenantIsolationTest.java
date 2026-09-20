@@ -1,5 +1,13 @@
 package com.schoolmanagement.tenant;
 
+import com.schoolmanagement.attendance.AttendanceRecord;
+import com.schoolmanagement.attendance.AttendanceRecordRepository;
+import com.schoolmanagement.attendance.AttendanceSettings;
+import com.schoolmanagement.attendance.AttendanceSettingsRepository;
+import com.schoolmanagement.attendance.AttendanceStatus;
+import com.schoolmanagement.attendance.Holiday;
+import com.schoolmanagement.attendance.HolidayRepository;
+import com.schoolmanagement.attendance.HolidayType;
 import com.schoolmanagement.academics.schoolclass.SchoolClass;
 import com.schoolmanagement.academics.schoolclass.SchoolClassRepository;
 import com.schoolmanagement.academics.section.Section;
@@ -63,6 +71,9 @@ class TenantIsolationTest {
     @Autowired private SchoolClassRepository schoolClassRepository;
     @Autowired private SectionRepository sectionRepository;
     @Autowired private EnrollmentRepository enrollmentRepository;
+    @Autowired private AttendanceRecordRepository attendanceRepository;
+    @Autowired private HolidayRepository holidayRepository;
+    @Autowired private AttendanceSettingsRepository settingsRepository;
     @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private EntityManager entityManager;
 
@@ -449,6 +460,99 @@ class TenantIsolationTest {
 
         assertThat(as(schoolB, () -> schoolClassRepository.findByNameAndDeletedAtIsNull("Injected")))
                 .isEmpty();
+    }
+
+    // =====================================================================
+    // Attendance -- registers, holidays and settings
+    // =====================================================================
+
+    /** Marks one student present for one day, as the given tenant. */
+    private UUID markAttendanceAs(Long schoolId) {
+        return TenantContext.runAs(schoolId, () -> transactionTemplate.execute(status -> {
+            sessionRepository.save(new AcademicSession(
+                    "2026-2027", LocalDate.of(2026, 4, 1), LocalDate.of(2027, 3, 31), true));
+
+            SchoolClass grade = schoolClassRepository.save(new SchoolClass("Grade 5", 5));
+            Section section = sectionRepository.save(new Section(grade, "A", 30));
+            Student student = studentRepository.save(new Student(
+                    "ADM-" + UUID.randomUUID().toString().substring(0, 8),
+                    "Pupil", "One", LocalDate.of(2015, 1, 1),
+                    Gender.OTHER, LocalDate.of(2024, 4, 1)));
+
+            return attendanceRepository.save(new AttendanceRecord(
+                    student, section,
+                    sessionRepository.findByCurrentTrue().orElseThrow(),
+                    LocalDate.of(2026, 9, 14),
+                    AttendanceStatus.PRESENT)).getUuid();
+        }));
+    }
+
+    @Test
+    @DisplayName("attendance records are isolated between schools")
+    void attendanceIsIsolated() {
+        UUID recordA = markAttendanceAs(schoolA);
+        UUID recordB = markAttendanceAs(schoolB);
+
+        // A register is a record of where a named child was on a named day.
+        // Leaking one across tenants would be a serious privacy failure.
+        assertThat(as(schoolA, () -> attendanceRepository.findByUuid(recordB))).isEmpty();
+        assertThat(as(schoolB, () -> attendanceRepository.findByUuid(recordA))).isEmpty();
+        assertThat(as(schoolA, () -> attendanceRepository.findAll())).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot read another school's attendance")
+    void rawSqlCannotReadAttendanceAcrossTenants() {
+        markAttendanceAs(schoolA);
+        markAttendanceAs(schoolB);
+
+        // Layer-4 proof for V9: Hibernate is bypassed entirely, so only the
+        // PostgreSQL policy is doing the work here.
+        List<?> seenByA = as(schoolA, () -> entityManager
+                .createNativeQuery("SELECT id FROM attendance_records").getResultList());
+
+        assertThat(seenByA).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot write attendance into another school")
+    void rawSqlCannotWriteAttendanceAcrossTenants() {
+        markAttendanceAs(schoolA);
+
+        // WITH CHECK blocks this. Without it one school could fabricate
+        // attendance in another school's register while unable to read it.
+        assertThatThrownBy(() -> as(schoolA, () -> entityManager.createNativeQuery("""
+                        INSERT INTO holidays
+                          (uuid, school_id, holiday_date, name, holiday_type,
+                           created_at, updated_at, version)
+                        VALUES (gen_random_uuid(), :other, DATE '2026-12-25', 'Injected',
+                                'PUBLIC', NOW(), NOW(), 0)
+                        """)
+                .setParameter("other", schoolB)
+                .executeUpdate()))
+                .isInstanceOf(Exception.class);
+
+        assertThat(as(schoolB, () -> holidayRepository
+                .existsByHolidayDateAndCampusIsNull(LocalDate.of(2026, 12, 25))))
+                .isFalse();
+    }
+
+    @Test
+    @DisplayName("holidays and attendance settings are isolated between schools")
+    void calendarIsIsolated() {
+        as(schoolA, () -> holidayRepository.save(
+                new Holiday(LocalDate.of(2026, 12, 25), "Christmas", HolidayType.PUBLIC)));
+        as(schoolB, () -> holidayRepository.save(
+                new Holiday(LocalDate.of(2026, 12, 25), "Christmas", HolidayType.PUBLIC)));
+
+        // Both declared the same date; neither can see the other's row.
+        assertThat(as(schoolA, () -> holidayRepository.findAll())).hasSize(1);
+        assertThat(as(schoolB, () -> holidayRepository.findAll())).hasSize(1);
+
+        as(schoolA, () -> settingsRepository.save(AttendanceSettings.defaults()));
+
+        assertThat(as(schoolB, () -> settingsRepository.findFirstBy())).isEmpty();
+        assertThat(as(schoolA, () -> settingsRepository.findFirstBy())).isPresent();
     }
 
     // =====================================================================

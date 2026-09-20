@@ -1,6 +1,6 @@
 # Implementation Plan
 
-**Status:** Phase 8 complete — awaiting `START PHASE 9`
+**Status:** Phase 9 complete — awaiting `START PHASE 10`
 **Last updated:** 2026-09-20
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
@@ -626,18 +626,61 @@ class creation, teacher assignment and enrolment.
 
 ---
 
-## 12. Phase 9 — Attendance
+## 12. Phase 9 — Attendance — **COMPLETE**
 
-**Concepts:** unique constraints as concurrency control; upsert (`ON CONFLICT`); bulk
-operations in one transaction; date handling and timezones; pivoting rows into a grid.
+**Concepts:** unique constraints as concurrency control; bulk operations in one transaction;
+date handling; pivoting rows into a grid; authorisation that no static permission can express.
 
-**Work:** `V7__attendance.sql`; roster endpoint pre-filled with existing marks; idempotent
-bulk marking; monthly register; percentage summaries; holiday and future-date rules;
-teacher-assignment authorisation; a fast, phone-friendly marking UI.
+**Delivered:** `V9__attendance.sql` (not `V7` as drafted — the numbering moved as earlier
+phases landed) creating `attendance_records`, `attendance_settings` and `holidays`, each with
+an RLS policy. Backend: `AttendanceService`, `AttendanceCalendarService`,
+`AttendanceAuthorizer`, two controllers. Frontend: an overview of outstanding registers, a
+phone-first marking screen and the monthly grid.
 
-**Verification:** double-submitting the same day creates no duplicates (enforced at the
-database level); concurrent submissions are safe; a teacher cannot mark a section they are
-not assigned to; the register matches hand-computed values.
+### Idempotence is a constraint, not a code path
+
+`uq_attendance_student_date (school_id, student_id, attendance_date)` is what makes ATT-3
+true. The service loads the day's existing rows in one query and updates them in place, but
+the guarantee comes from the database: two teachers submitting the same register at the same
+instant cannot produce two rows.
+
+The constraint is scoped to the **student and date, not the section**. A student has one
+attendance state per day; including `section_id` would let a mid-year transfer produce two
+contradictory rows for the same morning.
+
+> The plan originally said "upsert (`ON CONFLICT`)". The implementation uses a load-then-branch
+> through JPA instead, because it also has to report created-versus-updated counts and enforce
+> the enrolment check per student. `ON CONFLICT` would have been a raw-SQL path bypassing the
+> entity lifecycle for no benefit the constraint was not already providing.
+
+### ATT-9 needed a second authorisation layer
+
+Every teacher holds `attendance:mark`, so `@PreAuthorize` establishes only that the caller
+marks attendance *somewhere*. `AttendanceAuthorizer` decides whether they may mark **this**
+section: administrators (identified by `academics:manage`, not by role name, so a custom
+"Head Teacher" role still works) pass; otherwise the caller must be the section's class
+teacher or hold a `teacher_assignments` row for it. This is exactly what that table was built
+for in Phase 8.
+
+### The percentage is weighted, and EXCUSED is neutral
+
+A half day counts 0.5. `EXCUSED` is excluded from **both** numerator and denominator, so
+authorised leave neither rewards nor punishes — counting it in the denominator would drag down
+the percentage of a child who was granted leave, which is the unfairness the status exists to
+prevent.
+
+### Working days are configuration
+
+A Friday–Saturday weekend is normal in much of the target market, so the working week is a
+`SMALLINT[]` of ISO weekday numbers per school, defaulting to Monday–Saturday. A hardcoded
+Saturday–Sunday assumption would have been wrong out of the box for a large share of customers.
+
+**Verified:** 37 new tests in `AttendanceServiceTest`, 4 added to `TenantIsolationTest`; 211
+in the suite, all passing. Over live HTTP: submitting the same register three times left
+exactly 3 rows for 3 students (checked directly in PostgreSQL); future dates, Sundays,
+holidays and foreign students all refused; an unassigned teacher got 403 on both read and
+write, became able to mark once made class teacher, and was still refused the holiday
+override; a second school received 404 — never 403 — on every attendance resource.
 
 ---
 

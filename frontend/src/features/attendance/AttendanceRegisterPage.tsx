@@ -1,0 +1,241 @@
+import { useQuery } from '@tanstack/react-query'
+import { CalendarDays } from 'lucide-react'
+import { useState } from 'react'
+import { ApiError } from '@/api/client'
+import { fetchRegister } from '@/api/endpoints/attendance'
+import { fetchSections } from '@/api/endpoints/academics'
+import type { AttendanceStatus } from '@/api/types'
+import { Badge } from '@/components/ui/Badge'
+import { Card, CardBody, CardHeader } from '@/components/ui/Card'
+import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
+import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { cn } from '@/lib/cn'
+
+/**
+ * Single letters, because a month grid has no room for words.
+ *
+ * The legend below the table carries the meaning, so colour is never the only
+ * signal -- the letter is readable regardless of colour vision.
+ */
+const CELL: Record<AttendanceStatus, { short: string; className: string }> = {
+  PRESENT: { short: 'P', className: 'bg-success-50 text-success-700' },
+  ABSENT: { short: 'A', className: 'bg-danger-50 text-danger-700' },
+  LATE: { short: 'L', className: 'bg-warning-50 text-warning-700' },
+  HALF_DAY: { short: 'H', className: 'bg-info-50 text-info-600' },
+  EXCUSED: { short: 'E', className: 'bg-ink-100 text-ink-600' },
+}
+
+function monthBounds(month: string): { from: string; to: string } {
+  // Parsed explicitly rather than by destructuring split(): under
+  // noUncheckedIndexedAccess the elements are possibly-undefined, and a
+  // silent NaN here would request a nonsensical range from the server.
+  const year = Number(month.slice(0, 4))
+  const monthIndex = Number(month.slice(5, 7)) - 1
+
+  const from = new Date(Date.UTC(year, monthIndex, 1))
+  // Day 0 of the next month is the last day of this one.
+  const to = new Date(Date.UTC(year, monthIndex + 1, 0))
+
+  return { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) }
+}
+
+function currentMonth(): string {
+  return new Date().toISOString().slice(0, 7)
+}
+
+/** The monthly register: students as rows, days as columns (ATT-6). */
+export function AttendanceRegisterPage() {
+  const [sectionId, setSectionId] = useState('')
+  const [month, setMonth] = useState(currentMonth())
+
+  const { from, to } = monthBounds(month)
+
+  const sectionsQuery = useQuery({
+    queryKey: ['academics', 'sections'],
+    queryFn: fetchSections,
+  })
+
+  const registerQuery = useQuery({
+    queryKey: ['attendance', 'register', sectionId, from, to],
+    queryFn: () => fetchRegister(sectionId, from, to),
+    enabled: Boolean(sectionId),
+  })
+
+  const inputStyles =
+    'w-full rounded-md border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900'
+
+  const register = registerQuery.data
+
+  return (
+    <PageContainer>
+      <PageHeader
+        title="Monthly register"
+        description="Attendance across a month, with each student's percentage."
+      />
+
+      <Card className="mb-6">
+        <CardBody>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label htmlFor="section" className="block text-sm font-medium text-ink-700">
+                Section
+              </label>
+              <select
+                id="section"
+                className={inputStyles}
+                value={sectionId}
+                onChange={(e) => setSectionId(e.target.value)}
+              >
+                <option value="">Choose a section</option>
+                {sectionsQuery.data?.map((section) => (
+                  <option key={section.id} value={section.id}>
+                    {section.displayName}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="month" className="block text-sm font-medium text-ink-700">
+                Month
+              </label>
+              <input
+                id="month"
+                type="month"
+                className={inputStyles}
+                value={month}
+                onChange={(e) => setMonth(e.target.value)}
+              />
+            </div>
+          </div>
+        </CardBody>
+      </Card>
+
+      {!sectionId && (
+        <Card>
+          <CardBody className="p-0">
+            <EmptyState
+              icon={<CalendarDays className="size-6" aria-hidden="true" />}
+              title="Choose a section"
+              description="Pick a section and a month to see its register."
+            />
+          </CardBody>
+        </Card>
+      )}
+
+      {sectionId && registerQuery.isPending && (
+        <Card>
+          <CardBody className="p-0">
+            <TableSkeleton rows={6} columns={8} />
+          </CardBody>
+        </Card>
+      )}
+
+      {sectionId && registerQuery.isError && (
+        <Card>
+          <CardBody className="p-0">
+            <ErrorState
+              message={
+                registerQuery.error instanceof ApiError
+                  ? registerQuery.error.message
+                  : 'An unexpected error occurred.'
+              }
+              onRetry={() => void registerQuery.refetch()}
+            />
+          </CardBody>
+        </Card>
+      )}
+
+      {register && register.rows.length === 0 && (
+        <Card>
+          <CardBody className="p-0">
+            <EmptyState
+              icon={<CalendarDays className="size-6" aria-hidden="true" />}
+              title="Nobody enrolled"
+              description="This section has no students for the current session."
+            />
+          </CardBody>
+        </Card>
+      )}
+
+      {register && register.rows.length > 0 && (
+        <Card>
+          <CardHeader
+            title={register.sectionName}
+            description={`${register.schoolDays} school day(s) in this range`}
+          />
+          <CardBody className="p-0">
+            {/* Horizontal scroll rather than wrapping: a month is 31 columns
+                and squeezing them would make every cell unreadable. */}
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-ink-200">
+                    <th className="sticky left-0 z-10 bg-white px-3 py-2 text-left font-medium text-ink-700">
+                      Student
+                    </th>
+                    {register.dates.map((d) => (
+                      <th
+                        key={d}
+                        className="px-1 py-2 text-center font-medium text-ink-500"
+                        title={d}
+                      >
+                        {Number(d.slice(8, 10))}
+                      </th>
+                    ))}
+                    <th className="px-3 py-2 text-right font-medium text-ink-700">%</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {register.rows.map((row) => (
+                    <tr key={row.studentId} className="border-b border-ink-100">
+                      <td className="sticky left-0 z-10 max-w-40 truncate bg-white px-3 py-1.5 text-ink-900">
+                        {row.studentName}
+                      </td>
+                      {row.days.map((cell) => (
+                        <td key={cell.date} className="px-0.5 py-1.5 text-center">
+                          <span
+                            className={cn(
+                              'inline-flex size-6 items-center justify-center rounded font-medium',
+                              cell.status
+                                ? CELL[cell.status].className
+                                : cell.working
+                                  ? 'text-ink-300'
+                                  : 'bg-ink-100 text-ink-400',
+                            )}
+                            title={
+                              cell.holiday
+                                ? `${cell.date} — holiday`
+                                : !cell.working
+                                  ? `${cell.date} — non-working day`
+                                  : cell.date
+                            }
+                          >
+                            {cell.status ? CELL[cell.status].short : cell.working ? '·' : '—'}
+                          </span>
+                        </td>
+                      ))}
+                      <td className="px-3 py-1.5 text-right">
+                        <Badge tone={Number(row.percentage) < 75 ? 'danger' : 'success'}>
+                          {row.percentage}%
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardBody>
+        </Card>
+      )}
+
+      {register && register.rows.length > 0 && (
+        <p className="mt-4 text-xs text-ink-500">
+          P present · A absent · L late · H half day · E excused · · unmarked school day ·
+          — non-working day. A half day counts as 0.5; excused days are left out of the
+          percentage entirely.
+        </p>
+      )}
+    </PageContainer>
+  )
+}

@@ -329,10 +329,30 @@ Indexes: `(school_id, section_id, attendance_date)` for the register;
 > comfort zone with these indexes; monthly partitioning becomes worth considering
 > somewhere around 50 million rows, which is a Phase 20 concern, not a Phase 9 one.
 
-**`attendance_settings`** — per school: working weekdays, minimum attendance percentage,
-whether to auto-notify guardians on absence.
+**`attendance_settings`** (V9) — exactly one row per school, enforced by a unique constraint
+on `school_id`: `working_days SMALLINT[]` (ISO weekday numbers, 1 = Monday, default
+`{1,2,3,4,5,6}`), `minimum_percentage NUMERIC(5,2)`, `notify_guardian_on_absence`,
+`allow_holiday_override`.
 
-**`holidays`** — `date`, `name`, `type`, optional `campus_id`. Used by ATT-5.
+An array rather than seven boolean columns, so changing the working week is data rather than
+a migration. The ISO numbering matches `DayOfWeek.getValue()` exactly, which keeps the Java
+conversion a cast rather than a lookup table. `minimum_percentage` is advisory — nothing is
+blocked on it, because what low attendance *means* is a school policy matter.
+
+**`holidays`** (V9) — `holiday_date`, `name`, `holiday_type`
+(`PUBLIC`/`RELIGIOUS`/`SCHOOL`/`EMERGENCY`), optional `campus_id`. Used by ATT-5. A null
+campus means the whole school, so a multi-campus customer can close one campus without
+declaring a holiday everywhere.
+
+Uniqueness needs **two partial indexes**, not one constraint:
+```sql
+CREATE UNIQUE INDEX uq_holidays_school_wide
+    ON holidays (school_id, holiday_date) WHERE campus_id IS NULL;
+CREATE UNIQUE INDEX uq_holidays_per_campus
+    ON holidays (school_id, campus_id, holiday_date) WHERE campus_id IS NOT NULL;
+```
+A plain `UNIQUE (school_id, campus_id, holiday_date)` would not work: NULLs do not compare
+equal, so the same school-wide holiday could be declared any number of times.
 
 ### 5.5 Fees
 
@@ -528,12 +548,12 @@ diverged from the Phase 0 sketch as work landed, and Flyway numbers are immutabl
 | `V6__students_and_guardians.sql` | `students`, `guardians`, `student_guardian` + RLS | **6 (done)** |
 | `V7__staff.sql` | `staff` + RLS | **7 (done)** |
 | `V8__academics.sql` | `school_classes`, `sections`, `subjects`, `class_subjects`, `enrollments`, `teacher_assignments` + RLS on all six | **8 (done)** |
+| `V9__attendance.sql` | `attendance_records`, `attendance_settings`, `holidays` + RLS on all three | **9 (done)** |
 
 Planned:
 
 | Version | Contents | Phase |
 |---|---|---|
-| `V9__attendance.sql` | attendance_records, settings, holidays | 9 |
 | `V10__fees.sql` | fee heads, structures, concessions, invoices, payments, expenses | 10 |
 | `V11__exams.sql` | exams, schedules, results, grade_bands | 11 |
 | `V12__communication.sql` | notices, notifications, deliveries | 12 |
