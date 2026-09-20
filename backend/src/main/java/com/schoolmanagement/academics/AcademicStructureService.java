@@ -429,6 +429,24 @@ public class AcademicStructureService {
                 .orElseThrow(() -> ResourceNotFoundException.of("Subject", id));
     }
 
+    /**
+     * Refuses unless a subject is part of a class's curriculum this session.
+     *
+     * <p>Shared by teacher assignment and exam scheduling, because both mean
+     * the same thing by it: you cannot assign, or examine, a subject the class
+     * does not study.
+     */
+    public void requireSubjectInCurriculum(SchoolClass schoolClass, Subject subject) {
+        AcademicSession session = requireCurrentSession();
+
+        classSubjectRepository
+                .findBySchoolClassIdAndSubjectIdAndSessionId(
+                        schoolClass.getId(), subject.getId(), session.getId())
+                .orElseThrow(() -> new BusinessRuleException(
+                        "%s is not part of %s's curriculum. Add it to the class first."
+                                .formatted(subject.getName(), schoolClass.getName())));
+    }
+
     public AcademicSession requireCurrentSession() {
         return sessionRepository.findByCurrentTrue()
                 .orElseThrow(() -> new BusinessRuleException(

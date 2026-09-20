@@ -11,6 +11,9 @@ import { DefaultersPage } from '@/features/finance/DefaultersPage'
 import { FeeCollectionPage } from '@/features/finance/FeeCollectionPage'
 import { FinanceOverviewPage } from '@/features/finance/FinanceOverviewPage'
 import { InvoicesPage } from '@/features/finance/InvoicesPage'
+import { ExamsPage } from '@/features/exams/ExamsPage'
+import { MarksEntryPage } from '@/features/exams/MarksEntryPage'
+import { ResultsPage } from '@/features/exams/ResultsPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
 import { RegisterSchoolPage } from '@/features/auth/RegisterSchoolPage'
@@ -80,6 +83,11 @@ export const router = createBrowserRouter([
       { path: 'fees/invoices', element: <InvoicesPage /> },
       { path: 'fees/defaulters', element: <DefaultersPage /> },
       { path: 'finance', element: <FinanceOverviewPage /> },
+
+      // Exams: setup and papers, marks entry, ranked results.
+      { path: 'exams', element: <ExamsPage /> },
+      { path: 'exams/marks', element: <MarksEntryPage /> },
+      { path: 'exams/results', element: <ResultsPage /> },
 
       { path: 'settings/school', element: <SchoolProfilePage /> },
       { path: 'settings/campuses', element: <CampusesPage /> },

@@ -65,12 +65,10 @@ public class TeacherAssignmentService {
         // The subject must actually be in that class's curriculum. Without
         // this, a school could grant access to a register for a subject the
         // class does not study -- a permission with no legitimate use.
-        classSubjectRepository
-                .findBySchoolClassIdAndSubjectIdAndSessionId(
-                        section.getSchoolClass().getId(), subject.getId(), session.getId())
-                .orElseThrow(() -> new BusinessRuleException(
-                        "%s is not part of %s's curriculum. Add it to the class first."
-                                .formatted(subject.getName(), section.getSchoolClass().getName())));
+        //
+        // Delegated so exam scheduling in Phase 11 enforces the identical
+        // rule; two copies of it would eventually drift apart.
+        academics.requireSubjectInCurriculum(section.getSchoolClass(), subject);
 
         // One teacher per subject per section: uq_teacher_assignment_subject_slot
         // backs this, so a race ends in a constraint violation rather than two

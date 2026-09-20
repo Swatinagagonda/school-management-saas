@@ -517,7 +517,55 @@ inside the transaction, that allocations sum exactly to `amount`, that no invoic
 over-allocated, and that every invoice belongs to that student and this school.
 `201` returns the payment with its receipt number and the updated invoice balances.
 
-### 5.7 Exams and results
+### 5.7 Exams and results — **IMPLEMENTED (Phase 11)**
+
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/exams`, `/exams/{id}` | `result:read` |
+| POST·PUT | `/exams`, `/exams/{id}` | `exam:manage` |
+| PATCH | `/exams/{id}/status` | `exam:manage` |
+| POST | `/exams/{id}/publish` | `marks:publish` |
+| DELETE | `/exams/{id}` | `exam:manage` |
+| GET | `/exams/{id}/schedules` | `result:read` |
+| POST | `/exams/{id}/schedules` | `exam:manage` |
+| DELETE | `/exams/schedules/{scheduleId}` | `exam:manage` |
+| GET | `/exams/grade-bands` | `result:read` |
+| POST·PUT·DELETE | `/exams/grade-bands`, `/exams/grade-bands/{id}` | `exam:manage` |
+| GET | `/results/marks-sheet?scheduleId=&sectionId=` | `marks:enter` |
+| POST | `/results/marks?sectionId=` | `marks:enter` |
+| GET | `/results/exams/{examId}/sections/{sectionId}` | `result:read` |
+| GET | `/results/exams/{examId}/students/{studentId}` | `result:read` |
+
+`GET /results/marks-sheet` returns the grid **pre-filled with existing marks**, so a teacher
+correcting one entry sees the rest as they already are. An unmarked student has a `null` mark
+and `absent: false` — deliberately not defaulted to `"0"`, which would be indistinguishable
+from a real score of nothing. It also returns `editable` and `lockedReason`, computed
+server-side so the UI does not re-implement the publish rule.
+
+`POST /results/marks` saves a whole grid in one transaction and is idempotent: re-saving
+returns `created: 0` with `updated` equal to the row count.
+
+**`marks:enter` is not sufficient on its own.** Every teacher holds it, so `MarksAuthorizer`
+additionally requires the exact (staff, section, subject, session) assignment. This is
+stricter than attendance's rule — being the section's class teacher grants nothing here,
+because marks are subject expertise rather than a register the form tutor owns.
+
+`POST /exams/{id}/publish` is the gate for EXM-8 and is **one-way**. Before it, results are
+staff-only; after it, marks are read-only, the exam cannot be edited or deleted, and results
+are visible to families. It is behind `marks:publish`, and `PATCH /exams/{id}/status` refuses
+`PUBLISHED` so the permission cannot be sidestepped.
+
+**Amounts and marks are JSON strings** with their stored scale, for the same reason money is:
+a JSON number would be parsed as a double.
+
+**Refusals.** `422` for a mark outside `0..maxMarks`, a row carrying both a mark and absence,
+a blank row that is neither, the same student twice, a duplicate paper, a subject outside the
+class's curriculum, overlapping grade bands, publishing with no papers or no marks, and any
+edit to a published exam. `403` when a teacher is not assigned that subject in that section.
+`404` when an unpublished exam is requested by someone without `result:read` — deliberately
+not `403`, since confirming it exists tells a parent results are coming.
+
+### 5.7a Exams — original draft
 `GET|POST /exams` · `GET|PUT /exams/{id}` · `POST /exams/{id}/publish` ·
 `GET|POST /exams/{id}/schedules` · `GET /exams/{id}/marks-sheet?classId=&subjectId=` ·
 `POST /exams/{id}/marks` (bulk grid save) · `GET /exams/{id}/results?classId=&sectionId=` ·

@@ -985,3 +985,177 @@ export interface CollectionSummary {
   collectedByMethod: Record<string, string>
   expensesByCategory: { category: string; amount: string }[]
 }
+
+/* -------------------------------------------------------------------------- */
+/* Exams and results (Phase 11)                                                */
+/* -------------------------------------------------------------------------- */
+
+export type ExamType = 'TEST' | 'QUIZ' | 'MIDTERM' | 'FINAL' | 'PRACTICAL'
+
+export type ExamStatus = 'DRAFT' | 'SCHEDULED' | 'ONGOING' | 'COMPLETED' | 'PUBLISHED'
+
+export interface ExamResponse {
+  id: string
+  name: string
+  examType: ExamType
+  weightage: string
+  startDate: string
+  endDate: string
+  status: ExamStatus
+  published: boolean
+  publishedAt: string | null
+  paperCount: number
+  marksEntered: number
+  marksExpected: number
+}
+
+export interface ExamRequest {
+  name: string
+  examType: ExamType
+  weightage?: string
+  startDate: string
+  endDate: string
+}
+
+export interface ExamScheduleResponse {
+  id: string
+  classId: string
+  className: string
+  subjectId: string
+  subjectName: string
+  subjectCode: string
+  examDate: string
+  startTime: string | null
+  endTime: string | null
+  maxMarks: string
+  passingMarks: string
+  room: string | null
+  marksEntered: number
+}
+
+export interface ExamScheduleRequest {
+  classId: string
+  subjectId: string
+  examDate: string
+  startTime?: string
+  endTime?: string
+  maxMarks: string
+  passingMarks: string
+  room?: string
+}
+
+export interface MarksSheetRow {
+  studentId: string
+  admissionNumber: string
+  studentName: string
+  rollNumber: string | null
+  /** Null means nothing entered yet — deliberately not defaulted to "0". */
+  marksObtained: string | null
+  absent: boolean
+  remarks: string | null
+  passed: boolean | null
+}
+
+export interface MarksSheetResponse {
+  scheduleId: string
+  examName: string
+  className: string
+  sectionName: string
+  subjectName: string
+  maxMarks: string
+  passingMarks: string
+  editable: boolean
+  lockedReason: string | null
+  students: MarksSheetRow[]
+}
+
+export interface MarkEntry {
+  studentId: string
+  marksObtained?: string | null
+  absent: boolean
+  remarks?: string
+}
+
+export interface SaveMarksRequest {
+  scheduleId: string
+  marks: MarkEntry[]
+}
+
+export interface SaveMarksResponse {
+  scheduleId: string
+  created: number
+  updated: number
+  absent: number
+  passed: number
+  failed: number
+  highest: string
+  average: string
+}
+
+export interface SubjectResultResponse {
+  subjectId: string
+  subjectName: string
+  subjectCode: string
+  maxMarks: string
+  passingMarks: string
+  marksObtained: string | null
+  absent: boolean
+  passed: boolean | null
+  percentage: string | null
+  grade: string | null
+}
+
+export interface StudentResultResponse {
+  studentId: string
+  studentName: string
+  admissionNumber: string
+  className: string
+  sectionName: string
+  examName: string
+  subjects: SubjectResultResponse[]
+  totalMarks: string
+  totalMaxMarks: string
+  percentage: string
+  grade: string | null
+  passed: boolean
+  subjectsPassed: number
+  subjectsFailed: number
+  subjectsAbsent: number
+  /** Null when the student has no countable marks. */
+  sectionRank: number | null
+  classRank: number | null
+  sectionSize: number
+  published: boolean
+}
+
+export interface ClassResultResponse {
+  examId: string
+  examName: string
+  className: string
+  sectionName: string
+  published: boolean
+  studentCount: number
+  passedCount: number
+  classAverage: string
+  highestPercentage: string
+  results: StudentResultResponse[]
+}
+
+export interface GradeBandResponse {
+  id: string
+  grade: string
+  minPercentage: string
+  maxPercentage: string
+  gradePoint: string | null
+  remarks: string | null
+  passing: boolean
+}
+
+export interface GradeBandRequest {
+  grade: string
+  minPercentage: string
+  maxPercentage: string
+  gradePoint?: string
+  remarks?: string
+  passing: boolean
+}

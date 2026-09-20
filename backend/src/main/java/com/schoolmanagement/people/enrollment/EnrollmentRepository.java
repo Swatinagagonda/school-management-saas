@@ -50,6 +50,13 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
             + "AND e.status = com.schoolmanagement.people.enrollment.EnrollmentStatus.ENROLLED")
     long countEnrolledInSession(@Param("sessionId") Long sessionId);
 
+    /** Enrolled students in one class, for exam marks-entry progress. */
+    @Query("SELECT COUNT(e) FROM Enrollment e "
+            + "WHERE e.schoolClass.id = :classId AND e.session.id = :sessionId "
+            + "AND e.status = com.schoolmanagement.people.enrollment.EnrollmentStatus.ENROLLED")
+    long countEnrolledInClass(@Param("classId") Long classId,
+                              @Param("sessionId") Long sessionId);
+
     /**
      * Every enrolled student in a session, with student and class fetched.
      *

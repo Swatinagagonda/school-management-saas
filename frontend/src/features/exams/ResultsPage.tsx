@@ -1,0 +1,251 @@
+import { useQuery } from '@tanstack/react-query'
+import { Award, Trophy } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import { ApiError } from '@/api/client'
+import { fetchSections } from '@/api/endpoints/academics'
+import { fetchClassResults, fetchExams } from '@/api/endpoints/exams'
+import { Badge } from '@/components/ui/Badge'
+import { Card, CardBody, CardHeader } from '@/components/ui/Card'
+import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
+import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+
+/**
+ * Ranked results for one section.
+ *
+ * Everything shown here is derived on the server from the marks — no total or
+ * rank is stored anywhere, so this table can never disagree with the grid the
+ * marks were typed into.
+ */
+export function ResultsPage() {
+  const [params, setParams] = useSearchParams()
+
+  const examId = params.get('examId') ?? ''
+  const sectionId = params.get('sectionId') ?? ''
+
+  const examsQuery = useQuery({ queryKey: ['exams'], queryFn: fetchExams })
+  const sectionsQuery = useQuery({
+    queryKey: ['academics', 'sections'],
+    queryFn: fetchSections,
+  })
+
+  const resultsQuery = useQuery({
+    queryKey: ['exams', 'results', examId, sectionId],
+    queryFn: () => fetchClassResults(examId, sectionId),
+    enabled: Boolean(examId && sectionId),
+  })
+
+  function setParam(key: string, value: string) {
+    const next = new URLSearchParams(params)
+    next.set(key, value)
+    setParams(next)
+  }
+
+  const inputStyles =
+    'w-full rounded-md border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900'
+
+  const data = resultsQuery.data
+
+  return (
+    <PageContainer>
+      <PageHeader
+        title="Results"
+        description="Totals, grades and positions, computed from the marks entered."
+      />
+
+      <Card className="mb-6">
+        <CardBody>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label htmlFor="exam" className="block text-sm font-medium text-ink-700">
+                Exam
+              </label>
+              <select
+                id="exam"
+                className={inputStyles}
+                value={examId}
+                onChange={(e) => setParam('examId', e.target.value)}
+              >
+                <option value="">Choose an exam</option>
+                {examsQuery.data?.map((exam) => (
+                  <option key={exam.id} value={exam.id}>
+                    {exam.name}
+                    {exam.published ? ' (published)' : ' (draft)'}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="section" className="block text-sm font-medium text-ink-700">
+                Section
+              </label>
+              <select
+                id="section"
+                className={inputStyles}
+                value={sectionId}
+                onChange={(e) => setParam('sectionId', e.target.value)}
+              >
+                <option value="">Choose a section</option>
+                {sectionsQuery.data?.map((section) => (
+                  <option key={section.id} value={section.id}>
+                    {section.displayName}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </CardBody>
+      </Card>
+
+      {(!examId || !sectionId) && (
+        <Card>
+          <CardBody className="p-0">
+            <EmptyState
+              icon={<Award className="size-6" aria-hidden="true" />}
+              title="Choose an exam and section"
+              description="Pick both above to see ranked results."
+            />
+          </CardBody>
+        </Card>
+      )}
+
+      {examId && sectionId && resultsQuery.isPending && (
+        <Card>
+          <CardBody className="p-0">
+            <TableSkeleton rows={6} columns={6} />
+          </CardBody>
+        </Card>
+      )}
+
+      {examId && sectionId && resultsQuery.isError && (
+        <Card>
+          <CardBody className="p-0">
+            <ErrorState
+              message={
+                resultsQuery.error instanceof ApiError
+                  ? resultsQuery.error.message
+                  : 'An unexpected error occurred.'
+              }
+              onRetry={() => void resultsQuery.refetch()}
+            />
+          </CardBody>
+        </Card>
+      )}
+
+      {data && data.results.length === 0 && (
+        <Card>
+          <CardBody className="p-0">
+            <EmptyState
+              icon={<Award className="size-6" aria-hidden="true" />}
+              title="No results"
+              description="Either nobody is enrolled, or no papers are scheduled for this class."
+            />
+          </CardBody>
+        </Card>
+      )}
+
+      {data && data.results.length > 0 && (
+        <>
+          <Card className="mb-6">
+            <CardBody>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-sm font-semibold text-ink-900">
+                    {data.examName} — {data.className} {data.sectionName}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-ink-500">
+                    {data.passedCount} of {data.studentCount} passed · average{' '}
+                    {data.classAverage}% · highest {data.highestPercentage}%
+                  </p>
+                </div>
+                {data.published ? (
+                  <Badge tone="success">Published</Badge>
+                ) : (
+                  <Badge tone="warning">Draft — not visible to families</Badge>
+                )}
+              </div>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Ranked results" />
+            <CardBody className="p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-ink-200 text-left">
+                      <th className="px-4 py-2.5 font-medium text-ink-700">#</th>
+                      <th className="px-3 py-2.5 font-medium text-ink-700">Student</th>
+                      <th className="px-3 py-2.5 text-right font-medium text-ink-700">Total</th>
+                      <th className="px-3 py-2.5 text-right font-medium text-ink-700">%</th>
+                      <th className="px-3 py-2.5 text-center font-medium text-ink-700">Grade</th>
+                      <th className="px-4 py-2.5 text-center font-medium text-ink-700">Result</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.results.map((row) => (
+                      <tr key={row.studentId} className="border-b border-ink-100">
+                        <td className="px-4 py-3 text-ink-600">
+                          {row.sectionRank === null ? (
+                            <span className="text-ink-300">—</span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1">
+                              {row.sectionRank === 1 && (
+                                <Trophy
+                                  className="size-3.5 text-warning-500"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              {row.sectionRank}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-3">
+                          <p className="font-medium text-ink-900">{row.studentName}</p>
+                          <p className="text-xs text-ink-500">
+                            {row.admissionNumber}
+                            {row.subjectsAbsent > 0
+                              ? ` · ${row.subjectsAbsent} absent`
+                              : ''}
+                          </p>
+                        </td>
+                        <td className="px-3 py-3 text-right text-ink-700">
+                          {row.totalMarks} / {row.totalMaxMarks}
+                        </td>
+                        <td className="px-3 py-3 text-right font-medium text-ink-900">
+                          {row.percentage}%
+                        </td>
+                        <td className="px-3 py-3 text-center">
+                          {row.grade ? (
+                            <Badge tone="brand">{row.grade}</Badge>
+                          ) : (
+                            <span className="text-ink-300">—</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          {row.subjectsPassed + row.subjectsFailed === 0 ? (
+                            <span className="text-xs text-ink-400">No marks</span>
+                          ) : row.passed ? (
+                            <Badge tone="success">Pass</Badge>
+                          ) : (
+                            <Badge tone="danger">Fail</Badge>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </CardBody>
+          </Card>
+
+          <p className="mt-4 text-xs text-ink-500">
+            A student who failed any single subject is marked Fail regardless of percentage.
+            Absent papers are excluded from the total rather than scored zero, and students
+            with no marks at all are left unranked.
+          </p>
+        </>
+      )}
+    </PageContainer>
+  )
+}

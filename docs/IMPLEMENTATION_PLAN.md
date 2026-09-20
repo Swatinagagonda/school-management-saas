@@ -1,6 +1,6 @@
 # Implementation Plan
 
-**Status:** Phase 10 complete — awaiting `START PHASE 11`
+**Status:** Phase 11 complete — awaiting `START PHASE 12`
 **Last updated:** 2026-09-20
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
@@ -776,6 +776,60 @@ totals/percentage/grade/rank, configurable grade bands, publish gate, results vi
 
 **Verification:** marks outside `0..max` rejected; absent handled distinctly from zero;
 unpublished results invisible to non-staff roles; ranks correct including ties.
+
+### Phase 11 — **COMPLETE**
+
+**Delivered:** `V11__exams.sql` creating `exams`, `exam_schedules`, `exam_results` and
+`grade_bands`, each with an RLS policy. Backend: `ExamService`, `MarksService`,
+`ResultService`, `GradingService`, `MarksAuthorizer`, two controllers. Frontend: exam setup
+with papers, the marks entry grid, and ranked results.
+
+**EXM-6 was already settled** in the requirements — grade bands configurable per school — so
+no decision was needed here. The grading question raised at the end of Phase 10 had been
+answered in Phase 0.
+
+#### Nothing derived is stored
+
+Totals, percentages, grades and ranks are computed on read from `exam_results`. Storing them
+would mean invalidating every dependent row on each marks edit, and a marksheet that disagrees
+with the marks it came from is the worst failure this module could have. If it becomes a
+performance problem, a materialised view is the honest answer because it is refreshable and
+admits to being a cache.
+
+> **Ranks are computed in Java, not with a SQL window function**, which the plan had
+> suggested. The ranking set is one section — forty students at most — and the marks are
+> already in memory for the marksheet. A window function would mean a second native query, and
+> native SQL bypasses Hibernate's tenant filter, leaving only the PostgreSQL policy between a
+> mistake and a cross-tenant leak. Not a trade worth making to sort forty numbers.
+
+#### Absent is not zero (EXM-4)
+
+`marks_obtained` is NULL when a student did not sit a paper, and a CHECK constraint makes
+absence and a mark mutually exclusive. The absent paper is then excluded from **both** sides
+of the percentage: a student who sat one paper of two and scored 30 is 30/100, not 30/200.
+Counting a missed paper as zero would make an illness look like a failure.
+
+#### Marks authorisation is stricter than attendance
+
+Attendance lets the class teacher mark the whole register, because the form tutor owns the
+morning roll call. Marks are subject expertise, so `MarksAuthorizer` checks the exact
+(staff, section, subject, session) assignment. Being class teacher alone grants nothing — a
+test asserts precisely that.
+
+#### Publication is one-way (EXM-8)
+
+`marks:publish` is a separate permission from `exam:manage`, and the generic status endpoint
+refuses to publish so nobody can bypass it. Publishing is refused when no papers exist or no
+marks are entered: releasing an empty result set tells every parent their child scored
+nothing. Afterwards marks are read-only and the exam cannot be edited or deleted.
+
+**Verified:** 40 tests in `ExamServiceTest`, 4 added to `TenantIsolationTest`; 297 in the
+suite, all passing. Over live HTTP: a tie produced ranks 1, 1, 3; a student absent for one of
+two papers scored 30.00/100.00 rather than 30/200; marks above the paper maximum, absence
+carrying a mark, duplicate papers and overlapping grade bands were all refused with specific
+messages; a teacher assigned Mathematics opened the Maths grid (200) but was refused Science
+(403) and publication (403); publishing locked the marks; a second school saw 404 on every
+exam resource and an empty grading scale.
 
 ---
 

@@ -486,6 +486,31 @@ Per school (EXM-6).
 > source of stale data. If the computation becomes a performance issue we add a materialised
 > view, which is refreshable and honest about being a cache.
 
+#### What actually shipped in V11
+
+**`exam_results` enforces "absent is not zero" with a CHECK**, not a convention:
+```sql
+CONSTRAINT ck_exam_results_absent CHECK (
+    (is_absent = TRUE AND marks_obtained IS NULL)
+    OR (is_absent = FALSE AND marks_obtained IS NOT NULL)
+)
+```
+A row carrying both would make every aggregate ambiguous. The absent paper is then excluded
+from both sides of the percentage, so a missed paper cannot look like a failure.
+
+**The upper bound on marks is NOT a constraint.** `0 <= marks` is, but `marks <= max_marks`
+needs `max_marks` from the parent `exam_schedules` row, which a CHECK cannot reach. It is
+enforced in `MarksService` and asserted by tests — the one rule in this module the database
+cannot guarantee on its own.
+
+**`ck_exams_published`** requires `published_at` whenever the status is `PUBLISHED`, so the
+two columns cannot disagree. "When were results released?" is a question schools get asked.
+
+**`grade_bands` are validated as non-overlapping in the service**, not by a constraint: an
+exclusion constraint over ranges would work, but the bands are a handful of rows edited once a
+year and a clear error message matters more than the enforcement point. Overlapping bands
+would make a child's grade depend on row order.
+
 ### 5.7 Timetable
 
 **`period_slots`** — `period_number`, `start_time`, `end_time`, `is_break`.
@@ -579,12 +604,12 @@ diverged from the Phase 0 sketch as work landed, and Flyway numbers are immutabl
 | `V8__academics.sql` | `school_classes`, `sections`, `subjects`, `class_subjects`, `enrollments`, `teacher_assignments` + RLS on all six | **8 (done)** |
 | `V9__attendance.sql` | `attendance_records`, `attendance_settings`, `holidays` + RLS on all three | **9 (done)** |
 | `V10__fees.sql` | `fee_heads`, `fee_structures`, `fee_structure_items`, `student_concessions`, `invoices`, `invoice_items`, `payments`, `payment_allocations`, `expenses` + RLS on all nine | **10 (done)** |
+| `V11__exams.sql` | `exams`, `exam_schedules`, `exam_results`, `grade_bands` + RLS on all four | **11 (done)** |
 
 Planned:
 
 | Version | Contents | Phase |
 |---|---|---|
-| `V11__exams.sql` | exams, schedules, results, grade_bands | 11 |
 | `V12__communication.sql` | notices, notifications, deliveries | 12 |
 | `V13__timetable.sql` | period_slots, timetable_entries | 13 |
 | `V14__audit.sql` | audit_log | 17 |

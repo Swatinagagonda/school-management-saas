@@ -1,5 +1,17 @@
 package com.schoolmanagement.tenant;
 
+import com.schoolmanagement.academics.subject.Subject;
+import com.schoolmanagement.academics.subject.SubjectRepository;
+import com.schoolmanagement.academics.subject.SubjectType;
+import com.schoolmanagement.exams.Exam;
+import com.schoolmanagement.exams.ExamRepository;
+import com.schoolmanagement.exams.ExamResult;
+import com.schoolmanagement.exams.ExamResultRepository;
+import com.schoolmanagement.exams.ExamSchedule;
+import com.schoolmanagement.exams.ExamScheduleRepository;
+import com.schoolmanagement.exams.ExamType;
+import com.schoolmanagement.exams.GradeBand;
+import com.schoolmanagement.exams.GradeBandRepository;
 import com.schoolmanagement.finance.FeeHead;
 import com.schoolmanagement.finance.FeeHeadRepository;
 import com.schoolmanagement.finance.FeeHeadType;
@@ -88,6 +100,11 @@ class TenantIsolationTest {
     @Autowired private FeeHeadRepository feeHeadRepository;
     @Autowired private InvoiceRepository invoiceRepository;
     @Autowired private PaymentRepository paymentRepository;
+    @Autowired private SubjectRepository subjectRepository;
+    @Autowired private ExamRepository examRepository;
+    @Autowired private ExamScheduleRepository examScheduleRepository;
+    @Autowired private ExamResultRepository examResultRepository;
+    @Autowired private GradeBandRepository gradeBandRepository;
     @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private EntityManager entityManager;
 
@@ -665,6 +682,110 @@ class TenantIsolationTest {
 
         assertThat(as(schoolB, () -> feeHeadRepository.findByCodeAndDeletedAtIsNull("HACK")))
                 .isEmpty();
+    }
+
+    // =====================================================================
+    // Exams and results
+    // =====================================================================
+
+    /** Schedules a paper and records one mark, as the given tenant. */
+    private UUID recordAMarkAs(Long schoolId) {
+        return TenantContext.runAs(schoolId, () -> transactionTemplate.execute(status -> {
+            AcademicSession session = sessionRepository.save(new AcademicSession(
+                    "2026-2027", LocalDate.of(2026, 4, 1), LocalDate.of(2027, 3, 31), true));
+
+            SchoolClass grade = schoolClassRepository.save(new SchoolClass("Grade 5", 5));
+            Subject subject = subjectRepository.save(
+                    new Subject("Mathematics", "MATH", SubjectType.CORE));
+            Student student = studentRepository.save(new Student(
+                    "ADM-" + UUID.randomUUID().toString().substring(0, 8),
+                    "Pupil", "One", LocalDate.of(2015, 1, 1),
+                    Gender.OTHER, LocalDate.of(2024, 4, 1)));
+
+            Exam exam = examRepository.save(new Exam(session, "Mid-Term",
+                    ExamType.MIDTERM, LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 10)));
+
+            ExamSchedule paper = examScheduleRepository.save(new ExamSchedule(
+                    exam, grade, subject, LocalDate.of(2026, 9, 1),
+                    new BigDecimal("100.00"), new BigDecimal("40.00")));
+
+            ExamResult result = new ExamResult(paper, student);
+            result.award(new BigDecimal("87.50"), null, null);
+
+            return examResultRepository.save(result).getUuid();
+        }));
+    }
+
+    @Test
+    @DisplayName("exams and marks are isolated between schools")
+    void examsAreIsolated() {
+        UUID resultA = recordAMarkAs(schoolA);
+        UUID resultB = recordAMarkAs(schoolB);
+
+        // A child's marks are among the most sensitive records a school holds.
+        assertThat(as(schoolA, () -> examResultRepository.findByUuid(resultB))).isEmpty();
+        assertThat(as(schoolB, () -> examResultRepository.findByUuid(resultA))).isEmpty();
+
+        assertThat(as(schoolA, () -> examRepository.findAll())).hasSize(1);
+        assertThat(as(schoolB, () -> examRepository.findAll())).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot read another school's marks")
+    void rawSqlCannotReadMarksAcrossTenants() {
+        recordAMarkAs(schoolA);
+        recordAMarkAs(schoolB);
+
+        // Layer-4 proof for V11: Hibernate is bypassed entirely, so only the
+        // PostgreSQL policy is doing the work.
+        for (String table : List.of("exams", "exam_schedules", "exam_results")) {
+            List<?> seenByA = as(schoolA, () -> entityManager
+                    .createNativeQuery("SELECT id FROM " + table).getResultList());
+
+            assertThat(seenByA).as("%s must be filtered by the tenant policy", table).hasSize(1);
+        }
+
+        // And the marks themselves, not merely the row count.
+        List<?> marksSeenByA = as(schoolA, () -> entityManager
+                .createNativeQuery("SELECT marks_obtained FROM exam_results").getResultList());
+        assertThat(marksSeenByA).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot write a grade band into another school")
+    void rawSqlCannotWriteGradeBandsAcrossTenants() {
+        // WITH CHECK blocks this. A tampered grading scale would silently
+        // change every result another school reports.
+        assertThatThrownBy(() -> as(schoolA, () -> entityManager.createNativeQuery("""
+                        INSERT INTO grade_bands
+                          (uuid, school_id, grade, min_percentage, max_percentage,
+                           is_passing, created_at, updated_at, version)
+                        VALUES (gen_random_uuid(), :other, 'HAK', 0, 100, true,
+                                NOW(), NOW(), 0)
+                        """)
+                .setParameter("other", schoolB)
+                .executeUpdate()))
+                .isInstanceOf(Exception.class);
+
+        assertThat(as(schoolB, () -> gradeBandRepository.findByGrade("HAK"))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("grade bands are isolated, so one school's scale cannot grade another's marks")
+    void gradeBandsAreIsolated() {
+        as(schoolA, () -> gradeBandRepository.save(
+                new GradeBand("A", new BigDecimal("80.00"), new BigDecimal("100.00"))));
+        as(schoolB, () -> gradeBandRepository.save(
+                new GradeBand("A", new BigDecimal("90.00"), new BigDecimal("100.00"))));
+
+        // Both use the letter A at different thresholds; neither sees the other.
+        assertThat(as(schoolA, () -> gradeBandRepository.findAll())).hasSize(1);
+        assertThat(as(schoolA, () -> gradeBandRepository.findByGrade("A")))
+                .get().extracting(GradeBand::getMinPercentage)
+                .isEqualTo(new BigDecimal("80.00"));
+        assertThat(as(schoolB, () -> gradeBandRepository.findByGrade("A")))
+                .get().extracting(GradeBand::getMinPercentage)
+                .isEqualTo(new BigDecimal("90.00"));
     }
 
     // =====================================================================

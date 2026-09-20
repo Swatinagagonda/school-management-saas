@@ -1,0 +1,460 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { AlertCircle, FileCheck2, Plus, Send } from 'lucide-react'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ApiError } from '@/api/client'
+import { fetchClasses, fetchSubjects } from '@/api/endpoints/academics'
+import {
+  addExamSchedule,
+  createExam,
+  deleteExam,
+  deleteExamSchedule,
+  fetchExamSchedules,
+  fetchExams,
+  publishExam,
+} from '@/api/endpoints/exams'
+import type { ExamResponse, ExamStatus, ExamType } from '@/api/types'
+import { Badge, type BadgeTone } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
+import { Card, CardBody, CardHeader } from '@/components/ui/Card'
+import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
+import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { useAuth } from '@/features/auth/AuthProvider'
+
+const STATUS_TONES: Record<ExamStatus, BadgeTone> = {
+  DRAFT: 'neutral',
+  SCHEDULED: 'info',
+  ONGOING: 'warning',
+  COMPLETED: 'brand',
+  PUBLISHED: 'success',
+}
+
+const TYPES: ExamType[] = ['TEST', 'QUIZ', 'MIDTERM', 'FINAL', 'PRACTICAL']
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+/**
+ * Exams and their papers.
+ *
+ * Marks-entry progress is shown on every exam because it is what an
+ * administrator needs before publishing: releasing results with a subject
+ * missing tells those families their child has no mark for it.
+ */
+export function ExamsPage() {
+  const queryClient = useQueryClient()
+  const { can } = useAuth()
+  const canManage = can('exam:manage')
+  const canPublish = can('marks:publish')
+
+  const [expanded, setExpanded] = useState<string | null>(null)
+  const [showExamForm, setShowExamForm] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const [name, setName] = useState('')
+  const [examType, setExamType] = useState<ExamType>('MIDTERM')
+  const [startDate, setStartDate] = useState(today())
+  const [endDate, setEndDate] = useState(today())
+
+  const [paperClassId, setPaperClassId] = useState('')
+  const [paperSubjectId, setPaperSubjectId] = useState('')
+  const [paperDate, setPaperDate] = useState(today())
+  const [paperMax, setPaperMax] = useState('100')
+  const [paperPass, setPaperPass] = useState('40')
+
+  const examsQuery = useQuery({ queryKey: ['exams'], queryFn: fetchExams })
+  const classesQuery = useQuery({
+    queryKey: ['academics', 'classes'],
+    queryFn: fetchClasses,
+    enabled: canManage,
+  })
+  const subjectsQuery = useQuery({
+    queryKey: ['academics', 'subjects'],
+    queryFn: fetchSubjects,
+    enabled: canManage,
+  })
+  const schedulesQuery = useQuery({
+    queryKey: ['exams', expanded, 'schedules'],
+    queryFn: () => fetchExamSchedules(expanded!),
+    enabled: Boolean(expanded),
+  })
+
+  const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['exams'] })
+
+  const saveExam = useMutation({
+    mutationFn: () => createExam({ name, examType, startDate, endDate }),
+    onSuccess: () => {
+      invalidate()
+      setShowExamForm(false)
+      setName('')
+    },
+  })
+
+  const addPaper = useMutation({
+    mutationFn: () =>
+      addExamSchedule(expanded!, {
+        classId: paperClassId,
+        subjectId: paperSubjectId,
+        examDate: paperDate,
+        maxMarks: paperMax,
+        passingMarks: paperPass,
+      }),
+    onSuccess: () => {
+      invalidate()
+      setPaperSubjectId('')
+    },
+  })
+
+  const removePaper = useMutation({ mutationFn: deleteExamSchedule, onSuccess: invalidate })
+  const publish = useMutation({ mutationFn: publishExam, onSuccess: invalidate })
+  const removeExam = useMutation({ mutationFn: deleteExam, onSuccess: invalidate })
+
+  async function run(action: () => Promise<unknown>, fallback: string) {
+    setError(null)
+    try {
+      await action()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : fallback)
+    }
+  }
+
+  async function onPublish(exam: ExamResponse) {
+    if (
+      !window.confirm(
+        `Publish ${exam.name}? Results become visible to families and marks become ` +
+          `read-only. This cannot be undone.`,
+      )
+    ) {
+      return
+    }
+    await run(() => publish.mutateAsync(exam.id), 'Could not publish this exam.')
+  }
+
+  const inputStyles =
+    'w-full rounded-md border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900'
+
+  return (
+    <PageContainer>
+      <PageHeader
+        title="Exams"
+        description="Set up exams, schedule papers, and release results."
+        action={
+          canManage ? (
+            <Button
+              onClick={() => setShowExamForm((open) => !open)}
+              leftIcon={<Plus className="size-4" aria-hidden="true" />}
+            >
+              New exam
+            </Button>
+          ) : undefined
+        }
+      />
+
+      {error && (
+        <div
+          role="alert"
+          className="mb-4 flex items-start gap-2 rounded-md border border-danger-100 bg-danger-50 px-3 py-2.5 text-sm text-danger-700"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {showExamForm && canManage && (
+        <Card className="mb-6">
+          <CardHeader title="New exam" />
+          <CardBody className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label htmlFor="name" className="block text-sm font-medium text-ink-700">
+                  Name
+                </label>
+                <input
+                  id="name"
+                  className={inputStyles}
+                  placeholder="Mid-Term 2026"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="type" className="block text-sm font-medium text-ink-700">
+                  Type
+                </label>
+                <select
+                  id="type"
+                  className={inputStyles}
+                  value={examType}
+                  onChange={(e) => setExamType(e.target.value as ExamType)}
+                >
+                  {TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {t.charAt(0) + t.slice(1).toLowerCase()}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="start" className="block text-sm font-medium text-ink-700">
+                  Starts
+                </label>
+                <input
+                  id="start"
+                  type="date"
+                  className={inputStyles}
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="end" className="block text-sm font-medium text-ink-700">
+                  Ends
+                </label>
+                <input
+                  id="end"
+                  type="date"
+                  className={inputStyles}
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-3">
+              <Button variant="secondary" onClick={() => setShowExamForm(false)}>
+                Cancel
+              </Button>
+              <Button
+                disabled={!name}
+                isLoading={saveExam.isPending}
+                onClick={() => void run(() => saveExam.mutateAsync(), 'Could not create this exam.')}
+              >
+                Create exam
+              </Button>
+            </div>
+          </CardBody>
+        </Card>
+      )}
+
+      {examsQuery.isPending && (
+        <Card>
+          <CardBody className="p-0">
+            <TableSkeleton rows={4} columns={4} />
+          </CardBody>
+        </Card>
+      )}
+
+      {examsQuery.isError && (
+        <Card>
+          <CardBody className="p-0">
+            <ErrorState
+              message={
+                examsQuery.error instanceof ApiError
+                  ? examsQuery.error.message
+                  : 'An unexpected error occurred.'
+              }
+              onRetry={() => void examsQuery.refetch()}
+            />
+          </CardBody>
+        </Card>
+      )}
+
+      {examsQuery.data && examsQuery.data.length === 0 && (
+        <Card>
+          <CardBody className="p-0">
+            <EmptyState
+              icon={<FileCheck2 className="size-6" aria-hidden="true" />}
+              title="No exams yet"
+              description="Create an exam, schedule its papers, then enter marks."
+              action={
+                canManage ? (
+                  <Button onClick={() => setShowExamForm(true)}>New exam</Button>
+                ) : undefined
+              }
+            />
+          </CardBody>
+        </Card>
+      )}
+
+      {examsQuery.data && examsQuery.data.length > 0 && (
+        <div className="space-y-4">
+          {examsQuery.data.map((exam) => (
+            <Card key={exam.id}>
+              <CardBody>
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-sm font-semibold text-ink-900">{exam.name}</h2>
+                      <Badge tone={STATUS_TONES[exam.status]}>
+                        {exam.status.toLowerCase()}
+                      </Badge>
+                    </div>
+                    <p className="mt-0.5 text-xs text-ink-500">
+                      {exam.examType.toLowerCase()} · {exam.startDate} to {exam.endDate} ·{' '}
+                      {exam.paperCount} paper{exam.paperCount === 1 ? '' : 's'} ·{' '}
+                      {exam.marksEntered} of {exam.marksExpected} marks entered
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setExpanded(expanded === exam.id ? null : exam.id)}
+                    >
+                      {expanded === exam.id ? 'Hide papers' : 'Papers'}
+                    </Button>
+                    <Link to={`/exams/results?examId=${exam.id}`}>
+                      <Button variant="secondary" size="sm">
+                        Results
+                      </Button>
+                    </Link>
+                    {canPublish && !exam.published && (
+                      <Button
+                        size="sm"
+                        leftIcon={<Send className="size-3.5" aria-hidden="true" />}
+                        onClick={() => void onPublish(exam)}
+                      >
+                        Publish
+                      </Button>
+                    )}
+                    {canManage && !exam.published && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          if (window.confirm(`Delete ${exam.name}?`)) {
+                            void run(
+                              () => removeExam.mutateAsync(exam.id),
+                              'Could not delete this exam.',
+                            )
+                          }
+                        }}
+                      >
+                        Delete
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {expanded === exam.id && (
+                  <div className="mt-4 border-t border-ink-200 pt-4">
+                    {canManage && !exam.published && (
+                      <div className="mb-4 grid gap-3 sm:grid-cols-5">
+                        <select
+                          aria-label="Class"
+                          className={inputStyles}
+                          value={paperClassId}
+                          onChange={(e) => setPaperClassId(e.target.value)}
+                        >
+                          <option value="">Class</option>
+                          {classesQuery.data?.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          aria-label="Subject"
+                          className={inputStyles}
+                          value={paperSubjectId}
+                          onChange={(e) => setPaperSubjectId(e.target.value)}
+                        >
+                          <option value="">Subject</option>
+                          {subjectsQuery.data?.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          aria-label="Exam date"
+                          type="date"
+                          className={inputStyles}
+                          value={paperDate}
+                          onChange={(e) => setPaperDate(e.target.value)}
+                        />
+                        <input
+                          aria-label="Maximum marks"
+                          className={inputStyles}
+                          inputMode="decimal"
+                          placeholder="Max"
+                          value={paperMax}
+                          onChange={(e) => setPaperMax(e.target.value)}
+                        />
+                        <div className="flex gap-2">
+                          <input
+                            aria-label="Passing marks"
+                            className={inputStyles}
+                            inputMode="decimal"
+                            placeholder="Pass"
+                            value={paperPass}
+                            onChange={(e) => setPaperPass(e.target.value)}
+                          />
+                          <Button
+                            size="sm"
+                            disabled={!paperClassId || !paperSubjectId}
+                            isLoading={addPaper.isPending}
+                            onClick={() =>
+                              void run(() => addPaper.mutateAsync(), 'Could not add this paper.')
+                            }
+                          >
+                            Add
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
+                    {schedulesQuery.data && schedulesQuery.data.length === 0 && (
+                      <p className="text-sm text-ink-500">
+                        No papers yet. Add one above; the subject must be in that class's
+                        curriculum.
+                      </p>
+                    )}
+
+                    <ul className="divide-y divide-ink-200">
+                      {schedulesQuery.data?.map((paper) => (
+                        <li key={paper.id} className="flex items-center gap-3 py-2.5">
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm text-ink-900">
+                              {paper.className} — {paper.subjectName}
+                            </p>
+                            <p className="text-xs text-ink-500">
+                              {paper.examDate} · out of {paper.maxMarks}, pass at{' '}
+                              {paper.passingMarks} · {paper.marksEntered} entered
+                            </p>
+                          </div>
+                          <Link
+                            to={`/exams/marks?examId=${exam.id}&scheduleId=${paper.id}`}
+                          >
+                            <Button variant="secondary" size="sm">
+                              Enter marks
+                            </Button>
+                          </Link>
+                          {canManage && !exam.published && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() =>
+                                void run(
+                                  () => removePaper.mutateAsync(paper.id),
+                                  'Could not remove this paper.',
+                                )
+                              }
+                            >
+                              Remove
+                            </Button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </CardBody>
+            </Card>
+          ))}
+        </div>
+      )}
+    </PageContainer>
+  )
+}

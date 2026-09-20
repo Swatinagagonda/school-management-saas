@@ -35,6 +35,22 @@ public interface TeacherAssignmentRepository extends JpaRepository<TeacherAssign
                            @Param("sectionId") Long sectionId,
                            @Param("sessionId") Long sessionId);
 
+    /**
+     * Whether a teacher is assigned a specific SUBJECT in a section.
+     *
+     * <p>Stricter than {@link #teachesSection}, and deliberately so. Marks are
+     * subject expertise: the class teacher of Grade 5 A has no business
+     * entering its Physics results unless they teach Physics to that section.
+     * Phase 11 calls this before accepting a marks grid.
+     */
+    @Query("SELECT COUNT(a) > 0 FROM TeacherAssignment a "
+            + "WHERE a.staff.id = :staffId AND a.section.id = :sectionId "
+            + "AND a.subject.id = :subjectId AND a.session.id = :sessionId")
+    boolean teachesSubjectInSection(@Param("staffId") Long staffId,
+                                    @Param("sectionId") Long sectionId,
+                                    @Param("subjectId") Long subjectId,
+                                    @Param("sessionId") Long sessionId);
+
     long countByStaffId(Long staffId);
 
     long countBySubjectId(Long subjectId);
