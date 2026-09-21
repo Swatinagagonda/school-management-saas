@@ -34,6 +34,15 @@ public class NoticeService {
 
     private static final Logger log = LoggerFactory.getLogger(NoticeService.class);
 
+    /**
+     * Where a notice notification takes its recipient.
+     *
+     * <p>Must be a path the recipient can actually open. The notification
+     * carries the notice's id in {@code entityId}, so a future per-notice
+     * screen can use it without this link having to lie in the meantime.
+     */
+    private static final String NOTICE_BOARD_PATH = "/notices";
+
     private final NoticeRepository notices;
     private final AcademicStructureService academics;
     private final AudienceResolver audiences;
@@ -180,7 +189,15 @@ public class NoticeService {
                         saved.getTitle(),
                         saved.getContent(),
                         "Notice", saved.getId(),
-                        "/notices/" + saved.getUuid()));
+                        // The board, not a per-notice path.
+                        //
+                        // A recipient holds notice:read, and GET /notices/{id}
+                        // is behind notice:manage -- so a deep link would be
+                        // refused for exactly the people it is sent to. The
+                        // board is the read surface, it shows the notice in
+                        // full, and everyone who receives this can open it.
+                        // entityId still records which notice it was.
+                        NOTICE_BOARD_PATH));
 
         log.info("Published notice {} to {} recipient(s)", saved.getId(), fanOut.recipients());
 

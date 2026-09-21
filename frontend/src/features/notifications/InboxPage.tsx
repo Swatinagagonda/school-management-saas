@@ -199,7 +199,10 @@ export function InboxPage() {
                           </span>
                         )}
                       </span>
-                      <span className="mt-0.5 line-clamp-2 block text-sm text-ink-500">
+                      {/* No `block` here: line-clamp sets its own display, and
+                          adding one overrides it, which silently turns the
+                          two-line preview into the whole notice body. */}
+                      <span className="mt-0.5 line-clamp-2 text-sm text-ink-500">
                         {item.body}
                       </span>
                       <span className="mt-1 block text-xs text-ink-400">

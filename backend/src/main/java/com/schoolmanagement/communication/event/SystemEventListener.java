@@ -100,7 +100,10 @@ public class SystemEventListener {
                                 .formatted(event.periodLabel())
                                 + "You can view the amount due and payment details in the portal.",
                         "InvoiceRun", null,
-                        "/finance/invoices")));
+                        // /fees/invoices, not /finance/invoices. The latter is
+                        // not a route, and a notification whose link 404s is
+                        // worse than one with no link at all.
+                        "/fees/invoices")));
     }
 
     /** EXM-8. Addressed to families, once, at publication. */

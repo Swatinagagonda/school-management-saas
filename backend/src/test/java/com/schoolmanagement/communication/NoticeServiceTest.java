@@ -287,7 +287,14 @@ class NoticeServiceTest {
             assertThat(delivered.getFirst().getType()).isEqualTo(NotificationType.NOTICE);
             // The link is relative; the database CHECK refuses anything else,
             // because an absolute URL in a notification is an open redirect.
-            assertThat(delivered.getFirst().getLink()).startsWith("/notices/");
+            //
+            // It points at the board rather than at the notice, because the
+            // recipient holds notice:read and the per-notice endpoint is
+            // behind notice:manage. A deep link would be refused for exactly
+            // the people it is sent to; which notice it was is in entityId.
+            assertThat(delivered.getFirst().getLink()).isEqualTo("/notices");
+            assertThat(delivered.getFirst().getEntityType()).isEqualTo("Notice");
+            assertThat(delivered.getFirst().getEntityId()).isNotNull();
         }
 
         @Test
