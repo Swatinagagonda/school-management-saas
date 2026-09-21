@@ -574,12 +574,49 @@ not `403`, since confirming it exists tells a parent results are coming.
 `POST /exams/{id}/publish` is the gate for EXM-8: before it, results are invisible to
 parents and students; after it, they are read-only and a notification goes out.
 
-### 5.8 Timetable
+### 5.8 Timetable — **BUILT (Phase 13)**
+
+`GET|POST /timetable/period-slots` · `PUT|DELETE /timetable/period-slots/{id}` ·
+`GET /timetable?sectionId=` · `GET /timetable/teacher/{staffId}` ·
+`POST /timetable/entries` · `PUT|DELETE /timetable/entries/{id}`
+
+No `sessionId` parameter: an entry always belongs to the school's current session, for the
+same reason enrolment, invoicing and exams do. Letting a client name the session would put
+editing a closed year one request away.
+
+Both grid endpoints return the **axes and a flat list**, not a pivoted array:
+
+```json
+{
+  "scope": "SECTION",
+  "scopeName": "Grade 5 - A",
+  "sessionName": "2026-2027",
+  "workingDays": [1, 2, 3, 4, 5, 6],
+  "slots": [ { "displayName": "Period 1", "startTime": "08:00:00", "breakSlot": false } ],
+  "entries": [ { "dayOfWeek": 1, "periodSlotId": "...", "subjectName": "Mathematics",
+                 "staffName": "Ada Teacher", "room": "12" } ],
+  "unstaffed": 1
+}
+```
+
+The flat list is what the data is; the grid is a way of looking at it. The section view lays
+periods down and days across, and the phone layout groups by day — the same payload, two
+shapes. `workingDays` comes from attendance settings, so a Friday-Saturday weekend is
+rendered correctly rather than assumed away.
+
+A double-booking attempt returns `409 DUPLICATE_RESOURCE` naming the conflict (TTB-3):
+*"Ada Teacher is already teaching Grade 5 - A (Mathematics) on MONDAY at Period 2"*. A section
+already booked in that slot returns `409` too. `422 BUSINESS_RULE_VIOLATION` covers the rest:
+a break slot, a non-working day, a subject outside the class curriculum, a teacher who is not
+assigned that subject for that section, a period whose times overlap another, and deleting a
+period that lessons still use.
+
+`staffId` may be null — a school often schedules the subject before deciding who teaches it,
+and `unstaffed` counts those so a UI can say so.
+
+### 5.8a Timetable — original draft
 `GET|POST /timetable/period-slots` · `GET /timetable?sectionId=&sessionId=` ·
 `GET /timetable/teacher/{staffId}` · `POST|PUT|DELETE /timetable/entries[/{id}]`
-
-A double-booking attempt returns `409 DUPLICATE_RESOURCE` naming the conflicting slot
-(TTB-3).
 
 ### 5.9 Communication — **BUILT (Phase 12)**
 

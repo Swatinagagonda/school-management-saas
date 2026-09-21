@@ -10,6 +10,10 @@ import com.schoolmanagement.communication.NoticeRepository;
 import com.schoolmanagement.communication.Notification;
 import com.schoolmanagement.communication.NotificationRepository;
 import com.schoolmanagement.communication.NotificationType;
+import com.schoolmanagement.timetable.PeriodSlot;
+import com.schoolmanagement.timetable.PeriodSlotRepository;
+import com.schoolmanagement.timetable.TimetableEntry;
+import com.schoolmanagement.timetable.TimetableEntryRepository;
 import com.schoolmanagement.iam.user.User;
 import com.schoolmanagement.iam.user.UserRepository;
 import com.schoolmanagement.exams.ExamRepository;
@@ -68,8 +72,10 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -117,6 +123,8 @@ class TenantIsolationTest {
     @Autowired private NoticeRepository noticeRepository;
     @Autowired private NotificationRepository notificationRepository;
     @Autowired private UserRepository userRepository;
+    @Autowired private PeriodSlotRepository periodSlotRepository;
+    @Autowired private TimetableEntryRepository timetableEntryRepository;
     @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private EntityManager entityManager;
 
@@ -903,6 +911,90 @@ class TenantIsolationTest {
 
         // B's inbox still holds only what B put there.
         assertThat(as(schoolB, () -> notificationRepository.count())).isEqualTo(1);
+    }
+
+    // =====================================================================
+    // Phase 13 -- period slots and the timetable
+    // =====================================================================
+
+    /** Builds a one-period bell schedule and one scheduled lesson, as a tenant. */
+    private UUID scheduleALessonAs(Long schoolId, String subjectName) {
+        return TenantContext.runAs(schoolId, () -> transactionTemplate.execute(status -> {
+            AcademicSession session = sessionRepository.save(new AcademicSession(
+                    "2026-2027", LocalDate.of(2026, 4, 1), LocalDate.of(2027, 3, 31), true));
+
+            SchoolClass grade = schoolClassRepository.save(new SchoolClass("Grade 5", 5));
+            Section section = sectionRepository.save(new Section(grade, "A", 40));
+            Subject subject = subjectRepository.save(
+                    new Subject(subjectName, subjectName.substring(0, 3).toUpperCase(),
+                            SubjectType.CORE));
+
+            PeriodSlot slot = periodSlotRepository.save(new PeriodSlot(
+                    (short) 1, LocalTime.of(8, 0), LocalTime.of(8, 40)));
+
+            TimetableEntry entry = new TimetableEntry(
+                    session, section, DayOfWeek.MONDAY, slot, subject);
+
+            return timetableEntryRepository.save(entry).getUuid();
+        }));
+    }
+
+    @Test
+    @DisplayName("period slots and timetable entries are isolated between schools")
+    void timetableIsIsolated() {
+        UUID lessonA = scheduleALessonAs(schoolA, "Mathematics");
+        UUID lessonB = scheduleALessonAs(schoolB, "Science");
+
+        assertThat(as(schoolA, () -> timetableEntryRepository.findByUuid(lessonB))).isEmpty();
+        assertThat(as(schoolB, () -> timetableEntryRepository.findByUuid(lessonA))).isEmpty();
+
+        // Each school sees exactly its own one-period schedule, so neither
+        // could render the other's week even by accident.
+        assertThat(as(schoolA, () -> periodSlotRepository.findSchedule())).hasSize(1);
+        assertThat(as(schoolB, () -> periodSlotRepository.findSchedule())).hasSize(1);
+        assertThat(as(schoolA, () -> timetableEntryRepository.findAll())).hasSize(1);
+        assertThat(as(schoolB, () -> timetableEntryRepository.findAll())).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot read another school's timetable")
+    void rawSqlCannotReadTimetableAcrossTenants() {
+        scheduleALessonAs(schoolA, "Mathematics");
+        scheduleALessonAs(schoolB, "Science");
+
+        // Layer-4 proof for V13: Hibernate is bypassed entirely, so only the
+        // PostgreSQL policy is doing the work. A leaked timetable tells an
+        // outsider exactly where every child in the school is, hour by hour.
+        for (String table : List.of("period_slots", "timetable_entries")) {
+            List<?> seenByA = as(schoolA, () -> entityManager
+                    .createNativeQuery("SELECT id FROM " + table).getResultList());
+
+            assertThat(seenByA).as("%s must be filtered by the tenant policy", table).hasSize(1);
+        }
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot plant a lesson in another school's timetable")
+    void rawSqlCannotWriteTimetableAcrossTenants() {
+        scheduleALessonAs(schoolA, "Mathematics");
+        scheduleALessonAs(schoolB, "Science");
+
+        // WITH CHECK blocks this. Note what it is defending: uq_teacher_slot
+        // stops a teacher being double-booked WITHIN a school, and the tenant
+        // policy is what stops one school writing into another's grid at all.
+        assertThatThrownBy(() -> as(schoolA, () -> entityManager.createNativeQuery("""
+                        INSERT INTO timetable_entries
+                          (uuid, school_id, session_id, section_id, day_of_week,
+                           period_slot_id, subject_id, created_at, updated_at, version)
+                        SELECT gen_random_uuid(), :other, e.session_id, e.section_id,
+                               2, e.period_slot_id, e.subject_id, NOW(), NOW(), 0
+                          FROM timetable_entries e LIMIT 1
+                        """)
+                .setParameter("other", schoolB)
+                .executeUpdate()))
+                .isInstanceOf(Exception.class);
+
+        assertThat(as(schoolB, () -> timetableEntryRepository.count())).isEqualTo(1);
     }
 
     // =====================================================================

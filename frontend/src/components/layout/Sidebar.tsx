@@ -4,6 +4,7 @@ import {
   Building2,
   CalendarDays,
   CalendarRange,
+  Clock,
   ClipboardCheck,
   FileCheck2,
   FileText,
@@ -73,6 +74,14 @@ const NAV_GROUPS: NavGroup[] = [
       { label: 'Exams', to: '/exams', icon: FileCheck2, permission: 'result:read' },
       { label: 'Enter marks', to: '/exams/marks', icon: PenLine, permission: 'marks:enter' },
       { label: 'Results', to: '/exams/results', icon: Award, permission: 'result:read' },
+    ],
+  },
+  {
+    label: 'Timetable',
+    items: [
+      { label: 'Section timetable', to: '/timetable', icon: CalendarRange, permission: 'timetable:read' },
+      { label: 'Teacher timetable', to: '/timetable/teacher', icon: Users, permission: 'timetable:read' },
+      { label: 'Bell schedule', to: '/timetable/periods', icon: Clock, permission: 'timetable:manage' },
     ],
   },
   {

@@ -528,6 +528,30 @@ CREATE UNIQUE INDEX uq_teacher_slot
 ```
 Again: a concurrency-sensitive business rule, enforced where it cannot be bypassed.
 
+> **Built in Phase 13, with two corrections to the sketch above.**
+>
+> **`deleted_at` does not exist, and the index has no such predicate.** Timetable entries are
+> hard-deleted. The sketch paired that predicate with a plain `UNIQUE` on the section-slot
+> rule, and the two cannot both be right: a soft-deleted entry would keep its slot occupied
+> forever. A timetable is current state, not a ledger — clearing a slot means the slot is
+> free — so both rules are ordinary constraints and `uq_teacher_slot` is partial only on
+> `staff_id IS NOT NULL`. The nulls are unstaffed periods, and any number of those may share
+> a slot.
+>
+> **`period_slots` needs two indexes, not one.** `campus_id` is nullable — null means the
+> schedule applies to the whole school — and in SQL `NULL <> NULL`, so a plain
+> `UNIQUE (school_id, campus_id, period_number)` would accept period 1 twice on the
+> school-wide schedule. `uq_period_slots_campus` (`WHERE campus_id IS NOT NULL`) and
+> `uq_period_slots_schoolwide` (`WHERE campus_id IS NULL`) together enforce what was intended.
+>
+> Overlapping period *times* are checked in the service. That would need an `EXCLUDE`
+> constraint over `btree_gist`, which this schema does not install; unlike double-booking it
+> is not concurrency-sensitive, and losing that race costs a tidy-up rather than a teacher in
+> two rooms.
+>
+> `day_of_week` is ISO-8601 (1 = Monday), matching `DayOfWeek.getValue()` and
+> `attendance_settings.working_days`, so no translation table is needed anywhere.
+
 ### 5.8 Communication
 
 **`notices`** — `title`, `content TEXT`, `audience` (`ALL`/`STAFF`/`TEACHERS`/`PARENTS`/
@@ -627,12 +651,12 @@ diverged from the Phase 0 sketch as work landed, and Flyway numbers are immutabl
 | `V10__fees.sql` | `fee_heads`, `fee_structures`, `fee_structure_items`, `student_concessions`, `invoices`, `invoice_items`, `payments`, `payment_allocations`, `expenses` + RLS on all nine | **10 (done)** |
 | `V11__exams.sql` | `exams`, `exam_schedules`, `exam_results`, `grade_bands` + RLS on all four | **11 (done)** |
 | `V12__communication.sql` | `notices`, `notifications`, `notification_deliveries` + RLS on all three | **12 (done)** |
+| `V13__timetable.sql` | `period_slots`, `timetable_entries` + RLS on both | **13 (done)** |
 
 Planned:
 
 | Version | Contents | Phase |
 |---|---|---|
-| `V13__timetable.sql` | period_slots, timetable_entries | 13 |
 | `V14__audit.sql` | audit_log | 17 |
 
 RLS grants for tables created after V5 need no `GRANT` of their own: V5 sets
