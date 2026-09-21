@@ -15,6 +15,7 @@ import com.schoolmanagement.attendance.dto.RegisterRow;
 import com.schoolmanagement.attendance.dto.StudentAttendanceEntry;
 import com.schoolmanagement.common.error.BusinessRuleException;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
+import com.schoolmanagement.common.event.SystemEvents;
 import com.schoolmanagement.people.enrollment.Enrollment;
 import com.schoolmanagement.people.enrollment.EnrollmentRepository;
 import com.schoolmanagement.people.student.Student;
@@ -22,6 +23,7 @@ import com.schoolmanagement.people.student.StudentRepository;
 import com.schoolmanagement.platform.session.AcademicSession;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -72,13 +74,23 @@ public class AttendanceService {
     private final AttendanceCalendarService calendar;
     private final AttendanceAuthorizer authorizer;
 
+    /**
+     * ATT-8. Announces absences; does not know or care who listens.
+     *
+     * <p>Attendance depends on the shared event vocabulary and on nothing in
+     * the notification module. It states a fact and returns; who cares is
+     * decided entirely on the other side.
+     */
+    private final ApplicationEventPublisher events;
+
     public AttendanceService(AttendanceRecordRepository attendanceRepository,
                              EnrollmentRepository enrollmentRepository,
                              StudentRepository studentRepository,
                              SectionRepository sectionRepository,
                              AcademicStructureService academics,
                              AttendanceCalendarService calendar,
-                             AttendanceAuthorizer authorizer) {
+                             AttendanceAuthorizer authorizer,
+                             ApplicationEventPublisher events) {
         this.attendanceRepository = attendanceRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.studentRepository = studentRepository;
@@ -86,6 +98,7 @@ public class AttendanceService {
         this.academics = academics;
         this.calendar = calendar;
         this.authorizer = authorizer;
+        this.events = events;
     }
 
     // =====================================================================
@@ -196,10 +209,17 @@ public class AttendanceService {
         Map<AttendanceStatus, Integer> tally = new LinkedHashMap<>();
 
         List<AttendanceRecord> toSave = new ArrayList<>();
+        // ATT-8. Only students who were NOT already absent. Re-submitting a
+        // register -- which teachers do constantly -- must not tell a guardian
+        // the same thing twice, and a correction from PRESENT to ABSENT must
+        // tell them once.
+        List<Student> newlyAbsent = new ArrayList<>();
 
         for (StudentAttendanceEntry entry : request.records()) {
             Student student = permitted.get(entry.studentId());
             AttendanceRecord record = existing.get(student.getId());
+
+            boolean wasNotifiable = record != null && record.getStatus().isNotifiableAbsence();
 
             if (record == null) {
                 record = new AttendanceRecord(
@@ -213,6 +233,10 @@ public class AttendanceService {
                 updated++;
             }
 
+            if (entry.status().isNotifiableAbsence() && !wasNotifiable) {
+                newlyAbsent.add(student);
+            }
+
             toSave.add(record);
             tally.merge(entry.status(), 1, Integer::sum);
         }
@@ -222,6 +246,22 @@ public class AttendanceService {
         log.info("Attendance for section {} on {}: {} created, {} updated",
                 section.getId(), request.date(), created, updated);
 
+        // ATT-8, NOT-4. Published here, but not acted on until this
+        // transaction COMMITS -- see SystemEventListener. Telling a guardian
+        // their child was absent and then rolling the register back is not
+        // something an apology fixes.
+        if (calendar.settings().isNotifyGuardianOnAbsence()) {
+            Long schoolId = section.getSchoolId();
+            for (Student student : newlyAbsent) {
+                events.publishEvent(new SystemEvents.StudentMarkedAbsent(
+                        schoolId, student.getId(), student.fullName(),
+                        section.displayName(), request.date()));
+            }
+        }
+
+        // Counts the absences in THIS submission, which is what the teacher
+        // just did. Deliberately not newlyAbsent.size(): the screen is
+        // reporting the register it saved, not the size of the fan-out.
         int notifiable = (int) request.records().stream()
                 .filter(entry -> entry.status().isNotifiableAbsence())
                 .count();

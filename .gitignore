@@ -57,6 +57,9 @@ pnpm-debug.log*
 .classpath
 .project
 .settings/
+# Eclipse / the VS Code Java language server mirrors the project here when it
+# builds. Pure build output, and it shadows real source paths if committed.
+bin/
 .apt_generated/
 .factorypath
 .springBeans

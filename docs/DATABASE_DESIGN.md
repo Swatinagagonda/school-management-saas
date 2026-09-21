@@ -541,9 +541,30 @@ Index: `(school_id, status, publish_from DESC)`.
 Index: `(school_id, user_id, read_at)` — supports the unread badge (NOT-3).
 
 **`notification_deliveries`** — `notification_id`, `channel` (`IN_APP`/`EMAIL`/`SMS`/
-`WHATSAPP`), `status`, `provider_message_id`, `error`, `sent_at`.
-Separating delivery from the notification is what lets Phase 13 add channels without
+`WHATSAPP`), `status` (`PENDING`/`SENT`/`FAILED`/`SKIPPED`), `provider_message_id`, `error`,
+`sent_at`. Unique on `(school_id, notification_id, channel)`, so re-running a fan-out cannot
+double-send once a real provider exists.
+Separating delivery from the notification is what lets a later phase add channels without
 touching anything that creates notifications.
+
+> **Built in Phase 12, with three constraints worth knowing about.**
+>
+> `ck_notification_deliveries_sent` requires `sent_at` whenever `status = 'SENT'`. That is
+> what stops a future adapter recording success without evidence, and it is why the three
+> unconfigured channels record `SKIPPED` rather than `SENT`.
+>
+> `ck_notices_target` makes `audience` and the target columns agree: a `SECTION` notice must
+> carry a section, a `CLASS` notice a class, and anything else neither. Without it,
+> "audience = SECTION, target_section_id = NULL" is storable and every reader has to guess.
+>
+> `ck_notifications_link` requires `link` to start with `/`. An absolute URL in a
+> notification is an open redirect waiting to be clicked.
+>
+> `notifications` is deliberately denormalised — `title` and `body` are copied from the
+> notice, not joined. A notification records what somebody was told at the time; a later edit
+> must not rewrite history in forty inboxes. `idx_notifications_unread` is partial
+> (`WHERE read_at IS NULL`) because the NOT-3 badge is polled on every page load and should
+> cost what is unread, not what has ever been sent.
 
 ---
 
@@ -605,12 +626,12 @@ diverged from the Phase 0 sketch as work landed, and Flyway numbers are immutabl
 | `V9__attendance.sql` | `attendance_records`, `attendance_settings`, `holidays` + RLS on all three | **9 (done)** |
 | `V10__fees.sql` | `fee_heads`, `fee_structures`, `fee_structure_items`, `student_concessions`, `invoices`, `invoice_items`, `payments`, `payment_allocations`, `expenses` + RLS on all nine | **10 (done)** |
 | `V11__exams.sql` | `exams`, `exam_schedules`, `exam_results`, `grade_bands` + RLS on all four | **11 (done)** |
+| `V12__communication.sql` | `notices`, `notifications`, `notification_deliveries` + RLS on all three | **12 (done)** |
 
 Planned:
 
 | Version | Contents | Phase |
 |---|---|---|
-| `V12__communication.sql` | notices, notifications, deliveries | 12 |
 | `V13__timetable.sql` | period_slots, timetable_entries | 13 |
 | `V14__audit.sql` | audit_log | 17 |
 

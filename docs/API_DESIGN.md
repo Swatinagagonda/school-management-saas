@@ -581,7 +581,52 @@ parents and students; after it, they are read-only and a notification goes out.
 A double-booking attempt returns `409 DUPLICATE_RESOURCE` naming the conflicting slot
 (TTB-3).
 
-### 5.9 Communication
+### 5.9 Communication — **BUILT (Phase 12)**
+
+`GET /notices/board` · `GET|POST /notices` · `GET|PUT|DELETE /notices/{id}` ·
+`POST /notices/{id}/publish` · `POST /notices/{id}/archive` ·
+`GET /notifications` · `GET /notifications/unread-count` ·
+`PATCH /notifications/{id}/read` · `POST /notifications/read-all` ·
+`GET /notifications/channels`
+
+`GET /notices/board` is separate from `GET /notices` and the split is NOT-2 taken literally.
+The board is behind `notice:read` and returns only what is published **and** inside its
+validity window. The list is behind `notice:manage` and is the only way to see a draft at
+all — "drafts are not visible" has to mean the server does not serve them, not that the UI
+hides them.
+
+`POST /notices/{id}/publish` returns the fan-out result, not a bare 200:
+
+```json
+{
+  "notice": { "...": "..." },
+  "recipients": 0,
+  "channels": {},
+  "deliveryNote": "Parent and student accounts do not exist yet, so nobody received an
+                   in-app copy. The notice is published and will reach them when the
+                   portal is enabled."
+}
+```
+
+"Published" and "reached somebody" are different facts, and a school has to be able to tell
+them apart. Audiences of parents or students currently resolve to nobody (ADR-010); the
+response says so and the UI shows `deliveryNote` verbatim.
+
+Publication is one-way. Editing, deleting or re-publishing a published notice each return
+`422 BUSINESS_RULE_VIOLATION`; `POST /notices/{id}/archive` is how a notice is withdrawn, and
+it leaves copies already delivered untouched. Publishing a notice whose window has already
+closed is also `422` — it would fill every inbox with something the board will never show.
+
+The `/notifications` endpoints carry **no permission**, only `isAuthenticated()`. Your own
+inbox is not a capability somebody grants you, and requiring a permission would let a school
+configure a role that cannot read its own notifications. Another user's notification returns
+`404`, not `403`, for the usual reason: `403` would confirm it exists.
+
+`GET /notifications/channels` reports which channels can actually deliver, so the "in-app
+only" banner is served rather than hard-coded and stops appearing by itself once an adapter
+is registered.
+
+### 5.9a Communication — original draft
 `GET|POST /notices` · `GET|PUT|DELETE /notices/{id}` · `POST /notices/{id}/publish` ·
 `GET /notifications` · `GET /notifications/unread-count` ·
 `PATCH /notifications/{id}/read` · `POST /notifications/read-all`

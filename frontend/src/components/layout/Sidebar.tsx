@@ -10,8 +10,10 @@ import {
   GraduationCap,
   Layers,
   LayoutDashboard,
+  Megaphone,
   PenLine,
   Receipt,
+  Send,
   Settings,
   TriangleAlert,
   Users,
@@ -80,6 +82,13 @@ const NAV_GROUPS: NavGroup[] = [
       { label: 'Invoices', to: '/fees/invoices', icon: FileText, permission: 'invoice:read' },
       { label: 'Defaulters', to: '/fees/defaulters', icon: TriangleAlert, permission: 'report:financial' },
       { label: 'Overview', to: '/finance', icon: Wallet, permission: 'report:financial' },
+    ],
+  },
+  {
+    label: 'Communication',
+    items: [
+      { label: 'Notice board', to: '/notices', icon: Megaphone, permission: 'notice:read' },
+      { label: 'Manage notices', to: '/notices/manage', icon: Send, permission: 'notice:manage' },
     ],
   },
   {

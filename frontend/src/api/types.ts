@@ -1159,3 +1159,98 @@ export interface GradeBandRequest {
   remarks?: string
   passing: boolean
 }
+
+/* ------------------------------------------------- notices & notifications */
+
+export type NoticeAudience =
+  | 'ALL'
+  | 'STAFF'
+  | 'TEACHERS'
+  | 'PARENTS'
+  | 'STUDENTS'
+  | 'CLASS'
+  | 'SECTION'
+
+export type NoticeStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
+
+export type NotificationType =
+  | 'NOTICE'
+  | 'ATTENDANCE_ABSENCE'
+  | 'INVOICE_GENERATED'
+  | 'RESULT_PUBLISHED'
+  | 'ANNOUNCEMENT'
+  | 'SYSTEM'
+
+export type DeliveryChannel = 'IN_APP' | 'EMAIL' | 'SMS' | 'WHATSAPP'
+
+export type DeliveryStatus = 'PENDING' | 'SENT' | 'FAILED' | 'SKIPPED'
+
+export interface NoticeResponse {
+  id: string
+  title: string
+  content: string
+  audience: NoticeAudience
+  audienceLabel: string
+  /**
+   * False when this audience has nobody holding an account yet. Drives the
+   * warning shown BEFORE publishing rather than the surprise after it.
+   */
+  reachesAccounts: boolean
+  targetClassId: string | null
+  targetClassName: string | null
+  targetSectionId: string | null
+  targetSectionName: string | null
+  publishFrom: string | null
+  publishUntil: string | null
+  status: NoticeStatus
+  pinned: boolean
+  /** Published AND inside its validity window right now. */
+  current: boolean
+  publishedAt: string | null
+  createdAt: string
+}
+
+export interface NoticeRequest {
+  title: string
+  content: string
+  audience: NoticeAudience
+  targetClassId?: string | null
+  targetSectionId?: string | null
+  publishFrom?: string | null
+  publishUntil?: string | null
+  pinned: boolean
+}
+
+export interface PublishNoticeResponse {
+  notice: NoticeResponse
+  recipients: number
+  channels: Partial<Record<DeliveryChannel, DeliveryStatus>>
+  /** Plain language from the server. Shown verbatim -- see NOT-5. */
+  deliveryNote: string
+}
+
+export interface NotificationResponse {
+  id: string
+  type: NotificationType
+  title: string
+  body: string
+  link: string | null
+  entityType: string | null
+  read: boolean
+  readAt: string | null
+  createdAt: string
+}
+
+export interface UnreadCountResponse {
+  unread: number
+}
+
+export interface ChannelStatusResponse {
+  channels: Array<{
+    channel: DeliveryChannel
+    available: boolean
+    detail: string
+  }>
+  /** True while nothing but the inbox can deliver. */
+  inAppOnly: boolean
+}

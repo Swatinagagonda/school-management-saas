@@ -4,6 +4,14 @@ import com.schoolmanagement.academics.subject.Subject;
 import com.schoolmanagement.academics.subject.SubjectRepository;
 import com.schoolmanagement.academics.subject.SubjectType;
 import com.schoolmanagement.exams.Exam;
+import com.schoolmanagement.communication.Notice;
+import com.schoolmanagement.communication.NoticeAudience;
+import com.schoolmanagement.communication.NoticeRepository;
+import com.schoolmanagement.communication.Notification;
+import com.schoolmanagement.communication.NotificationRepository;
+import com.schoolmanagement.communication.NotificationType;
+import com.schoolmanagement.iam.user.User;
+import com.schoolmanagement.iam.user.UserRepository;
 import com.schoolmanagement.exams.ExamRepository;
 import com.schoolmanagement.exams.ExamResult;
 import com.schoolmanagement.exams.ExamResultRepository;
@@ -60,6 +68,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -105,6 +114,9 @@ class TenantIsolationTest {
     @Autowired private ExamScheduleRepository examScheduleRepository;
     @Autowired private ExamResultRepository examResultRepository;
     @Autowired private GradeBandRepository gradeBandRepository;
+    @Autowired private NoticeRepository noticeRepository;
+    @Autowired private NotificationRepository notificationRepository;
+    @Autowired private UserRepository userRepository;
     @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private EntityManager entityManager;
 
@@ -786,6 +798,111 @@ class TenantIsolationTest {
         assertThat(as(schoolB, () -> gradeBandRepository.findByGrade("A")))
                 .get().extracting(GradeBand::getMinPercentage)
                 .isEqualTo(new BigDecimal("90.00"));
+    }
+
+    // =====================================================================
+    // Phase 12 -- notices and notifications
+    // =====================================================================
+
+    /**
+     * Publishes a notice and puts one copy in one inbox, as the given tenant.
+     *
+     * <p>The recipient is a real persisted user because
+     * {@code fk_notifications_user} requires one. That is the point rather
+     * than an inconvenience: a notification is addressed to somebody, and a
+     * row pointing at a user who does not exist should not be storable.
+     */
+    private UUID noticeAndNotificationAs(Long schoolId, String title) {
+        return TenantContext.runAs(schoolId, () -> transactionTemplate.execute(status -> {
+            Notice notice = noticeRepository.save(
+                    new Notice(title, "Body of " + title, NoticeAudience.STAFF));
+            notice.publish(null, Instant.now());
+            noticeRepository.save(notice);
+
+            User recipient = userRepository.save(new User(
+                    schoolId,
+                    "inbox+" + UUID.randomUUID().toString().substring(0, 8) + "@school.test",
+                    "irrelevant-hash", "Inbox", "Owner"));
+
+            notificationRepository.save(new Notification(
+                    recipient.getId(), NotificationType.NOTICE, title, "Body of " + title));
+
+            return notice.getUuid();
+        }));
+    }
+
+    /** The recipient created alongside the notice for a school. */
+    private Long inboxOwnerOf(Long schoolId) {
+        return TenantContext.runAs(schoolId, () -> transactionTemplate.execute(status ->
+                notificationRepository.findAll().getFirst().getUserId()));
+    }
+
+    @Test
+    @DisplayName("notices and notifications are isolated between schools")
+    void communicationIsIsolated() {
+        UUID noticeA = noticeAndNotificationAs(schoolA, "Sports day");
+        UUID noticeB = noticeAndNotificationAs(schoolB, "Parents evening");
+
+        assertThat(as(schoolA, () -> noticeRepository.findByUuid(noticeB))).isEmpty();
+        assertThat(as(schoolB, () -> noticeRepository.findByUuid(noticeA))).isEmpty();
+
+        assertThat(as(schoolA, () -> noticeRepository.findAll())).hasSize(1);
+        assertThat(as(schoolB, () -> noticeRepository.findAll())).hasSize(1);
+
+        // An inbox is per person AND per school: A's recipient is invisible
+        // from B even when asked for by id.
+        Long ownerA = inboxOwnerOf(schoolA);
+        assertThat(as(schoolA, () -> notificationRepository.countByUserId(ownerA))).isEqualTo(1);
+        assertThat(as(schoolB, () -> notificationRepository.countByUserId(ownerA))).isZero();
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot read another school's notices or inboxes")
+    void rawSqlCannotReadCommunicationAcrossTenants() {
+        noticeAndNotificationAs(schoolA, "Sports day");
+        noticeAndNotificationAs(schoolB, "Parents evening");
+
+        // Layer-4 proof for V12: Hibernate is out of the picture, so only the
+        // PostgreSQL policy is doing the work.
+        for (String table : List.of("notices", "notifications", "notification_deliveries")) {
+            List<?> seenByA = as(schoolA, () -> entityManager
+                    .createNativeQuery("SELECT id FROM " + table).getResultList());
+
+            assertThat(seenByA).as("%s must be filtered by the tenant policy", table)
+                    .hasSizeLessThanOrEqualTo(1);
+        }
+
+        // And the content itself, which is what actually leaks.
+        List<?> titles = as(schoolA, () -> entityManager
+                .createNativeQuery("SELECT title FROM notices").getResultList());
+        assertThat(titles).hasSize(1);
+        assertThat(titles.getFirst()).isEqualTo("Sports day");
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot plant a notification in another school's inbox")
+    void rawSqlCannotWriteNotificationsAcrossTenants() {
+        // WITH CHECK blocks this. A notification is the one thing in the
+        // product that is written FOR a named person and read as if the
+        // school had said it -- a forged row is a forged message from the
+        // school, which is worse than most reads.
+        noticeAndNotificationAs(schoolB, "Parents evening");
+        Long ownerB = inboxOwnerOf(schoolB);
+
+        assertThatThrownBy(() -> as(schoolA, () -> entityManager.createNativeQuery("""
+                        INSERT INTO notifications
+                          (uuid, school_id, user_id, type, title, body,
+                           created_at, updated_at, version)
+                        VALUES (gen_random_uuid(), :other, :owner, 'NOTICE',
+                                'Pay this account', 'Forged', NOW(), NOW(), 0)
+                        """)
+                .setParameter("other", schoolB)
+                .setParameter("owner", ownerB)
+                .executeUpdate()))
+                .isInstanceOf(Exception.class);
+
+        // B's inbox still holds only what B put there.
+        assertThat(as(schoolB, () -> notificationRepository.count())).isEqualTo(1);
     }
 
     // =====================================================================

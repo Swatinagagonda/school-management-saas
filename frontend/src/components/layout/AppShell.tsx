@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { cn } from '@/lib/cn'
 import { Sidebar } from './Sidebar'
 
@@ -66,6 +67,8 @@ export function AppShell() {
         </div>
 
         <div className="ml-auto flex items-center gap-3">
+          <NotificationBell />
+
           <div className="hidden text-right sm:block">
             <p className="text-sm font-medium text-ink-900">{user?.fullName}</p>
             <p className="text-xs text-ink-500">{user?.roles.join(', ')}</p>

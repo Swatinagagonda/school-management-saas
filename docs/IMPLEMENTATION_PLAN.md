@@ -1,7 +1,7 @@
 # Implementation Plan
 
-**Status:** Phase 11 complete — awaiting `START PHASE 12`
-**Last updated:** 2026-09-20
+**Status:** Phase 12 complete — awaiting `START PHASE 13`
+**Last updated:** 2026-09-21
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
 draft; the phase numbers here are the ones that count, so "START PHASE 1" means
@@ -845,6 +845,103 @@ adapter; system events wired from attendance, fees and results.
 Email, SMS and WhatsApp adapters are **specified but not implemented** until provider accounts
 exist. Until then the port has a logging adapter, and the UI says "in-app only" rather than
 implying delivery that is not happening.
+
+### Phase 12 — **COMPLETE**
+
+**Delivered:** `V12__communication.sql` creating `notices`, `notifications` and
+`notification_deliveries`, each with an RLS policy. Backend: `NoticeService`,
+`NotificationService`, `NotificationDispatcher`, `AudienceResolver`, the
+`NotificationChannel` port with `InAppChannel` and three `PendingProviderChannel`s,
+`SystemEventListener`, two controllers. Frontend: the notice board, the management screen,
+the header bell and the inbox.
+
+> **The migration is `V12`, not the `V11__communication.sql` the plan named.** V11 went to
+> exams. `DATABASE_DESIGN.md` already had it right.
+
+#### Three tables, because delivery is not the notification
+
+A notice is what the school wrote. A notification is one person's copy of it. A delivery is
+one attempt to get that copy to them through one channel. Collapsing the last two into a
+`sent_email BOOLEAN` looks simpler for exactly as long as there is one channel, and then
+needs a migration and a rewrite of every producer for the second.
+
+The notification **copies** the title and body rather than joining to the notice. It is a
+record of what somebody was told at the time. Editing a notice afterwards must not silently
+rewrite forty inboxes, which is also why a published notice can no longer be edited.
+
+#### Unimplemented channels report SKIPPED, never SENT
+
+Email, SMS and WhatsApp are registered as `PendingProviderChannel`. They log what would have
+gone and record `SKIPPED` with a reason. Recording `SENT` would make the delivery table
+actively misleading — somebody would trust it, and the first they would hear otherwise is a
+parent asking why nobody told them their child was absent. The `ck_notification_deliveries_sent`
+constraint enforces the same thing at the database: `SENT` requires a `sent_at`.
+
+The UI's "in-app only" banner is served from `GET /notifications/channels`, derived from the
+registered adapters. When a real adapter is registered the banner disappears by itself, and
+cannot keep appearing because somebody forgot a hard-coded string.
+
+#### Audiences that reach nobody say so (ADR-010)
+
+`PARENTS`, `STUDENTS`, `CLASS` and `SECTION` all describe families, and families cannot hold
+accounts yet: `guardians` and `students` carry no `user_id`, only `staff` does. They resolve
+to the empty set — **loudly**. `POST /notices/{id}/publish` returns the recipient count and a
+sentence explaining it, the compose form warns before publishing rather than after, and the
+notice is still genuinely published. A school believing it has told four hundred families
+something when it has told nobody is the failure this design exists to prevent.
+
+When the portal lands, `AudienceResolver` is the only file that changes. No producer, event,
+controller or screen is touched.
+
+#### `@Async` is deliberately not used
+
+The plan suggested it. Two reasons it is absent, both worth recording.
+
+There is nothing slow to move off the request thread: the only channel that delivers is the
+in-app inbox, and that is an INSERT. Every channel with real network latency returns without
+doing any I/O today.
+
+More importantly, `TenantContext` is a plain `ThreadLocal`. Handing the fan-out to another
+thread drops the tenant, Hibernate writes with no `school_id`, and the PostgreSQL policy
+rejects the insert — so a careless `@Async` here silently loses every notification. Doing it
+correctly needs a `TaskDecorator` that carries the tenant across, and that belongs in the
+phase that introduces a provider with latency to justify it.
+
+#### System events are `AFTER_COMMIT`, and that is not optional
+
+`SystemEventListener` binds every handler to `TransactionPhase.AFTER_COMMIT` with
+`Propagation.REQUIRES_NEW`. A plain `@EventListener` runs inside the publisher's transaction,
+so a register save that hit a constraint would still have told four hundred families. You
+cannot un-tell somebody something. `REQUIRES_NEW` is then required because the publisher's
+transaction is already committed — without it the writes go nowhere, silently.
+
+Handlers run on the publishing thread, so the tenant survives and RLS is satisfied. They also
+swallow their own exceptions: a lost notification is a real problem, but turning a successful
+marks entry into a 500 for the teacher would be a worse one.
+
+Absence notifications fire only for students who were **not already** absent, so a teacher
+re-submitting a register does not tell a guardian the same thing twice. Invoice runs announce
+only when they actually raised something. Only exam *publication* announces results; entering
+marks is silent, because announcing a draft is how a school ends up correcting a number a
+parent has already seen.
+
+#### Found by testing over HTTP: publishing an expired notice
+
+The window governs the **board**, not delivery — publishing is the act of telling people, so
+the fan-out is immediate even when `publish_from` is in the future. That left one case that
+cannot mean anything: publishing a notice whose `publish_until` has already passed put it in
+every inbox while the board would never show it. That is a mistyped date, and it is now
+refused with a message naming the date.
+
+**Verified:** 25 tests in `NoticeServiceTest`, 3 added to `TenantIsolationTest`; 325 in the
+suite, all passing. Over live HTTP: a draft was invisible on the board; publishing to STAFF
+reached 1 inbox with `IN_APP=SENT` and `EMAIL/SMS/WHATSAPP=SKIPPED`; publishing to PARENTS
+succeeded, reached 0 and returned the portal explanation; editing, deleting and re-publishing
+a published notice were each refused with specific messages; a pinned notice sorted above the
+rest and an archived one left the board while the teacher's delivered copy survived; a
+class notice without a class and a staff notice naming one were both refused; a teacher read
+the board (200) but was refused the management list and compose (403); and a second school saw
+404 on every notice of the first, an empty board, an empty list and an empty inbox.
 
 ---
 
