@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { formatMoney } from './money'
 
@@ -84,8 +85,6 @@ export function InvoicesPage() {
     }
   }
 
-  const inputStyles =
-    'w-full rounded-md border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900'
 
   const invoices = invoicesQuery.data
 
@@ -121,7 +120,7 @@ export function InvoicesPage() {
                 <input
                   id="period"
                   type="month"
-                  className={inputStyles}
+                  className={fieldStyles}
                   value={period}
                   onChange={(e) => setPeriod(e.target.value)}
                 />
@@ -134,7 +133,7 @@ export function InvoicesPage() {
                 <input
                   id="issueDate"
                   type="date"
-                  className={inputStyles}
+                  className={fieldStyles}
                   value={issueDate}
                   onChange={(e) => setIssueDate(e.target.value)}
                 />
@@ -146,7 +145,7 @@ export function InvoicesPage() {
                 </label>
                 <select
                   id="class"
-                  className={inputStyles}
+                  className={fieldStyles}
                   value={classId}
                   onChange={(e) => setClassId(e.target.value)}
                 >

@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
 
 /** One row's local edit state. Marks stay strings; the server parses them. */
@@ -151,8 +152,6 @@ export function MarksEntryPage() {
     setParams(next)
   }
 
-  const inputStyles =
-    'w-full rounded-md border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900'
 
   return (
     <PageContainer>
@@ -170,7 +169,7 @@ export function MarksEntryPage() {
               </label>
               <select
                 id="exam"
-                className={inputStyles}
+                className={fieldStyles}
                 value={examId}
                 onChange={(e) => setParam('examId', e.target.value)}
               >
@@ -190,7 +189,7 @@ export function MarksEntryPage() {
               </label>
               <select
                 id="paper"
-                className={inputStyles}
+                className={fieldStyles}
                 value={scheduleId}
                 onChange={(e) => setParam('scheduleId', e.target.value)}
                 disabled={!examId}
@@ -210,7 +209,7 @@ export function MarksEntryPage() {
               </label>
               <select
                 id="section"
-                className={inputStyles}
+                className={fieldStyles}
                 value={sectionId}
                 onChange={(e) => setParam('sectionId', e.target.value)}
               >

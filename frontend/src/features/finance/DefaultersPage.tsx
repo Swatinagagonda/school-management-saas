@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 import { formatMoney, isPositive } from './money'
 
 function today(): string {
@@ -46,7 +47,7 @@ export function DefaultersPage() {
             <input
               id="asOf"
               type="date"
-              className="w-full rounded-md border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900"
+              className={fieldStyles}
               value={asOf}
               onChange={(e) => setAsOf(e.target.value)}
             />
@@ -82,7 +83,51 @@ export function DefaultersPage() {
           )}
 
           {data && data.rows.length > 0 && (
-            <div className="overflow-x-auto">
+            <>
+              {/* Cards on phones: six ageing columns cannot be read at 360px,
+                  and this is a screen somebody works through while actually
+                  ringing families, phone in hand. */}
+              <ul className="divide-y divide-ink-200 sm:hidden">
+                {data.rows.map((row) => (
+                  <li key={row.studentId} className="px-4 py-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-medium text-ink-900">{row.studentName}</p>
+                        <p className="mt-0.5 text-xs text-ink-500">
+                          {row.admissionNumber}
+                          {row.className ? ` · ${row.className}` : ''}
+                          {row.overdueInvoices > 1
+                            ? ` · ${row.overdueInvoices} invoices`
+                            : ''}
+                        </p>
+                      </div>
+                      <p className="shrink-0 text-right font-semibold text-ink-900">
+                        {formatMoney(row.totalOutstanding)}
+                      </p>
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {isPositive(row.over90Days) && (
+                        <Badge tone="danger">
+                          <TriangleAlert className="size-3" aria-hidden="true" />
+                          {row.oldestDebtDays}d overdue
+                        </Badge>
+                      )}
+                      {row.guardianPhone && (
+                        <a
+                          href={`tel:${row.guardianPhone}`}
+                          className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs text-brand-700 hover:underline"
+                        >
+                          <Phone className="size-3" aria-hidden="true" />
+                          {row.guardianPhone}
+                        </a>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="hidden overflow-x-auto sm:block">
               <table className="w-full border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-ink-200 text-left">
@@ -141,7 +186,8 @@ export function DefaultersPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           )}
         </CardBody>
       </Card>

@@ -13,6 +13,9 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { useConfirm } from '@/components/ui/ConfirmProvider'
+import { useToast } from '@/components/ui/ToastProvider'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { compareMoney, formatMoney } from './money'
 
@@ -36,6 +39,8 @@ function today(): string {
  * believes is profit would be worse served than by no number at all.
  */
 export function FinanceOverviewPage() {
+  const confirm = useConfirm()
+  const toast = useToast()
   const queryClient = useQueryClient()
   const { can } = useAuth()
   const canManageExpenses = can('expense:manage')
@@ -94,8 +99,6 @@ export function FinanceOverviewPage() {
     }
   }
 
-  const inputStyles =
-    'w-full rounded-md border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900'
 
   const summary = summaryQuery.data
   const positive = summary ? compareMoney(summary.netPosition, '0') >= 0 : true
@@ -127,7 +130,7 @@ export function FinanceOverviewPage() {
               <input
                 id="from"
                 type="date"
-                className={inputStyles}
+                className={fieldStyles}
                 value={from}
                 onChange={(e) => setFrom(e.target.value)}
               />
@@ -139,7 +142,7 @@ export function FinanceOverviewPage() {
               <input
                 id="to"
                 type="date"
-                className={inputStyles}
+                className={fieldStyles}
                 value={to}
                 onChange={(e) => setTo(e.target.value)}
               />
@@ -169,7 +172,7 @@ export function FinanceOverviewPage() {
                 </label>
                 <input
                   id="category"
-                  className={inputStyles}
+                  className={fieldStyles}
                   placeholder="Utilities, Salaries, Maintenance…"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
@@ -181,7 +184,7 @@ export function FinanceOverviewPage() {
                 </label>
                 <input
                   id="expenseAmount"
-                  className={inputStyles}
+                  className={fieldStyles}
                   inputMode="decimal"
                   placeholder="0.00"
                   value={amount}
@@ -194,7 +197,7 @@ export function FinanceOverviewPage() {
                 </label>
                 <input
                   id="description"
-                  className={inputStyles}
+                  className={fieldStyles}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                 />
@@ -206,7 +209,7 @@ export function FinanceOverviewPage() {
                 <input
                   id="expenseDate"
                   type="date"
-                  className={inputStyles}
+                  className={fieldStyles}
                   max={today()}
                   value={expenseDate}
                   onChange={(e) => setExpenseDate(e.target.value)}
@@ -218,7 +221,7 @@ export function FinanceOverviewPage() {
                 </label>
                 <select
                   id="expenseMethod"
-                  className={inputStyles}
+                  className={fieldStyles}
                   value={method}
                   onChange={(e) => setMethod(e.target.value as PaymentMethod)}
                 >
@@ -380,9 +383,21 @@ export function FinanceOverviewPage() {
                       variant="ghost"
                       size="sm"
                       onClick={() => {
-                        if (window.confirm(`Delete "${expense.description}"?`)) {
-                          void remove.mutateAsync(expense.id)
-                        }
+                        void (async () => {
+                          const confirmed = await confirm({
+                            title: `Delete "${expense.description}"?`,
+                            description: 'The expense is removed from the ledger.',
+                            confirmLabel: 'Delete expense',
+                            tone: 'danger',
+                          })
+                          if (!confirmed) return
+                          try {
+                            await remove.mutateAsync(expense.id)
+                            toast.success('Expense deleted.')
+                          } catch {
+                            toast.error('Could not delete this expense.')
+                          }
+                        })()
                       }}
                     >
                       Delete

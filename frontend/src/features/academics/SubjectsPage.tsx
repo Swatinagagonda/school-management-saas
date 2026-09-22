@@ -18,6 +18,9 @@ import { Card, CardBody } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { useConfirm } from '@/components/ui/ConfirmProvider'
+import { useToast } from '@/components/ui/ToastProvider'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 
 const schema = z.object({
@@ -52,6 +55,8 @@ const TYPE_TONES: Record<SubjectType, 'brand' | 'neutral' | 'success'> = {
  * subject can carry different mark schemes in different years.
  */
 export function SubjectsPage() {
+  const confirm = useConfirm()
+  const toast = useToast()
   const queryClient = useQueryClient()
   const { can } = useAuth()
   const canManage = can('academics:manage')
@@ -112,12 +117,20 @@ export function SubjectsPage() {
   }
 
   async function onDelete(subject: SubjectResponse) {
-    if (!window.confirm(`Delete ${subject.name}?`)) return
+    const confirmed = await confirm({
+      title: `Delete ${subject.name}?`,
+      description: 'This cannot be undone.',
+      confirmLabel: 'Delete subject',
+      tone: 'danger',
+    })
+    if (!confirmed) return
+
     try {
       await remove.mutateAsync(subject.id)
+      toast.success(`${subject.name} deleted.`)
     } catch (err) {
       // Refused while any class studies it; the server says which situation.
-      window.alert(err instanceof ApiError ? err.message : 'Could not delete this subject.')
+      toast.error(err instanceof ApiError ? err.message : 'Could not delete this subject.')
     }
   }
 
@@ -164,7 +177,7 @@ export function SubjectsPage() {
                   </label>
                   <select
                     id="subjectType"
-                    className="w-full rounded-md border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900"
+                    className={fieldStyles}
                     {...register('subjectType')}
                   >
                     <option value="CORE">Core</option>

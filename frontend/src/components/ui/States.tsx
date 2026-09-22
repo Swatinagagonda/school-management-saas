@@ -26,6 +26,27 @@ export function Skeleton({ className }: SkeletonProps) {
   )
 }
 
+/**
+ * Whole-page placeholder, shown while a lazily-loaded route arrives.
+ *
+ * Shaped like a page header over a card rather than a spinner: the layout is
+ * roughly where the real content will be, so the screen does not jump when it
+ * lands. On a fast connection it is never seen; on a slow one it is the
+ * difference between "loading" and "nothing happened when I tapped that".
+ */
+export function PageSkeleton() {
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6" role="status" aria-label="Loading">
+      <span className="sr-only">Loading</span>
+      <Skeleton className="h-7 w-52" />
+      <Skeleton className="mt-2 h-4 w-72" />
+      <div className="mt-6 rounded-lg border border-ink-200 bg-white p-4">
+        <TableSkeleton rows={6} columns={4} />
+      </div>
+    </div>
+  )
+}
+
 /** Skeleton shaped like a table, for list screens. */
 export function TableSkeleton({ rows = 5, columns = 4 }: { rows?: number; columns?: number }) {
   return (

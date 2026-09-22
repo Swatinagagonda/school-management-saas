@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 
 /**
@@ -123,9 +124,6 @@ export function CurriculumPage() {
     }
   }
 
-  const selectStyles =
-    'w-full rounded-md border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900'
-  const inputStyles = selectStyles
 
   return (
     <PageContainer>
@@ -163,7 +161,7 @@ export function CurriculumPage() {
                 </label>
                 <select
                   id="subject"
-                  className={selectStyles}
+                  className={fieldStyles}
                   value={subjectToAdd}
                   onChange={(e) => setSubjectToAdd(e.target.value)}
                 >
@@ -183,7 +181,7 @@ export function CurriculumPage() {
                 <input
                   id="maxMarks"
                   type="number"
-                  className={inputStyles}
+                  className={fieldStyles}
                   value={maxMarks}
                   onChange={(e) => setMaxMarks(e.target.value)}
                 />
@@ -196,7 +194,7 @@ export function CurriculumPage() {
                 <input
                   id="passingMarks"
                   type="number"
-                  className={inputStyles}
+                  className={fieldStyles}
                   value={passingMarks}
                   onChange={(e) => setPassingMarks(e.target.value)}
                 />
@@ -303,7 +301,7 @@ export function CurriculumPage() {
                 </label>
                 <select
                   id="section"
-                  className={selectStyles}
+                  className={fieldStyles}
                   value={assignSectionId}
                   onChange={(e) => setAssignSectionId(e.target.value)}
                 >
@@ -322,7 +320,7 @@ export function CurriculumPage() {
                 </label>
                 <select
                   id="assignSubject"
-                  className={selectStyles}
+                  className={fieldStyles}
                   value={assignSubjectId}
                   onChange={(e) => setAssignSubjectId(e.target.value)}
                 >
@@ -343,7 +341,7 @@ export function CurriculumPage() {
                 </label>
                 <select
                   id="teacher"
-                  className={selectStyles}
+                  className={fieldStyles}
                   value={assignStaffId}
                   onChange={(e) => setAssignStaffId(e.target.value)}
                 >

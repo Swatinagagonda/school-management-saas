@@ -13,6 +13,8 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { useConfirm } from '@/components/ui/ConfirmProvider'
+import { useToast } from '@/components/ui/ToastProvider'
 
 const schema = z
   .object({
@@ -31,6 +33,8 @@ const schema = z
 type FormValues = z.infer<typeof schema>
 
 export function SessionsPage() {
+  const confirm = useConfirm()
+  const toast = useToast()
   const queryClient = useQueryClient()
   const [showForm, setShowForm] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -72,17 +76,20 @@ export function SessionsPage() {
   }
 
   async function onSetCurrent(session: AcademicSession) {
-    if (
-      !window.confirm(
-        `Make ${session.name} the current session? New records will be recorded against it.`,
-      )
-    ) {
-      return
-    }
+    const confirmed = await confirm({
+      title: `Make ${session.name} the current session?`,
+      description:
+        'New attendance, invoices and exams will be recorded against it. ' +
+        'Existing records keep the session they were created in.',
+      confirmLabel: 'Switch session',
+    })
+    if (!confirmed) return
+
     try {
       await setCurrentMutation.mutateAsync(session.id)
+      toast.success(`${session.name} is now the current session.`)
     } catch (err) {
-      window.alert(err instanceof ApiError ? err.message : 'Could not change the current session.')
+      toast.error(err instanceof ApiError ? err.message : 'Could not change the current session.')
     }
   }
 

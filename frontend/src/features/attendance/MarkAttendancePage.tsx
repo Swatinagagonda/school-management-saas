@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
 
 /**
@@ -132,8 +133,6 @@ export function MarkAttendancePage() {
     }
   }
 
-  const selectStyles =
-    'w-full rounded-md border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900'
 
   return (
     <PageContainer>
@@ -151,7 +150,7 @@ export function MarkAttendancePage() {
               </label>
               <select
                 id="section"
-                className={selectStyles}
+                className={fieldStyles}
                 value={sectionId}
                 onChange={(e) => {
                   const next = new URLSearchParams(params)
@@ -175,7 +174,7 @@ export function MarkAttendancePage() {
               <input
                 id="date"
                 type="date"
-                className={selectStyles}
+                className={fieldStyles}
                 value={date}
                 max={today()}
                 onChange={(e) => {

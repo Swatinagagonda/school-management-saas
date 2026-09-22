@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchClasses, fetchSections } from '@/api/endpoints/academics'
 import { fetchExams } from '@/api/endpoints/exams'
 import type { ReportParameterSpec } from '@/api/types'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 
 const STUDENT_STATUSES = [
   'ACTIVE',
@@ -89,7 +90,7 @@ export function ReportParameterForm({
                 value={value}
                 required={parameter.required}
                 onChange={(event) => onChange(parameter.name, event.target.value)}
-                className="w-full rounded-md border border-ink-300 px-3 py-2 text-sm text-ink-900 shadow-sm"
+                className={fieldStyles}
                 aria-describedby={parameter.help ? `${id}-help` : undefined}
               />
             ) : (
@@ -98,7 +99,7 @@ export function ReportParameterForm({
                 value={value}
                 required={parameter.required}
                 onChange={(event) => onChange(parameter.name, event.target.value)}
-                className="w-full rounded-md border border-ink-300 px-3 py-2 text-sm text-ink-900 shadow-sm"
+                className={fieldStyles}
                 aria-describedby={parameter.help ? `${id}-help` : undefined}
               >
                 {/* An optional parameter needs a way back to "unset". */}

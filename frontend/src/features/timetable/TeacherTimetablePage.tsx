@@ -6,6 +6,7 @@ import { fetchTeacherTimetable } from '@/api/endpoints/timetable'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { Card, CardBody } from '@/components/ui/Card'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 import { TimetableGrid } from './TimetableGrid'
 
 /**
@@ -46,7 +47,7 @@ export function TeacherTimetablePage() {
             id="teacher"
             value={staffId}
             onChange={(event) => setStaffId(event.target.value)}
-            className="w-full rounded-md border border-ink-300 px-3 py-2 text-sm text-ink-900 shadow-sm sm:max-w-xs"
+            className={`${fieldStyles} sm:max-w-xs`}
           >
             <option value="">Select a teacher</option>
             {(teachersQuery.data ?? []).map((teacher) => (

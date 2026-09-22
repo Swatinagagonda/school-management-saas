@@ -18,6 +18,8 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { useConfirm } from '@/components/ui/ConfirmProvider'
+import { useToast } from '@/components/ui/ToastProvider'
 
 const schema = z.object({
   name: z.string().min(1, 'Campus name is required').max(120),
@@ -36,6 +38,8 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>
 
 export function CampusesPage() {
+  const confirm = useConfirm()
+  const toast = useToast()
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState<Campus | null>(null)
   const [showForm, setShowForm] = useState(false)
@@ -119,11 +123,19 @@ export function CampusesPage() {
   }
 
   async function onDeactivate(campus: Campus) {
-    if (!window.confirm(`Deactivate ${campus.name}? It will no longer be selectable.`)) return
+    const confirmed = await confirm({
+      title: `Deactivate ${campus.name}?`,
+      description: 'It stays on existing records but can no longer be selected.',
+      confirmLabel: 'Deactivate',
+      tone: 'danger',
+    })
+    if (!confirmed) return
+
     try {
       await deactivateMutation.mutateAsync(campus.id)
+      toast.success(`${campus.name} deactivated.`)
     } catch (err) {
-      window.alert(err instanceof ApiError ? err.message : 'Could not deactivate this campus.')
+      toast.error(err instanceof ApiError ? err.message : 'Could not deactivate this campus.')
     }
   }
 

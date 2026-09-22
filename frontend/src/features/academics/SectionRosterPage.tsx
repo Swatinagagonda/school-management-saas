@@ -18,6 +18,9 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { useConfirm } from '@/components/ui/ConfirmProvider'
+import { useToast } from '@/components/ui/ToastProvider'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 
 /**
@@ -28,6 +31,8 @@ import { useAuth } from '@/features/auth/AuthProvider'
  * as an error.
  */
 export function SectionRosterPage() {
+  const confirm = useConfirm()
+  const toast = useToast()
   const { id: sectionId = '' } = useParams()
   const queryClient = useQueryClient()
   const { can } = useAuth()
@@ -98,28 +103,38 @@ export function SectionRosterPage() {
     onSuccess: invalidate,
   })
 
-  async function run(action: () => Promise<unknown>, fallback: string) {
+  /**
+   * Runs an action, reporting failure in the page's error banner.
+   *
+   * Failures stay inline, next to the roster they concern; the toast
+   * acknowledges success, which these actions otherwise leave no sign of.
+   */
+  async function run(action: () => Promise<unknown>, fallback: string, onSuccess?: string) {
     setError(null)
     try {
       await action()
+      if (onSuccess) toast.success(onSuccess)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : fallback)
     }
   }
 
   async function onWithdraw(entry: EnrollmentResponse) {
-    if (
-      !window.confirm(
-        `Withdraw ${entry.studentName} from ${entry.sectionName}? Their record is kept.`,
-      )
-    ) {
-      return
-    }
-    await run(() => withdraw.mutateAsync(entry.id), 'Could not withdraw this student.')
+    const confirmed = await confirm({
+      title: `Withdraw ${entry.studentName}?`,
+      description: `They are removed from ${entry.sectionName}. Their record is kept.`,
+      confirmLabel: 'Withdraw',
+      tone: 'danger',
+    })
+    if (!confirmed) return
+
+    await run(
+      () => withdraw.mutateAsync(entry.id),
+      'Could not withdraw this student.',
+      `${entry.studentName} withdrawn.`,
+    )
   }
 
-  const selectStyles =
-    'w-full rounded-md border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900'
 
   const occupied = rosterQuery.data?.length ?? 0
   const isFull = section?.capacity != null && occupied >= section.capacity
@@ -176,7 +191,7 @@ export function SectionRosterPage() {
                 </label>
                 <select
                   id="student"
-                  className={selectStyles}
+                  className={fieldStyles}
                   value={studentToEnrol}
                   onChange={(e) => setStudentToEnrol(e.target.value)}
                 >
@@ -197,7 +212,7 @@ export function SectionRosterPage() {
                 </label>
                 <input
                   id="rollNumber"
-                  className={selectStyles}
+                  className={fieldStyles}
                   value={rollNumber}
                   onChange={(e) => setRollNumber(e.target.value)}
                   placeholder="Optional"
@@ -229,7 +244,7 @@ export function SectionRosterPage() {
               </label>
               <select
                 id="target"
-                className={selectStyles}
+                className={fieldStyles}
                 value={transferTarget}
                 onChange={(e) => setTransferTarget(e.target.value)}
               >

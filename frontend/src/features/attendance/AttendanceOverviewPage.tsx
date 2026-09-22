@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 
 function today(): string {
   return new Date().toISOString().slice(0, 10)
@@ -53,7 +54,7 @@ export function AttendanceOverviewPage() {
             <input
               id="date"
               type="date"
-              className="w-full rounded-md border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900"
+              className={fieldStyles}
               value={date}
               max={today()}
               onChange={(e) => setDate(e.target.value)}
