@@ -1,7 +1,7 @@
 # Implementation Plan
 
-**Status:** Phase 13 complete — awaiting `START PHASE 14`
-**Last updated:** 2026-09-21
+**Status:** Phase 14 complete — awaiting `START PHASE 15`
+**Last updated:** 2026-09-22
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
 draft; the phase numbers here are the ones that count, so "START PHASE 1" means
@@ -1058,6 +1058,107 @@ CSV generation; when a materialised view is the right answer.
 
 **Work:** report catalogue endpoint; student list, attendance summary, fee collection,
 defaulters, result summary; CSV export; a parameter-driven report hub UI.
+
+---
+
+### Phase 14 — **COMPLETE**
+
+**Delivered:** a `reports` module with five reports behind three endpoints, and one hub screen
+that builds itself from the catalogue. Backend: `ReportService`, `ReportController`,
+`CsvWriter`, and a `Report` implementation per report. Frontend: `ReportsPage`,
+`ReportParameterForm`, `ReportResultTable`.
+
+> **No migration.** Phase 14 adds no table and no column. Reports are reads over what the
+> earlier phases already store, and the indexes they need were already there —
+> `idx_attendance_school_date`, `idx_invoices_defaulters`, `idx_payments_date`. Writing a
+> `V14` to have one would have been a migration that did nothing.
+
+#### One interface, two consumers, so the CSV cannot drift from the screen
+
+A report implements `produce(parameters, sink)` once. The JSON sink keeps rows in a list up to
+a limit; the CSV sink writes each row to the socket and forgets it. Neither is visible to the
+report, so a column added for the screen is in the export by construction — the bug this
+shape exists to prevent is the one where the two slowly disagree.
+
+The JSON form is capped at 1,000 rows and says so with `truncated`, still reporting the true
+`rowCount`. The browser is not where ten thousand rows belong; the CSV has no cap.
+
+#### The export streams, and the transaction has to stay open while it does
+
+Two independent reasons, both of which fail *silently* if ignored — a valid CSV with a header
+and no rows.
+
+`TenantAwareTransactionManager` publishes the school with
+`set_config('app.current_school', ..., true)`. That `true` is `is_local`: the setting dies
+with the transaction. Stream after it commits and every RLS policy compares against NULL,
+which matches nothing.
+
+And `TenantContext` is a `ThreadLocal`. The obvious Spring answer — returning a
+`StreamingResponseBody` — runs the body on another thread after the controller returns, where
+the tenant is unset, so the transaction manager publishes nothing and the same empty file
+arrives by a second route. The controller therefore hands its `OutputStream` to a
+`@Transactional` service method and the whole export happens on the request thread.
+
+The two genuinely unbounded reports — the student list and the collection register — select
+columns rather than entities and return a `Stream` with a fetch size. Without the fetch size
+the PostgreSQL driver buffers the whole result and the stream is a list wearing a disguise.
+The other three are aggregates the database has already reduced; claiming they stream would
+have meant reimplementing them to be able to say the word.
+
+#### A materialised view is the wrong answer here
+
+The phase concepts asked when one is right. Not here: a school collecting fees this morning
+needs this morning's figures, and every report in this set is either already an aggregate the
+database reduces cheaply or a list bounded by the size of one school. A matview would add a
+refresh schedule, a staleness window on financial numbers, and an RLS problem — the policies
+are per-school and a shared matview is not.
+
+#### Permission is a property of the report, not of the endpoint
+
+One endpoint serves five reports costing two different permissions, so an annotation could
+only have expressed the union or the intersection, and both are wrong. `ReportService` checks
+what the requested report declares, and `catalogue()` returns only what the caller may run —
+so an accountant is offered two reports rather than five and refused the other three.
+
+#### Reused rather than rebuilt
+
+Defaulters and fee-collection totals come from `FinanceReportService`, which already answers
+both for `/finance`. Result summary comes from `ResultService`, which carries the publication
+rule with it, so the report cannot become a way to read unpublished marks. The attendance
+percentage is computed from `AttendanceStatus.attendanceWeight()` and `countsTowardsTotal()`
+— a half day is 0.5 and an excused absence leaves both sides of the fraction — rather than
+from a `CASE` expression that would have been a second copy of a policy with one owner.
+
+#### CSV is written here rather than taken as a dependency
+
+Two decisions a library would have made for us. **Formula injection:** a cell beginning `=`,
+`+`, `-`, `@`, tab or CR executes when opened in Excel, and student names are free text, so
+such a cell is prefixed with an apostrophe. Numbers are exempt — this ledger has negative
+amounts, because a reversal is a compensating entry, and guarding them would turn the money
+column into text that will not sum. **The BOM:** without it Excel reads the file as the local
+code page and a name in Urdu or Arabic script arrives as mojibake, in the market this product
+is for. It is written lazily, on the first row: a report validates before it emits, and a BOM
+flushed on the way out would commit the response and turn a 422 into a three-byte CSV.
+
+**Verified:** 15 tests in `CsvWriterTest`, 23 in `ReportServiceTest`, 2 added to
+`TenantIsolationTest`; 394 in the suite, all passing. Frontend: 5 tests in
+`ReportParameterForm.test.tsx`, 9 in total, plus a clean `build` and `lint`. Over live HTTP
+against the dev database: the catalogue; all five reports; the export's BOM, headers, CRLF
+and dated filename; 422 for a missing, unparseable and backwards parameter and for an unknown
+status, each naming the problem; 404 for an unknown report; 403 for an accountant on both the
+JSON and the export path, returning JSON rather than a part-written CSV; an accountant's
+catalogue listing two reports rather than five; and a second school's report returning its own
+one student while the first saw three.
+
+> **Found over live HTTP:** every unplaced student exported as `'-` in four columns. The
+> formula guard was firing on the dash these reports print for "not recorded". A formula needs
+> an operator *and* an operand — a bare `-` is text to a spreadsheet already — so a
+> single-character cell is now exempt. The service tests had not caught it: they assert the
+> rows, and the apostrophe is added by the writer underneath.
+
+**Not done:** no browser was driven. The project has no Playwright or Puppeteer, so the hub
+was verified by component tests, a clean production build and the live API behind it, not by
+clicking it. A responsive pass at 360px belongs with the rest of Phase 15.
 
 ---
 

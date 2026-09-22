@@ -1334,3 +1334,74 @@ export interface TimetableGridResponse {
   entries: TimetableEntryResponse[]
   unstaffed: number
 }
+
+/* ========================================================================== */
+/* Reports (Phase 14)                                                         */
+/* ========================================================================== */
+
+/**
+ * Which control the hub renders for a parameter, and what fills it.
+ *
+ * Domain concepts rather than widget names: CLASS means "choose a class",
+ * leaving the client to decide that is a select populated from academics.
+ */
+export type ReportParameterKind =
+  | 'DATE'
+  | 'CLASS'
+  | 'SECTION'
+  | 'EXAM'
+  | 'STUDENT_STATUS'
+
+export type ReportCategory = 'ACADEMIC' | 'FINANCIAL'
+
+export interface ReportParameterSpec {
+  name: string
+  label: string
+  kind: ReportParameterKind
+  required: boolean
+  help: string | null
+}
+
+/**
+ * One report as the catalogue describes it.
+ *
+ * The server only returns reports the caller may actually run, so the hub
+ * never has to reimplement the permission rules to decide what to show.
+ */
+export interface ReportDefinition {
+  id: string
+  name: string
+  description: string
+  category: ReportCategory
+  permission: string
+  parameters: ReportParameterSpec[]
+}
+
+export interface ReportColumn {
+  header: string
+  align: 'LEFT' | 'RIGHT'
+}
+
+/** A headline figure shown above the table, never as a row. */
+export interface SummaryItem {
+  label: string
+  value: string
+}
+
+/**
+ * A report result. One shape for every report, so one table renders all of
+ * them.
+ *
+ * `rowCount` is the true size of the result; `rows` may be shorter when
+ * `truncated` is set, which is the server saying "export for the rest".
+ */
+export interface ReportTable {
+  reportId: string
+  title: string
+  columns: ReportColumn[]
+  summary: SummaryItem[]
+  rows: string[][]
+  rowCount: number
+  truncated: boolean
+  appliedParameters: Record<string, string>
+}

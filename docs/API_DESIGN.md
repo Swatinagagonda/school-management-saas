@@ -668,7 +668,47 @@ is registered.
 `GET /notifications` · `GET /notifications/unread-count` ·
 `PATCH /notifications/{id}/read` · `POST /notifications/read-all`
 
-### 5.10 Reports
+### 5.10 Reports — **BUILT (Phase 14)**
+
+`GET /reports` (catalogue) · `GET /reports/{id}` (run) · `GET /reports/{id}/export` (CSV)
+
+Five reports, reached through three endpoints rather than eleven: `students`,
+`attendance-summary`, `fee-collection`, `defaulters`, `result-summary`.
+
+**CSV is a separate path, not a `format` parameter.** The original draft had
+`format=json|csv` on each report. They are not two renderings of one response: the JSON form
+is capped at 1,000 rows and the CSV form streams without limit, and they differ in status
+codes, headers and caching. One endpoint returning either would have had to describe both in
+a single contract.
+
+**The catalogue is the contract.** `GET /reports` returns each report's id, name, category,
+required permission and the parameters it takes, each with a `kind` — `DATE`, `CLASS`,
+`SECTION`, `EXAM`, `STUDENT_STATUS`. The hub builds its form from that, so there is no
+per-report form to drift out of step with the endpoint, and a report added later needs no
+frontend change. Kinds name a domain concept rather than a widget: `CLASS` means "choose a
+class", leaving the client to decide it is a select populated from academics.
+
+**Permissions are per report, not per endpoint.** `report:academic` covers the student list,
+attendance summary and result summary; `report:financial` covers fee collection and
+defaulters. One endpoint serves both families, so `@PreAuthorize` could only have expressed
+the union — letting an accountant read an academic report — or the intersection, locking
+everyone out. The service checks the permission the requested report declares, and the
+catalogue only lists what the caller may actually run. `GET /reports` itself requires either.
+
+`404` for an unknown report id and `403` for one the caller may not run: the catalogue is
+published, so which reports exist is not a secret worth hiding behind a misleading status.
+`422` covers a missing or unparseable parameter, naming it — *"from must be a date in
+YYYY-MM-DD form, not '01-04-2026'"* — and a backwards date range, which would otherwise
+return zero rows and read as "no payments that month" rather than as the typo it is.
+
+Every response echoes `appliedParameters`, including defaults the report filled in, so a
+figure headed "as of 2026-09-22" can be filed without re-deriving what it covered.
+
+The export sets `Content-Disposition: attachment` with a dated filename and `Cache-Control:
+no-store`, and its body begins with a UTF-8 BOM so Excel does not read a name in Urdu or
+Arabic script as the local code page.
+
+### 5.10a Reports — original draft
 `GET /reports` (catalogue) · `GET /reports/students` · `GET /reports/attendance-summary` ·
 `GET /reports/fee-collection` · `GET /reports/defaulters` · `GET /reports/result-summary`
 Each accepts `format=json|csv` (`pdf` in v1.1).

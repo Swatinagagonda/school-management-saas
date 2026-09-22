@@ -1,0 +1,266 @@
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { Download, FileBarChart, Play } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { ApiError } from '@/api/client'
+import {
+  downloadReport,
+  fetchReportCatalogue,
+  runReport,
+} from '@/api/endpoints/reports'
+import type { ReportDefinition, ReportTable } from '@/api/types'
+import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
+import { Button } from '@/components/ui/Button'
+import { Card, CardBody } from '@/components/ui/Card'
+import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { ReportParameterForm } from './ReportParameterForm'
+import { ReportResultTable } from './ReportResultTable'
+
+/**
+ * The report hub (DSH-7).
+ *
+ * One screen for every report. The catalogue drives the list, the form and the
+ * table, so nothing here knows what a defaulters report is -- which is what
+ * lets the backend add one without touching this file.
+ *
+ * The catalogue is already filtered by permission on the server, so a user is
+ * only ever offered reports they can actually run.
+ */
+export function ReportsPage() {
+  const [selectedId, setSelectedId] = useState<string>('')
+  const [values, setValues] = useState<Record<string, string>>({})
+  const [result, setResult] = useState<ReportTable | null>(null)
+
+  const catalogueQuery = useQuery({
+    queryKey: ['reports', 'catalogue'],
+    queryFn: fetchReportCatalogue,
+  })
+
+  const catalogue = useMemo(() => catalogueQuery.data ?? [], [catalogueQuery.data])
+  const selected = catalogue.find((report) => report.id === selectedId) ?? null
+
+  /**
+   * Running and exporting are separate mutations.
+   *
+   * They fail for different reasons and the screen has to say so differently:
+   * a rejected parameter belongs next to the form, while a download that died
+   * halfway has already left a partial file in the user's downloads.
+   */
+  const runMutation = useMutation({
+    mutationFn: () => runReport(selectedId, values),
+    onSuccess: setResult,
+  })
+
+  const exportMutation = useMutation({
+    mutationFn: () => downloadReport(selectedId, values),
+  })
+
+  function selectReport(report: ReportDefinition) {
+    setSelectedId(report.id)
+    // Parameters and results belong to the report that produced them. Keeping
+    // either across a switch would show one report's rows under another's
+    // heading.
+    setValues({})
+    setResult(null)
+    runMutation.reset()
+    exportMutation.reset()
+  }
+
+  function setValue(name: string, value: string) {
+    setValues((current) => ({ ...current, [name]: value }))
+    // The table on screen was produced by the old parameters; leaving it up
+    // while the form says something else invites reading a stale figure as
+    // the new one.
+    setResult(null)
+  }
+
+  const academic = catalogue.filter((report) => report.category === 'ACADEMIC')
+  const financial = catalogue.filter((report) => report.category === 'FINANCIAL')
+
+  return (
+    <PageContainer>
+      <PageHeader
+        title="Reports"
+        description="Run a report, review it on screen, and export it to CSV."
+      />
+
+      {catalogueQuery.isPending && (
+        <Card>
+          <CardBody>
+            <TableSkeleton rows={4} columns={3} />
+          </CardBody>
+        </Card>
+      )}
+
+      {catalogueQuery.isError && (
+        <Card>
+          <CardBody>
+            <ErrorState
+              message="The report catalogue could not be loaded."
+              onRetry={() => void catalogueQuery.refetch()}
+            />
+          </CardBody>
+        </Card>
+      )}
+
+      {catalogueQuery.isSuccess && catalogue.length === 0 && (
+        <Card>
+          <CardBody>
+            <EmptyState
+              title="No reports available"
+              description="Your role does not include permission to run reports."
+              icon={<FileBarChart className="size-6" aria-hidden="true" />}
+            />
+          </CardBody>
+        </Card>
+      )}
+
+      {catalogue.length > 0 && (
+        <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
+          <nav aria-label="Available reports" className="space-y-6">
+            {[
+              { heading: 'Academic', reports: academic },
+              { heading: 'Financial', reports: financial },
+            ]
+              .filter((group) => group.reports.length > 0)
+              .map((group) => (
+                <div key={group.heading}>
+                  <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-500">
+                    {group.heading}
+                  </h2>
+                  <ul className="space-y-1.5">
+                    {group.reports.map((report) => {
+                      const isSelected = report.id === selectedId
+                      return (
+                        <li key={report.id}>
+                          <button
+                            type="button"
+                            onClick={() => selectReport(report)}
+                            aria-current={isSelected ? 'true' : undefined}
+                            className={`w-full rounded-lg border px-3 py-2.5 text-left transition ${
+                              isSelected
+                                ? 'border-brand-500 bg-brand-50'
+                                : 'border-ink-200 bg-white hover:border-ink-300'
+                            }`}
+                          >
+                            <span className="block text-sm font-medium text-ink-900">
+                              {report.name}
+                            </span>
+                            <span className="mt-0.5 block text-xs text-ink-500">
+                              {report.description}
+                            </span>
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              ))}
+          </nav>
+
+          <div>
+            {!selected && (
+              <Card>
+                <CardBody>
+                  <EmptyState
+                    title="Choose a report"
+                    description="Pick one from the list to set its parameters."
+                    icon={<FileBarChart className="size-6" aria-hidden="true" />}
+                  />
+                </CardBody>
+              </Card>
+            )}
+
+            {selected && (
+              <>
+                <Card className="mb-6">
+                  <CardBody>
+                    <form
+                      onSubmit={(event) => {
+                        event.preventDefault()
+                        runMutation.mutate()
+                      }}
+                    >
+                      <ReportParameterForm
+                        parameters={selected.parameters}
+                        values={values}
+                        onChange={setValue}
+                      />
+
+                      <div className="mt-5 flex flex-wrap gap-3">
+                        <Button
+                          type="submit"
+                          isLoading={runMutation.isPending}
+                          leftIcon={<Play className="size-4" aria-hidden="true" />}
+                        >
+                          Run report
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          isLoading={exportMutation.isPending}
+                          onClick={() => exportMutation.mutate()}
+                          leftIcon={<Download className="size-4" aria-hidden="true" />}
+                        >
+                          Export CSV
+                        </Button>
+                      </div>
+
+                      {/* role="alert" so a rejected parameter is announced,
+                          not just recoloured. */}
+                      {runMutation.isError && (
+                        <p
+                          role="alert"
+                          className="mt-4 rounded-lg border border-danger-100 bg-danger-50 px-4 py-3 text-sm text-danger-700"
+                        >
+                          {messageFor(runMutation.error)}
+                        </p>
+                      )}
+
+                      {exportMutation.isError && (
+                        <p
+                          role="alert"
+                          className="mt-4 rounded-lg border border-danger-100 bg-danger-50 px-4 py-3 text-sm text-danger-700"
+                        >
+                          {messageFor(exportMutation.error)}
+                        </p>
+                      )}
+                    </form>
+                  </CardBody>
+                </Card>
+
+                {runMutation.isPending && (
+                  <Card>
+                    <CardBody>
+                      <TableSkeleton rows={6} columns={5} />
+                    </CardBody>
+                  </Card>
+                )}
+
+                {result && !runMutation.isPending && (
+                  <Card>
+                    <CardBody>
+                      <ReportResultTable table={result} />
+                    </CardBody>
+                  </Card>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </PageContainer>
+  )
+}
+
+/**
+ * The server's message where there is one.
+ *
+ * A report refused for a named parameter is far more useful than "something
+ * went wrong", and the API already phrases these for a reader.
+ */
+function messageFor(error: unknown): string {
+  if (error instanceof ApiError) {
+    return error.message
+  }
+  return 'The report could not be run. Please try again.'
+}

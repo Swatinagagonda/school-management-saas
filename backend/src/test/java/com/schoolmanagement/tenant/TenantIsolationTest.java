@@ -998,6 +998,51 @@ class TenantIsolationTest {
     }
 
     // =====================================================================
+    // Phase 14 -- reports
+    // =====================================================================
+
+    @Test
+    @DisplayName("the streaming report query is tenant-filtered like any other")
+    void reportStreamIsIsolated() {
+        admitStudentAs(schoolA, "Ayesha");
+        admitStudentAs(schoolB, "Fatima");
+
+        Long sessionA = TenantContext.runAs(schoolA, () -> transactionTemplate.execute(status ->
+                sessionRepository.save(new AcademicSession("2026-2027",
+                        LocalDate.of(2026, 4, 1), LocalDate.of(2027, 3, 31), true)).getId()));
+
+        // A report is a query like any other, but it is the one most likely to
+        // leave the building as a file. A leak here is a spreadsheet of
+        // another school's children, emailed to somebody.
+        List<String> namesSeenByA = TenantContext.runAs(schoolA, () ->
+                transactionTemplate.execute(status -> {
+                    try (var rows = studentRepository.streamForReport(sessionA)) {
+                        return rows.map(row -> String.valueOf(row[1])).toList();
+                    }
+                }));
+
+        assertThat(namesSeenByA).containsExactly("Ayesha");
+    }
+
+    @Test
+    @DisplayName("the attendance tally never counts another school's register")
+    void attendanceTallyIsIsolated() {
+        markAttendanceAs(schoolA);
+        markAttendanceAs(schoolB);
+
+        // Aggregates are the easy place to leak: a COUNT that crossed tenants
+        // shows no foreign names, so nothing looks wrong -- the figure is just
+        // quietly, unaccountably too high.
+        List<Object[]> tallyForA = TenantContext.runAs(schoolA, () ->
+                transactionTemplate.execute(status ->
+                        attendanceRepository.tallyByStudentAndStatusBetween(
+                                LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 30))));
+
+        assertThat(tallyForA).hasSize(1);
+        assertThat((Long) tallyForA.get(0)[2]).isEqualTo(1L);
+    }
+
+    // =====================================================================
     // Coverage -- the test that catches a forgotten policy
     // =====================================================================
 

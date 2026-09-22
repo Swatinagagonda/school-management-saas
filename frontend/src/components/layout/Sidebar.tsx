@@ -6,6 +6,7 @@ import {
   CalendarRange,
   Clock,
   ClipboardCheck,
+  FileBarChart,
   FileCheck2,
   FileText,
   GraduationCap,
@@ -31,6 +32,15 @@ interface NavItem {
   icon: LucideIcon
   /** Permission required to see this item. Undefined means always visible. */
   permission?: string
+  /**
+   * Visible when the caller holds ANY of these.
+   *
+   * The report hub is reachable with either report permission, and an
+   * accountant holding only the financial one would be hidden from a screen
+   * that would have offered them three reports. Mirrors the hasAnyAuthority
+   * on the endpoint behind it.
+   */
+  anyPermission?: string[]
   /** Renders greyed out with a badge; the module is not built yet. */
   upcoming?: boolean
 }
@@ -94,6 +104,17 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    label: 'Reports',
+    items: [
+      {
+        label: 'Report hub',
+        to: '/reports',
+        icon: FileBarChart,
+        anyPermission: ['report:academic', 'report:financial'],
+      },
+    ],
+  },
+  {
     label: 'Communication',
     items: [
       { label: 'Notice board', to: '/notices', icon: Megaphone, permission: 'notice:read' },
@@ -115,7 +136,12 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
   const visibleGroups = NAV_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => !item.permission || can(item.permission)),
+    items: group.items.filter((item) => {
+      if (item.anyPermission) {
+        return item.anyPermission.some((permission) => can(permission))
+      }
+      return !item.permission || can(item.permission)
+    }),
   })).filter((group) => group.items.length > 0)
 
   return (

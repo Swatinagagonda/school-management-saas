@@ -653,6 +653,12 @@ diverged from the Phase 0 sketch as work landed, and Flyway numbers are immutabl
 | `V12__communication.sql` | `notices`, `notifications`, `notification_deliveries` + RLS on all three | **12 (done)** |
 | `V13__timetable.sql` | `period_slots`, `timetable_entries` + RLS on both | **13 (done)** |
 
+**Phase 14 (reports) added no migration.** Reports are reads over what the earlier phases
+already store, and the indexes they need were already in place — `idx_attendance_school_date`
+for the attendance tally, `idx_invoices_defaulters` for ageing, `idx_payments_date` for the
+collection register. There is no `V14` for reports; the next version number is free, and the
+audit log below still claims it.
+
 Planned:
 
 | Version | Contents | Phase |

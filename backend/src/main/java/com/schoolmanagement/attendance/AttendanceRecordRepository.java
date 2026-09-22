@@ -72,4 +72,25 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
     @Query("SELECT a.section.id, COUNT(a) FROM AttendanceRecord a "
             + "WHERE a.attendanceDate = :date GROUP BY a.section.id")
     List<Object[]> countBySectionOn(@Param("date") LocalDate date);
+
+    /**
+     * Attendance tallied per student and status over a range: the summary
+     * report's one aggregate query (DSH-7).
+     *
+     * <p>Counted per status rather than reduced to a percentage in SQL,
+     * deliberately. The rules for what a day is worth and whether it counts at
+     * all live in {@link com.schoolmanagement.attendance.AttendanceStatus} --
+     * a half day is 0.5, an excused absence is excluded from both sides of the
+     * fraction. Recomputing that in a CASE expression would be a second copy
+     * of a policy that has already been decided once, and the report would
+     * quietly disagree with the register screen the day either changed.
+     *
+     * <p>The result is bounded by students times statuses, not by days, so a
+     * full-year summary is the same size as a one-week one.
+     */
+    @Query("SELECT a.student.id, a.status, COUNT(a) FROM AttendanceRecord a "
+            + "WHERE a.attendanceDate BETWEEN :from AND :to "
+            + "GROUP BY a.student.id, a.status")
+    List<Object[]> tallyByStudentAndStatusBetween(@Param("from") LocalDate from,
+                                                  @Param("to") LocalDate to);
 }

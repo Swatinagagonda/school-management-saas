@@ -1,7 +1,11 @@
 package com.schoolmanagement.people.student;
 
+import jakarta.persistence.QueryHint;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
+import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -9,6 +13,7 @@ import org.springframework.data.jpa.domain.Specification;
 
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * Data access for {@link Student}.
@@ -43,4 +48,40 @@ public interface StudentRepository
 
     /** Counts towards the plan's student allowance. */
     long countByStatusAndDeletedAtIsNull(StudentStatus status);
+
+    /**
+     * The student list report (DSH-7), streamed.
+     *
+     * <p>Three things here are deliberate.
+     *
+     * <p><strong>It selects columns, not entities.</strong> A report renders
+     * text; loading a managed {@code Student} per row would fill the
+     * persistence context with objects nobody mutates, which is the one thing
+     * a streaming export must not do.
+     *
+     * <p><strong>The enrolment is joined, not looked up.</strong> Class and
+     * section live on the enrolment for the session, so fetching them per
+     * student would be an N+1 across the whole school -- on the export most
+     * likely to be run against every student at once.
+     *
+     * <p><strong>The join is a LEFT join.</strong> A student who has been
+     * admitted but not yet placed in a class still belongs on the school's
+     * student list; an inner join would silently omit exactly the students an
+     * administrator is looking for when they run this in September.
+     *
+     * <p>The fetch size keeps the driver from materialising the whole result
+     * before the first row: without it PostgreSQL's JDBC driver buffers
+     * everything and the stream is a list wearing a disguise.
+     */
+    @QueryHints(@QueryHint(name = "org.hibernate.fetchSize", value = "200"))
+    @Query("SELECT s.admissionNumber, s.firstName, s.lastName, s.gender, s.status, "
+            + "s.admissionDate, s.phone, c.name, sec.name, e.rollNumber "
+            + "FROM Student s "
+            + "LEFT JOIN Enrollment e ON e.student = s AND e.session.id = :sessionId "
+            + "AND e.status = com.schoolmanagement.people.enrollment.EnrollmentStatus.ENROLLED "
+            + "LEFT JOIN e.schoolClass c "
+            + "LEFT JOIN e.section sec "
+            + "WHERE s.deletedAt IS NULL "
+            + "ORDER BY s.admissionNumber")
+    Stream<Object[]> streamForReport(@Param("sessionId") Long sessionId);
 }
