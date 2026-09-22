@@ -1033,7 +1033,7 @@ The working week comes from `attendance_settings` rather than a second copy. A
 Friday-Saturday weekend is normal in this market, and two settings that must agree but can be
 edited independently will eventually disagree.
 
-**Verified:** 29 tests in `TimetableServiceTest`, 3 added to `TenantIsolationTest`; 354 in the
+**Verified:** 26 tests in `TimetableServiceTest` and 3 added to `TenantIsolationTest`; 354 in the
 suite, all passing. One of them inserts a clashing row with raw SQL, bypassing Hibernate and
 the service entirely, and asserts the database still refuses it — if that ever passes, TTB-3
 is gone. Over live HTTP: overlapping and duplicate periods were refused; an unstaffed lesson
