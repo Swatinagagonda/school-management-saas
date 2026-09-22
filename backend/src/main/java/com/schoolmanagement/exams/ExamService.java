@@ -6,6 +6,7 @@ import com.schoolmanagement.academics.subject.Subject;
 import com.schoolmanagement.common.error.BusinessRuleException;
 import com.schoolmanagement.common.error.DuplicateResourceException;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
+import com.schoolmanagement.common.event.SystemEvents;
 import com.schoolmanagement.exams.dto.ExamRequest;
 import com.schoolmanagement.exams.dto.ExamResponse;
 import com.schoolmanagement.exams.dto.ExamScheduleRequest;
@@ -16,6 +17,7 @@ import com.schoolmanagement.platform.session.AcademicSession;
 import com.schoolmanagement.security.CurrentUser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,18 +45,23 @@ public class ExamService {
     private final AcademicStructureService academics;
     private final CurrentUser currentUser;
 
+    /** EXM-8. Announces publication; knows nothing about who is told. */
+    private final ApplicationEventPublisher events;
+
     public ExamService(ExamRepository examRepository,
                        ExamScheduleRepository scheduleRepository,
                        ExamResultRepository resultRepository,
                        EnrollmentRepository enrollmentRepository,
                        AcademicStructureService academics,
-                       CurrentUser currentUser) {
+                       CurrentUser currentUser,
+                       ApplicationEventPublisher events) {
         this.examRepository = examRepository;
         this.scheduleRepository = scheduleRepository;
         this.resultRepository = resultRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.academics = academics;
         this.currentUser = currentUser;
+        this.events = events;
     }
 
     // =====================================================================
@@ -178,7 +185,16 @@ public class ExamService {
         exam.publish(currentUser.id());
         log.info("Published exam {} ({} papers, {} marks)", exam.getId(), papers, marks);
 
-        return toResponse(examRepository.save(exam));
+        Exam saved = examRepository.save(exam);
+
+        // EXM-8, NOT-4. Only publication announces anything. Entering or
+        // correcting marks does not: unpublished marks are a draft, and
+        // announcing a draft is how a school ends up correcting a number a
+        // parent has already seen.
+        events.publishEvent(new SystemEvents.ResultsPublished(
+                saved.getSchoolId(), saved.getId(), saved.getName()));
+
+        return toResponse(saved);
     }
 
     @Transactional

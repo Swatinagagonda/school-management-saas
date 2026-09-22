@@ -4,14 +4,17 @@ import {
   Building2,
   CalendarDays,
   CalendarRange,
+  Clock,
   ClipboardCheck,
   FileCheck2,
   FileText,
   GraduationCap,
   Layers,
   LayoutDashboard,
+  Megaphone,
   PenLine,
   Receipt,
+  Send,
   Settings,
   TriangleAlert,
   Users,
@@ -74,12 +77,27 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    label: 'Timetable',
+    items: [
+      { label: 'Section timetable', to: '/timetable', icon: CalendarRange, permission: 'timetable:read' },
+      { label: 'Teacher timetable', to: '/timetable/teacher', icon: Users, permission: 'timetable:read' },
+      { label: 'Bell schedule', to: '/timetable/periods', icon: Clock, permission: 'timetable:manage' },
+    ],
+  },
+  {
     label: 'Finance',
     items: [
       { label: 'Fee collection', to: '/fees', icon: Receipt, permission: 'fee:collect' },
       { label: 'Invoices', to: '/fees/invoices', icon: FileText, permission: 'invoice:read' },
       { label: 'Defaulters', to: '/fees/defaulters', icon: TriangleAlert, permission: 'report:financial' },
       { label: 'Overview', to: '/finance', icon: Wallet, permission: 'report:financial' },
+    ],
+  },
+  {
+    label: 'Communication',
+    items: [
+      { label: 'Notice board', to: '/notices', icon: Megaphone, permission: 'notice:read' },
+      { label: 'Manage notices', to: '/notices/manage', icon: Send, permission: 'notice:manage' },
     ],
   },
   {

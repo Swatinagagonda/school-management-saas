@@ -1,0 +1,116 @@
+import { useQuery } from '@tanstack/react-query'
+import { UserRound } from 'lucide-react'
+import { useState } from 'react'
+import { fetchTeachers } from '@/api/endpoints/staff'
+import { fetchTeacherTimetable } from '@/api/endpoints/timetable'
+import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
+import { Card, CardBody } from '@/components/ui/Card'
+import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { TimetableGrid } from './TimetableGrid'
+
+/**
+ * One teacher's week (TTB-4).
+ *
+ * The same records as the section grid, read from the other direction: where
+ * that view asks "what does this class do on Tuesday?", this one asks "where
+ * is Mr Khan at 10am?". Read-only -- a lesson belongs to a section, so editing
+ * happens there, and offering an edit here would invite someone to move a
+ * lesson out from under a class without seeing that class's week.
+ */
+export function TeacherTimetablePage() {
+  const [staffId, setStaffId] = useState('')
+
+  const teachersQuery = useQuery({ queryKey: ['staff', 'teachers'], queryFn: fetchTeachers })
+
+  const gridQuery = useQuery({
+    queryKey: ['timetable', 'teacher', staffId],
+    queryFn: () => fetchTeacherTimetable(staffId),
+    enabled: Boolean(staffId),
+  })
+
+  const grid = gridQuery.data
+
+  return (
+    <PageContainer>
+      <PageHeader
+        title="Teacher timetable"
+        description="Where a teacher is, hour by hour, across every class they teach."
+      />
+
+      <Card className="mb-6">
+        <CardBody>
+          <label htmlFor="teacher" className="mb-1.5 block text-sm font-medium text-ink-700">
+            Teacher
+          </label>
+          <select
+            id="teacher"
+            value={staffId}
+            onChange={(event) => setStaffId(event.target.value)}
+            className="w-full rounded-md border border-ink-300 px-3 py-2 text-sm text-ink-900 shadow-sm sm:max-w-xs"
+          >
+            <option value="">Select a teacher</option>
+            {(teachersQuery.data ?? []).map((teacher) => (
+              <option key={teacher.id} value={teacher.id}>
+                {teacher.fullName}
+              </option>
+            ))}
+          </select>
+        </CardBody>
+      </Card>
+
+      {!staffId && (
+        <Card>
+          <CardBody>
+            <EmptyState
+              title="Choose a teacher"
+              description="Their weekly timetable appears here."
+              icon={<UserRound className="size-6" aria-hidden="true" />}
+            />
+          </CardBody>
+        </Card>
+      )}
+
+      {staffId && gridQuery.isPending && (
+        <Card>
+          <CardBody>
+            <TableSkeleton rows={5} columns={4} />
+          </CardBody>
+        </Card>
+      )}
+
+      {staffId && gridQuery.isError && (
+        <Card>
+          <CardBody>
+            <ErrorState
+              message="That timetable could not be loaded."
+              onRetry={() => void gridQuery.refetch()}
+            />
+          </CardBody>
+        </Card>
+      )}
+
+      {grid && grid.slots.length === 0 && (
+        <Card>
+          <CardBody>
+            <EmptyState
+              title="No periods defined yet"
+              description="A timetable needs a bell schedule first."
+              icon={<UserRound className="size-6" aria-hidden="true" />}
+            />
+          </CardBody>
+        </Card>
+      )}
+
+      {grid && grid.slots.length > 0 && (
+        <>
+          {grid.entries.length === 0 && (
+            <p className="mb-4 rounded-lg border border-ink-200 bg-white px-4 py-3 text-sm text-ink-500">
+              {grid.scopeName} has no lessons scheduled this session.
+            </p>
+          )}
+          <TimetableGrid grid={grid} />
+        </>
+      )}
+    </PageContainer>
+  )
+}

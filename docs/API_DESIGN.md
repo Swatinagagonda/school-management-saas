@@ -574,14 +574,96 @@ not `403`, since confirming it exists tells a parent results are coming.
 `POST /exams/{id}/publish` is the gate for EXM-8: before it, results are invisible to
 parents and students; after it, they are read-only and a notification goes out.
 
-### 5.8 Timetable
+### 5.8 Timetable — **BUILT (Phase 13)**
+
+`GET|POST /timetable/period-slots` · `PUT|DELETE /timetable/period-slots/{id}` ·
+`GET /timetable?sectionId=` · `GET /timetable/teacher/{staffId}` ·
+`POST /timetable/entries` · `PUT|DELETE /timetable/entries/{id}`
+
+No `sessionId` parameter: an entry always belongs to the school's current session, for the
+same reason enrolment, invoicing and exams do. Letting a client name the session would put
+editing a closed year one request away.
+
+Both grid endpoints return the **axes and a flat list**, not a pivoted array:
+
+```json
+{
+  "scope": "SECTION",
+  "scopeName": "Grade 5 - A",
+  "sessionName": "2026-2027",
+  "workingDays": [1, 2, 3, 4, 5, 6],
+  "slots": [ { "displayName": "Period 1", "startTime": "08:00:00", "breakSlot": false } ],
+  "entries": [ { "dayOfWeek": 1, "periodSlotId": "...", "subjectName": "Mathematics",
+                 "staffName": "Ada Teacher", "room": "12" } ],
+  "unstaffed": 1
+}
+```
+
+The flat list is what the data is; the grid is a way of looking at it. The section view lays
+periods down and days across, and the phone layout groups by day — the same payload, two
+shapes. `workingDays` comes from attendance settings, so a Friday-Saturday weekend is
+rendered correctly rather than assumed away.
+
+A double-booking attempt returns `409 DUPLICATE_RESOURCE` naming the conflict (TTB-3):
+*"Ada Teacher is already teaching Grade 5 - A (Mathematics) on MONDAY at Period 2"*. A section
+already booked in that slot returns `409` too. `422 BUSINESS_RULE_VIOLATION` covers the rest:
+a break slot, a non-working day, a subject outside the class curriculum, a teacher who is not
+assigned that subject for that section, a period whose times overlap another, and deleting a
+period that lessons still use.
+
+`staffId` may be null — a school often schedules the subject before deciding who teaches it,
+and `unstaffed` counts those so a UI can say so.
+
+### 5.8a Timetable — original draft
 `GET|POST /timetable/period-slots` · `GET /timetable?sectionId=&sessionId=` ·
 `GET /timetable/teacher/{staffId}` · `POST|PUT|DELETE /timetable/entries[/{id}]`
 
-A double-booking attempt returns `409 DUPLICATE_RESOURCE` naming the conflicting slot
-(TTB-3).
+### 5.9 Communication — **BUILT (Phase 12)**
 
-### 5.9 Communication
+`GET /notices/board` · `GET|POST /notices` · `GET|PUT|DELETE /notices/{id}` ·
+`POST /notices/{id}/publish` · `POST /notices/{id}/archive` ·
+`GET /notifications` · `GET /notifications/unread-count` ·
+`PATCH /notifications/{id}/read` · `POST /notifications/read-all` ·
+`GET /notifications/channels`
+
+`GET /notices/board` is separate from `GET /notices` and the split is NOT-2 taken literally.
+The board is behind `notice:read` and returns only what is published **and** inside its
+validity window. The list is behind `notice:manage` and is the only way to see a draft at
+all — "drafts are not visible" has to mean the server does not serve them, not that the UI
+hides them.
+
+`POST /notices/{id}/publish` returns the fan-out result, not a bare 200:
+
+```json
+{
+  "notice": { "...": "..." },
+  "recipients": 0,
+  "channels": {},
+  "deliveryNote": "Parent and student accounts do not exist yet, so nobody received an
+                   in-app copy. The notice is published and will reach them when the
+                   portal is enabled."
+}
+```
+
+"Published" and "reached somebody" are different facts, and a school has to be able to tell
+them apart. Audiences of parents or students currently resolve to nobody (ADR-010); the
+response says so and the UI shows `deliveryNote` verbatim.
+
+Publication is one-way. Editing, deleting or re-publishing a published notice each return
+`422 BUSINESS_RULE_VIOLATION`; `POST /notices/{id}/archive` is how a notice is withdrawn, and
+it leaves copies already delivered untouched. Publishing a notice whose window has already
+closed is also `422` — it would fill every inbox with something the board will never show.
+
+The `/notifications` endpoints carry **no permission**, only `isAuthenticated()`. Your own
+inbox is not a capability somebody grants you, and requiring a permission would let a school
+configure a role that cannot read its own notifications. Another user's notification returns
+`404`, not `403`, for the usual reason: `403` would confirm it exists.
+
+`GET /notifications/channels` reports which channels can actually deliver, so the "in-app
+only" banner is served rather than hard-coded and stops appearing by itself once an adapter
+is registered.
+
+### 5.9a Communication — original draft
 `GET|POST /notices` · `GET|PUT|DELETE /notices/{id}` · `POST /notices/{id}/publish` ·
 `GET /notifications` · `GET /notifications/unread-count` ·
 `PATCH /notifications/{id}/read` · `POST /notifications/read-all`

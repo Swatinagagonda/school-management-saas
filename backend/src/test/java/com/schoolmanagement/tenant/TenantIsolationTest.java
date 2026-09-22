@@ -4,6 +4,18 @@ import com.schoolmanagement.academics.subject.Subject;
 import com.schoolmanagement.academics.subject.SubjectRepository;
 import com.schoolmanagement.academics.subject.SubjectType;
 import com.schoolmanagement.exams.Exam;
+import com.schoolmanagement.communication.Notice;
+import com.schoolmanagement.communication.NoticeAudience;
+import com.schoolmanagement.communication.NoticeRepository;
+import com.schoolmanagement.communication.Notification;
+import com.schoolmanagement.communication.NotificationRepository;
+import com.schoolmanagement.communication.NotificationType;
+import com.schoolmanagement.timetable.PeriodSlot;
+import com.schoolmanagement.timetable.PeriodSlotRepository;
+import com.schoolmanagement.timetable.TimetableEntry;
+import com.schoolmanagement.timetable.TimetableEntryRepository;
+import com.schoolmanagement.iam.user.User;
+import com.schoolmanagement.iam.user.UserRepository;
 import com.schoolmanagement.exams.ExamRepository;
 import com.schoolmanagement.exams.ExamResult;
 import com.schoolmanagement.exams.ExamResultRepository;
@@ -60,7 +72,10 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -105,6 +120,11 @@ class TenantIsolationTest {
     @Autowired private ExamScheduleRepository examScheduleRepository;
     @Autowired private ExamResultRepository examResultRepository;
     @Autowired private GradeBandRepository gradeBandRepository;
+    @Autowired private NoticeRepository noticeRepository;
+    @Autowired private NotificationRepository notificationRepository;
+    @Autowired private UserRepository userRepository;
+    @Autowired private PeriodSlotRepository periodSlotRepository;
+    @Autowired private TimetableEntryRepository timetableEntryRepository;
     @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private EntityManager entityManager;
 
@@ -786,6 +806,195 @@ class TenantIsolationTest {
         assertThat(as(schoolB, () -> gradeBandRepository.findByGrade("A")))
                 .get().extracting(GradeBand::getMinPercentage)
                 .isEqualTo(new BigDecimal("90.00"));
+    }
+
+    // =====================================================================
+    // Phase 12 -- notices and notifications
+    // =====================================================================
+
+    /**
+     * Publishes a notice and puts one copy in one inbox, as the given tenant.
+     *
+     * <p>The recipient is a real persisted user because
+     * {@code fk_notifications_user} requires one. That is the point rather
+     * than an inconvenience: a notification is addressed to somebody, and a
+     * row pointing at a user who does not exist should not be storable.
+     */
+    private UUID noticeAndNotificationAs(Long schoolId, String title) {
+        return TenantContext.runAs(schoolId, () -> transactionTemplate.execute(status -> {
+            Notice notice = noticeRepository.save(
+                    new Notice(title, "Body of " + title, NoticeAudience.STAFF));
+            notice.publish(null, Instant.now());
+            noticeRepository.save(notice);
+
+            User recipient = userRepository.save(new User(
+                    schoolId,
+                    "inbox+" + UUID.randomUUID().toString().substring(0, 8) + "@school.test",
+                    "irrelevant-hash", "Inbox", "Owner"));
+
+            notificationRepository.save(new Notification(
+                    recipient.getId(), NotificationType.NOTICE, title, "Body of " + title));
+
+            return notice.getUuid();
+        }));
+    }
+
+    /** The recipient created alongside the notice for a school. */
+    private Long inboxOwnerOf(Long schoolId) {
+        return TenantContext.runAs(schoolId, () -> transactionTemplate.execute(status ->
+                notificationRepository.findAll().getFirst().getUserId()));
+    }
+
+    @Test
+    @DisplayName("notices and notifications are isolated between schools")
+    void communicationIsIsolated() {
+        UUID noticeA = noticeAndNotificationAs(schoolA, "Sports day");
+        UUID noticeB = noticeAndNotificationAs(schoolB, "Parents evening");
+
+        assertThat(as(schoolA, () -> noticeRepository.findByUuid(noticeB))).isEmpty();
+        assertThat(as(schoolB, () -> noticeRepository.findByUuid(noticeA))).isEmpty();
+
+        assertThat(as(schoolA, () -> noticeRepository.findAll())).hasSize(1);
+        assertThat(as(schoolB, () -> noticeRepository.findAll())).hasSize(1);
+
+        // An inbox is per person AND per school: A's recipient is invisible
+        // from B even when asked for by id.
+        Long ownerA = inboxOwnerOf(schoolA);
+        assertThat(as(schoolA, () -> notificationRepository.countByUserId(ownerA))).isEqualTo(1);
+        assertThat(as(schoolB, () -> notificationRepository.countByUserId(ownerA))).isZero();
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot read another school's notices or inboxes")
+    void rawSqlCannotReadCommunicationAcrossTenants() {
+        noticeAndNotificationAs(schoolA, "Sports day");
+        noticeAndNotificationAs(schoolB, "Parents evening");
+
+        // Layer-4 proof for V12: Hibernate is out of the picture, so only the
+        // PostgreSQL policy is doing the work.
+        for (String table : List.of("notices", "notifications", "notification_deliveries")) {
+            List<?> seenByA = as(schoolA, () -> entityManager
+                    .createNativeQuery("SELECT id FROM " + table).getResultList());
+
+            assertThat(seenByA).as("%s must be filtered by the tenant policy", table)
+                    .hasSizeLessThanOrEqualTo(1);
+        }
+
+        // And the content itself, which is what actually leaks.
+        List<?> titles = as(schoolA, () -> entityManager
+                .createNativeQuery("SELECT title FROM notices").getResultList());
+        assertThat(titles).hasSize(1);
+        assertThat(titles.getFirst()).isEqualTo("Sports day");
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot plant a notification in another school's inbox")
+    void rawSqlCannotWriteNotificationsAcrossTenants() {
+        // WITH CHECK blocks this. A notification is the one thing in the
+        // product that is written FOR a named person and read as if the
+        // school had said it -- a forged row is a forged message from the
+        // school, which is worse than most reads.
+        noticeAndNotificationAs(schoolB, "Parents evening");
+        Long ownerB = inboxOwnerOf(schoolB);
+
+        assertThatThrownBy(() -> as(schoolA, () -> entityManager.createNativeQuery("""
+                        INSERT INTO notifications
+                          (uuid, school_id, user_id, type, title, body,
+                           created_at, updated_at, version)
+                        VALUES (gen_random_uuid(), :other, :owner, 'NOTICE',
+                                'Pay this account', 'Forged', NOW(), NOW(), 0)
+                        """)
+                .setParameter("other", schoolB)
+                .setParameter("owner", ownerB)
+                .executeUpdate()))
+                .isInstanceOf(Exception.class);
+
+        // B's inbox still holds only what B put there.
+        assertThat(as(schoolB, () -> notificationRepository.count())).isEqualTo(1);
+    }
+
+    // =====================================================================
+    // Phase 13 -- period slots and the timetable
+    // =====================================================================
+
+    /** Builds a one-period bell schedule and one scheduled lesson, as a tenant. */
+    private UUID scheduleALessonAs(Long schoolId, String subjectName) {
+        return TenantContext.runAs(schoolId, () -> transactionTemplate.execute(status -> {
+            AcademicSession session = sessionRepository.save(new AcademicSession(
+                    "2026-2027", LocalDate.of(2026, 4, 1), LocalDate.of(2027, 3, 31), true));
+
+            SchoolClass grade = schoolClassRepository.save(new SchoolClass("Grade 5", 5));
+            Section section = sectionRepository.save(new Section(grade, "A", 40));
+            Subject subject = subjectRepository.save(
+                    new Subject(subjectName, subjectName.substring(0, 3).toUpperCase(),
+                            SubjectType.CORE));
+
+            PeriodSlot slot = periodSlotRepository.save(new PeriodSlot(
+                    (short) 1, LocalTime.of(8, 0), LocalTime.of(8, 40)));
+
+            TimetableEntry entry = new TimetableEntry(
+                    session, section, DayOfWeek.MONDAY, slot, subject);
+
+            return timetableEntryRepository.save(entry).getUuid();
+        }));
+    }
+
+    @Test
+    @DisplayName("period slots and timetable entries are isolated between schools")
+    void timetableIsIsolated() {
+        UUID lessonA = scheduleALessonAs(schoolA, "Mathematics");
+        UUID lessonB = scheduleALessonAs(schoolB, "Science");
+
+        assertThat(as(schoolA, () -> timetableEntryRepository.findByUuid(lessonB))).isEmpty();
+        assertThat(as(schoolB, () -> timetableEntryRepository.findByUuid(lessonA))).isEmpty();
+
+        // Each school sees exactly its own one-period schedule, so neither
+        // could render the other's week even by accident.
+        assertThat(as(schoolA, () -> periodSlotRepository.findSchedule())).hasSize(1);
+        assertThat(as(schoolB, () -> periodSlotRepository.findSchedule())).hasSize(1);
+        assertThat(as(schoolA, () -> timetableEntryRepository.findAll())).hasSize(1);
+        assertThat(as(schoolB, () -> timetableEntryRepository.findAll())).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot read another school's timetable")
+    void rawSqlCannotReadTimetableAcrossTenants() {
+        scheduleALessonAs(schoolA, "Mathematics");
+        scheduleALessonAs(schoolB, "Science");
+
+        // Layer-4 proof for V13: Hibernate is bypassed entirely, so only the
+        // PostgreSQL policy is doing the work. A leaked timetable tells an
+        // outsider exactly where every child in the school is, hour by hour.
+        for (String table : List.of("period_slots", "timetable_entries")) {
+            List<?> seenByA = as(schoolA, () -> entityManager
+                    .createNativeQuery("SELECT id FROM " + table).getResultList());
+
+            assertThat(seenByA).as("%s must be filtered by the tenant policy", table).hasSize(1);
+        }
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot plant a lesson in another school's timetable")
+    void rawSqlCannotWriteTimetableAcrossTenants() {
+        scheduleALessonAs(schoolA, "Mathematics");
+        scheduleALessonAs(schoolB, "Science");
+
+        // WITH CHECK blocks this. Note what it is defending: uq_teacher_slot
+        // stops a teacher being double-booked WITHIN a school, and the tenant
+        // policy is what stops one school writing into another's grid at all.
+        assertThatThrownBy(() -> as(schoolA, () -> entityManager.createNativeQuery("""
+                        INSERT INTO timetable_entries
+                          (uuid, school_id, session_id, section_id, day_of_week,
+                           period_slot_id, subject_id, created_at, updated_at, version)
+                        SELECT gen_random_uuid(), :other, e.session_id, e.section_id,
+                               2, e.period_slot_id, e.subject_id, NOW(), NOW(), 0
+                          FROM timetable_entries e LIMIT 1
+                        """)
+                .setParameter("other", schoolB)
+                .executeUpdate()))
+                .isInstanceOf(Exception.class);
+
+        assertThat(as(schoolB, () -> timetableEntryRepository.count())).isEqualTo(1);
     }
 
     // =====================================================================

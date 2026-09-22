@@ -4,6 +4,7 @@ import com.schoolmanagement.academics.AcademicStructureService;
 import com.schoolmanagement.academics.section.Section;
 import com.schoolmanagement.common.dto.PageResponse;
 import com.schoolmanagement.common.error.BusinessRuleException;
+import com.schoolmanagement.common.event.SystemEvents;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
 import com.schoolmanagement.common.numbering.NumberSequenceService;
 import com.schoolmanagement.finance.dto.GenerateInvoicesRequest;
@@ -21,6 +22,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -69,13 +71,17 @@ public class InvoiceService {
     private final AcademicStructureService academics;
     private final NumberSequenceService numbering;
 
+    /** NOT-4. Announces a completed run; knows nothing about who is told. */
+    private final ApplicationEventPublisher events;
+
     public InvoiceService(InvoiceRepository invoiceRepository,
                           FeeStructureRepository structureRepository,
                           StudentConcessionRepository concessionRepository,
                           EnrollmentRepository enrollmentRepository,
                           StudentRepository studentRepository,
                           AcademicStructureService academics,
-                          NumberSequenceService numbering) {
+                          NumberSequenceService numbering,
+                          ApplicationEventPublisher events) {
         this.invoiceRepository = invoiceRepository;
         this.structureRepository = structureRepository;
         this.concessionRepository = concessionRepository;
@@ -83,6 +89,7 @@ public class InvoiceService {
         this.studentRepository = studentRepository;
         this.academics = academics;
         this.numbering = numbering;
+        this.events = events;
     }
 
     // =====================================================================
@@ -168,6 +175,15 @@ public class InvoiceService {
 
         log.info("Invoice run for {}: {} generated, {} already invoiced, {} without a structure",
                 request.billingPeriod(), generated, skippedInvoiced, skippedNoStructure);
+
+        // NOT-4. Only when the run actually raised something. A re-run that
+        // skipped every student because they were already invoiced (FEE-5) has
+        // told nobody anything new, and announcing it would train families to
+        // ignore the notification that matters.
+        if (generated > 0) {
+            events.publishEvent(new SystemEvents.InvoicesGenerated(
+                    session.getSchoolId(), generated, request.billingPeriod()));
+        }
 
         return new GenerateInvoicesResponse(
                 request.billingPeriod(), generated, skippedInvoiced, skippedNoStructure,

@@ -18,6 +18,12 @@ import { LoginPage } from '@/features/auth/LoginPage'
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
 import { RegisterSchoolPage } from '@/features/auth/RegisterSchoolPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
+import { NoticeBoardPage } from '@/features/notices/NoticeBoardPage'
+import { NoticesPage } from '@/features/notices/NoticesPage'
+import { InboxPage } from '@/features/notifications/InboxPage'
+import { PeriodSlotsPage } from '@/features/timetable/PeriodSlotsPage'
+import { TeacherTimetablePage } from '@/features/timetable/TeacherTimetablePage'
+import { TimetablePage } from '@/features/timetable/TimetablePage'
 import { CampusesPage } from '@/features/settings/CampusesPage'
 import { SchoolProfilePage } from '@/features/settings/SchoolProfilePage'
 import { SessionsPage } from '@/features/settings/SessionsPage'
@@ -88,6 +94,18 @@ export const router = createBrowserRouter([
       { path: 'exams', element: <ExamsPage /> },
       { path: 'exams/marks', element: <MarksEntryPage /> },
       { path: 'exams/results', element: <ResultsPage /> },
+
+      // Timetable: one section's week, one teacher's week, and the bell
+      // schedule both are built from.
+      { path: 'timetable', element: <TimetablePage /> },
+      { path: 'timetable/teacher', element: <TeacherTimetablePage /> },
+      { path: 'timetable/periods', element: <PeriodSlotsPage /> },
+
+      // Communication: the board everyone reads, the management screen
+      // behind notice:manage, and the caller's own inbox.
+      { path: 'notices', element: <NoticeBoardPage /> },
+      { path: 'notices/manage', element: <NoticesPage /> },
+      { path: 'notifications', element: <InboxPage /> },
 
       { path: 'settings/school', element: <SchoolProfilePage /> },
       { path: 'settings/campuses', element: <CampusesPage /> },

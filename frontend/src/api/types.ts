@@ -454,6 +454,9 @@ export interface SectionResponse {
   name: string
   /** "Grade 5 - A", as the backend composes it. */
   displayName: string
+  /** The class this section belongs to; needed to load its curriculum. */
+  classId: string
+  className: string
   /** Null means no limit. */
   capacity: number | null
   /** Seats taken in the current session. */
@@ -1158,4 +1161,176 @@ export interface GradeBandRequest {
   gradePoint?: string
   remarks?: string
   passing: boolean
+}
+
+/* ------------------------------------------------- notices & notifications */
+
+export type NoticeAudience =
+  | 'ALL'
+  | 'STAFF'
+  | 'TEACHERS'
+  | 'PARENTS'
+  | 'STUDENTS'
+  | 'CLASS'
+  | 'SECTION'
+
+export type NoticeStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
+
+export type NotificationType =
+  | 'NOTICE'
+  | 'ATTENDANCE_ABSENCE'
+  | 'INVOICE_GENERATED'
+  | 'RESULT_PUBLISHED'
+  | 'ANNOUNCEMENT'
+  | 'SYSTEM'
+
+export type DeliveryChannel = 'IN_APP' | 'EMAIL' | 'SMS' | 'WHATSAPP'
+
+export type DeliveryStatus = 'PENDING' | 'SENT' | 'FAILED' | 'SKIPPED'
+
+export interface NoticeResponse {
+  id: string
+  title: string
+  content: string
+  audience: NoticeAudience
+  audienceLabel: string
+  /**
+   * False when this audience has nobody holding an account yet. Drives the
+   * warning shown BEFORE publishing rather than the surprise after it.
+   */
+  reachesAccounts: boolean
+  targetClassId: string | null
+  targetClassName: string | null
+  targetSectionId: string | null
+  targetSectionName: string | null
+  publishFrom: string | null
+  publishUntil: string | null
+  status: NoticeStatus
+  pinned: boolean
+  /** Published AND inside its validity window right now. */
+  current: boolean
+  publishedAt: string | null
+  createdAt: string
+}
+
+export interface NoticeRequest {
+  title: string
+  content: string
+  audience: NoticeAudience
+  targetClassId?: string | null
+  targetSectionId?: string | null
+  publishFrom?: string | null
+  publishUntil?: string | null
+  pinned: boolean
+}
+
+export interface PublishNoticeResponse {
+  notice: NoticeResponse
+  recipients: number
+  channels: Partial<Record<DeliveryChannel, DeliveryStatus>>
+  /** Plain language from the server. Shown verbatim -- see NOT-5. */
+  deliveryNote: string
+}
+
+export interface NotificationResponse {
+  id: string
+  type: NotificationType
+  title: string
+  body: string
+  link: string | null
+  entityType: string | null
+  read: boolean
+  readAt: string | null
+  createdAt: string
+}
+
+export interface UnreadCountResponse {
+  unread: number
+}
+
+export interface ChannelStatusResponse {
+  channels: Array<{
+    channel: DeliveryChannel
+    available: boolean
+    detail: string
+  }>
+  /** True while nothing but the inbox can deliver. */
+  inAppOnly: boolean
+}
+
+/* ------------------------------------------------------------- timetable */
+
+export interface PeriodSlotRequest {
+  periodNumber: number
+  label?: string | null
+  /** "HH:mm" or "HH:mm:ss"; the API parses a LocalTime. */
+  startTime: string
+  endTime: string
+  breakSlot: boolean
+  /** Null means the slot applies to the whole school. */
+  campusId?: string | null
+}
+
+export interface PeriodSlotResponse {
+  id: string
+  periodNumber: number
+  label: string | null
+  /** "Period 3", "Break", or the label. Composed by the server, not here. */
+  displayName: string
+  startTime: string
+  endTime: string
+  breakSlot: boolean
+  campusId: string | null
+  campusName: string | null
+  /** True when lessons reference it, so the UI can explain a refused delete. */
+  inUse: boolean
+}
+
+export interface TimetableEntryRequest {
+  sectionId: string
+  /** ISO-8601: 1 = Monday .. 7 = Sunday. */
+  dayOfWeek: number
+  periodSlotId: string
+  subjectId: string
+  /** Null schedules the subject without naming a teacher yet. */
+  staffId?: string | null
+  room?: string | null
+}
+
+export interface TimetableEntryResponse {
+  id: string
+  sectionId: string
+  sectionName: string
+  dayOfWeek: number
+  periodSlotId: string
+  periodName: string
+  startTime: string
+  endTime: string
+  subjectId: string
+  subjectName: string
+  subjectCode: string
+  staffId: string | null
+  staffName: string | null
+  room: string | null
+}
+
+export type TimetableScope = 'SECTION' | 'TEACHER'
+
+/**
+ * One weekly grid.
+ *
+ * The server returns the two AXES and a FLAT list of lessons rather than a
+ * pivoted array, so the same payload can be laid out as a wide table on a
+ * desktop and as a day-by-day list on a phone.
+ */
+export interface TimetableGridResponse {
+  scope: TimetableScope
+  scopeId: string
+  scopeName: string
+  sessionName: string
+  /** The school's real working week, from attendance settings. */
+  workingDays: number[]
+  slots: PeriodSlotResponse[]
+  entries: TimetableEntryResponse[]
+  unstaffed: number
 }

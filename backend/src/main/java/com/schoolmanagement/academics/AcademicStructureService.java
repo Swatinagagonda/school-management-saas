@@ -501,6 +501,7 @@ public class AcademicStructureService {
 
         return new SectionResponse(
                 section.getUuid(), section.getName(), section.displayName(),
+                section.getSchoolClass().getUuid(), section.getSchoolClass().getName(),
                 section.getCapacity(), occupied,
                 section.getClassTeacher() == null ? null : section.getClassTeacher().getUuid(),
                 section.getClassTeacher() == null ? null : section.getClassTeacher().fullName());

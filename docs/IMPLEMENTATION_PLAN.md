@@ -1,7 +1,7 @@
 # Implementation Plan
 
-**Status:** Phase 11 complete — awaiting `START PHASE 12`
-**Last updated:** 2026-09-20
+**Status:** Phase 13 complete — awaiting `START PHASE 14`
+**Last updated:** 2026-09-21
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
 draft; the phase numbers here are the ones that count, so "START PHASE 1" means
@@ -846,6 +846,103 @@ Email, SMS and WhatsApp adapters are **specified but not implemented** until pro
 exist. Until then the port has a logging adapter, and the UI says "in-app only" rather than
 implying delivery that is not happening.
 
+### Phase 12 — **COMPLETE**
+
+**Delivered:** `V12__communication.sql` creating `notices`, `notifications` and
+`notification_deliveries`, each with an RLS policy. Backend: `NoticeService`,
+`NotificationService`, `NotificationDispatcher`, `AudienceResolver`, the
+`NotificationChannel` port with `InAppChannel` and three `PendingProviderChannel`s,
+`SystemEventListener`, two controllers. Frontend: the notice board, the management screen,
+the header bell and the inbox.
+
+> **The migration is `V12`, not the `V11__communication.sql` the plan named.** V11 went to
+> exams. `DATABASE_DESIGN.md` already had it right.
+
+#### Three tables, because delivery is not the notification
+
+A notice is what the school wrote. A notification is one person's copy of it. A delivery is
+one attempt to get that copy to them through one channel. Collapsing the last two into a
+`sent_email BOOLEAN` looks simpler for exactly as long as there is one channel, and then
+needs a migration and a rewrite of every producer for the second.
+
+The notification **copies** the title and body rather than joining to the notice. It is a
+record of what somebody was told at the time. Editing a notice afterwards must not silently
+rewrite forty inboxes, which is also why a published notice can no longer be edited.
+
+#### Unimplemented channels report SKIPPED, never SENT
+
+Email, SMS and WhatsApp are registered as `PendingProviderChannel`. They log what would have
+gone and record `SKIPPED` with a reason. Recording `SENT` would make the delivery table
+actively misleading — somebody would trust it, and the first they would hear otherwise is a
+parent asking why nobody told them their child was absent. The `ck_notification_deliveries_sent`
+constraint enforces the same thing at the database: `SENT` requires a `sent_at`.
+
+The UI's "in-app only" banner is served from `GET /notifications/channels`, derived from the
+registered adapters. When a real adapter is registered the banner disappears by itself, and
+cannot keep appearing because somebody forgot a hard-coded string.
+
+#### Audiences that reach nobody say so (ADR-010)
+
+`PARENTS`, `STUDENTS`, `CLASS` and `SECTION` all describe families, and families cannot hold
+accounts yet: `guardians` and `students` carry no `user_id`, only `staff` does. They resolve
+to the empty set — **loudly**. `POST /notices/{id}/publish` returns the recipient count and a
+sentence explaining it, the compose form warns before publishing rather than after, and the
+notice is still genuinely published. A school believing it has told four hundred families
+something when it has told nobody is the failure this design exists to prevent.
+
+When the portal lands, `AudienceResolver` is the only file that changes. No producer, event,
+controller or screen is touched.
+
+#### `@Async` is deliberately not used
+
+The plan suggested it. Two reasons it is absent, both worth recording.
+
+There is nothing slow to move off the request thread: the only channel that delivers is the
+in-app inbox, and that is an INSERT. Every channel with real network latency returns without
+doing any I/O today.
+
+More importantly, `TenantContext` is a plain `ThreadLocal`. Handing the fan-out to another
+thread drops the tenant, Hibernate writes with no `school_id`, and the PostgreSQL policy
+rejects the insert — so a careless `@Async` here silently loses every notification. Doing it
+correctly needs a `TaskDecorator` that carries the tenant across, and that belongs in the
+phase that introduces a provider with latency to justify it.
+
+#### System events are `AFTER_COMMIT`, and that is not optional
+
+`SystemEventListener` binds every handler to `TransactionPhase.AFTER_COMMIT` with
+`Propagation.REQUIRES_NEW`. A plain `@EventListener` runs inside the publisher's transaction,
+so a register save that hit a constraint would still have told four hundred families. You
+cannot un-tell somebody something. `REQUIRES_NEW` is then required because the publisher's
+transaction is already committed — without it the writes go nowhere, silently.
+
+Handlers run on the publishing thread, so the tenant survives and RLS is satisfied. They also
+swallow their own exceptions: a lost notification is a real problem, but turning a successful
+marks entry into a 500 for the teacher would be a worse one.
+
+Absence notifications fire only for students who were **not already** absent, so a teacher
+re-submitting a register does not tell a guardian the same thing twice. Invoice runs announce
+only when they actually raised something. Only exam *publication* announces results; entering
+marks is silent, because announcing a draft is how a school ends up correcting a number a
+parent has already seen.
+
+#### Found by testing over HTTP: publishing an expired notice
+
+The window governs the **board**, not delivery — publishing is the act of telling people, so
+the fan-out is immediate even when `publish_from` is in the future. That left one case that
+cannot mean anything: publishing a notice whose `publish_until` has already passed put it in
+every inbox while the board would never show it. That is a mistyped date, and it is now
+refused with a message naming the date.
+
+**Verified:** 25 tests in `NoticeServiceTest`, 3 added to `TenantIsolationTest`; 325 in the
+suite, all passing. Over live HTTP: a draft was invisible on the board; publishing to STAFF
+reached 1 inbox with `IN_APP=SENT` and `EMAIL/SMS/WHATSAPP=SKIPPED`; publishing to PARENTS
+succeeded, reached 0 and returned the portal explanation; editing, deleting and re-publishing
+a published notice were each refused with specific messages; a pinned notice sorted above the
+rest and an archived one left the board while the teacher's delivered copy survived; a
+class notice without a class and a staff notice naming one were both refused; a teacher read
+the board (200) but was refused the management list and compose (403); and a second school saw
+404 on every notice of the first, an empty board, an empty list and an empty inbox.
+
 ---
 
 ## 16. Phase 13 — Timetable
@@ -855,6 +952,102 @@ rendering a two-dimensional grid from a flat list.
 
 **Work:** `V10__timetable.sql`; period slots; entry CRUD; teacher double-booking prevented by
 the database, not by application checks; section and teacher grid views.
+
+---
+
+### Phase 13 — **COMPLETE**
+
+**Delivered:** `V13__timetable.sql` creating `period_slots` and `timetable_entries`, both with
+an RLS policy. Backend: `PeriodSlotService`, `TimetableService`, one controller. Frontend: the
+bell schedule, the section grid with an inline lesson editor, and the teacher grid.
+
+> **The migration is `V13`, not the `V10__timetable.sql` the plan named.** V10 went to fees.
+> `DATABASE_DESIGN.md` already had it right.
+
+#### TTB-3 is a unique index, not an application check
+
+Double-booking is a **concurrency** rule. Two administrators editing two sections at the same
+moment both read "Mr Khan is free at Monday period 2", both pass, and both write — because
+neither transaction can see the other's uncommitted row. An `if (isTeacherFree)` would make the
+bug rarer and therefore harder to find. `uq_teacher_slot` is evaluated by the one component
+that sees every writer, so the second one gets an error instead of a clash.
+
+It is partial on `staff_id IS NOT NULL`: the nulls are unstaffed periods, and any number of
+those may share a slot. A school routinely lays out the week before deciding who takes what.
+
+The service's job is to turn the violation into a 409 that names the clash — *"Ada Teacher is
+already teaching Grade 5 - A (Mathematics) on MONDAY at Period 2"*. It reads the current
+occupant to build that sentence, but **the read never decides anything**; the insert is
+attempted regardless, and a stale read just degrades the message to "another class".
+
+> **Found while testing: that read has to happen *before* the insert.** A failed flush leaves
+> the persistence context unusable — the entity is still attached with a null identifier, so
+> the next query triggers another flush and dies with `AssertionFailure`, burying the real
+> cause. The catch block now only formats what it was already handed.
+
+#### Hard delete, and both uniqueness rules are plain constraints
+
+`DATABASE_DESIGN.md` wrote the TTB-3 index with `deleted_at IS NULL` while specifying the
+section-slot rule as an ordinary `UNIQUE`. Those two cannot both be right: with soft delete, a
+cleared slot would stay occupied forever by its own tombstone.
+
+Resolved in favour of hard delete. A timetable is current state, not a ledger; clearing a slot
+means the slot is free. "Who removed period 3?" belongs in the audit log (V14), not in a column
+every query and both constraints would have to remember to filter.
+
+#### A teacher must already be assigned the subject
+
+Scheduling someone requires the same `(staff, section, subject, session)` assignment Phase 11
+requires before they may enter marks. One source of truth for who teaches what: a timetable
+that disagreed with `MarksAuthorizer` would mean a teacher scheduled for a lesson they cannot
+record the results of. Subjects are checked against the class curriculum by the same guard
+teacher assignment and exam scheduling already use.
+
+#### Two indexes for one uniqueness rule
+
+`period_slots` is unique on `(school_id, campus_id, period_number)`, and `campus_id` is
+nullable — null meaning "the whole school", so a single-campus school never has to think about
+campuses. In SQL `NULL <> NULL`, so a plain `UNIQUE` would accept period 1 twice on the
+school-wide schedule. Two partial indexes, split on the null-ness of `campus_id`, actually
+enforce it.
+
+Overlapping period times are refused in the service rather than by the database. That would
+need an `EXCLUDE` constraint over `btree_gist`, an extension this schema does not install and
+which may need elevated privileges in a managed environment. Unlike double-booking it is not
+concurrency-sensitive: two administrators racing to create overlapping periods is not a
+realistic failure, and losing that race costs a tidy-up rather than a teacher in two rooms.
+
+#### The grid is pivoted in the browser, not on the server
+
+`GET /timetable` returns the two axes — the school's real working days, from attendance
+settings, and the bell schedule — plus a **flat** list of lessons. The flat list is what the
+data is; the grid is a way of looking at it. Pivoting server-side would bake one orientation
+into the API, and the two views want different ones.
+
+At 360px the component renders a different shape rather than a squeezed table: the same data
+grouped by day, which is how somebody checks "what have I got on Tuesday?" anyway. Seven
+columns cannot fit a phone honestly — shrinking produces a grid nobody can read, and
+horizontal scrolling hides half the week.
+
+The working week comes from `attendance_settings` rather than a second copy. A
+Friday-Saturday weekend is normal in this market, and two settings that must agree but can be
+edited independently will eventually disagree.
+
+**Verified:** 26 tests in `TimetableServiceTest` and 3 added to `TenantIsolationTest`; 354 in the
+suite, all passing. One of them inserts a clashing row with raw SQL, bypassing Hibernate and
+the service entirely, and asserts the database still refuses it — if that ever passes, TTB-3
+is gone. Over live HTTP: overlapping and duplicate periods were refused; an unstaffed lesson
+scheduled; a teacher without the assignment refused (422) and accepted once assigned; breaks,
+non-working days, non-curriculum subjects and an already-booked section each refused with
+specific messages; a double-booking returned 409 naming where the teacher already was, while
+the same teacher in a different period succeeded; the teacher grid spanned two sections; a
+period in use could not be deleted; and a second school saw 404 on every timetable resource
+and an empty bell schedule. At 360px: no horizontal overflow on any screen, the wide table
+confirmed absent, the day-grouped layout rendering all six working days, and no console errors.
+
+> **Found by the 360px pass:** in the phone layout the cell buttons' accessible name omitted
+> the day, so every "Add a lesson, Period 1" sounded identical across the week to a screen
+> reader. The day is visible in the heading above; it now appears in the name as well.
 
 ---
 
