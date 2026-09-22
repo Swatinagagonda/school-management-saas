@@ -4,12 +4,15 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import jakarta.persistence.QueryHint;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.Stream;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -62,4 +65,28 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
             + "com.schoolmanagement.finance.PaymentStatus.REVERSED) "
             + "GROUP BY p.method")
     List<Object[]> sumByMethodBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /**
+     * The fee collection register (DSH-7), streamed.
+     *
+     * <p>Columns rather than entities, and a fetch size, for the reasons
+     * {@code StudentRepository.streamForReport} sets out: this is the export
+     * most likely to be run over a whole year, and a year of receipts is the
+     * one result set in this system that genuinely does not fit comfortably in
+     * memory.
+     *
+     * <p>Every status is included, reversals among them. A reversal and its
+     * original both appear, and they cancel -- which is the honest rendering
+     * of what happened. Filtering reversals out would leave the original
+     * looking like money the school still has, and filtering both out would
+     * hide a correction someone may be looking for.
+     */
+    @QueryHints(@QueryHint(name = "org.hibernate.fetchSize", value = "200"))
+    @Query("SELECT p.receiptNumber, p.paymentDate, st.admissionNumber, "
+            + "st.firstName, st.lastName, p.method, p.amount, p.status, p.referenceNumber "
+            + "FROM Payment p JOIN p.student st "
+            + "WHERE p.paymentDate BETWEEN :from AND :to "
+            + "ORDER BY p.paymentDate, p.id")
+    Stream<Object[]> streamCollectionRegister(@Param("from") LocalDate from,
+                                              @Param("to") LocalDate to);
 }

@@ -21,6 +21,7 @@ import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { NoticeBoardPage } from '@/features/notices/NoticeBoardPage'
 import { NoticesPage } from '@/features/notices/NoticesPage'
 import { InboxPage } from '@/features/notifications/InboxPage'
+import { ReportsPage } from '@/features/reports/ReportsPage'
 import { PeriodSlotsPage } from '@/features/timetable/PeriodSlotsPage'
 import { TeacherTimetablePage } from '@/features/timetable/TeacherTimetablePage'
 import { TimetablePage } from '@/features/timetable/TimetablePage'
@@ -100,6 +101,9 @@ export const router = createBrowserRouter([
       { path: 'timetable', element: <TimetablePage /> },
       { path: 'timetable/teacher', element: <TeacherTimetablePage /> },
       { path: 'timetable/periods', element: <PeriodSlotsPage /> },
+
+      // Reports: one hub for every report, driven by the server catalogue.
+      { path: 'reports', element: <ReportsPage /> },
 
       // Communication: the board everyone reads, the management screen
       // behind notice:manage, and the caller's own inbox.

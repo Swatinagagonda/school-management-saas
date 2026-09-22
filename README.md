@@ -3,7 +3,10 @@
 A multi-tenant school management platform. Multiple schools use one deployment,
 with each school's data isolated from every other school's.
 
-**Status:** Phase 1 complete (foundation). Not yet usable as a product.
+**Status:** Phase 14 of 17 complete. Students, staff, academics, attendance, fees, exams,
+notices, timetable and reports are built and working against the real API. Still to come:
+the cross-cutting frontend pass, the security review and production preparation — so it is
+not yet ready to deploy.
 
 ---
 
