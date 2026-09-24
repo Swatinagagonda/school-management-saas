@@ -1,5 +1,6 @@
 import { lazy, type ComponentType } from 'react'
 import { Outlet, type RouteObject } from 'react-router-dom'
+import { NotFoundPage } from '@/components/layout/NotFoundPage'
 import { FEES_PERMISSION, PARENT_PERMISSION, STUDENT_PERMISSION } from '@/features/auth/access'
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
 import { PortalShell } from './PortalShell'
@@ -95,5 +96,6 @@ export const portalRoute: RouteObject = {
       ),
       children: subjectPages,
     },
+    { path: '*', element: <NotFoundPage home="/portal" /> },
   ],
 }

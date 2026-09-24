@@ -46,7 +46,7 @@ export function InvoicesPage() {
                     <Badge tone={invoiceTone(invoice.status)}>{humanize(invoice.status)}</Badge>
                   </div>
                   <p className="text-sm text-ink-500">
-                    {invoice.invoiceNumber} -- due {formatDate(invoice.dueDate)}
+                    {invoice.invoiceNumber} · due {formatDate(invoice.dueDate)}
                   </p>
                 </div>
                 <dl className="grid grid-cols-3 gap-4 text-sm sm:text-right">
@@ -105,8 +105,8 @@ export function PaymentsPage() {
                     </Badge>
                   </div>
                   <p className="text-sm text-ink-500">
-                    {formatDate(payment.paymentDate)} -- {humanize(payment.method)}
-                    {payment.referenceNumber && ` -- ref ${payment.referenceNumber}`}
+                    {formatDate(payment.paymentDate)} · {humanize(payment.method)}
+                    {payment.referenceNumber && ` · ref ${payment.referenceNumber}`}
                   </p>
                 </div>
                 <p className="shrink-0 font-semibold text-ink-900">{formatMoney(payment.amount)}</p>

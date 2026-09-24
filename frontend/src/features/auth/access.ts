@@ -12,6 +12,8 @@ import type { AuthenticatedUser } from '@/api/types'
 export const PARENT_PERMISSION = 'portal:parent'
 export const STUDENT_PERMISSION = 'portal:student'
 export const FEES_PERMISSION = 'portal:fees'
+/** Administering portal logins; V14 grants it to SCHOOL_ADMIN alone. */
+export const PORTAL_MANAGE_PERMISSION = 'portal:manage'
 
 /** The system roles that are portal-only. Anything else is a staff role. */
 const PORTAL_ROLES = new Set(['PARENT', 'STUDENT'])

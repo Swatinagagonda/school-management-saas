@@ -16,7 +16,9 @@ import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
+import { PORTAL_MANAGE_PERMISSION } from '@/features/auth/access'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { PortalAccessPanel } from './PortalAccessPanel'
 
 const STATUS_TONES: Record<StudentStatus, BadgeTone> = {
   ACTIVE: 'success',
@@ -265,6 +267,8 @@ export function StudentDetailPage() {
               )}
             </CardBody>
           </Card>
+
+          {can(PORTAL_MANAGE_PERMISSION) && <PortalAccessPanel studentId={data.id} />}
         </div>
 
         <div className="space-y-6">

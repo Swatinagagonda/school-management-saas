@@ -1505,3 +1505,47 @@ export interface PortalDashboard {
   children: PortalChildCard[]
   notices: number
 }
+
+// ---------------------------------------------------------------------------
+// Portal accounts: the school administrator's view (portal:manage)
+// ---------------------------------------------------------------------------
+
+/** A portal login as the administrator sees it. No id: it is addressed by its owner. */
+export interface PortalAccountView {
+  email: string
+  /** Active and still holding its portal role. */
+  enabled: boolean
+  /** Still on the password the school set. */
+  mustChangePassword: boolean
+  /** The same login is a member of staff's; revoking it removes only portal access. */
+  alsoStaff: boolean
+  lastLoginAt: string | null
+}
+
+export interface GuardianPortalAccess {
+  guardianId: string
+  fullName: string
+  relationship: Relationship
+  /** Whether this guardian may see this student. */
+  portalAccess: boolean
+  account: PortalAccountView | null
+}
+
+export interface PortalAccountsResponse {
+  studentId: string
+  studentName: string
+  studentStatus: StudentStatus
+  account: PortalAccountView | null
+  guardians: GuardianPortalAccess[]
+}
+
+export interface CreateParentAccountRequest {
+  email: string
+  initialPassword?: string
+  linkExistingAccount?: boolean
+}
+
+export interface CreateStudentAccountRequest {
+  email: string
+  initialPassword: string
+}

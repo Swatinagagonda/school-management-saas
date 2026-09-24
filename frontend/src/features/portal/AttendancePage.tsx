@@ -84,7 +84,7 @@ export function AttendancePage() {
                 )}
                 <p className="w-full text-sm text-ink-500">
                   {formatDate(summary.from)} to {formatDate(summary.to)}
-                  {summary.countedDays === 0 && ' -- no attendance recorded in this period'}
+                  {summary.countedDays === 0 && ' — no attendance recorded in this period'}
                 </p>
               </div>
 

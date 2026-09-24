@@ -71,8 +71,10 @@ export function SubjectLayout() {
               )}
             </div>
 
-            <nav aria-label="Sections" className="-mx-4 mb-6 overflow-x-auto border-b border-ink-200 px-4 sm:mx-0 sm:px-0">
-              <ul className="flex gap-1">
+            {/* Phones get a grid of every tab, so none is hidden off-screen (the
+                active one included); wider screens get underlined tabs. */}
+            <nav aria-label="Sections" className="mb-6 sm:border-b sm:border-ink-200">
+              <ul className="grid grid-cols-3 gap-1.5 sm:flex sm:gap-1">
                 {tabs.map((tab) => (
                   <li key={tab.to}>
                     <NavLink
@@ -80,10 +82,11 @@ export function SubjectLayout() {
                       end={tab.end}
                       className={({ isActive }) =>
                         cn(
-                          'block border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap',
+                          'flex min-h-10 items-center justify-center rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap',
+                          'sm:min-h-0 sm:rounded-none sm:border-b-2',
                           isActive
-                            ? 'border-brand-600 text-brand-700'
-                            : 'border-transparent text-ink-600 hover:text-ink-900',
+                            ? 'bg-brand-50 text-brand-700 sm:border-brand-600 sm:bg-transparent'
+                            : 'bg-ink-100 text-ink-600 hover:text-ink-900 sm:border-transparent sm:bg-transparent',
                         )
                       }
                     >

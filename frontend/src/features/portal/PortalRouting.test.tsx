@@ -58,6 +58,14 @@ describe('Getting into the portal', () => {
     expect(await screen.findByText('Staff home at /')).toBeInTheDocument()
   })
 
+  it('shows a not-found page inside the portal for an unknown address', async () => {
+    auth.current = parentUser()
+    renderPortal('/portal/no-such-page')
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Go to the home page' })).toHaveAttribute('href', '/portal')
+    expect(screen.getAllByRole('navigation', { name: 'Portal' }).length).toBeGreaterThan(0)
+  })
+
   it('sends a parent away from the student-only pages', async () => {
     auth.current = parentUser()
     const router = renderPortal('/portal/me/attendance')

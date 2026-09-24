@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ComponentType } from 'react'
 import { createBrowserRouter } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
+import { NotFoundPage } from '@/components/layout/NotFoundPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { CHANGE_PASSWORD_PATH, ProtectedRoute } from '@/features/auth/ProtectedRoute'
 import { portalRoute } from '@/features/portal/routes'
@@ -185,6 +186,8 @@ export const router = createBrowserRouter([
       { path: 'settings/school', element: <SchoolProfilePage /> },
       { path: 'settings/campuses', element: <CampusesPage /> },
       { path: 'settings/sessions', element: <SessionsPage /> },
+
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ])

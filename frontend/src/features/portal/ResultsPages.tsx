@@ -45,7 +45,7 @@ export function ResultsListPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium text-ink-900">{exam.name}</p>
                     <p className="text-sm text-ink-500">
-                      {humanize(exam.examType)} -- {formatDate(exam.startDate)}
+                      {humanize(exam.examType)} · {formatDate(exam.startDate)}
                     </p>
                   </div>
                   <ChevronRight className="size-4 shrink-0 text-ink-400" aria-hidden="true" />
@@ -135,7 +135,7 @@ export function ResultDetailPage() {
                       <p className="font-medium text-ink-900">{subject.subjectName}</p>
                       <p className="text-sm text-ink-500">
                         {marks(subject.absent, subject.marksObtained, subject.maxMarks)}
-                        {subject.grade && ` -- ${subject.grade}`}
+                        {subject.grade && ` · ${subject.grade}`}
                       </p>
                     </div>
                     {outcome(subject.absent, subject.passed)}

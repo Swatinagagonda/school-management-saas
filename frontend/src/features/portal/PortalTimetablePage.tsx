@@ -30,7 +30,7 @@ export function PortalTimetablePage() {
       {(grid) => (
         <div className="space-y-3">
           <p className="text-sm text-ink-500">
-            {grid.scopeName} -- {grid.sessionName}
+            {grid.scopeName} · {grid.sessionName}
           </p>
           <TimetableGrid grid={grid} />
         </div>
