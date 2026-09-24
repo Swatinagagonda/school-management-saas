@@ -65,6 +65,10 @@ public interface StudentRepository
     /** Whether this account is a student's login, in any state. */
     boolean existsByUserId(Long userId);
 
+    /** The student whose own login this is, if not archived. */
+    @Query("SELECT s FROM Student s WHERE s.user.id = :userId AND s.deletedAt IS NULL")
+    Optional<Student> findLiveByUserId(@Param("userId") Long userId);
+
     /**
      * The student list report (DSH-7), streamed.
      *

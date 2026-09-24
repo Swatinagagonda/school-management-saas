@@ -1,0 +1,350 @@
+package com.schoolmanagement.portal;
+
+import com.schoolmanagement.attendance.AttendanceService;
+import com.schoolmanagement.attendance.dto.AttendanceSummaryResponse;
+import com.schoolmanagement.common.error.ResourceNotFoundException;
+import com.schoolmanagement.communication.NoticeService;
+import com.schoolmanagement.communication.dto.NoticeResponse;
+import com.schoolmanagement.exams.ExamRepository;
+import com.schoolmanagement.exams.ResultService;
+import com.schoolmanagement.exams.dto.StudentResultResponse;
+import com.schoolmanagement.finance.InvoiceService;
+import com.schoolmanagement.finance.InvoiceStatus;
+import com.schoolmanagement.finance.PaymentService;
+import com.schoolmanagement.finance.dto.InvoiceSummary;
+import com.schoolmanagement.finance.dto.PaymentResponse;
+import com.schoolmanagement.people.enrollment.Enrollment;
+import com.schoolmanagement.people.enrollment.EnrollmentRepository;
+import com.schoolmanagement.people.enrollment.EnrollmentStatus;
+import com.schoolmanagement.people.guardian.Relationship;
+import com.schoolmanagement.people.guardian.StudentGuardian;
+import com.schoolmanagement.people.student.Student;
+import com.schoolmanagement.platform.session.AcademicSession;
+import com.schoolmanagement.platform.session.AcademicSessionRepository;
+import com.schoolmanagement.portal.dto.PortalChild;
+import com.schoolmanagement.portal.dto.PortalDashboard;
+import com.schoolmanagement.portal.dto.PortalExam;
+import com.schoolmanagement.portal.dto.PortalNotice;
+import com.schoolmanagement.portal.dto.PortalPayment;
+import com.schoolmanagement.portal.dto.PortalProfile;
+import com.schoolmanagement.security.CurrentUser;
+import com.schoolmanagement.timetable.TimetableService;
+import com.schoolmanagement.timetable.dto.TimetableGridResponse;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * What the portal reads, and nothing it computes itself.
+ *
+ * <p>A facade: every figure comes from the service that owns it --
+ * attendance from {@link AttendanceService}, results (and the rule that an
+ * unpublished exam does not exist for a family) from {@link ResultService},
+ * fees from {@link InvoiceService} and {@link PaymentService}, the timetable
+ * from {@link TimetableService}, the board from {@link NoticeService}. This
+ * class adds only two things: it passes those services a student that
+ * {@link PortalAccessResolver} verified, and never one the request named;
+ * and it trims their answers to what a family should read.
+ *
+ * <p>Parent reads take a child id and resolve it first; student reads take no
+ * id at all. The two share the private methods below, so a parent and a
+ * student looking at the same child see the same numbers.
+ */
+@Service
+@Transactional(readOnly = true)
+public class PortalService {
+
+    /** Invoice states that still expect money. */
+    private static final Set<InvoiceStatus> OUTSTANDING =
+            Set.of(InvoiceStatus.ISSUED, InvoiceStatus.PARTIALLY_PAID, InvoiceStatus.OVERDUE);
+
+    /** Window when there is no current session to measure attendance against. */
+    private static final int FALLBACK_ATTENDANCE_DAYS = 30;
+
+    private static final String FEES_PERMISSION = "portal:fees";
+
+    private final PortalAccessResolver access;
+    private final AcademicSessionRepository sessions;
+    private final EnrollmentRepository enrollments;
+    private final ExamRepository exams;
+    private final AttendanceService attendanceService;
+    private final ResultService resultService;
+    private final InvoiceService invoiceService;
+    private final PaymentService paymentService;
+    private final TimetableService timetableService;
+    private final NoticeService noticeService;
+    private final CurrentUser currentUser;
+
+    public PortalService(PortalAccessResolver access,
+                         AcademicSessionRepository sessions,
+                         EnrollmentRepository enrollments,
+                         ExamRepository exams,
+                         AttendanceService attendanceService,
+                         ResultService resultService,
+                         InvoiceService invoiceService,
+                         PaymentService paymentService,
+                         TimetableService timetableService,
+                         NoticeService noticeService,
+                         CurrentUser currentUser) {
+        this.access = access;
+        this.sessions = sessions;
+        this.enrollments = enrollments;
+        this.exams = exams;
+        this.attendanceService = attendanceService;
+        this.resultService = resultService;
+        this.invoiceService = invoiceService;
+        this.paymentService = paymentService;
+        this.timetableService = timetableService;
+        this.noticeService = noticeService;
+        this.currentUser = currentUser;
+    }
+
+    // =====================================================================
+    // Parent: a child id, always resolved first
+    // =====================================================================
+
+    public List<PortalChild> children() {
+        Optional<AcademicSession> session = sessions.findByCurrentTrue();
+        return access.children().stream()
+                .map(link -> {
+                    Optional<Enrollment> enrollment = enrollmentOf(link.getStudent(), session);
+                    return new PortalChild(link.getStudent().getUuid(), link.getStudent().fullName(),
+                            enrollment.map(e -> e.getSchoolClass().getName()).orElse(null),
+                            enrollment.map(e -> e.getSection().getName()).orElse(null),
+                            link.getStudent().getStatus(), link.getRelationship());
+                })
+                .toList();
+    }
+
+    public PortalProfile child(UUID childId) {
+        StudentGuardian link = access.child(childId);
+        return profile(link.getStudent(), link.getRelationship());
+    }
+
+    public AttendanceSummaryResponse childAttendance(UUID childId, LocalDate from, LocalDate to) {
+        return attendance(access.child(childId).getStudent(), from, to);
+    }
+
+    public List<PortalExam> childResults(UUID childId) {
+        return publishedExams(access.child(childId).getStudent());
+    }
+
+    public StudentResultResponse childResult(UUID childId, UUID examId) {
+        return result(access.child(childId).getStudent(), examId);
+    }
+
+    /** Parents only (D1); the controller also requires {@code portal:fees}. */
+    public List<InvoiceSummary> childInvoices(UUID childId) {
+        return invoices(access.child(childId).getStudent());
+    }
+
+    /** Parents only (D1); the controller also requires {@code portal:fees}. */
+    public List<PortalPayment> childPayments(UUID childId) {
+        return paymentService.forStudent(access.child(childId).getStudent().getUuid()).stream()
+                .map(PortalService::toPortalPayment)
+                .toList();
+    }
+
+    public TimetableGridResponse childTimetable(UUID childId) {
+        return timetable(access.child(childId).getStudent());
+    }
+
+    // =====================================================================
+    // Student: no id, ever
+    // =====================================================================
+
+    public PortalProfile me() {
+        return profile(access.self(), null);
+    }
+
+    public AttendanceSummaryResponse myAttendance(LocalDate from, LocalDate to) {
+        return attendance(access.self(), from, to);
+    }
+
+    public List<PortalExam> myResults() {
+        return publishedExams(access.self());
+    }
+
+    public StudentResultResponse myResult(UUID examId) {
+        return result(access.self(), examId);
+    }
+
+    public TimetableGridResponse myTimetable() {
+        return timetable(access.self());
+    }
+
+    // =====================================================================
+    // Shared
+    // =====================================================================
+
+    /** One card per visible child for a parent; the student's own card for a student. */
+    public PortalDashboard dashboard() {
+        boolean fees = currentUser.has(FEES_PERMISSION);
+        boolean parent = currentUser.has(PortalAccessResolver.PARENT_PERMISSION);
+
+        List<Student> subjects = parent
+                ? access.children().stream().map(StudentGuardian::getStudent).toList()
+                : List.of(access.self());
+
+        List<PortalDashboard.ChildCard> cards = subjects.stream()
+                .map(student -> card(student, fees))
+                .toList();
+
+        return new PortalDashboard(parent ? "PARENT" : "STUDENT", cards, notices().size());
+    }
+
+    /**
+     * The board for this reader: everyone's notices, their side of the
+     * portal's, and those for a class or section their children are in now.
+     */
+    public List<PortalNotice> notices() {
+        boolean parent = currentUser.has(PortalAccessResolver.PARENT_PERMISSION);
+        boolean student = currentUser.has(PortalAccessResolver.STUDENT_PERMISSION);
+
+        List<Student> subjects = parent
+                ? access.children().stream().map(StudentGuardian::getStudent).toList()
+                : List.of(access.self());
+
+        Set<Long> classIds = new HashSet<>();
+        Set<Long> sectionIds = new HashSet<>();
+        Optional<AcademicSession> session = sessions.findByCurrentTrue();
+        for (Student subject : subjects) {
+            enrollmentOf(subject, session)
+                    .filter(enrollment -> enrollment.getStatus() == EnrollmentStatus.ENROLLED)
+                    .ifPresent(enrollment -> {
+                        classIds.add(enrollment.getSchoolClass().getId());
+                        sectionIds.add(enrollment.getSection().getId());
+                    });
+        }
+
+        return noticeService.portalBoard(parent, student, classIds, sectionIds).stream()
+                .map(PortalService::toPortalNotice)
+                .toList();
+    }
+
+    // =====================================================================
+    // Reads on a verified student
+    // =====================================================================
+
+    private PortalProfile profile(Student student, Relationship relationship) {
+        Optional<AcademicSession> session = sessions.findByCurrentTrue();
+        Optional<Enrollment> enrollment = enrollmentOf(student, session);
+        return new PortalProfile(student.getUuid(), student.getAdmissionNumber(),
+                student.getFirstName(), student.getLastName(), student.fullName(),
+                student.getDateOfBirth(), student.getGender(), student.getStatus(), student.getPhotoUrl(),
+                session.map(AcademicSession::getName).orElse(null),
+                enrollment.map(e -> e.getSchoolClass().getName()).orElse(null),
+                enrollment.map(e -> e.getSection().getName()).orElse(null),
+                enrollment.map(Enrollment::getRollNumber).orElse(null),
+                relationship);
+    }
+
+    /**
+     * Attendance over the requested window, defaulting to this session so
+     * far. The range rules (order, maximum length) are
+     * {@link AttendanceService}'s own.
+     */
+    private AttendanceSummaryResponse attendance(Student student, LocalDate from, LocalDate to) {
+        LocalDate[] window = defaultWindow();
+        return attendanceService.summary(student.getUuid(),
+                from == null ? window[0] : from,
+                to == null ? window[1] : to);
+    }
+
+    /** Published exams the student's class sat this session. */
+    private List<PortalExam> publishedExams(Student student) {
+        Optional<AcademicSession> session = sessions.findByCurrentTrue();
+        return enrollmentOf(student, session)
+                .map(enrollment -> exams.findPublishedForClass(
+                        session.orElseThrow().getId(), enrollment.getSchoolClass().getId()))
+                .orElse(List.of())
+                .stream()
+                .map(exam -> new PortalExam(exam.getUuid(), exam.getName(), exam.getExamType(),
+                        exam.getStartDate(), exam.getEndDate(), exam.getPublishedAt()))
+                .toList();
+    }
+
+    /**
+     * One result, through {@link ResultService}, which refuses an unpublished
+     * exam with a 404 to anyone who is not staff. A portal account is never
+     * staff, so that rule holds here without being restated.
+     */
+    private StudentResultResponse result(Student student, UUID examId) {
+        return resultService.studentResult(examId, student.getUuid());
+    }
+
+    /** Issued bills only: a draft is the office's working, not a bill. */
+    private List<InvoiceSummary> invoices(Student student) {
+        return invoiceService.forStudent(student.getUuid()).stream()
+                .filter(invoice -> invoice.status() != InvoiceStatus.DRAFT)
+                .toList();
+    }
+
+    /** The section timetable, while the student is placed in one this session. */
+    private TimetableGridResponse timetable(Student student) {
+        Enrollment enrollment = enrollmentOf(student, sessions.findByCurrentTrue())
+                .filter(e -> e.getStatus() == EnrollmentStatus.ENROLLED)
+                .orElseThrow(() -> new ResourceNotFoundException("No timetable this session"));
+        return timetableService.forSection(enrollment.getSection().getUuid());
+    }
+
+    private PortalDashboard.ChildCard card(Student student, boolean fees) {
+        Optional<Enrollment> enrollment = enrollmentOf(student, sessions.findByCurrentTrue());
+        AttendanceSummaryResponse attendance = attendance(student, null, null);
+
+        String balance = null;
+        if (fees) {
+            balance = invoices(student).stream()
+                    .filter(invoice -> OUTSTANDING.contains(invoice.status()))
+                    .map(invoice -> new BigDecimal(invoice.balanceAmount()))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add)
+                    .toPlainString();
+        }
+
+        return new PortalDashboard.ChildCard(student.getUuid(), student.fullName(),
+                enrollment.map(e -> e.getSchoolClass().getName()).orElse(null),
+                enrollment.map(e -> e.getSection().getName()).orElse(null),
+                attendance.countedDays() == 0 ? null : attendance.percentage(),
+                attendance.belowMinimum(),
+                publishedExams(student).size(),
+                balance);
+    }
+
+    // =====================================================================
+    // Helpers
+    // =====================================================================
+
+    private Optional<Enrollment> enrollmentOf(Student student, Optional<AcademicSession> session) {
+        return session.flatMap(s -> enrollments.findByStudentIdAndSessionId(student.getId(), s.getId()));
+    }
+
+    /** This session from its first day to today, within its dates; else the last 30 days. */
+    private LocalDate[] defaultWindow() {
+        LocalDate today = LocalDate.now();
+        return sessions.findByCurrentTrue()
+                .map(session -> {
+                    LocalDate end = today.isAfter(session.getEndDate()) ? session.getEndDate() : today;
+                    LocalDate start = session.getStartDate();
+                    return new LocalDate[]{start, end.isBefore(start) ? start : end};
+                })
+                .orElse(new LocalDate[]{today.minusDays(FALLBACK_ATTENDANCE_DAYS), today});
+    }
+
+    private static PortalPayment toPortalPayment(PaymentResponse payment) {
+        return new PortalPayment(payment.id(), payment.receiptNumber(), payment.amount(), payment.method(),
+                payment.referenceNumber(), payment.paymentDate(), payment.status(), payment.reversal(),
+                payment.reversalOfReceipt());
+    }
+
+    private static PortalNotice toPortalNotice(NoticeResponse notice) {
+        return new PortalNotice(notice.id(), notice.title(), notice.content(), notice.pinned(),
+                notice.publishFrom(), notice.publishedAt());
+    }
+}

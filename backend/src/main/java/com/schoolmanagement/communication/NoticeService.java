@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -85,6 +86,38 @@ public class NoticeService {
     @Transactional(readOnly = true)
     public List<NoticeResponse> board() {
         return notices.findCurrent(Instant.now()).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    /**
+     * The board as a family sees it (portal).
+     *
+     * <p>The same "current" as {@link #board()} -- published, and inside its
+     * window -- so drafts, archived, scheduled and expired notices never
+     * appear. Narrowed to what is addressed to this reader: everyone, their
+     * side of the portal, or a class or section one of their children is in.
+     * Notices for staff and teachers are never included, whoever asks.
+     *
+     * @param parent     the reader sees PARENTS notices
+     * @param student    the reader sees STUDENTS notices
+     * @param classIds   classes the reader's children are enrolled in
+     * @param sectionIds sections the reader's children are enrolled in
+     */
+    @Transactional(readOnly = true)
+    public List<NoticeResponse> portalBoard(boolean parent, boolean student,
+                                            Collection<Long> classIds, Collection<Long> sectionIds) {
+        return notices.findCurrent(Instant.now()).stream()
+                .filter(notice -> switch (notice.getAudience()) {
+                    case ALL -> true;
+                    case PARENTS -> parent;
+                    case STUDENTS -> student;
+                    case CLASS -> notice.getTargetClass() != null
+                            && classIds.contains(notice.getTargetClass().getId());
+                    case SECTION -> notice.getTargetSection() != null
+                            && sectionIds.contains(notice.getTargetSection().getId());
+                    case STAFF, TEACHERS -> false;
+                })
                 .map(this::toResponse)
                 .toList();
     }
