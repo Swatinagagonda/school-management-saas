@@ -43,6 +43,9 @@ public class NoticeService {
      */
     private static final String NOTICE_BOARD_PATH = "/notices";
 
+    /** Where a portal-only recipient reads notices: the staff board refuses them. */
+    private static final String PORTAL_NOTICES_PATH = "/portal/notices";
+
     private final NoticeRepository notices;
     private final AcademicStructureService academics;
     private final AudienceResolver audiences;
@@ -181,7 +184,10 @@ public class NoticeService {
         notice.publish(currentUser.id(), now);
         Notice saved = notices.saveAndFlush(notice);
 
-        AudienceResolver.Audience audience = audiences.resolve(saved.getAudience());
+        AudienceResolver.Audience audience = audiences.resolve(
+                saved.getAudience(),
+                saved.getTargetClass() == null ? null : saved.getTargetClass().getId(),
+                saved.getTargetSection() == null ? null : saved.getTargetSection().getId());
         NotificationDispatcher.FanOut fanOut = dispatcher.dispatch(
                 audience,
                 new NotificationDispatcher.Message(
@@ -197,7 +203,11 @@ public class NoticeService {
                         // board is the read surface, it shows the notice in
                         // full, and everyone who receives this can open it.
                         // entityId still records which notice it was.
-                        NOTICE_BOARD_PATH));
+                        //
+                        // Portal recipients hold no notice:read, so the staff
+                        // board would refuse them too: they get the portal's
+                        // own, audience-filtered notice page instead.
+                        NOTICE_BOARD_PATH, PORTAL_NOTICES_PATH));
 
         log.info("Published notice {} to {} recipient(s)", saved.getId(), fanOut.recipients());
 
@@ -327,7 +337,10 @@ public class NoticeService {
                 notice.getContent(),
                 notice.getAudience(),
                 audienceLabel(notice),
-                !notice.getAudience().isAwaitingPortal(),
+                // Every audience now resolves to accounts; whether a given
+                // publication reached anyone is the fan-out count, reported
+                // at publish time with the reason when it was nobody.
+                true,
                 targetClass == null ? null : targetClass.getUuid(),
                 targetClass == null ? null : targetClass.getName(),
                 targetSection == null ? null : targetSection.getUuid(),

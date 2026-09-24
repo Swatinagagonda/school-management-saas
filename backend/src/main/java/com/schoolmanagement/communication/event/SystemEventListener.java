@@ -2,7 +2,6 @@ package com.schoolmanagement.communication.event;
 
 import com.schoolmanagement.common.event.SystemEvents;
 import com.schoolmanagement.communication.AudienceResolver;
-import com.schoolmanagement.communication.NoticeAudience;
 import com.schoolmanagement.communication.NotificationDispatcher;
 import com.schoolmanagement.communication.NotificationType;
 import org.slf4j.Logger;
@@ -14,6 +13,7 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 
 /**
  * Listens for things that happened and decides who should hear about them
@@ -24,6 +24,16 @@ import java.time.format.DateTimeFormatter;
  * the notification module and the notification module does not import
  * attendance -- they meet here, at a seam that can be deleted without either
  * side noticing.
+ *
+ * <h2>Each event reaches its own families, and nobody else's</h2>
+ *
+ * <p>Every event is about particular students, and resolves through
+ * {@link AudienceResolver} to those students' portal-enabled families -- never
+ * to "all parents". Before the portal all three addressed every parent in the
+ * school. That was harmless only while "every parent" meant nobody; the moment
+ * it meant anybody, one child's absence would have told the whole school, by
+ * name. The links point into the portal, because every recipient here is a
+ * family and a family holds none of the staff permissions.
  *
  * <h2>AFTER_COMMIT, and why it has to be</h2>
  *
@@ -62,6 +72,9 @@ public class SystemEventListener {
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMMM yyyy");
 
+    /** The portal's home: each child's dues and latest result, together. */
+    private static final String PORTAL_HOME = "/portal";
+
     private final AudienceResolver audiences;
     private final NotificationDispatcher dispatcher;
 
@@ -70,12 +83,19 @@ public class SystemEventListener {
         this.dispatcher = dispatcher;
     }
 
-    /** ATT-8. Addressed to the student's guardians. */
+    /**
+     * ATT-8. Addressed to that one student's portal-enabled guardians.
+     *
+     * <p>Not to the student, and not to anyone else's family. The link opens
+     * that child's attendance on the day in question.
+     */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onStudentMarkedAbsent(SystemEvents.StudentMarkedAbsent event) {
+        String link = "/portal/children/%s/attendance?date=%s"
+                .formatted(event.studentUuid(), event.date());
         dispatchQuietly("absence", () -> dispatcher.dispatch(
-                audiences.resolve(NoticeAudience.PARENTS),
+                audiences.guardiansOf(List.of(event.studentId())),
                 new NotificationDispatcher.Message(
                         NotificationType.ATTENDANCE_ABSENCE,
                         "%s was marked absent".formatted(event.studentName()),
@@ -84,15 +104,23 @@ public class SystemEventListener {
                                         event.date().format(DAY))
                                 + "if this is not correct.",
                         "Student", event.studentId(),
-                        "/attendance?date=" + event.date())));
+                        link, link)));
     }
 
-    /** A fee run completed. Addressed to the families who now owe something. */
+    /**
+     * A fee run completed. Addressed to the families billed by THIS run.
+     *
+     * <p>Guardians only: students do not see fees in this version. The event
+     * names exactly who this run billed, so a re-run that picked up three late
+     * enrolments tells three families, not everyone billed that month. The
+     * link is the portal home, where a family with several children sees each
+     * child's dues together.
+     */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onInvoicesGenerated(SystemEvents.InvoicesGenerated event) {
         dispatchQuietly("invoice generation", () -> dispatcher.dispatch(
-                audiences.resolve(NoticeAudience.PARENTS),
+                audiences.guardiansOf(event.studentIds()),
                 new NotificationDispatcher.Message(
                         NotificationType.INVOICE_GENERATED,
                         "Fee invoice for %s".formatted(event.periodLabel()),
@@ -100,25 +128,28 @@ public class SystemEventListener {
                                 .formatted(event.periodLabel())
                                 + "You can view the amount due and payment details in the portal.",
                         "InvoiceRun", null,
-                        // /fees/invoices, not /finance/invoices. The latter is
-                        // not a route, and a notification whose link 404s is
-                        // worse than one with no link at all.
-                        "/fees/invoices")));
+                        PORTAL_HOME, PORTAL_HOME)));
     }
 
-    /** EXM-8. Addressed to families, once, at publication. */
+    /**
+     * EXM-8. Addressed, once, at publication, to the pupils who sat the exam
+     * and their portal-enabled guardians.
+     *
+     * <p>"Sat" means enrolled, in the exam's session, in a class the exam has
+     * a paper for. The portal home shows each child's latest result.
+     */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onResultsPublished(SystemEvents.ResultsPublished event) {
         dispatchQuietly("result publication", () -> dispatcher.dispatch(
-                audiences.resolve(NoticeAudience.PARENTS),
+                audiences.familiesSittingExam(event.examId()),
                 new NotificationDispatcher.Message(
                         NotificationType.RESULT_PUBLISHED,
                         "Results published: %s".formatted(event.examName()),
                         "Results for %s have been released and can now be viewed."
                                 .formatted(event.examName()),
                         "Exam", event.examId(),
-                        "/exams")));
+                        PORTAL_HOME, PORTAL_HOME)));
     }
 
     /**

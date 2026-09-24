@@ -132,6 +132,9 @@ public class InvoiceService {
         int skippedNoStructure = 0;
         BigDecimal totalBilled = BigDecimal.ZERO;
         List<String> warnings = new ArrayList<>();
+        // Who THIS run billed, for the notification: a re-run bills only the
+        // students an earlier run missed, and only their families hear of it.
+        List<Long> invoicedStudentIds = new ArrayList<>();
 
         int monthIndex = monthIndexWithinSession(session, period);
 
@@ -169,6 +172,7 @@ public class InvoiceService {
                     concessionsByStudent.getOrDefault(student.getId(), List.of()));
 
             invoiceRepository.save(invoice);
+            invoicedStudentIds.add(student.getId());
             generated++;
             totalBilled = totalBilled.add(invoice.getNetAmount());
         }
@@ -182,7 +186,8 @@ public class InvoiceService {
         // ignore the notification that matters.
         if (generated > 0) {
             events.publishEvent(new SystemEvents.InvoicesGenerated(
-                    session.getSchoolId(), generated, request.billingPeriod()));
+                    session.getSchoolId(), generated, request.billingPeriod(),
+                    invoicedStudentIds));
         }
 
         return new GenerateInvoicesResponse(

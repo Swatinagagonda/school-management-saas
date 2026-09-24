@@ -1,6 +1,8 @@
 package com.schoolmanagement.common.event;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
 
 /**
  * The things that happen elsewhere in the school and are worth telling someone
@@ -24,13 +26,14 @@ import java.time.LocalDate;
  * and because the day one of these is handled off-thread, the information
  * needed to do it safely is already in the payload rather than a refactor away.
  *
- * <h2>They all reach nobody today</h2>
+ * <h2>Each is about particular students, and says which</h2>
  *
- * <p>All three are addressed to families, and families have no accounts until
- * the portal lands (ADR-010). So each one currently resolves to zero
- * recipients and is logged as such. The plumbing is complete and tested;
- * only the audience is empty, and only {@code AudienceResolver} has to change
- * for that to stop being true.
+ * <p>All three are addressed to families, and each carries enough to name
+ * exactly which families: an absence names its student, an invoice run names
+ * the students it billed, a publication names its exam. The listener resolves
+ * those to the students' own portal-enabled guardians and nobody else. An
+ * event that only said "something happened to some families" could be
+ * delivered only by telling all of them.
  */
 public final class SystemEvents {
 
@@ -46,6 +49,7 @@ public final class SystemEvents {
      */
     public record StudentMarkedAbsent(Long schoolId,
                                       Long studentId,
+                                      UUID studentUuid,
                                       String studentName,
                                       String sectionName,
                                       LocalDate date) {
@@ -54,15 +58,23 @@ public final class SystemEvents {
     /**
      * A batch of invoices was raised.
      *
-     * <p>Carries the count and the period rather than the invoices themselves.
-     * A generation run for a whole school produces hundreds, and the listener
-     * needs to tell each family about one -- which it will do by looking them
-     * up when there is somebody to tell. Putting every invoice in the event
-     * would make the payload the size of the run.
+     * <p>Carries the ids of the students billed <em>in this run</em>, not
+     * the invoices and not the billing period. Not the invoices, because a
+     * whole-school run raises hundreds and the listener needs only who to
+     * tell. And not the period, because a period does not identify a run:
+     * generation is re-runnable (FEE-5), and a second run for the same month
+     * bills only the students the first one missed. Looking recipients up by
+     * period would tell every family billed that month about a run that only
+     * billed three of them.
      */
     public record InvoicesGenerated(Long schoolId,
                                     int invoiceCount,
-                                    String periodLabel) {
+                                    String periodLabel,
+                                    List<Long> studentIds) {
+
+        public InvoicesGenerated {
+            studentIds = List.copyOf(studentIds);
+        }
     }
 
     /**

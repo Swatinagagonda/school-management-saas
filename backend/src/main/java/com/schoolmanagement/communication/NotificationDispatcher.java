@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Turns "this happened, tell these people" into rows (NOT-4, NOT-5).
@@ -80,9 +81,14 @@ public class NotificationDispatcher {
         Instant now = Instant.now();
         List<Notification> created = new ArrayList<>(recipients.size());
 
+        // A set, looked up once per recipient: List.contains here would make
+        // a whole-school notice quadratic in the size of the school.
+        Set<Long> portalRecipients = Set.copyOf(recipients.portalUserIds());
+
         for (Long userId : recipients.userIds()) {
+            String link = message.linkFor(portalRecipients.contains(userId));
             created.add(new Notification(userId, message.type(), message.title(), message.body())
-                    .about(message.entityType(), message.entityId(), message.link()));
+                    .about(message.entityType(), message.entityId(), link));
         }
         // One flush for the batch. Saving inside the loop would round-trip per
         // recipient, which on a whole-school notice is the difference between
@@ -145,17 +151,26 @@ public class NotificationDispatcher {
      * @param body       the detail
      * @param entityType what it is about, for cleanup and deduplication
      * @param entityId   the subject's database id
-     * @param link       relative path the inbox item opens; must start with a slash
+     * @param link       the path a staff recipient's inbox item opens; must start with a slash
+     * @param portalLink the path a portal recipient's inbox item opens, or null
+     *                   to use {@code link} for everyone. A portal-only account
+     *                   holds none of the staff permissions, so a staff path
+     *                   would open onto a refusal for exactly those people.
      */
     public record Message(NotificationType type, String title, String body,
-                          String entityType, Long entityId, String link) {
+                          String entityType, Long entityId, String link, String portalLink) {
 
         public static Message of(NotificationType type, String title, String body) {
-            return new Message(type, title, body, null, null, null);
+            return new Message(type, title, body, null, null, null, null);
         }
 
-        public Message about(String entityType, Long entityId, String link) {
-            return new Message(type, title, body, entityType, entityId, link);
+        public Message about(String entityType, Long entityId, String link, String portalLink) {
+            return new Message(type, title, body, entityType, entityId, link, portalLink);
+        }
+
+        /** The link for a recipient, by where they read. */
+        String linkFor(boolean portalRecipient) {
+            return portalRecipient && portalLink != null ? portalLink : link;
         }
     }
 

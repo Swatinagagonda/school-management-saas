@@ -250,7 +250,7 @@ class NoticeServiceTest {
         }
 
         @Test
-        @DisplayName("a notice to parents publishes, reaches nobody, and says so (ADR-010)")
+        @DisplayName("a notice to parents with no portal-enabled guardian reaches nobody, and says why")
         void parentAudienceResolvesToNobody() {
             teacherWithLogin("Ada");
 
@@ -260,12 +260,14 @@ class NoticeServiceTest {
 
             // The notice really is published -- the school did write it.
             assertThat(published.notice().status()).isEqualTo(NoticeStatus.PUBLISHED);
-            // But it reached nobody, and the API says why rather than
-            // reporting a successful send to an empty list.
+            // But it reached nobody -- no guardian here has portal access,
+            // and the teacher is not a parent -- and the API says why rather
+            // than reporting a successful send to an empty list.
             assertThat(published.recipients()).isZero();
-            assertThat(published.deliveryNote())
-                    .isEqualTo(AudienceResolver.Audience.AWAITING_PORTAL);
-            assertThat(published.notice().reachesAccounts()).isFalse();
+            assertThat(published.deliveryNote()).contains("portal access");
+            // Every audience can reach accounts since the portal; whether this
+            // one did is the recipient count above.
+            assertThat(published.notice().reachesAccounts()).isTrue();
             assertThat(as(() -> notificationRepository.count())).isZero();
         }
 
@@ -553,7 +555,7 @@ class NoticeServiceTest {
     }
 
     // =====================================================================
-    // Audience resolution -- the seam the portal phase will change
+    // Audience resolution -- portal eligibility is covered by AudienceResolverTest
     // =====================================================================
 
     @Nested
@@ -565,8 +567,10 @@ class NoticeServiceTest {
         void staffIsNarrowerThanEveryone() {
             Long teacher = teacherWithLogin("Ada");
 
-            AudienceResolver.Audience staff = as(() -> audiences.resolve(NoticeAudience.STAFF));
-            AudienceResolver.Audience everyone = as(() -> audiences.resolve(NoticeAudience.ALL));
+            AudienceResolver.Audience staff =
+                    as(() -> audiences.resolve(NoticeAudience.STAFF, null, null));
+            AudienceResolver.Audience everyone =
+                    as(() -> audiences.resolve(NoticeAudience.ALL, null, null));
 
             // The administrator account created with the school has no staff
             // row, so "all staff" is genuinely a smaller group than "everyone".
@@ -575,17 +579,22 @@ class NoticeServiceTest {
         }
 
         @Test
-        @DisplayName("family audiences resolve to nobody, and explain themselves")
+        @DisplayName("with no portal accounts, family audiences reach nobody and say why")
         void familyAudiencesCarryTheirReason() {
+            // Staff exist; nobody has portal access. None of the family
+            // audiences may fall back to reaching them.
+            teacherWithLogin("Ada");
+
             for (NoticeAudience audience : List.of(NoticeAudience.PARENTS,
                     NoticeAudience.STUDENTS, NoticeAudience.CLASS, NoticeAudience.SECTION)) {
 
-                AudienceResolver.Audience resolved = as(() -> audiences.resolve(audience));
+                AudienceResolver.Audience resolved =
+                        as(() -> audiences.resolve(audience, null, null));
 
                 assertThat(resolved.isEmpty())
-                        .as("%s cannot reach accounts yet", audience).isTrue();
+                        .as("%s reaches nobody without portal accounts", audience).isTrue();
                 assertThat(resolved.emptinessReason())
-                        .isEqualTo(AudienceResolver.Audience.AWAITING_PORTAL);
+                        .as("%s says why", audience).isNotBlank();
             }
         }
     }
