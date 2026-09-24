@@ -2,6 +2,7 @@ package com.schoolmanagement.security.jwt;
 
 import com.schoolmanagement.security.AuthenticatedUserLoader;
 import com.schoolmanagement.security.UserPrincipal;
+import com.schoolmanagement.tenant.TenantContext;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -75,7 +76,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
         Long tokenSchoolId = claims.get(JwtService.CLAIM_SCHOOL_ID, Long.class);
 
-        Optional<UserPrincipal> maybePrincipal = userLoader.load(userId, tokenSchoolId);
+        // Loaded under the token's school, which is signed and verified above,
+        // so the loader's transaction publishes it to PostgreSQL and the rows
+        // it must check -- a student account's student -- are visible. runAs
+        // restores the empty context afterwards; TenantContextFilter sets the
+        // request's tenant from the principal later, as it always has.
+        Optional<UserPrincipal> maybePrincipal = tokenSchoolId == null
+                ? userLoader.load(userId, null)
+                : TenantContext.runAs(tokenSchoolId, () -> userLoader.load(userId, tokenSchoolId));
         if (maybePrincipal.isEmpty()) {
             return;
         }

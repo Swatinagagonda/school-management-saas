@@ -19,4 +19,7 @@ public interface GuardianRepository extends JpaRepository<Guardian, Long> {
     Optional<Guardian> findByPhoneAndDeletedAtIsNull(String phone);
 
     List<Guardian> findAllByDeletedAtIsNull();
+
+    /** Whether this account is already some guardian's portal login. */
+    boolean existsByUserId(Long userId);
 }

@@ -23,6 +23,11 @@ public enum ErrorCode {
     ACCOUNT_SUSPENDED,
     SCHOOL_SUSPENDED,
     ACCESS_DENIED,
+    /**
+     * The account is signed in but still holds a password someone else chose.
+     * Only the endpoints needed to replace it answer until it is replaced.
+     */
+    PASSWORD_CHANGE_REQUIRED,
     PLAN_LIMIT_EXCEEDED,
     RATE_LIMIT_EXCEEDED,
 

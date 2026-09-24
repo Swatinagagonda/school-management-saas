@@ -69,22 +69,29 @@ import java.util.function.Supplier;
  * {@code students.user_id} and {@code student_guardian.portal_access}, set
  * directly, in the test database, inside the school's own tenant so row-level
  * security still applies. Everything else is built through the real services.
+ *
+ * <p>Public since P3, whose account tests in {@code portal.account} reuse the
+ * same schools and families; those tests create accounts through the real
+ * provisioning API instead of the SQL shortcuts here.
  */
-final class PortalFixture {
+public final class PortalFixture {
 
     /** A school with one class of two sections, signed in as its administrator. */
-    record SchoolRef(Long id, ClassResponse grade, SectionResponse sectionA,
+    public record SchoolRef(Long id, ClassResponse grade, SectionResponse sectionA,
                      SectionResponse sectionB) {
     }
 
-    record StudentRef(UUID uuid, Long id, String name) {
+    public record StudentRef(UUID uuid, Long id, String name) {
     }
 
-    record GuardianRef(Long guardianId, Long linkId) {
+    public record GuardianRef(Long guardianId, Long linkId, UUID uuid) {
     }
 
     /** Enrolments are dated here, so a register can be marked on a known school day. */
-    static final LocalDate ENROLLED_ON = LocalDate.of(2026, 4, 1);
+    public static final LocalDate ENROLLED_ON = LocalDate.of(2026, 4, 1);
+
+    /** Every teacher login's initial password. */
+    public static final String TEACHER_PASSWORD = "TeacherPass12345";
 
     private final PlanRepository plans;
     private final SchoolRepository schools;
@@ -104,7 +111,7 @@ final class PortalFixture {
 
     private final Map<Long, UserPrincipal> admins = new HashMap<>();
 
-    PortalFixture(ApplicationContext context) {
+    public PortalFixture(ApplicationContext context) {
         this.plans = context.getBean(PlanRepository.class);
         this.schools = context.getBean(SchoolRepository.class);
         this.sessions = context.getBean(AcademicSessionRepository.class);
@@ -126,7 +133,7 @@ final class PortalFixture {
     // Schools and context
     // =====================================================================
 
-    SchoolRef school(String label) {
+    public SchoolRef school(String label) {
         var premium = plans.findByCode("PREMIUM").orElseThrow();
         Long schoolId = transactionTemplate.execute(status -> {
             String u = UUID.randomUUID().toString().substring(0, 8);
@@ -151,7 +158,7 @@ final class PortalFixture {
     }
 
     /** Runs as the school: its tenant, a transaction, and its administrator signed in. */
-    <T> T as(SchoolRef school, Supplier<T> action) {
+    public <T> T as(SchoolRef school, Supplier<T> action) {
         UserPrincipal admin = admins.get(school.id());
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(admin, null, admin.getAuthorities()));
@@ -159,7 +166,7 @@ final class PortalFixture {
                 transactionTemplate.execute(status -> action.get()));
     }
 
-    void run(SchoolRef school, Runnable action) {
+    public void run(SchoolRef school, Runnable action) {
         as(school, () -> {
             action.run();
             return null;
@@ -172,7 +179,7 @@ final class PortalFixture {
      * <p>For proving AFTER_COMMIT: whatever the action publishes must never be
      * delivered, because the thing it describes never happened.
      */
-    void runRolledBack(SchoolRef school, Runnable action) {
+    public void runRolledBack(SchoolRef school, Runnable action) {
         UserPrincipal admin = admins.get(school.id());
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(admin, null, admin.getAuthorities()));
@@ -187,14 +194,14 @@ final class PortalFixture {
     // Students and families
     // =====================================================================
 
-    StudentRef enrolled(SchoolRef school, String first, SectionResponse section) {
+    public StudentRef enrolled(SchoolRef school, String first, SectionResponse section) {
         StudentRef student = admitted(school, first);
         as(school, () -> enrollments.enrol(
                 new EnrollmentRequest(student.uuid(), section.id(), null, ENROLLED_ON)));
         return student;
     }
 
-    StudentRef admitted(SchoolRef school, String first) {
+    public StudentRef admitted(SchoolRef school, String first) {
         StudentDetail detail = as(school, () -> studentService.admit(new StudentRequest(
                 first, "Pupil", LocalDate.of(2015, 1, 1), Gender.OTHER,
                 LocalDate.of(2024, 4, 1), null, null, null, null, null,
@@ -204,17 +211,17 @@ final class PortalFixture {
     }
 
     /** A guardian linked to one child. Portal access is OFF, as the schema defaults it. */
-    GuardianRef guardianOf(SchoolRef school, StudentRef child, String first) {
+    public GuardianRef guardianOf(SchoolRef school, StudentRef child, String first) {
         return as(school, () -> {
             Guardian guardian = guardianRepository.save(new Guardian(first, "Parent", "+923001234567"));
             Student student = studentRepository.findByUuid(child.uuid()).orElseThrow();
             Long link = links.save(new StudentGuardian(student, guardian, Relationship.MOTHER)).getId();
-            return new GuardianRef(guardian.getId(), link);
+            return new GuardianRef(guardian.getId(), link, guardian.getUuid());
         });
     }
 
     /** Links an existing guardian to another child -- a sibling. Returns the link id. */
-    Long alsoGuardianOf(SchoolRef school, GuardianRef guardian, StudentRef child) {
+    public Long alsoGuardianOf(SchoolRef school, GuardianRef guardian, StudentRef child) {
         return as(school, () -> {
             Guardian g = guardianRepository.findById(guardian.guardianId()).orElseThrow();
             Student student = studentRepository.findByUuid(child.uuid()).orElseThrow();
@@ -227,7 +234,7 @@ final class PortalFixture {
     // =====================================================================
 
     /** A PARENT login linked from the guardian row. Grants no access on its own. */
-    Long parentAccount(SchoolRef school, GuardianRef guardian) {
+    public Long parentAccount(SchoolRef school, GuardianRef guardian) {
         Long userId = account(school.id(), "parent", "PARENT");
         sql(school, "UPDATE guardians SET user_id = :user WHERE id = :id",
                 userId, guardian.guardianId());
@@ -235,23 +242,23 @@ final class PortalFixture {
     }
 
     /** Links a guardian row to an account that already exists -- the teacher-parent. */
-    void linkGuardianToAccount(SchoolRef school, GuardianRef guardian, Long userId) {
+    public void linkGuardianToAccount(SchoolRef school, GuardianRef guardian, Long userId) {
         sql(school, "UPDATE guardians SET user_id = :user WHERE id = :id", userId, guardian.guardianId());
     }
 
     /** A STUDENT login linked from the student row. */
-    Long studentAccount(SchoolRef school, StudentRef student) {
+    public Long studentAccount(SchoolRef school, StudentRef student) {
         Long userId = account(school.id(), "student", "STUDENT");
         sql(school, "UPDATE students SET user_id = :user WHERE id = :id", userId, student.id());
         return userId;
     }
 
-    void grantPortalAccess(SchoolRef school, Long linkId) {
+    public void grantPortalAccess(SchoolRef school, Long linkId) {
         sql1(school, "UPDATE student_guardian SET portal_access = TRUE WHERE id = :id", linkId);
     }
 
     /** Adds a system role to an existing account. */
-    void addSystemRole(SchoolRef school, Long userId, String roleCode) {
+    public void addSystemRole(SchoolRef school, Long userId, String roleCode) {
         TenantContext.runAs(school.id(), () -> transactionTemplate.execute(status -> {
             User user = users.findById(userId).orElseThrow();
             user.addRole(roles.findSystemRoleByCode(roleCode).orElseThrow());
@@ -260,7 +267,7 @@ final class PortalFixture {
     }
 
     /** An account in this school holding the given roles and nothing else. */
-    Long accountWithRoles(SchoolRef school, Role... granted) {
+    public Long accountWithRoles(SchoolRef school, Role... granted) {
         return TenantContext.runAs(school.id(), () -> transactionTemplate.execute(status -> {
             User user = new User(school.id(), email("custom"),
                     passwordEncoder.encode("IrrelevantPass12345"), "Custom", "Role");
@@ -272,24 +279,24 @@ final class PortalFixture {
     }
 
     /** A role belonging to one school, not a system role. */
-    Role schoolRole(SchoolRef school, String code) {
+    public Role schoolRole(SchoolRef school, String code) {
         return transactionTemplate.execute(status -> roles.save(
                 new Role(school.id(), code, code + " (school-made)", "Created by the school", false)));
     }
 
     /** A teacher with a staff record and a TEACHER login. Returns the user id. */
-    Long teacher(SchoolRef school, String first) {
+    public Long teacher(SchoolRef school, String first) {
         String email = email(first.toLowerCase());
         as(school, () -> staffService.hire(new StaffRequest(
                 first, "Teacher", Gender.FEMALE, "+923001234567", "Teacher",
                 StaffType.TEACHING, LocalDate.of(2020, 4, 1), LocalDate.of(1990, 5, 20),
                 null, null, null, null, null, "Mathematics", "MSc", 8,
                 new BigDecimal("75000.00"),
-                new CreateLoginRequest(email, "TeacherPass12345", "TEACHER"))));
+                new CreateLoginRequest(email, TEACHER_PASSWORD, "TEACHER"))));
         return as(school, () -> users.findByEmailAndSchoolId(email, school.id()).orElseThrow().getId());
     }
 
-    SubjectResponse subjectInCurriculum(SchoolRef school, String name, String code) {
+    public SubjectResponse subjectInCurriculum(SchoolRef school, String name, String code) {
         SubjectResponse subject = as(school, () -> academics.createSubject(
                 new SubjectRequest(name, code, SubjectType.CORE)));
         as(school, () -> academics.addSubjectToClass(school.grade().id(),
@@ -301,7 +308,7 @@ final class PortalFixture {
     // State changes for the exclusion tests
     // =====================================================================
 
-    void setUserStatus(SchoolRef school, Long userId, String status) {
+    public void setUserStatus(SchoolRef school, Long userId, String status) {
         // users is not tenant-aware, so the school is named explicitly.
         TenantContext.runAs(school.id(), () -> transactionTemplate.execute(status1 ->
                 entityManager.createNativeQuery(
@@ -312,15 +319,15 @@ final class PortalFixture {
                         .executeUpdate()));
     }
 
-    void setStudentStatus(SchoolRef school, StudentRef student, String status) {
+    public void setStudentStatus(SchoolRef school, StudentRef student, String status) {
         sql2(school, "UPDATE students SET status = :value WHERE id = :id", status, student.id());
     }
 
-    void archiveStudent(SchoolRef school, StudentRef student) {
+    public void archiveStudent(SchoolRef school, StudentRef student) {
         sql1(school, "UPDATE students SET deleted_at = NOW() WHERE id = :id", student.id());
     }
 
-    void archiveGuardian(SchoolRef school, GuardianRef guardian) {
+    public void archiveGuardian(SchoolRef school, GuardianRef guardian) {
         sql1(school, "UPDATE guardians SET deleted_at = NOW() WHERE id = :id", guardian.guardianId());
     }
 
@@ -330,7 +337,7 @@ final class PortalFixture {
 
     /** Who received a notification of this type, in this school. */
     @SuppressWarnings("unchecked")
-    List<Long> recipients(SchoolRef school, NotificationType type) {
+    public List<Long> recipients(SchoolRef school, NotificationType type) {
         return TenantContext.runAs(school.id(), () -> transactionTemplate.execute(status ->
                 ((List<Number>) entityManager.createNativeQuery(
                                 "SELECT user_id FROM notifications WHERE type = :type ORDER BY user_id")
@@ -340,13 +347,24 @@ final class PortalFixture {
     }
 
     /** The link one recipient's notification of this type opens. */
-    String linkFor(SchoolRef school, Long userId, NotificationType type) {
+    public String linkFor(SchoolRef school, Long userId, NotificationType type) {
         return TenantContext.runAs(school.id(), () -> transactionTemplate.execute(status ->
                 (String) entityManager.createNativeQuery(
                                 "SELECT link FROM notifications WHERE user_id = :user AND type = :type")
                         .setParameter("user", userId)
                         .setParameter("type", type.name())
                         .getSingleResult()));
+    }
+
+    /** The user id of the school's administrator. */
+    public Long adminId(SchoolRef school) {
+        return admins.get(school.id()).getId();
+    }
+
+    /** An account's sign-in email. */
+    public String emailOf(SchoolRef school, Long userId) {
+        return TenantContext.runAs(school.id(), () -> transactionTemplate.execute(status ->
+                users.findById(userId).orElseThrow().getEmail()));
     }
 
     // =====================================================================

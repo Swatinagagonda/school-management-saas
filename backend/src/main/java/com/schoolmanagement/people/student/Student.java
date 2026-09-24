@@ -298,4 +298,14 @@ public class Student extends TenantAware {
     public User getUser() {
         return user;
     }
+
+    /**
+     * Links the portal login.
+     *
+     * <p>Only portal provisioning calls this. There is no unlink: a revoked
+     * login stays linked so its history still names the student.
+     */
+    public void linkAccount(User user) {
+        this.user = user;
+    }
 }

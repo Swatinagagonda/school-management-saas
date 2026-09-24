@@ -29,9 +29,12 @@ public class AuthenticatedUserLoader {
     private static final Logger log = LoggerFactory.getLogger(AuthenticatedUserLoader.class);
 
     private final UserRepository userRepository;
+    private final StudentAccountStanding studentAccountStanding;
 
-    public AuthenticatedUserLoader(UserRepository userRepository) {
+    public AuthenticatedUserLoader(UserRepository userRepository,
+                                   StudentAccountStanding studentAccountStanding) {
         this.userRepository = userRepository;
+        this.studentAccountStanding = studentAccountStanding;
     }
 
     /**
@@ -41,6 +44,12 @@ public class AuthenticatedUserLoader {
      * <p>The re-check matters: a token stays cryptographically valid until it
      * expires, so without this an account suspended two minutes ago would keep
      * working for another thirteen.
+     *
+     * <p>Called by {@link com.schoolmanagement.security.jwt.JwtAuthenticationFilter}
+     * with the token's school already set as the tenant, so this transaction
+     * begins with it published to PostgreSQL and the student check below can
+     * see the school's own rows. The tenant is still cross-checked against the
+     * user; a token naming the wrong school is refused here, as before.
      *
      * @param userId        the {@code uid} claim from an already-verified token
      * @param tokenSchoolId the {@code sid} claim, which must still match
@@ -67,6 +76,12 @@ public class AuthenticatedUserLoader {
         // neither may be honoured.
         if (!Objects.equals(tokenSchoolId, user.getSchoolId())) {
             log.warn("Token school id did not match user {} - rejecting", user.getId());
+            return Optional.empty();
+        }
+
+        // A student's login lasts only while they are at the school.
+        if (!studentAccountStanding.permits(user)) {
+            log.debug("Rejected token for user {}: no current student behind this login", user.getId());
             return Optional.empty();
         }
 

@@ -168,4 +168,15 @@ public class Guardian extends TenantAware {
     public User getUser() {
         return user;
     }
+
+    /**
+     * Links the portal login.
+     *
+     * <p>Only portal provisioning calls this, after checking the account is in
+     * this school and is not already linked elsewhere. There is no unlink:
+     * a revoked login stays linked so its history still names the guardian.
+     */
+    public void linkAccount(User user) {
+        this.user = user;
+    }
 }

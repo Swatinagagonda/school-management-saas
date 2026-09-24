@@ -14,6 +14,7 @@ import com.schoolmanagement.iam.user.User;
 import com.schoolmanagement.iam.user.UserRepository;
 import com.schoolmanagement.platform.school.School;
 import com.schoolmanagement.platform.school.SchoolRepository;
+import com.schoolmanagement.security.StudentAccountStanding;
 import com.schoolmanagement.security.UserPrincipal;
 import com.schoolmanagement.security.jwt.JwtService;
 import org.slf4j.Logger;
@@ -54,19 +55,22 @@ public class AuthService {
     private final TokenRevocationService tokenRevocationService;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final StudentAccountStanding studentAccountStanding;
 
     public AuthService(UserRepository userRepository,
                        SchoolRepository schoolRepository,
                        RefreshTokenRepository refreshTokenRepository,
                        TokenRevocationService tokenRevocationService,
                        PasswordEncoder passwordEncoder,
-                       JwtService jwtService) {
+                       JwtService jwtService,
+                       StudentAccountStanding studentAccountStanding) {
         this.userRepository = userRepository;
         this.schoolRepository = schoolRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.tokenRevocationService = tokenRevocationService;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.studentAccountStanding = studentAccountStanding;
     }
 
     // =====================================================================
@@ -109,6 +113,13 @@ public class AuthService {
         // Password is correct. Account state is checked only now, so the
         // distinct messages below cannot be used to probe accounts.
         if (!user.getStatus().permitsLogin()) {
+            throw new AccountSuspendedException("This account is not active. Contact your administrator.");
+        }
+
+        // A student's login works only while they are at the school. Same
+        // answer as a suspended account: the password was right, the access
+        // is what has ended.
+        if (!studentAccountStanding.permitsInOwnTransaction(user)) {
             throw new AccountSuspendedException("This account is not active. Contact your administrator.");
         }
 
@@ -206,7 +217,7 @@ public class AuthService {
         User user = userRepository.findById(stored.getUserId())
                 .orElseThrow(() -> new AuthenticationFailedException("Invalid refresh token"));
 
-        if (!user.canAuthenticate()) {
+        if (!user.canAuthenticate() || !studentAccountStanding.permitsInOwnTransaction(user)) {
             throw new AccountSuspendedException("This account is not active.");
         }
 

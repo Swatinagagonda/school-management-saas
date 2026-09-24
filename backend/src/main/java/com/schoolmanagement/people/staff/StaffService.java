@@ -2,11 +2,10 @@ package com.schoolmanagement.people.staff;
 
 import com.schoolmanagement.common.dto.PageResponse;
 import com.schoolmanagement.common.error.BusinessRuleException;
-import com.schoolmanagement.common.error.DuplicateResourceException;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
 import com.schoolmanagement.common.numbering.NumberSequenceService;
-import com.schoolmanagement.iam.role.Role;
-import com.schoolmanagement.iam.role.RoleRepository;
+import com.schoolmanagement.iam.account.AccountProvisioner;
+import com.schoolmanagement.iam.account.RoleAllowList;
 import com.schoolmanagement.iam.token.TokenRevocationService;
 import com.schoolmanagement.iam.user.User;
 import com.schoolmanagement.iam.user.UserRepository;
@@ -19,17 +18,14 @@ import com.schoolmanagement.people.staff.dto.UpdateStaffStatusRequest;
 import com.schoolmanagement.people.student.Gender;
 import com.schoolmanagement.platform.campus.Campus;
 import com.schoolmanagement.platform.campus.CampusRepository;
-import com.schoolmanagement.tenant.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -45,34 +41,27 @@ public class StaffService {
 
     private static final Logger log = LoggerFactory.getLogger(StaffService.class);
 
-    /** Roles a school administrator may grant. SUPER_ADMIN is not one of them. */
-    private static final List<String> GRANTABLE_ROLES =
-            List.of("SCHOOL_ADMIN", "TEACHER", "ACCOUNTANT", "STAFF");
-
     private final StaffRepository staffRepository;
     private final CampusRepository campusRepository;
     private final UserRepository userRepository;
-    private final RoleRepository roleRepository;
+    private final AccountProvisioner accountProvisioner;
     private final TokenRevocationService tokenRevocationService;
     private final NumberSequenceService numberSequenceService;
-    private final PasswordEncoder passwordEncoder;
     private final StaffMapper mapper;
 
     public StaffService(StaffRepository staffRepository,
                         CampusRepository campusRepository,
                         UserRepository userRepository,
-                        RoleRepository roleRepository,
+                        AccountProvisioner accountProvisioner,
                         TokenRevocationService tokenRevocationService,
                         NumberSequenceService numberSequenceService,
-                        PasswordEncoder passwordEncoder,
                         StaffMapper mapper) {
         this.staffRepository = staffRepository;
         this.campusRepository = campusRepository;
         this.userRepository = userRepository;
-        this.roleRepository = roleRepository;
+        this.accountProvisioner = accountProvisioner;
         this.tokenRevocationService = tokenRevocationService;
         this.numberSequenceService = numberSequenceService;
-        this.passwordEncoder = passwordEncoder;
         this.mapper = mapper;
     }
 
@@ -287,42 +276,16 @@ public class StaffService {
     /**
      * Creates the sign-in account.
      *
-     * <p>The role is checked against an allow-list rather than looked up
-     * blindly. Without that, a school administrator could pass
-     * {@code SUPER_ADMIN} and mint themselves a platform operator -- a
-     * privilege escalation from one string in a request body.
+     * <p>Through the shared provisioner, restricted to the staff roles. The
+     * request's {@code @Pattern} already refuses anything else with a 400; the
+     * allow-list is the second, independent refusal for any caller that
+     * bypasses request validation. Portal roles are on neither list: a parent
+     * or student account exists only through portal provisioning, which ties
+     * it to the children it may see.
      */
     private User createLogin(CreateLoginRequest request, String firstName, String lastName) {
-        Long schoolId = TenantContext.require();
-        String email = request.email().toLowerCase(Locale.ROOT);
-
-        if (!GRANTABLE_ROLES.contains(request.roleCode())) {
-            throw new BusinessRuleException("That role cannot be granted");
-        }
-
-        if (userRepository.findByEmailAndSchoolId(email, schoolId).isPresent()) {
-            throw DuplicateResourceException.of("User", "email", email);
-        }
-
-        Role role = roleRepository.findSystemRoleByCode(request.roleCode())
-                .orElseThrow(() -> ResourceNotFoundException.of("Role", request.roleCode()));
-
-        // The account carries the employee's real name: it is the same person,
-        // not a separate identity, and "imran" scraped from an email address
-        // is what ends up printed on an audit log.
-        User user = new User(schoolId, email,
-                passwordEncoder.encode(request.initialPassword()),
-                firstName, lastName);
-        user.addRole(role);
-
-        // The administrator chose this password, so it is a shared secret
-        // until the employee replaces it on first sign-in.
-        user.setMustChangePassword(true);
-
-        User saved = userRepository.save(user);
-        // Email only. The password is never logged.
-        log.info("Created login {} for staff with role {}", email, request.roleCode());
-        return saved;
+        return accountProvisioner.createAccount(RoleAllowList.STAFF, request.roleCode(),
+                request.email(), request.initialPassword(), firstName, lastName);
     }
 
     private StaffDetail toDetail(Staff staff) {

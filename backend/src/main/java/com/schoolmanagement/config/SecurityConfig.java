@@ -2,6 +2,7 @@ package com.schoolmanagement.config;
 
 import com.schoolmanagement.common.error.ApiError;
 import com.schoolmanagement.common.error.ErrorCode;
+import com.schoolmanagement.security.PasswordChangeRequiredFilter;
 import com.schoolmanagement.security.jwt.JwtAuthenticationFilter;
 import com.schoolmanagement.security.jwt.JwtProperties;
 import jakarta.servlet.http.HttpServletResponse;
@@ -18,12 +19,16 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -39,6 +44,24 @@ import java.util.List;
 @EnableConfigurationProperties(JwtProperties.class)
 @EnableMethodSecurity
 public class SecurityConfig {
+
+    /**
+     * Endpoints anyone may call, signed in or not.
+     *
+     * <p>Named once because two things need the same list: the authorisation
+     * rules below, and {@link PasswordChangeRequiredFilter}, which must not
+     * stand between an account and signing in again.
+     */
+    static final String[] PUBLIC_ENDPOINTS = {
+            "/api/v1/auth/login",
+            "/api/v1/auth/refresh",
+            "/api/v1/auth/register-school",
+            "/api/v1/system/info",
+            "/actuator/health", "/actuator/health/**"};
+
+    /** API documentation, public only where it is enabled at all. */
+    static final String[] DOCUMENTATION_ENDPOINTS = {
+            "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html"};
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final CorsProperties corsProperties;
@@ -95,16 +118,10 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(auth -> auth
                         // --- Public ---
-                        .requestMatchers(
-                                "/api/v1/auth/login",
-                                "/api/v1/auth/refresh",
-                                "/api/v1/auth/register-school",
-                                "/api/v1/system/info").permitAll()
-                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
 
                         // API documentation, and only where it is enabled.
-                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
-                        .permitAll()
+                        .requestMatchers(DOCUMENTATION_ENDPOINTS).permitAll()
 
                         // Browsers send a credential-free OPTIONS preflight.
                         .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll()
@@ -118,9 +135,25 @@ public class SecurityConfig {
 
                 // Runs before the username/password filter so a valid token
                 // authenticates the request before form login is considered.
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+
+                // Straight after the token becomes a principal, before any
+                // authorisation: an account still holding an administrator-
+                // chosen password may do nothing but replace it (D4).
+                .addFilterAfter(new PasswordChangeRequiredFilter(objectMapper, publicEndpoints()),
+                        JwtAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    /** The public endpoints, as a matcher the password-change filter can ask. */
+    private static RequestMatcher publicEndpoints() {
+        PathPatternRequestMatcher.Builder paths = PathPatternRequestMatcher.withDefaults();
+        List<RequestMatcher> matchers = new java.util.ArrayList<>();
+        Arrays.stream(PUBLIC_ENDPOINTS).map(paths::matcher).forEach(matchers::add);
+        Arrays.stream(DOCUMENTATION_ENDPOINTS).map(paths::matcher).forEach(matchers::add);
+        matchers.add(paths.matcher(org.springframework.http.HttpMethod.OPTIONS, "/**"));
+        return new OrRequestMatcher(matchers);
     }
 
     /**

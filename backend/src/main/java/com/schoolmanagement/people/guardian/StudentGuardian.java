@@ -113,4 +113,8 @@ public class StudentGuardian extends TenantAware {
     public boolean isPortalAccess() {
         return portalAccess;
     }
+
+    public void setPortalAccess(boolean portalAccess) {
+        this.portalAccess = portalAccess;
+    }
 }
