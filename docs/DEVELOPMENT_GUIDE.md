@@ -231,6 +231,35 @@ Jackson infinite-recursion and lazy-initialisation problems cannot reach the cli
 **Every data screen implements four states:** loading (skeleton), empty (with a call to
 action), error (with retry), and populated. A screen missing one of these is incomplete.
 
+**Confirming and reporting (Phase 15).** `window.confirm` and `window.alert` are not used.
+They cannot be styled or translated, they block the main thread, and a component test cannot
+see them.
+
+| Need | Use |
+|---|---|
+| Ask before something destructive | `useConfirm()` — `if (!(await confirm({ title, tone: 'danger' }))) return` |
+| Report a failure with no obvious home | `useToast().error(...)` |
+| Acknowledge something that worked | `useToast().success(...)` |
+| Report a failure about one thing on screen | An inline banner, next to that thing |
+
+The last row is a real distinction: an error tied to a specific row or form belongs beside it,
+where it stays until dealt with. A toast disappears before someone has finished reading it.
+
+**Focus rings are global.** `index.css` rings every `:focus-visible` element in the base
+layer. Do not add `focus-visible:` utilities to individual controls — utilities sit above the
+base layer, so you get a second indicator drawn around the first. To change the ring's colour
+for a state, override the ring (`focus-visible:ring-danger-500`), as `Input` does for an
+invalid field.
+
+**Bare controls use `fieldStyles`.** `Input` covers a labelled field with hint and error text.
+For a control without that scaffolding — a month picker in a filter bar — import `fieldStyles`
+rather than writing the class string again. Fourteen screens had their own copy before
+Phase 15 collapsed them.
+
+**Routes are lazy.** Pages are loaded on demand through the `page()` helper in `router.tsx`.
+A new route needs no Suspense of its own: `AppShell` supplies one boundary for all of them,
+along with the error boundary. Anything rendered *outside* the shell needs its own.
+
 ---
 
 ## 6. Database migrations

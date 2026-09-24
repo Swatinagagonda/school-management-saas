@@ -18,11 +18,14 @@ import {
 import { fetchTeachers } from '@/api/endpoints/staff'
 import type { SchoolClassResponse, SectionResponse } from '@/api/types'
 import { Badge } from '@/components/ui/Badge'
+import { useConfirm } from '@/components/ui/ConfirmProvider'
+import { useToast } from '@/components/ui/ToastProvider'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 
 // Numeric inputs are kept as strings and converted on submit, as the staff
@@ -62,6 +65,8 @@ type SectionValues = z.infer<typeof sectionSchema>
  * enrolment into a full section rather than silently overfilling it.
  */
 export function ClassesPage() {
+  const confirm = useConfirm()
+  const toast = useToast()
   const queryClient = useQueryClient()
   const { can } = useAuth()
   const canManage = can('academics:manage')
@@ -177,22 +182,38 @@ export function ClassesPage() {
   const removeSection = useMutation({ mutationFn: deleteSection, onSuccess: invalidate })
 
   async function onDeleteClass(schoolClass: SchoolClassResponse) {
-    if (!window.confirm(`Delete ${schoolClass.name} and its sections?`)) return
+    const confirmed = await confirm({
+      title: `Delete ${schoolClass.name}?`,
+      description: 'Its sections are deleted with it. This cannot be undone.',
+      confirmLabel: 'Delete class',
+      tone: 'danger',
+    })
+    if (!confirmed) return
+
     try {
       await removeClass.mutateAsync(schoolClass.id)
+      toast.success(`${schoolClass.name} deleted.`)
     } catch (err) {
       // A class with enrolled students is refused by the server with an
       // explanation, which is more useful than anything invented here.
-      window.alert(err instanceof ApiError ? err.message : 'Could not delete this class.')
+      toast.error(err instanceof ApiError ? err.message : 'Could not delete this class.')
     }
   }
 
   async function onDeleteSection(section: SectionResponse) {
-    if (!window.confirm(`Delete ${section.displayName}?`)) return
+    const confirmed = await confirm({
+      title: `Delete ${section.displayName}?`,
+      description: 'This cannot be undone.',
+      confirmLabel: 'Delete section',
+      tone: 'danger',
+    })
+    if (!confirmed) return
+
     try {
       await removeSection.mutateAsync(section.id)
+      toast.success(`${section.displayName} deleted.`)
     } catch (err) {
-      window.alert(err instanceof ApiError ? err.message : 'Could not delete this section.')
+      toast.error(err instanceof ApiError ? err.message : 'Could not delete this section.')
     }
   }
 
@@ -303,7 +324,7 @@ export function ClassesPage() {
                   </label>
                   <select
                     id="classTeacherId"
-                    className="w-full rounded-md border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900"
+                    className={fieldStyles}
                     {...sectionFormMethods.register('classTeacherId')}
                   >
                     <option value="">Not assigned</option>

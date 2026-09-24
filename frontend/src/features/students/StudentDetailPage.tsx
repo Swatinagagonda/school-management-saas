@@ -14,6 +14,8 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States'
+import { useConfirm } from '@/components/ui/ConfirmProvider'
+import { useToast } from '@/components/ui/ToastProvider'
 import { useAuth } from '@/features/auth/AuthProvider'
 
 const STATUS_TONES: Record<StudentStatus, BadgeTone> = {
@@ -25,6 +27,8 @@ const STATUS_TONES: Record<StudentStatus, BadgeTone> = {
 }
 
 export function StudentDetailPage() {
+  const confirm = useConfirm()
+  const toast = useToast()
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -61,26 +65,37 @@ export function StudentDetailPage() {
 
   async function onArchive() {
     if (!data) return
-    if (
-      !window.confirm(
-        `Archive ${data.fullName}? Their record and history are kept, but they will no longer appear in lists.`,
-      )
-    ) {
-      return
-    }
+    const confirmed = await confirm({
+      title: `Archive ${data.fullName}?`,
+      description:
+        'Their record and history are kept, but they no longer appear in lists.',
+      confirmLabel: 'Archive',
+      tone: 'danger',
+    })
+    if (!confirmed) return
+
     try {
       await archiveMutation.mutateAsync()
+      toast.success(`${data.fullName} archived.`)
     } catch (err) {
-      window.alert(err instanceof ApiError ? err.message : 'Could not archive this student.')
+      toast.error(err instanceof ApiError ? err.message : 'Could not archive this student.')
     }
   }
 
   async function onRemoveGuardian(guardianId: string, name: string) {
-    if (!window.confirm(`Unlink ${name} from this student?`)) return
+    const confirmed = await confirm({
+      title: `Unlink ${name}?`,
+      description: 'The guardian record itself is kept and stays linked to any siblings.',
+      confirmLabel: 'Unlink guardian',
+      tone: 'danger',
+    })
+    if (!confirmed) return
+
     try {
       await removeGuardianMutation.mutateAsync(guardianId)
+      toast.success(`${name} unlinked.`)
     } catch (err) {
-      window.alert(err instanceof ApiError ? err.message : 'Could not unlink this guardian.')
+      toast.error(err instanceof ApiError ? err.message : 'Could not unlink this guardian.')
     }
   }
 

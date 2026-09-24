@@ -84,6 +84,8 @@ export function Input({
             'px-3 py-2 min-h-10 text-sm transition-colors',
             'disabled:bg-ink-100 disabled:text-ink-500 disabled:cursor-not-allowed',
             leftIcon && 'pl-9',
+            // Recolours the global focus ring (index.css) to red for an
+            // invalid field; the ring itself comes from there.
             error
               ? 'border-danger-500 focus-visible:ring-danger-500'
               : 'border-ink-300 hover:border-ink-400',

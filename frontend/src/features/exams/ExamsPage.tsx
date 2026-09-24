@@ -19,6 +19,9 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { useConfirm } from '@/components/ui/ConfirmProvider'
+import { useToast } from '@/components/ui/ToastProvider'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 
 const STATUS_TONES: Record<ExamStatus, BadgeTone> = {
@@ -43,6 +46,8 @@ function today(): string {
  * missing tells those families their child has no mark for it.
  */
 export function ExamsPage() {
+  const confirm = useConfirm()
+  const toast = useToast()
   const queryClient = useQueryClient()
   const { can } = useAuth()
   const canManage = can('exam:manage')
@@ -110,29 +115,41 @@ export function ExamsPage() {
   const publish = useMutation({ mutationFn: publishExam, onSuccess: invalidate })
   const removeExam = useMutation({ mutationFn: deleteExam, onSuccess: invalidate })
 
-  async function run(action: () => Promise<unknown>, fallback: string) {
+  /**
+   * Runs an action, reporting failure in the page's error banner.
+   *
+   * Failures stay inline rather than becoming toasts: they belong next to the
+   * exam they are about, and a toast disappears before someone has finished
+   * reading why a publish was refused. `onSuccess` is where the toast goes --
+   * an action that worked leaves no other trace.
+   */
+  async function run(action: () => Promise<unknown>, fallback: string, onSuccess?: string) {
     setError(null)
     try {
       await action()
+      if (onSuccess) toast.success(onSuccess)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : fallback)
     }
   }
 
   async function onPublish(exam: ExamResponse) {
-    if (
-      !window.confirm(
-        `Publish ${exam.name}? Results become visible to families and marks become ` +
-          `read-only. This cannot be undone.`,
-      )
-    ) {
-      return
-    }
-    await run(() => publish.mutateAsync(exam.id), 'Could not publish this exam.')
+    const confirmed = await confirm({
+      title: `Publish ${exam.name}?`,
+      description:
+        'Results become visible to families and marks become read-only. ' +
+        'This cannot be undone.',
+      confirmLabel: 'Publish results',
+    })
+    if (!confirmed) return
+
+    await run(
+      () => publish.mutateAsync(exam.id),
+      'Could not publish this exam.',
+      `${exam.name} published.`,
+    )
   }
 
-  const inputStyles =
-    'w-full rounded-md border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900'
 
   return (
     <PageContainer>
@@ -172,7 +189,7 @@ export function ExamsPage() {
                 </label>
                 <input
                   id="name"
-                  className={inputStyles}
+                  className={fieldStyles}
                   placeholder="Mid-Term 2026"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -184,7 +201,7 @@ export function ExamsPage() {
                 </label>
                 <select
                   id="type"
-                  className={inputStyles}
+                  className={fieldStyles}
                   value={examType}
                   onChange={(e) => setExamType(e.target.value as ExamType)}
                 >
@@ -202,7 +219,7 @@ export function ExamsPage() {
                 <input
                   id="start"
                   type="date"
-                  className={inputStyles}
+                  className={fieldStyles}
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
                 />
@@ -214,7 +231,7 @@ export function ExamsPage() {
                 <input
                   id="end"
                   type="date"
-                  className={inputStyles}
+                  className={fieldStyles}
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
                 />
@@ -323,12 +340,20 @@ export function ExamsPage() {
                         variant="ghost"
                         size="sm"
                         onClick={() => {
-                          if (window.confirm(`Delete ${exam.name}?`)) {
-                            void run(
+                          void (async () => {
+                            const confirmed = await confirm({
+                              title: `Delete ${exam.name}?`,
+                              description: 'Its papers are deleted with it.',
+                              confirmLabel: 'Delete exam',
+                              tone: 'danger',
+                            })
+                            if (!confirmed) return
+                            await run(
                               () => removeExam.mutateAsync(exam.id),
                               'Could not delete this exam.',
+                              `${exam.name} deleted.`,
                             )
-                          }
+                          })()
                         }}
                       >
                         Delete
@@ -343,7 +368,7 @@ export function ExamsPage() {
                       <div className="mb-4 grid gap-3 sm:grid-cols-5">
                         <select
                           aria-label="Class"
-                          className={inputStyles}
+                          className={fieldStyles}
                           value={paperClassId}
                           onChange={(e) => setPaperClassId(e.target.value)}
                         >
@@ -356,7 +381,7 @@ export function ExamsPage() {
                         </select>
                         <select
                           aria-label="Subject"
-                          className={inputStyles}
+                          className={fieldStyles}
                           value={paperSubjectId}
                           onChange={(e) => setPaperSubjectId(e.target.value)}
                         >
@@ -370,13 +395,13 @@ export function ExamsPage() {
                         <input
                           aria-label="Exam date"
                           type="date"
-                          className={inputStyles}
+                          className={fieldStyles}
                           value={paperDate}
                           onChange={(e) => setPaperDate(e.target.value)}
                         />
                         <input
                           aria-label="Maximum marks"
-                          className={inputStyles}
+                          className={fieldStyles}
                           inputMode="decimal"
                           placeholder="Max"
                           value={paperMax}
@@ -385,7 +410,7 @@ export function ExamsPage() {
                         <div className="flex gap-2">
                           <input
                             aria-label="Passing marks"
-                            className={inputStyles}
+                            className={fieldStyles}
                             inputMode="decimal"
                             placeholder="Pass"
                             value={paperPass}

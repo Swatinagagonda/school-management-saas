@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useDebounced } from '@/hooks/useDebounced'
 import { compareMoney, formatMoney, isPositive } from './money'
 
@@ -124,8 +125,6 @@ export function FeeCollectionPage() {
     }
   }
 
-  const inputStyles =
-    'w-full rounded-md border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900'
 
   const selected = studentsQuery.data?.content.find((s) => s.id === selectedStudentId)
 
@@ -149,7 +148,7 @@ export function FeeCollectionPage() {
               />
               <input
                 id="search"
-                className={`${inputStyles} pl-9`}
+                className={`${fieldStyles} pl-9`}
                 placeholder="Name or admission number"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -323,7 +322,7 @@ export function FeeCollectionPage() {
                   </label>
                   <input
                     id="amount"
-                    className={inputStyles}
+                    className={fieldStyles}
                     inputMode="decimal"
                     placeholder="0.00"
                     value={amount}
@@ -346,7 +345,7 @@ export function FeeCollectionPage() {
                   </label>
                   <select
                     id="method"
-                    className={inputStyles}
+                    className={fieldStyles}
                     value={method}
                     onChange={(e) => setMethod(e.target.value as PaymentMethod)}
                   >
@@ -368,7 +367,7 @@ export function FeeCollectionPage() {
                     </label>
                     <input
                       id="reference"
-                      className={inputStyles}
+                      className={fieldStyles}
                       placeholder="Cheque or transaction number"
                       value={reference}
                       onChange={(e) => setReference(e.target.value)}

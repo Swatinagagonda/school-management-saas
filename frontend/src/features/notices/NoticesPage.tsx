@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 
 const STATUS_TONES: Record<NoticeStatus, BadgeTone> = {
@@ -240,7 +241,7 @@ export function NoticesPage() {
                 value={content}
                 onChange={(event) => setContent(event.target.value)}
                 rows={5}
-                className="w-full rounded-md border border-ink-300 px-3 py-2 text-sm text-ink-900 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                className={fieldStyles}
               />
             </div>
 
@@ -256,7 +257,7 @@ export function NoticesPage() {
                   id="notice-audience"
                   value={audience}
                   onChange={(event) => setAudience(event.target.value as NoticeAudience)}
-                  className="w-full rounded-md border border-ink-300 px-3 py-2 text-sm text-ink-900 shadow-sm"
+                  className={fieldStyles}
                 >
                   {AUDIENCES.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -278,7 +279,7 @@ export function NoticesPage() {
                     id="notice-class"
                     value={targetClassId}
                     onChange={(event) => setTargetClassId(event.target.value)}
-                    className="w-full rounded-md border border-ink-300 px-3 py-2 text-sm text-ink-900 shadow-sm"
+                    className={fieldStyles}
                   >
                     <option value="">Select a class</option>
                     {(classesQuery.data ?? []).map((schoolClass) => (

@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 
 /**
  * Ranked results for one section.
@@ -40,8 +41,6 @@ export function ResultsPage() {
     setParams(next)
   }
 
-  const inputStyles =
-    'w-full rounded-md border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900'
 
   const data = resultsQuery.data
 
@@ -61,7 +60,7 @@ export function ResultsPage() {
               </label>
               <select
                 id="exam"
-                className={inputStyles}
+                className={fieldStyles}
                 value={examId}
                 onChange={(e) => setParam('examId', e.target.value)}
               >
@@ -81,7 +80,7 @@ export function ResultsPage() {
               </label>
               <select
                 id="section"
-                className={inputStyles}
+                className={fieldStyles}
                 value={sectionId}
                 onChange={(e) => setParam('sectionId', e.target.value)}
               >
@@ -170,7 +169,57 @@ export function ResultsPage() {
           <Card>
             <CardHeader title="Ranked results" />
             <CardBody className="p-0">
-              <div className="overflow-x-auto">
+              <>
+              {/* Cards on phones. A results sheet is read down the list --
+                  who came where, who passed -- so rank and outcome lead, and
+                  the six-column table is kept for tablets up. */}
+              <ul className="divide-y divide-ink-200 sm:hidden">
+                {data.results.map((row) => (
+                  <li key={row.studentId} className="px-4 py-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-medium text-ink-900">
+                          {row.sectionRank !== null && (
+                            <span className="mr-1.5 inline-flex items-center gap-1 text-ink-600">
+                              {row.sectionRank === 1 && (
+                                <Trophy
+                                  className="size-3.5 text-warning-500"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              #{row.sectionRank}
+                            </span>
+                          )}
+                          {row.studentName}
+                        </p>
+                        <p className="mt-0.5 text-xs text-ink-500">
+                          {row.admissionNumber}
+                          {row.subjectsAbsent > 0 ? ` · ${row.subjectsAbsent} absent` : ''}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="font-semibold text-ink-900">{row.percentage}%</p>
+                        <p className="text-xs text-ink-500">
+                          {row.totalMarks} / {row.totalMaxMarks}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {row.grade && <Badge tone="brand">{row.grade}</Badge>}
+                      {row.subjectsPassed + row.subjectsFailed === 0 ? (
+                        <span className="text-xs text-ink-400">No marks</span>
+                      ) : row.passed ? (
+                        <Badge tone="success">Pass</Badge>
+                      ) : (
+                        <Badge tone="danger">Fail</Badge>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="hidden overflow-x-auto sm:block">
                 <table className="w-full border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-ink-200 text-left">
@@ -236,6 +285,7 @@ export function ResultsPage() {
                   </tbody>
                 </table>
               </div>
+              </>
             </CardBody>
           </Card>
 

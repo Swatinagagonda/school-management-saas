@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { TimetableGrid } from './TimetableGrid'
 
@@ -171,7 +172,7 @@ export function TimetablePage() {
               setSectionId(event.target.value)
               closeEditor()
             }}
-            className="w-full rounded-md border border-ink-300 px-3 py-2 text-sm text-ink-900 shadow-sm sm:max-w-xs"
+            className={`${fieldStyles} sm:max-w-xs`}
           >
             <option value="">Select a section</option>
             {(sectionsQuery.data ?? []).map((section) => (
@@ -279,7 +280,7 @@ export function TimetablePage() {
                 id="subject"
                 value={subjectId}
                 onChange={(event) => setSubjectId(event.target.value)}
-                className="w-full rounded-md border border-ink-300 px-3 py-2 text-sm text-ink-900 shadow-sm"
+                className={fieldStyles}
               >
                 <option value="">Select a subject</option>
                 {(curriculumQuery.data ?? []).map((item) => (
@@ -298,7 +299,7 @@ export function TimetablePage() {
                 id="teacher"
                 value={staffId}
                 onChange={(event) => setStaffId(event.target.value)}
-                className="w-full rounded-md border border-ink-300 px-3 py-2 text-sm text-ink-900 shadow-sm"
+                className={fieldStyles}
               >
                 <option value="">Not assigned yet</option>
                 {(teachersQuery.data ?? []).map((teacher) => (

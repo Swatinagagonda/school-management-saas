@@ -1,6 +1,6 @@
 # Implementation Plan
 
-**Status:** Phase 14 complete — awaiting `START PHASE 15`
+**Status:** Phase 15 complete — awaiting `START PHASE 16`
 **Last updated:** 2026-09-22
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
@@ -1176,6 +1176,95 @@ cross-cutting pass:
   are collapsed.
 - Performance: code splitting, lazy routes, bundle analysis, query cache tuning.
 - Global UX: toasts, confirmation dialogs, error boundaries, offline handling, PWA manifest.
+
+---
+
+### Phase 15 — **COMPLETE**
+
+**Delivered:** `Modal`, `ConfirmProvider`, `ToastProvider`, `ErrorBoundary`, `OfflineBanner`,
+`PageSkeleton` and a shared `fieldStyles`; lazy routes; card layouts for the three tables that
+had none; a PWA manifest. No backend change, and no migration.
+
+#### `window.confirm` is gone, and that was not a cosmetic change
+
+Ten call sites across nine screens asked for confirmation with the native dialog and reported
+failure with `window.alert`. Both are unstyleable and untranslatable, both block the main
+thread, and on a phone they appear as browser chrome that looks like it came from somewhere
+other than the app. They are also invisible to a component test, so none of that behaviour
+could be asserted.
+
+`useConfirm` keeps the promise shape of the thing it replaces — `if (!(await confirm({…})))
+return` — so each call site changed by a few lines rather than being restructured. It always
+resolves: Escape, the backdrop and the close button all settle `false`, because a dialog that
+resolved only on its buttons would leave the caller's `await` hanging forever.
+
+Failures now go to a toast, except where a screen already had an inline error banner. Those
+kept it: an error belongs next to the thing it is about, and a toast disappears before someone
+has finished reading why a publish was refused. Those screens gained a success toast instead,
+which they had never had — the action simply happened silently.
+
+#### The dialog is where the accessibility actually is
+
+`Modal` moves focus in and puts it back, traps Tab at both ends, closes on Escape, locks body
+scroll and names itself through `aria-labelledby`. These are the parts of a dialog that get
+skipped: a hand-rolled `fixed inset-0` usually has the backdrop and the close button and none
+of the rest. Returning focus is the one people notice — without it a keyboard user is dropped
+at the top of the document, having lost the row they were working on.
+
+#### Lazy routes: 749 kB to 497 kB
+
+All forty pages were eagerly imported, so a teacher signing in to mark attendance downloaded
+the fee ledger, the exam marksheet and the report hub first. Splitting per route gives 62
+chunks with a 497 kB entry (gzip 154 kB, from 210 kB), and Vite's 500 kB warning is gone.
+
+The shell supplies the one `Suspense` and the one error boundary the lazy children need.
+Login stays eager on purpose: it is on the critical path for every visit, and lazily loading
+the screen a signed-out user is about to be redirected to would add a round trip to the first
+thing they see.
+
+The error boundary resets by `key={location.pathname}` rather than by clearing state in
+`componentDidUpdate`. Remounting already covers the case, and the alternative costs a second
+render on every update.
+
+#### Fourteen copies of one class string
+
+Ten screens each declared an `inputStyles` constant holding the same string, and four more
+inlined it. They had already begun to drift — some carried `shadow-sm` and a hover border,
+others did not, on controls sitting side by side. Now one `fieldStyles`.
+
+> **A finding I got wrong, and corrected.** Those copies had no focus styles, which I read as
+> "every filter control is invisible to a keyboard user" and started fixing across twenty
+> elements. They are not: `index.css` already rings every `:focus-visible` element in the base
+> layer. Utilities sit above base, so what I added would have painted a *second* indicator
+> around the first. All of it was reverted. The same mistake had me rewrite `Input`'s error
+> state from a ring to an outline — that code was right as it stood, recolouring the global
+> ring red for an invalid field, and has been restored.
+
+#### Cards where a table cannot shrink, and a tally where neither works
+
+`DefaultersPage` and `ResultsPage` got card layouts below `sm`; the student and staff lists
+already had them. Six ageing columns cannot be read at 360px, and the defaulters list is
+worked through with a phone in hand — so the card leads with the amount and a `tel:` link.
+
+The attendance register is the one layout that genuinely does not transfer: a month is 31
+columns, and horizontally scrolling it on a phone means hunting for a date you cannot see.
+The card shows a per-student tally and percentage instead — how a child is doing, which is
+what anyone opens that screen on a phone to find out. The grid stays from `sm` up.
+
+**Verified:** 24 frontend tests, up from 9 — `ConfirmProvider` (6, including focus return and
+that a dismissed dialog still resolves), `ToastProvider` (5, including that an error is an
+assertive `alert` and a success is not), `ErrorBoundary` (4), `ReportParameterForm` (5),
+`Button` (4). Clean `tsc`, `build` and `lint`. The production build was served and checked:
+the manifest returns 200 as `application/manifest+json`, both icons resolve, and the entry
+HTML preloads only the shell, confirming the split. `theme_color` was computed from the real
+`--color-brand-600` oklch value rather than guessed — the hex I first wrote was a different
+indigo.
+
+**Not done:** no browser was driven, so the breakpoints themselves were not observed at 360,
+768 and 1280 px; jsdom does not evaluate media queries, so the card and table layouts are
+verified as present in the DOM rather than as switching. Installing the PWA on a device was
+not attempted. The five pre-existing `set-state-in-effect` lint warnings were left alone —
+they are real but each needs its screen reworked, which is not this phase's remit.
 
 ---
 

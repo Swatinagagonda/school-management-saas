@@ -1,40 +1,80 @@
+import { lazy, Suspense, type ComponentType } from 'react'
 import { createBrowserRouter } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
-import { ClassesPage } from '@/features/academics/ClassesPage'
-import { CurriculumPage } from '@/features/academics/CurriculumPage'
-import { SectionRosterPage } from '@/features/academics/SectionRosterPage'
-import { SubjectsPage } from '@/features/academics/SubjectsPage'
-import { AttendanceOverviewPage } from '@/features/attendance/AttendanceOverviewPage'
-import { AttendanceRegisterPage } from '@/features/attendance/AttendanceRegisterPage'
-import { MarkAttendancePage } from '@/features/attendance/MarkAttendancePage'
-import { DefaultersPage } from '@/features/finance/DefaultersPage'
-import { FeeCollectionPage } from '@/features/finance/FeeCollectionPage'
-import { FinanceOverviewPage } from '@/features/finance/FinanceOverviewPage'
-import { InvoicesPage } from '@/features/finance/InvoicesPage'
-import { ExamsPage } from '@/features/exams/ExamsPage'
-import { MarksEntryPage } from '@/features/exams/MarksEntryPage'
-import { ResultsPage } from '@/features/exams/ResultsPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
-import { RegisterSchoolPage } from '@/features/auth/RegisterSchoolPage'
-import { DashboardPage } from '@/features/dashboard/DashboardPage'
-import { NoticeBoardPage } from '@/features/notices/NoticeBoardPage'
-import { NoticesPage } from '@/features/notices/NoticesPage'
-import { InboxPage } from '@/features/notifications/InboxPage'
-import { ReportsPage } from '@/features/reports/ReportsPage'
-import { PeriodSlotsPage } from '@/features/timetable/PeriodSlotsPage'
-import { TeacherTimetablePage } from '@/features/timetable/TeacherTimetablePage'
-import { TimetablePage } from '@/features/timetable/TimetablePage'
-import { CampusesPage } from '@/features/settings/CampusesPage'
-import { SchoolProfilePage } from '@/features/settings/SchoolProfilePage'
-import { SessionsPage } from '@/features/settings/SessionsPage'
-import { StaffDetailPage } from '@/features/staff/StaffDetailPage'
-import { StaffFormPage } from '@/features/staff/StaffFormPage'
-import { StaffListPage } from '@/features/staff/StaffListPage'
-import { AddGuardianPage } from '@/features/students/AddGuardianPage'
-import { StudentDetailPage } from '@/features/students/StudentDetailPage'
-import { StudentFormPage } from '@/features/students/StudentFormPage'
-import { StudentsListPage } from '@/features/students/StudentsListPage'
+import { PageSkeleton } from '@/components/ui/States'
+
+/**
+ * Turns a named export into a lazy default export.
+ *
+ * Every page in this codebase is a named export, and `React.lazy` wants a
+ * module whose default is the component. Without this each route would carry
+ * the same six-line `.then(m => ({ default: m.X }))` incantation.
+ */
+function page<M extends Record<string, unknown>>(
+  load: () => Promise<M>,
+  name: keyof M & string,
+) {
+  return lazy(async () => ({ default: (await load())[name] as ComponentType }))
+}
+
+/*
+ * Authenticated pages are loaded on demand.
+ *
+ * Eagerly importing all forty put the whole product in one 749 kB chunk, so a
+ * teacher signing in to mark attendance downloaded the fee ledger, the exam
+ * marksheet and the report hub before seeing anything. Splitting per route
+ * means the first paint carries the shell and the page actually asked for.
+ *
+ * Login and ProtectedRoute stay eager, deliberately: they are on the critical
+ * path for every visit, and lazily loading the screen a signed-out user is
+ * about to be redirected to would add a network round trip to the first thing
+ * they see.
+ */
+const RegisterSchoolPage = page(() => import('@/features/auth/RegisterSchoolPage'), 'RegisterSchoolPage')
+const DashboardPage = page(() => import('@/features/dashboard/DashboardPage'), 'DashboardPage')
+
+const StudentsListPage = page(() => import('@/features/students/StudentsListPage'), 'StudentsListPage')
+const StudentFormPage = page(() => import('@/features/students/StudentFormPage'), 'StudentFormPage')
+const StudentDetailPage = page(() => import('@/features/students/StudentDetailPage'), 'StudentDetailPage')
+const AddGuardianPage = page(() => import('@/features/students/AddGuardianPage'), 'AddGuardianPage')
+
+const StaffListPage = page(() => import('@/features/staff/StaffListPage'), 'StaffListPage')
+const StaffFormPage = page(() => import('@/features/staff/StaffFormPage'), 'StaffFormPage')
+const StaffDetailPage = page(() => import('@/features/staff/StaffDetailPage'), 'StaffDetailPage')
+
+const ClassesPage = page(() => import('@/features/academics/ClassesPage'), 'ClassesPage')
+const CurriculumPage = page(() => import('@/features/academics/CurriculumPage'), 'CurriculumPage')
+const SectionRosterPage = page(() => import('@/features/academics/SectionRosterPage'), 'SectionRosterPage')
+const SubjectsPage = page(() => import('@/features/academics/SubjectsPage'), 'SubjectsPage')
+
+const AttendanceOverviewPage = page(() => import('@/features/attendance/AttendanceOverviewPage'), 'AttendanceOverviewPage')
+const MarkAttendancePage = page(() => import('@/features/attendance/MarkAttendancePage'), 'MarkAttendancePage')
+const AttendanceRegisterPage = page(() => import('@/features/attendance/AttendanceRegisterPage'), 'AttendanceRegisterPage')
+
+const FeeCollectionPage = page(() => import('@/features/finance/FeeCollectionPage'), 'FeeCollectionPage')
+const InvoicesPage = page(() => import('@/features/finance/InvoicesPage'), 'InvoicesPage')
+const DefaultersPage = page(() => import('@/features/finance/DefaultersPage'), 'DefaultersPage')
+const FinanceOverviewPage = page(() => import('@/features/finance/FinanceOverviewPage'), 'FinanceOverviewPage')
+
+const ExamsPage = page(() => import('@/features/exams/ExamsPage'), 'ExamsPage')
+const MarksEntryPage = page(() => import('@/features/exams/MarksEntryPage'), 'MarksEntryPage')
+const ResultsPage = page(() => import('@/features/exams/ResultsPage'), 'ResultsPage')
+
+const TimetablePage = page(() => import('@/features/timetable/TimetablePage'), 'TimetablePage')
+const TeacherTimetablePage = page(() => import('@/features/timetable/TeacherTimetablePage'), 'TeacherTimetablePage')
+const PeriodSlotsPage = page(() => import('@/features/timetable/PeriodSlotsPage'), 'PeriodSlotsPage')
+
+const ReportsPage = page(() => import('@/features/reports/ReportsPage'), 'ReportsPage')
+
+const NoticeBoardPage = page(() => import('@/features/notices/NoticeBoardPage'), 'NoticeBoardPage')
+const NoticesPage = page(() => import('@/features/notices/NoticesPage'), 'NoticesPage')
+const InboxPage = page(() => import('@/features/notifications/InboxPage'), 'InboxPage')
+
+const SchoolProfilePage = page(() => import('@/features/settings/SchoolProfilePage'), 'SchoolProfilePage')
+const CampusesPage = page(() => import('@/features/settings/CampusesPage'), 'CampusesPage')
+const SessionsPage = page(() => import('@/features/settings/SessionsPage'), 'SessionsPage')
 
 /**
  * Route tree.
@@ -43,10 +83,22 @@ import { StudentsListPage } from '@/features/students/StudentsListPage'
  * are rendered once rather than by every page. ProtectedRoute wraps the shell
  * itself, which means a new child route is guarded by default -- the safe
  * direction to forget something in.
+ *
+ * The shell also supplies the one Suspense boundary and the one error
+ * boundary these lazy children need, so neither is repeated per route.
  */
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
-  { path: '/register', element: <RegisterSchoolPage /> },
+  {
+    // Its own Suspense: this route sits outside the shell, which is where the
+    // shared boundary lives.
+    path: '/register',
+    element: (
+      <Suspense fallback={<PageSkeleton />}>
+        <RegisterSchoolPage />
+      </Suspense>
+    ),
+  },
   {
     path: '/',
     element: (

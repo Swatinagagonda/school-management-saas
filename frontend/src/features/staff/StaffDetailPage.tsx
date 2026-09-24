@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { ErrorState, Skeleton } from '@/components/ui/States'
+import { useConfirm } from '@/components/ui/ConfirmProvider'
+import { useToast } from '@/components/ui/ToastProvider'
 import { useAuth } from '@/features/auth/AuthProvider'
 
 const STATUS_TONES: Record<StaffStatus, BadgeTone> = {
@@ -36,6 +38,8 @@ function humanise(value: string): string {
 const REVOKES_ACCESS: StaffStatus[] = ['RESIGNED', 'TERMINATED', 'SUSPENDED']
 
 export function StaffDetailPage() {
+  const confirm = useConfirm()
+  const toast = useToast()
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -75,30 +79,40 @@ export function StaffDetailPage() {
         ? ` Their sign-in account will be suspended and all sessions ended.`
         : ''
 
-    if (!window.confirm(`Mark ${data.fullName} as ${humanise(status)}?${warning}`)) return
+    const confirmed = await confirm({
+      title: `Mark ${data.fullName} as ${humanise(status)}?`,
+      description: warning.trim() || undefined,
+      confirmLabel: humanise(status),
+      tone: REVOKES_ACCESS.includes(status) ? 'danger' : 'default',
+    })
+    if (!confirmed) return
 
     try {
       await statusMutation.mutateAsync(status)
+      toast.success(`${data.fullName} is now ${humanise(status).toLowerCase()}.`)
     } catch (err) {
-      window.alert(err instanceof ApiError ? err.message : 'Could not change the status.')
+      toast.error(err instanceof ApiError ? err.message : 'Could not change the status.')
     }
   }
 
   async function onArchive() {
     if (!data) return
-    if (
-      !window.confirm(
-        `Archive ${data.fullName}? Their record and history are kept, but they will no longer appear in lists${
-          data.hasLogin ? ' and their sign-in will be suspended' : ''
-        }.`,
-      )
-    ) {
-      return
-    }
+    const confirmed = await confirm({
+      title: `Archive ${data.fullName}?`,
+      description:
+        'Their record and history are kept, but they no longer appear in lists' +
+        (data.hasLogin ? ' and their sign-in is suspended' : '') +
+        '.',
+      confirmLabel: 'Archive',
+      tone: 'danger',
+    })
+    if (!confirmed) return
+
     try {
       await archiveMutation.mutateAsync()
+      toast.success(`${data.fullName} archived.`)
     } catch (err) {
-      window.alert(err instanceof ApiError ? err.message : 'Could not archive this staff member.')
+      toast.error(err instanceof ApiError ? err.message : 'Could not archive this staff member.')
     }
   }
 

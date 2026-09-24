@@ -1,7 +1,10 @@
 import { GraduationCap, LogOut, Menu, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { OfflineBanner } from '@/components/OfflineBanner'
 import { Button } from '@/components/ui/Button'
+import { PageSkeleton } from '@/components/ui/States'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { cn } from '@/lib/cn'
@@ -36,6 +39,8 @@ export function AppShell() {
 
   return (
     <div className="min-h-dvh bg-ink-50">
+      <OfflineBanner />
+
       {/* Keyboard users should not have to tab through the whole nav. */}
       <a
         href="#main-content"
@@ -52,7 +57,13 @@ export function AppShell() {
           aria-label={drawerOpen ? 'Close navigation' : 'Open navigation'}
           aria-expanded={drawerOpen}
         >
-          {drawerOpen ? <Menu className="size-5" /> : <Menu className="size-5" />}
+          {/* The open state shows a close affordance; both branches used to
+              render the same icon, so the button never changed. */}
+          {drawerOpen ? (
+            <X className="size-5" aria-hidden="true" />
+          ) : (
+            <Menu className="size-5" aria-hidden="true" />
+          )}
         </button>
 
         <div className="flex items-center gap-2.5">
@@ -116,7 +127,15 @@ export function AppShell() {
         )}
 
         <main id="main-content" className={cn('min-w-0 flex-1')}>
-          <Outlet />
+          {/* One boundary pair for every routed page. Keyed on the path so a
+              failure on one screen does not persist onto the next, and placed
+              inside the shell so the navigation survives to carry the user
+              somewhere else. */}
+          <ErrorBoundary key={location.pathname}>
+            <Suspense fallback={<PageSkeleton />}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
     </div>

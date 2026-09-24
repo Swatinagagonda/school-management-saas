@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
 
 /**
@@ -23,6 +24,15 @@ const CELL: Record<AttendanceStatus, { short: string; className: string }> = {
   LATE: { short: 'L', className: 'bg-warning-50 text-warning-700' },
   HALF_DAY: { short: 'H', className: 'bg-info-50 text-info-600' },
   EXCUSED: { short: 'E', className: 'bg-ink-100 text-ink-600' },
+}
+
+/** Spelled out for the phone tally, where the grid's legend is not on screen. */
+const LONG: Record<AttendanceStatus, string> = {
+  PRESENT: 'Present',
+  ABSENT: 'Absent',
+  LATE: 'Late',
+  HALF_DAY: 'Half day',
+  EXCUSED: 'Excused',
 }
 
 function monthBounds(month: string): { from: string; to: string } {
@@ -61,8 +71,6 @@ export function AttendanceRegisterPage() {
     enabled: Boolean(sectionId),
   })
 
-  const inputStyles =
-    'w-full rounded-md border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900'
 
   const register = registerQuery.data
 
@@ -82,7 +90,7 @@ export function AttendanceRegisterPage() {
               </label>
               <select
                 id="section"
-                className={inputStyles}
+                className={fieldStyles}
                 value={sectionId}
                 onChange={(e) => setSectionId(e.target.value)}
               >
@@ -102,7 +110,7 @@ export function AttendanceRegisterPage() {
               <input
                 id="month"
                 type="month"
-                className={inputStyles}
+                className={fieldStyles}
                 value={month}
                 onChange={(e) => setMonth(e.target.value)}
               />
@@ -165,9 +173,54 @@ export function AttendanceRegisterPage() {
             description={`${register.schoolDays} school day(s) in this range`}
           />
           <CardBody className="p-0">
+            {/* A tally per student on phones.
+                The day-by-day grid is the one layout that genuinely does not
+                transfer: 31 columns cannot be cards, and horizontally
+                scrolling a month on a 360px screen means hunting for a date
+                you cannot see. What someone actually wants on a phone is how
+                a child is doing, so that is what this shows -- the grid is
+                still there from sm up, for the day someone needs to find. */}
+            <ul className="divide-y divide-ink-200 sm:hidden">
+              {register.rows.map((row) => {
+                const tally = row.days.reduce<Partial<Record<AttendanceStatus, number>>>(
+                  (counts, cell) =>
+                    cell.status
+                      ? { ...counts, [cell.status]: (counts[cell.status] ?? 0) + 1 }
+                      : counts,
+                  {},
+                )
+
+                return (
+                  <li key={row.studentId} className="px-4 py-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="min-w-0 truncate font-medium text-ink-900">
+                        {row.studentName}
+                      </p>
+                      <Badge tone={Number(row.percentage) < 75 ? 'danger' : 'success'}>
+                        {row.percentage}%
+                      </Badge>
+                    </div>
+
+                    <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-600">
+                      {(Object.keys(CELL) as AttendanceStatus[])
+                        .filter((status) => (tally[status] ?? 0) > 0)
+                        .map((status) => (
+                          <span key={status}>
+                            {LONG[status]} {tally[status]}
+                          </span>
+                        ))}
+                      {row.days.every((cell) => !cell.status) && (
+                        <span className="text-ink-400">Not yet marked</span>
+                      )}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+
             {/* Horizontal scroll rather than wrapping: a month is 31 columns
                 and squeezing them would make every cell unreadable. */}
-            <div className="overflow-x-auto">
+            <div className="hidden overflow-x-auto sm:block">
               <table className="w-full border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-ink-200">
