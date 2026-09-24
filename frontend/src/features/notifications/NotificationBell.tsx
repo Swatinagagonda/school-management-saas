@@ -15,8 +15,10 @@ const BADGE_CAP = 9
  * Sixty seconds is deliberately unhurried. An in-app notification is not a
  * chat message, and a school with three hundred staff refreshing every five
  * seconds would generate more load than the rest of the product combined.
+ *
+ * `to` is where the inbox lives for this shell: the portal has its own.
  */
-export function NotificationBell() {
+export function NotificationBell({ to = '/notifications' }: { to?: string } = {}) {
   const countQuery = useQuery({
     queryKey: ['notifications', 'unread-count'],
     queryFn: fetchUnreadCount,
@@ -31,7 +33,7 @@ export function NotificationBell() {
 
   return (
     <Link
-      to="/notifications"
+      to={to}
       aria-label={label}
       className="relative rounded-md p-2 text-ink-600 transition-colors hover:bg-ink-100 hover:text-ink-900"
     >

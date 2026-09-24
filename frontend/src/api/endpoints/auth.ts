@@ -33,3 +33,14 @@ export async function registerSchool(
   const { data } = await apiClient.post<RegisterSchoolResponse>('/auth/register-school', payload)
   return data
 }
+
+/**
+ * Replaces the caller's own password.
+ *
+ * The server ends every other session when this succeeds, including the
+ * refresh token this tab holds, so the caller should sign in again with the
+ * new password to carry on.
+ */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  await apiClient.post('/auth/change-password', { currentPassword, newPassword })
+}

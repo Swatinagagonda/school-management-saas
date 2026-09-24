@@ -1,10 +1,11 @@
 import { GraduationCap, LogOut, Menu, X } from 'lucide-react'
 import { Suspense, useEffect, useState } from 'react'
-import { Outlet, useLocation } from 'react-router-dom'
+import { Link, Outlet, useLocation } from 'react-router-dom'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { OfflineBanner } from '@/components/OfflineBanner'
 import { Button } from '@/components/ui/Button'
 import { PageSkeleton } from '@/components/ui/States'
+import { hasPortal } from '@/features/auth/access'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { cn } from '@/lib/cn'
@@ -78,6 +79,16 @@ export function AppShell() {
         </div>
 
         <div className="ml-auto flex items-center gap-3">
+          {/* A teacher whose child is at the school holds one account with
+              both roles (D2); this is their way across. */}
+          {hasPortal(user) && (
+            <Link
+              to="/portal"
+              className="rounded-md px-2 py-1.5 text-sm font-medium text-brand-700 hover:bg-brand-50"
+            >
+              Portal
+            </Link>
+          )}
           <NotificationBell />
 
           <div className="hidden text-right sm:block">

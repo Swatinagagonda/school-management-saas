@@ -2,7 +2,8 @@ import { lazy, Suspense, type ComponentType } from 'react'
 import { createBrowserRouter } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
 import { LoginPage } from '@/features/auth/LoginPage'
-import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
+import { CHANGE_PASSWORD_PATH, ProtectedRoute } from '@/features/auth/ProtectedRoute'
+import { portalRoute } from '@/features/portal/routes'
 import { PageSkeleton } from '@/components/ui/States'
 
 /**
@@ -33,6 +34,7 @@ function page<M extends Record<string, unknown>>(
  * they see.
  */
 const RegisterSchoolPage = page(() => import('@/features/auth/RegisterSchoolPage'), 'RegisterSchoolPage')
+const ChangePasswordPage = page(() => import('@/features/auth/ChangePasswordPage'), 'ChangePasswordPage')
 const DashboardPage = page(() => import('@/features/dashboard/DashboardPage'), 'DashboardPage')
 
 const StudentsListPage = page(() => import('@/features/students/StudentsListPage'), 'StudentsListPage')
@@ -100,9 +102,26 @@ export const router = createBrowserRouter([
     ),
   },
   {
-    path: '/',
+    // Outside both shells: the one screen a temporary password may reach.
+    path: CHANGE_PASSWORD_PATH,
     element: (
       <ProtectedRoute>
+        <Suspense fallback={<PageSkeleton />}>
+          <ChangePasswordPage />
+        </Suspense>
+      </ProtectedRoute>
+    ),
+  },
+
+  // Parents and students: their own shell and routes (P5).
+  portalRoute,
+
+  {
+    path: '/',
+    // staffArea: a parent or student signing in lands in the portal, not on
+    // an empty staff menu. Staff, including teacher-parents, are unaffected.
+    element: (
+      <ProtectedRoute staffArea>
         <AppShell />
       </ProtectedRoute>
     ),
