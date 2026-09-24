@@ -1,8 +1,12 @@
 package com.schoolmanagement.people.guardian;
 
+import com.schoolmanagement.iam.user.User;
 import com.schoolmanagement.tenant.TenantAware;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
@@ -51,6 +55,18 @@ public class Guardian extends TenantAware {
 
     @Column(name = "deleted_at")
     private Instant deletedAt;
+
+    /**
+     * Optional portal login, mirroring {@code Staff.user}.
+     *
+     * <p>LAZY because nearly every screen that loads a guardian never needs the
+     * account, and a partial unique index guarantees at most one guardian row
+     * per user. The same user may also be linked from a staff row: a teacher
+     * whose own child is at the school holds one account with both roles.
+     */
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private User user;
 
     protected Guardian() {
         // Required by JPA.
@@ -146,5 +162,10 @@ public class Guardian extends TenantAware {
 
     public Instant getDeletedAt() {
         return deletedAt;
+    }
+
+    /** The portal login, or null when this guardian has none. */
+    public User getUser() {
+        return user;
     }
 }
