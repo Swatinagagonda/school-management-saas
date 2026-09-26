@@ -57,3 +57,8 @@ export async function changeStaffStatus(
 export async function archiveStaff(id: string): Promise<void> {
   await apiClient.delete(`/staff/${id}`)
 }
+
+/** A temporary password for a staff member's login, to be replaced at their next sign-in. */
+export async function resetStaffPassword(id: string, temporaryPassword: string): Promise<void> {
+  await apiClient.post(`/staff/${id}/reset-password`, { temporaryPassword })
+}

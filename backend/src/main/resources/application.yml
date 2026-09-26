@@ -124,6 +124,20 @@ app:
     max-failed-login-attempts: 5
     lockout-duration: PT15M
 
+  # Self-service password reset by email. Email is sent only when BOTH a mail
+  # server (SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME,
+  # SPRING_MAIL_PASSWORD) and MAIL_FROM are set; until then no link leaves the
+  # server and the school office's reset is the way back in.
+  password-reset:
+    token-ttl: PT30M
+    frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
+    mail-from: ${MAIL_FROM:}
+    # Writes the link to the log when email is not configured. Local
+    # development only: a logged link is a working reset for whoever reads it.
+    log-links: false
+    cooldown: PT1M
+    max-per-hour: 5
+
 # API docs are OFF by default and switched on only in the local profile.
 # In production they would be a free map of the attack surface.
 springdoc:

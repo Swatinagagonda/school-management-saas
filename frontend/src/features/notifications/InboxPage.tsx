@@ -89,7 +89,7 @@ export function InboxPage() {
   const hasUnread = items.some((item) => !item.read)
 
   return (
-    <PageContainer>
+    <PageContainer width="narrow">
       <PageHeader
         title="Notifications"
         description="Everything the school has sent you."

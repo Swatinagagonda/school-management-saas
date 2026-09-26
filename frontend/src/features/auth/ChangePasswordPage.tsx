@@ -6,6 +6,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { ApiError } from '@/api/client'
 import { changePassword } from '@/api/endpoints/auth'
+import { AuthLayout } from '@/components/layout/AuthLayout'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { useAuth } from './AuthProvider'
@@ -82,28 +83,20 @@ export function ChangePasswordPage() {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-ink-100 px-4 py-10">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 flex flex-col items-center text-center">
-          <div className="mb-4 flex size-12 items-center justify-center rounded-xl bg-brand-600 text-white shadow-card">
-            <KeyRound className="size-6" aria-hidden="true" />
-          </div>
-          <h1 className="text-xl font-semibold text-ink-900">
-            {required ? 'Choose your own password' : 'Change password'}
-          </h1>
-          <p className="mt-1 text-sm text-ink-500">
-            {required
-              ? 'Your school set a temporary password for this account. Replace it to continue.'
-              : 'You will stay signed in on this device; other devices are signed out.'}
-          </p>
-        </div>
-
-        <div className="rounded-lg border border-ink-200 bg-white p-6 shadow-card">
-          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+    <AuthLayout
+      icon={<KeyRound className="size-6" aria-hidden="true" />}
+      title={required ? 'Choose your own password' : 'Change password'}
+      description={
+        required
+          ? 'Your school set a temporary password for this account. Replace it to continue.'
+          : 'You will stay signed in on this device; other devices are signed out.'
+      }
+    >
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
             {formError && (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-md bg-danger-50 px-3 py-2 text-sm text-danger-700"
+                className="flex items-start gap-2 rounded-lg border border-danger-100 bg-danger-50/70 px-3 py-2.5 text-sm text-danger-700"
               >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <span>{formError}</span>
@@ -137,15 +130,19 @@ export function ChangePasswordPage() {
               {...register('confirmPassword')}
             />
 
-            <Button type="submit" fullWidth isLoading={isSubmitting}>
+            <Button type="submit" fullWidth size="lg" isLoading={isSubmitting}>
               Save password
             </Button>
-            <Button variant="ghost" fullWidth onClick={() => void signOut()}>
-              Sign out
-            </Button>
+            {required ? (
+              <Button variant="ghost" fullWidth onClick={() => void signOut()}>
+                Sign out
+              </Button>
+            ) : (
+              <Button variant="ghost" fullWidth onClick={() => navigate(from === '/change-password' ? '/' : from)}>
+                Cancel
+              </Button>
+            )}
           </form>
-        </div>
-      </div>
-    </div>
+    </AuthLayout>
   )
 }

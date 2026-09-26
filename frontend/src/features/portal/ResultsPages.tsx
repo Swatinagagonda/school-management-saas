@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Award, ChevronRight } from 'lucide-react'
+import { Award, ChevronRight } from 'lucide-react'
+import { BackLink } from '@/components/layout/PageHeader'
 import { Link, useParams } from 'react-router-dom'
 import { fetchResult, fetchResults, scopeKey } from '@/api/endpoints/portal'
 import { Badge } from '@/components/ui/Badge'
@@ -75,13 +76,9 @@ export function ResultDetailPage() {
 
   return (
     <div className="space-y-4">
-      <Link
-        to={`${scopePath(scope)}/results`}
-        className="inline-flex items-center gap-1 text-sm text-ink-600 hover:text-ink-900"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
+      <BackLink to={`${scopePath(scope)}/results`} className="mb-0">
         All results
-      </Link>
+      </BackLink>
 
       <PortalQuery query={query} subject="this result">
         {(result) => (
@@ -109,12 +106,12 @@ export function ResultDetailPage() {
             <Card>
               {/* Table from sm up; stacked rows on a phone. */}
               <table className="hidden w-full text-sm sm:table">
-                <thead className="border-b border-ink-200 text-left text-ink-500">
+                <thead className="border-b border-ink-200 bg-ink-50/80 text-left text-xs uppercase tracking-wide text-ink-500">
                   <tr>
-                    <th scope="col" className="px-5 py-3 font-medium">Subject</th>
-                    <th scope="col" className="px-5 py-3 font-medium">Marks</th>
-                    <th scope="col" className="px-5 py-3 font-medium">Grade</th>
-                    <th scope="col" className="px-5 py-3 font-medium">Outcome</th>
+                    <th scope="col" className="px-5 py-2.5 font-semibold">Subject</th>
+                    <th scope="col" className="px-5 py-2.5 font-semibold">Marks</th>
+                    <th scope="col" className="px-5 py-2.5 font-semibold">Grade</th>
+                    <th scope="col" className="px-5 py-2.5 font-semibold">Outcome</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-ink-100">

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Archive, ArrowLeft, Pencil, Phone, Trash2, UserPlus } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Activity, Archive, History, Pencil, Phone, Trash2, UserPlus, UserRound, Users } from 'lucide-react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import {
   archiveStudent,
@@ -12,7 +12,7 @@ import type { StudentStatus } from '@/api/types'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
-import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
+import { BackLink, PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
@@ -129,13 +129,7 @@ export function StudentDetailPage() {
 
   return (
     <PageContainer>
-      <Link
-        to="/students"
-        className="mb-4 inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-ink-700"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        Back to students
-      </Link>
+      <BackLink to="/students">Back to students</BackLink>
 
       <PageHeader
         title={data.fullName}
@@ -171,6 +165,7 @@ export function StudentDetailPage() {
           <Card>
             <CardHeader
               title="Profile"
+              icon={<UserRound className="size-[18px]" aria-hidden="true" />}
               action={<Badge tone={STATUS_TONES[data.status]} withDot>
                 {data.status.charAt(0) + data.status.slice(1).toLowerCase()}
               </Badge>}
@@ -198,6 +193,7 @@ export function StudentDetailPage() {
           <Card>
             <CardHeader
               title="Guardians"
+              icon={<Users className="size-[18px]" aria-hidden="true" />}
               description={`${data.guardians.length} linked`}
               action={
                 can('student:update') ? (
@@ -274,7 +270,7 @@ export function StudentDetailPage() {
         <div className="space-y-6">
           {can('student:update') && (
             <Card>
-              <CardHeader title="Status" description="Changing this is recorded in the log." />
+              <CardHeader title="Status" icon={<Activity className="size-[18px]" aria-hidden="true" />} description="Changing this is recorded in the log." />
               <CardBody className="space-y-2">
                 {(['ACTIVE', 'INACTIVE', 'GRADUATED', 'TRANSFERRED', 'WITHDRAWN'] as StudentStatus[])
                   .filter((s) => s !== data.status)
@@ -294,7 +290,7 @@ export function StudentDetailPage() {
           )}
 
           <Card>
-            <CardHeader title="Record" />
+            <CardHeader title="Record" icon={<History className="size-[18px]" aria-hidden="true" />} />
             <CardBody>
               <dl className="space-y-3">
                 <Field label="Created" value={new Date(data.createdAt).toLocaleString()} />

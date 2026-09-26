@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { ApiError } from '@/api/client'
+import { AuthLayout } from '@/components/layout/AuthLayout'
 import { registerSchool } from '@/api/endpoints/auth'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -78,41 +79,43 @@ export function RegisterSchoolPage() {
 
   if (registeredEmail) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-ink-100 px-4 py-10">
-        <div className="w-full max-w-sm rounded-lg border border-ink-200 bg-white p-6 text-center shadow-card">
-          <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-success-50 text-success-600">
-            <CheckCircle2 className="size-6" aria-hidden="true" />
-          </div>
-          <h1 className="text-lg font-semibold text-ink-900">School created</h1>
-          <p className="mt-2 text-sm text-ink-500">
-            Sign in as <span className="font-medium text-ink-700">{registeredEmail}</span> to get
-            started.
-          </p>
-          <Button className="mt-6" fullWidth onClick={() => navigate('/login')}>
-            Go to sign in
-          </Button>
-        </div>
-      </div>
+      <AuthLayout
+        icon={<CheckCircle2 className="size-6" aria-hidden="true" />}
+        title="School created"
+        description={
+          <>
+            Sign in as <span className="font-medium text-ink-800">{registeredEmail}</span> to get started.
+          </>
+        }
+      >
+        <Button fullWidth size="lg" onClick={() => navigate('/login')}>
+          Go to sign in
+        </Button>
+      </AuthLayout>
     )
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-ink-100 px-4 py-10">
-      <div className="w-full max-w-md">
-        <div className="mb-8 flex flex-col items-center text-center">
-          <div className="mb-4 flex size-12 items-center justify-center rounded-xl bg-brand-600 text-white shadow-card">
-            <Building2 className="size-6" aria-hidden="true" />
-          </div>
-          <h1 className="text-xl font-semibold text-ink-900">Register your school</h1>
-          <p className="mt-1 text-sm text-ink-500">Starts a 14-day trial. No card required.</p>
-        </div>
-
-        <div className="rounded-lg border border-ink-200 bg-white p-6 shadow-card">
-          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+    <AuthLayout
+      wide
+      icon={<Building2 className="size-6" aria-hidden="true" />}
+      title="Register your school"
+      description="Starts a 14-day trial. No card required."
+      footer={
+        <>
+          Already have an account?{' '}
+          <Link to="/login" className="font-medium text-brand-700 hover:text-brand-800">
+            Sign in
+          </Link>
+        </>
+      }
+    >
+        <div className="rounded-xl border border-ink-200/80 bg-white p-5 shadow-card sm:p-6">
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
             {formError && (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-md border border-danger-100 bg-danger-50 px-3 py-2.5 text-sm text-danger-700"
+                className="flex items-start gap-2 rounded-lg border border-danger-100 bg-danger-50/70 px-3 py-2.5 text-sm text-danger-700"
               >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <span>{formError}</span>
@@ -175,14 +178,6 @@ export function RegisterSchoolPage() {
             </Button>
           </form>
         </div>
-
-        <p className="mt-6 text-center text-sm text-ink-500">
-          Already have an account?{' '}
-          <Link to="/login" className="font-medium text-brand-600 hover:text-brand-700">
-            Sign in
-          </Link>
-        </p>
-      </div>
-    </div>
+    </AuthLayout>
   )
 }

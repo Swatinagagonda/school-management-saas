@@ -5,14 +5,18 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import { fetchStaff } from '@/api/endpoints/staff'
 import type { StaffStatus, StaffType } from '@/api/types'
+import { Avatar } from '@/components/ui/Avatar'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
+import { Pagination } from '@/components/ui/Pagination'
+import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useDebounced } from '@/hooks/useDebounced'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 
 const STATUS_TONES: Record<StaffStatus, BadgeTone> = {
   ACTIVE: 'success',
@@ -75,7 +79,7 @@ export function StaffListPage() {
   }
 
   return (
-    <PageContainer>
+    <PageContainer width="wide">
       <PageHeader
         title="Teachers and staff"
         description={
@@ -106,7 +110,7 @@ export function StaffListPage() {
 
           <select
             aria-label="Filter by type"
-            className="min-h-10 rounded-md border border-ink-300 bg-white px-3 text-sm text-ink-700"
+            className={fieldStyles}
             value={type}
             onChange={(e) => setType(e.target.value as StaffType | '')}
           >
@@ -118,7 +122,7 @@ export function StaffListPage() {
 
           <select
             aria-label="Filter by status"
-            className="min-h-10 rounded-md border border-ink-300 bg-white px-3 text-sm text-ink-700"
+            className={fieldStyles}
             value={status}
             onChange={(e) => setStatus(e.target.value as StaffStatus | '')}
           >
@@ -178,69 +182,66 @@ export function StaffListPage() {
 
           {data && data.content.length > 0 && (
             <>
-              <div className="hidden overflow-x-auto sm:block">
-                <table className="w-full text-sm">
-                  <thead className="border-b border-ink-200 text-left text-xs uppercase tracking-wide text-ink-500">
-                    <tr>
-                      <th scope="col" className="px-5 py-3 font-medium">Name</th>
-                      <th scope="col" className="px-5 py-3 font-medium">Employee no.</th>
-                      <th scope="col" className="px-5 py-3 font-medium">Designation</th>
-                      <th scope="col" className="px-5 py-3 font-medium">Contact</th>
-                      <th scope="col" className="px-5 py-3 font-medium">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-ink-200">
-                    {data.content.map((member) => (
-                      <tr key={member.id} className="hover:bg-ink-50">
-                        <td className="px-5 py-3">
-                          <Link
-                            to={`/staff/${member.id}`}
-                            className="font-medium text-brand-600 hover:text-brand-700"
-                          >
-                            {member.fullName}
-                          </Link>
-                          <p className="flex items-center gap-1.5 text-xs text-ink-500">
-                            {TYPE_LABELS[member.staffType]}
-                            {member.hasLogin && (
-                              <span
-                                className="inline-flex items-center gap-0.5 text-brand-600"
-                                title="Has a sign-in account"
-                              >
-                                <KeyRound className="size-3" aria-hidden="true" />
-                                <span className="sr-only">Has a sign-in account</span>
-                              </span>
-                            )}
-                          </p>
-                        </td>
-                        <td className="px-5 py-3 font-mono text-xs text-ink-600">
-                          {member.employeeNumber}
-                        </td>
-                        <td className="px-5 py-3 text-ink-700">
-                          {member.designation}
-                          {member.department && (
-                            <p className="text-xs text-ink-500">{member.department}</p>
-                          )}
-                        </td>
-                        <td className="px-5 py-3 text-ink-600">
-                          {member.phone}
-                          {member.email && <p className="text-xs text-ink-500">{member.email}</p>}
-                        </td>
-                        <td className="px-5 py-3">
-                          <Badge tone={STATUS_TONES[member.status]} withDot>
-                            {humanise(member.status)}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Table containerClassName="hidden sm:block">
+                <THead>
+                  <Th>Name</Th>
+                  <Th>Employee no.</Th>
+                  <Th>Designation</Th>
+                  <Th>Contact</Th>
+                  <Th>Status</Th>
+                </THead>
+                <TBody>
+                  {data.content.map((member) => (
+                    <Tr key={member.id}>
+                      <Td>
+                        <div className="flex items-center gap-3">
+                          <Avatar name={member.fullName} size="sm" />
+                          <div className="min-w-0">
+                            <Link
+                              to={`/staff/${member.id}`}
+                              className="font-medium text-ink-900 hover:text-brand-700"
+                            >
+                              {member.fullName}
+                            </Link>
+                            <p className="flex items-center gap-1.5 text-xs text-ink-500">
+                              {TYPE_LABELS[member.staffType]}
+                              {member.hasLogin && (
+                                <span
+                                  className="inline-flex items-center gap-0.5 text-brand-600"
+                                  title="Has a sign-in account"
+                                >
+                                  <KeyRound className="size-3" aria-hidden="true" />
+                                  <span className="sr-only">Has a sign-in account</span>
+                                </span>
+                              )}
+                            </p>
+                          </div>
+                        </div>
+                      </Td>
+                      <Td className="font-mono text-xs text-ink-600">{member.employeeNumber}</Td>
+                      <Td>
+                        <span className="text-ink-800">{member.designation}</span>
+                        {member.department && <p className="text-xs text-ink-500">{member.department}</p>}
+                      </Td>
+                      <Td>
+                        {member.phone}
+                        {member.email && <p className="text-xs text-ink-500">{member.email}</p>}
+                      </Td>
+                      <Td>
+                        <Badge tone={STATUS_TONES[member.status]} withDot>
+                          {humanise(member.status)}
+                        </Badge>
+                      </Td>
+                    </Tr>
+                  ))}
+                </TBody>
+              </Table>
 
               {/* Cards on phones: a five-column table is unusable at 360px */}
-              <ul className="divide-y divide-ink-200 sm:hidden">
+              <ul className="divide-y divide-ink-100 sm:hidden">
                 {data.content.map((member) => (
-                  <li key={member.id} className="px-4 py-3">
-                    <Link to={`/staff/${member.id}`} className="block">
+                  <li key={member.id}>
+                    <Link to={`/staff/${member.id}`} className="block px-4 py-3.5 transition-colors active:bg-ink-50">
                       <div className="flex items-center justify-between gap-2">
                         <p className="font-medium text-ink-900">{member.fullName}</p>
                         <Badge tone={STATUS_TONES[member.status]}>{humanise(member.status)}</Badge>
@@ -256,30 +257,17 @@ export function StaffListPage() {
                 ))}
               </ul>
 
-              <div className="flex items-center justify-between gap-3 border-t border-ink-200 px-5 py-3">
-                <p className="text-xs text-ink-500">
-                  Page {data.page + 1} of {data.totalPages}
-                  {isFetching && ' · updating'}
-                </p>
-                <div className="flex gap-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={data.first}
-                    onClick={() => setPage((p) => Math.max(p - 1, 0))}
-                  >
-                    Previous
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={data.last}
-                    onClick={() => setPage((p) => p + 1)}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </div>
+              <Pagination
+                page={data.page}
+                totalPages={data.totalPages}
+                totalElements={data.totalElements}
+                size={data.size}
+                first={data.first}
+                last={data.last}
+                onChange={setPage}
+                isFetching={isFetching}
+                noun="staff"
+              />
             </>
           )}
         </CardBody>

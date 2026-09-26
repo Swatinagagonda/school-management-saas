@@ -1,10 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { AlertCircle, GraduationCap, Lock, Mail } from 'lucide-react'
+import { AlertCircle, Lock, Mail } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { ApiError } from '@/api/client'
+import { AuthLayout } from '@/components/layout/AuthLayout'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { useAuth } from './AuthProvider'
@@ -64,22 +65,23 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-ink-100 px-4 py-10">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 flex flex-col items-center text-center">
-          <div className="mb-4 flex size-12 items-center justify-center rounded-xl bg-brand-600 text-white shadow-card">
-            <GraduationCap className="size-6" aria-hidden="true" />
-          </div>
-          <h1 className="text-xl font-semibold text-ink-900">School Management</h1>
-          <p className="mt-1 text-sm text-ink-500">Sign in to continue</p>
-        </div>
-
-        <div className="rounded-lg border border-ink-200 bg-white p-6 shadow-card">
-          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+    <AuthLayout
+      title="Welcome back"
+      description="Sign in to your school workspace, Parent Portal or Student Portal."
+      footer={
+        <>
+          New school?{' '}
+          <Link to="/register" className="font-medium text-brand-700 hover:text-brand-800">
+            Register your school
+          </Link>
+        </>
+      }
+    >
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
             {formError && (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-md border border-danger-100 bg-danger-50 px-3 py-2.5 text-sm text-danger-700"
+                className="flex items-start gap-2 rounded-lg border border-danger-100 bg-danger-50/70 px-3 py-2.5 text-sm text-danger-700"
               >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <span>{formError}</span>
@@ -107,19 +109,16 @@ export function LoginPage() {
               {...register('password')}
             />
 
+            <div className="-mt-2 flex justify-end">
+              <Link to="/forgot-password" className="text-sm font-medium text-brand-700 hover:text-brand-800">
+                Forgot password?
+              </Link>
+            </div>
+
             <Button type="submit" fullWidth size="lg" isLoading={isSubmitting}>
               {isSubmitting ? 'Signing in' : 'Sign in'}
             </Button>
           </form>
-        </div>
-
-        <p className="mt-6 text-center text-sm text-ink-500">
-          New school?{' '}
-          <Link to="/register" className="font-medium text-brand-600 hover:text-brand-700">
-            Register here
-          </Link>
-        </p>
-      </div>
-    </div>
+    </AuthLayout>
   )
 }

@@ -17,6 +17,7 @@ import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { StatCard, type StatTone } from '@/components/ui/StatCard'
 import { compareMoney, formatMoney } from './money'
 
 function monthStart(): string {
@@ -104,7 +105,7 @@ export function FinanceOverviewPage() {
   const positive = summary ? compareMoney(summary.netPosition, '0') >= 0 : true
 
   return (
-    <PageContainer>
+    <PageContainer width="wide">
       <PageHeader
         title="Finance"
         description="Collections and expenses over a period."
@@ -154,7 +155,7 @@ export function FinanceOverviewPage() {
       {error && (
         <div
           role="alert"
-          className="mb-4 flex items-start gap-2 rounded-md border border-danger-100 bg-danger-50 px-3 py-2.5 text-sm text-danger-700"
+          className="mb-4 flex items-start gap-2 rounded-lg border border-danger-100 bg-danger-50/70 px-3 py-2.5 text-sm text-danger-700"
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
@@ -275,17 +276,17 @@ export function FinanceOverviewPage() {
       {summary && (
         <>
           <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatTile label="Billed" value={summary.billed} icon={Banknote} />
-            <StatTile label="Collected" value={summary.collected} icon={TrendingUp} />
-            <StatTile label="Outstanding" value={summary.outstanding} icon={Wallet} />
-            <StatTile label="Expenses" value={summary.expenses} icon={TrendingDown} />
+            <StatTile label="Billed" value={summary.billed} icon={Banknote} tone="brand" />
+            <StatTile label="Collected" value={summary.collected} icon={TrendingUp} tone="success" />
+            <StatTile label="Outstanding" value={summary.outstanding} icon={Wallet} tone="warning" />
+            <StatTile label="Expenses" value={summary.expenses} icon={TrendingDown} tone="neutral" />
           </div>
 
           <Card className="mb-6">
             <CardBody>
-              <p className="text-sm text-ink-500">Net position (collected − spent)</p>
+              <p className="text-sm font-medium text-ink-500">Net position (collected − spent)</p>
               <p
-                className={`mt-1 text-2xl font-semibold ${
+                className={`mt-1 text-[1.75rem] font-semibold tracking-tight tabular ${
                   positive ? 'text-success-700' : 'text-danger-700'
                 }`}
               >
@@ -417,20 +418,19 @@ function StatTile({
   label,
   value,
   icon: Icon,
+  tone,
 }: {
   label: string
   value: string
   icon: typeof Banknote
+  tone: StatTone
 }) {
   return (
-    <Card>
-      <CardBody>
-        <div className="flex items-center gap-2 text-ink-500">
-          <Icon className="size-4" aria-hidden="true" />
-          <span className="text-xs font-medium uppercase tracking-wide">{label}</span>
-        </div>
-        <p className="mt-2 text-xl font-semibold text-ink-900">{formatMoney(value)}</p>
-      </CardBody>
-    </Card>
+    <StatCard
+      label={label}
+      value={formatMoney(value)}
+      tone={tone}
+      icon={<Icon className="size-[18px]" aria-hidden="true" />}
+    />
   )
 }

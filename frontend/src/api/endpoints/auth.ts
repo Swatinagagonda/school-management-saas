@@ -44,3 +44,19 @@ export async function registerSchool(
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
   await apiClient.post('/auth/change-password', { currentPassword, newPassword })
 }
+
+/**
+ * Asks for a password-reset link by email. Public.
+ *
+ * Resolves with the server's message whether or not the address has an
+ * account -- the reply is deliberately the same either way.
+ */
+export async function requestPasswordReset(email: string): Promise<string> {
+  const { data } = await apiClient.post<{ message: string }>('/auth/forgot-password', { email })
+  return data.message
+}
+
+/** Sets a new password with the token from an emailed link. Public. */
+export async function resetPasswordWithLink(token: string, newPassword: string): Promise<void> {
+  await apiClient.post('/auth/reset-password', { token, newPassword })
+}

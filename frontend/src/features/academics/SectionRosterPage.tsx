@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, ArrowLeft, UserPlus, Users } from 'lucide-react'
+import { AlertCircle, UserPlus, Users } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
@@ -16,7 +16,7 @@ import type { EnrollmentResponse } from '@/api/types'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
-import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
+import { BackLink, PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
@@ -141,13 +141,7 @@ export function SectionRosterPage() {
 
   return (
     <PageContainer>
-      <Link
-        to="/academics/classes"
-        className="mb-3 inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-ink-900"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        Classes
-      </Link>
+      <BackLink to="/academics/classes">Classes</BackLink>
 
       <PageHeader
         title={section?.displayName ?? 'Section roster'}
@@ -167,7 +161,7 @@ export function SectionRosterPage() {
       {error && (
         <div
           role="alert"
-          className="mb-4 flex items-start gap-2 rounded-md border border-danger-100 bg-danger-50 px-3 py-2.5 text-sm text-danger-700"
+          className="mb-4 flex items-start gap-2 rounded-lg border border-danger-100 bg-danger-50/70 px-3 py-2.5 text-sm text-danger-700"
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>

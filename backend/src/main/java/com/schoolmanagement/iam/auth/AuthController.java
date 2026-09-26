@@ -2,15 +2,20 @@ package com.schoolmanagement.iam.auth;
 
 import com.schoolmanagement.iam.auth.dto.AuthenticatedUserResponse;
 import com.schoolmanagement.iam.auth.dto.ChangePasswordRequest;
+import com.schoolmanagement.iam.auth.dto.ForgotPasswordRequest;
 import com.schoolmanagement.iam.auth.dto.LoginRequest;
 import com.schoolmanagement.iam.auth.dto.LoginResponse;
+import com.schoolmanagement.iam.auth.dto.MessageResponse;
 import com.schoolmanagement.iam.auth.dto.RefreshRequest;
+import com.schoolmanagement.iam.auth.dto.ResetPasswordRequest;
+import com.schoolmanagement.iam.password.PasswordResetService;
 import com.schoolmanagement.security.UserPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,13 +35,20 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/api/v1/auth")
-@Tag(name = "Authentication", description = "Login, token refresh, logout and password change")
+@Tag(name = "Authentication", description = "Login, token refresh, logout, password change and reset")
 public class AuthController {
 
-    private final AuthService authService;
+    /** Said whatever happened, so the reply never reveals which addresses have accounts. */
+    static final String RESET_REQUESTED =
+            "If that email belongs to an account, a link to reset the password is on its way. "
+                    + "It expires soon, so use it promptly.";
 
-    public AuthController(AuthService authService) {
+    private final AuthService authService;
+    private final PasswordResetService passwordResetService;
+
+    public AuthController(AuthService authService, PasswordResetService passwordResetService) {
         this.authService = authService;
+        this.passwordResetService = passwordResetService;
     }
 
     @PostMapping("/login")
@@ -80,6 +92,23 @@ public class AuthController {
                                                @AuthenticationPrincipal UserPrincipal principal) {
         authService.changePassword(principal.getId(), request);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/forgot-password")
+    @Operation(summary = "Email a one-time password-reset link; always answers the same way")
+    public ResponseEntity<MessageResponse> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request,
+                                                          HttpServletRequest httpRequest) {
+        passwordResetService.requestReset(request.email(), clientIp(httpRequest));
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(new MessageResponse(RESET_REQUESTED));
+    }
+
+    @PostMapping("/reset-password")
+    @Operation(summary = "Choose a new password with an emailed link; every session is signed out")
+    public ResponseEntity<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        passwordResetService.resetWithLink(request.token(), request.newPassword());
+        return ResponseEntity.noContent().header(HttpHeaders.CACHE_CONTROL, "no-store").build();
     }
 
     private ResponseEntity.BodyBuilder noStore() {

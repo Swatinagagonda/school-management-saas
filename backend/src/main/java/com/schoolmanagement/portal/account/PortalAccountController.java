@@ -1,5 +1,6 @@
 package com.schoolmanagement.portal.account;
 
+import com.schoolmanagement.iam.password.TemporaryPasswordRequest;
 import com.schoolmanagement.portal.account.dto.CreateParentAccountRequest;
 import com.schoolmanagement.portal.account.dto.CreateStudentAccountRequest;
 import com.schoolmanagement.portal.account.dto.PortalAccessRequest;
@@ -91,6 +92,24 @@ public class PortalAccountController {
     @Operation(summary = "Revoke a student's portal login")
     public ResponseEntity<PortalAccountView> revokeStudent(@PathVariable UUID studentId) {
         return ResponseEntity.ok(service.revokeStudent(studentId));
+    }
+
+    @PostMapping("/guardians/{guardianId}/reset-password")
+    @PreAuthorize("hasAuthority('portal:manage')")
+    @Operation(summary = "Give a guardian's login a temporary password they must change at next sign-in")
+    public ResponseEntity<Void> resetGuardianPassword(@PathVariable UUID guardianId,
+                                                      @Valid @RequestBody TemporaryPasswordRequest request) {
+        service.resetGuardianPassword(guardianId, request.temporaryPassword());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/students/{studentId}/reset-password")
+    @PreAuthorize("hasAuthority('portal:manage')")
+    @Operation(summary = "Give a student's login a temporary password they must change at next sign-in")
+    public ResponseEntity<Void> resetStudentPassword(@PathVariable UUID studentId,
+                                                     @Valid @RequestBody TemporaryPasswordRequest request) {
+        service.resetStudentPassword(studentId, request.temporaryPassword());
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/students/{studentId}/reinstate")

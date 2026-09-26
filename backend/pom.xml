@@ -78,6 +78,13 @@
 			<artifactId>spring-boot-starter-actuator</artifactId>
 		</dependency>
 
+		<!-- Outgoing email (password-reset links). Inert until spring.mail.host
+		     is configured; see PasswordResetMailer. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-mail</artifactId>
+		</dependency>
+
 		<!--
 		  Database migrations: Flyway owns the schema, never Hibernate.
 

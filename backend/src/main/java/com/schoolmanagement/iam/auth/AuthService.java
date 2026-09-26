@@ -8,6 +8,7 @@ import com.schoolmanagement.iam.auth.dto.ChangePasswordRequest;
 import com.schoolmanagement.iam.auth.dto.LoginRequest;
 import com.schoolmanagement.iam.auth.dto.LoginResponse;
 import com.schoolmanagement.iam.token.RefreshToken;
+import com.schoolmanagement.iam.password.PasswordResetTokenRepository;
 import com.schoolmanagement.iam.token.RefreshTokenRepository;
 import com.schoolmanagement.iam.token.TokenRevocationService;
 import com.schoolmanagement.iam.user.User;
@@ -56,6 +57,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final StudentAccountStanding studentAccountStanding;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
 
     public AuthService(UserRepository userRepository,
                        SchoolRepository schoolRepository,
@@ -63,7 +65,9 @@ public class AuthService {
                        TokenRevocationService tokenRevocationService,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
-                       StudentAccountStanding studentAccountStanding) {
+                       StudentAccountStanding studentAccountStanding,
+                       PasswordResetTokenRepository passwordResetTokenRepository) {
+        this.passwordResetTokenRepository = passwordResetTokenRepository;
         this.userRepository = userRepository;
         this.schoolRepository = schoolRepository;
         this.refreshTokenRepository = refreshTokenRepository;
@@ -77,7 +81,13 @@ public class AuthService {
     // Login
     // =====================================================================
 
-    @Transactional
+    /**
+     * No rollback on a refused sign-in: the failure counter it just
+     * incremented must be kept, or the lockout never engages. Rolling back
+     * on these exceptions undid every recorded failure, which allowed
+     * unlimited password guessing over HTTP.
+     */
+    @Transactional(noRollbackFor = {AuthenticationFailedException.class, AccountLockedException.class})
     public LoginResponse login(LoginRequest request, String ipAddress, String userAgent) {
         // A list, not an Optional. Email is unique per school, not globally,
         // so the same address can legitimately exist at two schools. Treating
@@ -283,6 +293,8 @@ public class AuthService {
         // because it was compromised, leaving other sessions alive would
         // defeat the point.
         refreshTokenRepository.revokeAllForUser(userId, Instant.now());
+        // And any emailed reset link still outstanding, so it cannot undo this.
+        passwordResetTokenRepository.retireAllForUser(userId, Instant.now());
 
         log.info("Password changed for user {}; all sessions revoked", userId);
     }

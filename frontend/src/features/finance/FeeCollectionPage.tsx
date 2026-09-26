@@ -183,7 +183,7 @@ export function FeeCollectionPage() {
       {error && (
         <div
           role="alert"
-          className="mb-4 flex items-start gap-2 rounded-md border border-danger-100 bg-danger-50 px-3 py-2.5 text-sm text-danger-700"
+          className="mb-4 flex items-start gap-2 rounded-lg border border-danger-100 bg-danger-50/70 px-3 py-2.5 text-sm text-danger-700"
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
@@ -193,7 +193,7 @@ export function FeeCollectionPage() {
       {receipt && (
         <div
           role="status"
-          className="mb-4 flex items-start gap-2 rounded-md border border-success-100 bg-success-50 px-3 py-2.5 text-sm text-success-700"
+          className="mb-4 flex items-start gap-2 rounded-lg border border-success-100 bg-success-50/70 px-3 py-2.5 text-sm text-success-700"
         >
           <Receipt className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>Payment recorded. Receipt {receipt}.</span>

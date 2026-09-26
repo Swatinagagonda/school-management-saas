@@ -175,6 +175,27 @@ public class User extends BaseEntity {
         this.mustChangePassword = false;
     }
 
+    /**
+     * An administrator's reset: a temporary password the owner must replace
+     * at their next sign-in (D4). Clears any lockout -- being locked out is
+     * usually why the reset was asked for -- but not the account's status: a
+     * suspended or revoked login stays that way.
+     */
+    public void setTemporaryPassword(String temporaryPasswordHash) {
+        this.passwordHash = temporaryPasswordHash;
+        this.mustChangePassword = true;
+        this.failedLoginAttempts = 0;
+        this.lockedUntil = null;
+    }
+
+    /** A reset the owner completed themselves, from an emailed link. */
+    public void completePasswordReset(String newPasswordHash) {
+        this.passwordHash = newPasswordHash;
+        this.mustChangePassword = false;
+        this.failedLoginAttempts = 0;
+        this.lockedUntil = null;
+    }
+
     public void addRole(Role role) {
         this.roles.add(role);
     }

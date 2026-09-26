@@ -75,7 +75,7 @@ export function AttendanceRegisterPage() {
   const register = registerQuery.data
 
   return (
-    <PageContainer>
+    <PageContainer width="wide">
       <PageHeader
         title="Monthly register"
         description="Attendance across a month, with each student's percentage."
@@ -222,9 +222,9 @@ export function AttendanceRegisterPage() {
                 and squeezing them would make every cell unreadable. */}
             <div className="hidden overflow-x-auto sm:block">
               <table className="w-full border-collapse text-xs">
-                <thead>
+                <thead className="bg-ink-50/80">
                   <tr className="border-b border-ink-200">
-                    <th className="sticky left-0 z-10 bg-white px-3 py-2 text-left font-medium text-ink-700">
+                    <th className="sticky left-0 z-10 bg-ink-50 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-ink-500">
                       Student
                     </th>
                     {register.dates.map((d) => (
@@ -236,12 +236,12 @@ export function AttendanceRegisterPage() {
                         {Number(d.slice(8, 10))}
                       </th>
                     ))}
-                    <th className="px-3 py-2 text-right font-medium text-ink-700">%</th>
+                    <th className="px-3 py-2 text-right text-xs font-semibold uppercase tracking-wide text-ink-500 whitespace-nowrap">%</th>
                   </tr>
                 </thead>
                 <tbody>
                   {register.rows.map((row) => (
-                    <tr key={row.studentId} className="border-b border-ink-100">
+                    <tr key={row.studentId} className="border-b border-ink-100 transition-colors hover:bg-brand-50/40">
                       <td className="sticky left-0 z-10 max-w-40 truncate bg-white px-3 py-1.5 text-ink-900">
                         {row.studentName}
                       </td>

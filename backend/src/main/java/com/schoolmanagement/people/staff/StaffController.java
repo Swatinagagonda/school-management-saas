@@ -1,6 +1,7 @@
 package com.schoolmanagement.people.staff;
 
 import com.schoolmanagement.common.dto.PageResponse;
+import com.schoolmanagement.iam.password.TemporaryPasswordRequest;
 import com.schoolmanagement.people.staff.dto.StaffDetail;
 import com.schoolmanagement.people.staff.dto.StaffRequest;
 import com.schoolmanagement.people.staff.dto.StaffSummary;
@@ -116,6 +117,15 @@ public class StaffController {
     public ResponseEntity<StaffDetail> changeStatus(
             @PathVariable UUID id, @Valid @RequestBody UpdateStaffStatusRequest request) {
         return ResponseEntity.ok(staffService.changeStatus(id, request));
+    }
+
+    @PostMapping("/{id}/reset-password")
+    @PreAuthorize("hasAuthority('user:manage')")
+    @Operation(summary = "Give a staff member's login a temporary password they must change at next sign-in")
+    public ResponseEntity<Void> resetPassword(@PathVariable UUID id,
+                                              @Valid @RequestBody TemporaryPasswordRequest request) {
+        staffService.resetLoginPassword(id, request.temporaryPassword());
+        return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/{id}")

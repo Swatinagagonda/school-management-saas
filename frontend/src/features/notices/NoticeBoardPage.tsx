@@ -28,7 +28,7 @@ export function NoticeBoardPage() {
   const notices = boardQuery.data ?? []
 
   return (
-    <PageContainer>
+    <PageContainer width="narrow">
       <PageHeader
         title="Notice board"
         description="Notices currently published by the school."

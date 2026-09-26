@@ -1,9 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, ArrowLeft } from 'lucide-react'
+import { AlertCircle } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { z } from 'zod'
 import { ApiError } from '@/api/client'
 import { addGuardian } from '@/api/endpoints/students'
@@ -11,7 +11,8 @@ import type { Relationship } from '@/api/types'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
-import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
+import { BackLink, PageContainer, PageHeader } from '@/components/layout/PageHeader'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 
 const RELATIONSHIPS: Relationship[] = [
   'FATHER', 'MOTHER', 'GUARDIAN', 'GRANDPARENT', 'SIBLING', 'OTHER',
@@ -90,14 +91,8 @@ export function AddGuardianPage() {
   }
 
   return (
-    <PageContainer>
-      <Link
-        to={`/students/${id}`}
-        className="mb-4 inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-ink-700"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        Back to student
-      </Link>
+    <PageContainer width="narrow">
+      <BackLink to={`/students/${id}`}>Back to student</BackLink>
 
       <PageHeader
         title="Add guardian"
@@ -108,7 +103,7 @@ export function AddGuardianPage() {
         {formError && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-md border border-danger-100 bg-danger-50 px-3 py-2.5 text-sm text-danger-700"
+            className="flex items-start gap-2 rounded-lg border border-danger-100 bg-danger-50/70 px-3 py-2.5 text-sm text-danger-700"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>{formError}</span>
@@ -146,7 +141,7 @@ export function AddGuardianPage() {
               </label>
               <select
                 id="relationship"
-                className="min-h-10 w-full rounded-md border border-ink-300 bg-white px-3 text-sm"
+                className={fieldStyles}
                 {...register('relationship')}
               >
                 {RELATIONSHIPS.map((r) => (

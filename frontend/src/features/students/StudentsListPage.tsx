@@ -5,14 +5,18 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import { fetchStudents } from '@/api/endpoints/students'
 import type { Gender, StudentStatus } from '@/api/types'
+import { Avatar } from '@/components/ui/Avatar'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
+import { Pagination } from '@/components/ui/Pagination'
+import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useDebounced } from '@/hooks/useDebounced'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 
 const STATUS_TONES: Record<StudentStatus, BadgeTone> = {
   ACTIVE: 'success',
@@ -66,7 +70,7 @@ export function StudentsListPage() {
   }
 
   return (
-    <PageContainer>
+    <PageContainer width="wide">
       <PageHeader
         title="Students"
         description={
@@ -97,7 +101,7 @@ export function StudentsListPage() {
 
           <select
             aria-label="Filter by status"
-            className="min-h-10 rounded-md border border-ink-300 bg-white px-3 text-sm text-ink-700"
+            className={fieldStyles}
             value={status}
             onChange={(e) => setStatus(e.target.value as StudentStatus | '')}
           >
@@ -111,7 +115,7 @@ export function StudentsListPage() {
 
           <select
             aria-label="Filter by gender"
-            className="min-h-10 rounded-md border border-ink-300 bg-white px-3 text-sm text-ink-700"
+            className={fieldStyles}
             value={gender}
             onChange={(e) => setGender(e.target.value as Gender | '')}
           >
@@ -173,61 +177,60 @@ export function StudentsListPage() {
           {data && data.content.length > 0 && (
             <>
               {/* Table on wide screens */}
-              <div className="hidden overflow-x-auto sm:block">
-                <table className="w-full text-sm">
-                  <thead className="border-b border-ink-200 text-left text-xs uppercase tracking-wide text-ink-500">
-                    <tr>
-                      <th scope="col" className="px-5 py-3 font-medium">Name</th>
-                      <th scope="col" className="px-5 py-3 font-medium">Admission no.</th>
-                      <th scope="col" className="px-5 py-3 font-medium">Age</th>
-                      <th scope="col" className="px-5 py-3 font-medium">Guardian</th>
-                      <th scope="col" className="px-5 py-3 font-medium">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-ink-200">
-                    {data.content.map((student) => (
-                      <tr key={student.id} className="hover:bg-ink-50">
-                        <td className="px-5 py-3">
-                          <Link
-                            to={`/students/${student.id}`}
-                            className="font-medium text-brand-600 hover:text-brand-700"
-                          >
-                            {student.fullName}
-                          </Link>
-                          {student.campusName && (
-                            <p className="text-xs text-ink-500">{student.campusName}</p>
-                          )}
-                        </td>
-                        <td className="px-5 py-3 font-mono text-xs text-ink-600">
-                          {student.admissionNumber}
-                        </td>
-                        <td className="px-5 py-3 text-ink-600">{student.age}</td>
-                        <td className="px-5 py-3">
-                          {student.primaryGuardianName ? (
-                            <>
-                              <p className="text-ink-700">{student.primaryGuardianName}</p>
-                              <p className="text-xs text-ink-500">{student.primaryGuardianPhone}</p>
-                            </>
-                          ) : (
-                            <span className="text-xs text-ink-400">Not recorded</span>
-                          )}
-                        </td>
-                        <td className="px-5 py-3">
-                          <Badge tone={STATUS_TONES[student.status]} withDot>
-                            {student.status.charAt(0) + student.status.slice(1).toLowerCase()}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Table containerClassName="hidden sm:block">
+                <THead>
+                  <Th>Student</Th>
+                  <Th>Admission no.</Th>
+                  <Th align="right">Age</Th>
+                  <Th>Primary guardian</Th>
+                  <Th>Status</Th>
+                </THead>
+                <TBody>
+                  {data.content.map((student) => (
+                    <Tr key={student.id}>
+                      <Td>
+                        <div className="flex items-center gap-3">
+                          <Avatar name={student.fullName} size="sm" />
+                          <div className="min-w-0">
+                            <Link
+                              to={`/students/${student.id}`}
+                              className="font-medium text-ink-900 hover:text-brand-700"
+                            >
+                              {student.fullName}
+                            </Link>
+                            {student.campusName && (
+                              <p className="truncate text-xs text-ink-500">{student.campusName}</p>
+                            )}
+                          </div>
+                        </div>
+                      </Td>
+                      <Td className="font-mono text-xs text-ink-600">{student.admissionNumber}</Td>
+                      <Td align="right" className="tabular">{student.age}</Td>
+                      <Td>
+                        {student.primaryGuardianName ? (
+                          <>
+                            <p className="text-ink-800">{student.primaryGuardianName}</p>
+                            <p className="text-xs text-ink-500">{student.primaryGuardianPhone}</p>
+                          </>
+                        ) : (
+                          <span className="text-xs text-ink-400">Not recorded</span>
+                        )}
+                      </Td>
+                      <Td>
+                        <Badge tone={STATUS_TONES[student.status]} withDot>
+                          {student.status.charAt(0) + student.status.slice(1).toLowerCase()}
+                        </Badge>
+                      </Td>
+                    </Tr>
+                  ))}
+                </TBody>
+              </Table>
 
               {/* Cards on phones: a five-column table is unusable at 360px */}
-              <ul className="divide-y divide-ink-200 sm:hidden">
+              <ul className="divide-y divide-ink-100 sm:hidden">
                 {data.content.map((student) => (
-                  <li key={student.id} className="px-4 py-3">
-                    <Link to={`/students/${student.id}`} className="block">
+                  <li key={student.id}>
+                    <Link to={`/students/${student.id}`} className="block px-4 py-3.5 transition-colors active:bg-ink-50">
                       <div className="flex items-center justify-between gap-2">
                         <p className="font-medium text-ink-900">{student.fullName}</p>
                         <Badge tone={STATUS_TONES[student.status]}>
@@ -247,30 +250,17 @@ export function StudentsListPage() {
                 ))}
               </ul>
 
-              <div className="flex items-center justify-between gap-3 border-t border-ink-200 px-5 py-3">
-                <p className="text-xs text-ink-500">
-                  Page {data.page + 1} of {data.totalPages}
-                  {isFetching && ' · updating'}
-                </p>
-                <div className="flex gap-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={data.first}
-                    onClick={() => setPage((p) => Math.max(p - 1, 0))}
-                  >
-                    Previous
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={data.last}
-                    onClick={() => setPage((p) => p + 1)}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </div>
+              <Pagination
+                page={data.page}
+                totalPages={data.totalPages}
+                totalElements={data.totalElements}
+                size={data.size}
+                first={data.first}
+                last={data.last}
+                onChange={setPage}
+                isFetching={isFetching}
+                noun="students"
+              />
             </>
           )}
         </CardBody>

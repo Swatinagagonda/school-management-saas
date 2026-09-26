@@ -4,6 +4,7 @@ import com.schoolmanagement.common.error.BusinessRuleException;
 import com.schoolmanagement.common.error.DuplicateResourceException;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
 import com.schoolmanagement.iam.account.AccountProvisioner;
+import com.schoolmanagement.iam.password.PasswordResetService;
 import com.schoolmanagement.iam.account.RoleAllowList;
 import com.schoolmanagement.iam.token.RefreshTokenRepository;
 import com.schoolmanagement.iam.user.User;
@@ -79,6 +80,7 @@ public class PortalAccountService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final AccountProvisioner accountProvisioner;
     private final CurrentUser currentUser;
+    private final PasswordResetService passwordResetService;
 
     public PortalAccountService(GuardianRepository guardianRepository,
                                 StudentRepository studentRepository,
@@ -86,7 +88,9 @@ public class PortalAccountService {
                                 UserRepository userRepository,
                                 RefreshTokenRepository refreshTokenRepository,
                                 AccountProvisioner accountProvisioner,
-                                CurrentUser currentUser) {
+                                CurrentUser currentUser,
+                                PasswordResetService passwordResetService) {
+        this.passwordResetService = passwordResetService;
         this.guardianRepository = guardianRepository;
         this.studentRepository = studentRepository;
         this.linkRepository = linkRepository;
@@ -202,6 +206,27 @@ public class PortalAccountService {
         User account = accountOf(student.getUser(), "student");
         requireCurrent(student);
         return reinstate(account, STUDENT_ROLE);
+    }
+
+    // =====================================================================
+    // Password reset by the school office
+    // =====================================================================
+
+    /**
+     * A temporary password for a guardian's login, to be replaced at their
+     * next sign-in. A shared staff login is the same account, so this is its
+     * staff password too -- which is why it needs portal:manage, an
+     * administrator's permission. Status is untouched: a revoked login stays
+     * revoked.
+     */
+    public void resetGuardianPassword(UUID guardianId, String temporaryPassword) {
+        Guardian guardian = findGuardian(guardianId);
+        passwordResetService.setTemporaryPassword(accountOf(guardian.getUser(), "guardian"), temporaryPassword);
+    }
+
+    public void resetStudentPassword(UUID studentId, String temporaryPassword) {
+        Student student = findStudent(studentId);
+        passwordResetService.setTemporaryPassword(accountOf(student.getUser(), "student"), temporaryPassword);
     }
 
     private PortalAccountView revoke(User account, String portalRole) {

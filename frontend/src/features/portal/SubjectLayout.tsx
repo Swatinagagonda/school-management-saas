@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft } from 'lucide-react'
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet } from 'react-router-dom'
 import { fetchProfile, scopeKey } from '@/api/endpoints/portal'
-import { PageContainer } from '@/components/layout/PageHeader'
+import { BackLink, PageContainer } from '@/components/layout/PageHeader'
+import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { Skeleton } from '@/components/ui/States'
 import { FEES_PERMISSION } from '@/features/auth/access'
@@ -42,13 +42,7 @@ export function SubjectLayout() {
   return (
     <PageContainer>
       {scope.kind === 'child' && (
-        <Link
-          to="/portal/children"
-          className="mb-3 inline-flex items-center gap-1 text-sm text-ink-600 hover:text-ink-900"
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          All children
-        </Link>
+        <BackLink to="/portal/children">All children</BackLink>
       )}
 
       <PortalQuery
@@ -64,11 +58,20 @@ export function SubjectLayout() {
       >
         {(profile) => (
           <>
-            <div className="mb-4 flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-semibold text-ink-900">{profile.fullName}</h1>
-              {profile.status !== 'ACTIVE' && (
-                <Badge tone={studentStatusTone(profile.status)}>{humanize(profile.status)}</Badge>
-              )}
+            <div className="mb-5 flex items-center gap-4">
+              <Avatar name={profile.fullName} size="lg" />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-2xl font-semibold tracking-tight text-ink-950">{profile.fullName}</h1>
+                  {profile.status !== 'ACTIVE' && (
+                    <Badge tone={studentStatusTone(profile.status)}>{humanize(profile.status)}</Badge>
+                  )}
+                </div>
+                <p className="text-sm text-ink-500">
+                  {[profile.className, profile.sectionName].filter(Boolean).join(' - ') || 'Not placed in a class'}
+                  {profile.sessionName ? ` · ${profile.sessionName}` : ''}
+                </p>
+              </div>
             </div>
 
             {/* Phones get a grid of every tab, so none is hidden off-screen (the
@@ -82,11 +85,11 @@ export function SubjectLayout() {
                       end={tab.end}
                       className={({ isActive }) =>
                         cn(
-                          'flex min-h-10 items-center justify-center rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap',
-                          'sm:min-h-0 sm:rounded-none sm:border-b-2',
+                          'flex min-h-10 items-center justify-center rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors',
+                          'ring-1 sm:-mb-px sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-4 sm:py-2.5 sm:ring-0',
                           isActive
-                            ? 'bg-brand-50 text-brand-700 sm:border-brand-600 sm:bg-transparent'
-                            : 'bg-ink-100 text-ink-600 hover:text-ink-900 sm:border-transparent sm:bg-transparent',
+                            ? 'bg-brand-50 text-brand-700 ring-brand-200 sm:border-brand-600 sm:bg-transparent'
+                            : 'bg-white text-ink-600 ring-ink-200 hover:text-ink-900 sm:border-transparent sm:bg-transparent sm:hover:border-ink-300',
                         )
                       }
                     >

@@ -36,6 +36,8 @@ function page<M extends Record<string, unknown>>(
  */
 const RegisterSchoolPage = page(() => import('@/features/auth/RegisterSchoolPage'), 'RegisterSchoolPage')
 const ChangePasswordPage = page(() => import('@/features/auth/ChangePasswordPage'), 'ChangePasswordPage')
+const ForgotPasswordPage = page(() => import('@/features/auth/ForgotPasswordPage'), 'ForgotPasswordPage')
+const ResetPasswordPage = page(() => import('@/features/auth/ResetPasswordPage'), 'ResetPasswordPage')
 const DashboardPage = page(() => import('@/features/dashboard/DashboardPage'), 'DashboardPage')
 
 const StudentsListPage = page(() => import('@/features/students/StudentsListPage'), 'StudentsListPage')
@@ -99,6 +101,24 @@ export const router = createBrowserRouter([
     element: (
       <Suspense fallback={<PageSkeleton />}>
         <RegisterSchoolPage />
+      </Suspense>
+    ),
+  },
+  {
+    // Public: getting back in without the password.
+    path: '/forgot-password',
+    element: (
+      <Suspense fallback={<PageSkeleton />}>
+        <ForgotPasswordPage />
+      </Suspense>
+    ),
+  },
+  {
+    // Public: the landing page of an emailed reset link.
+    path: '/reset-password',
+    element: (
+      <Suspense fallback={<PageSkeleton />}>
+        <ResetPasswordPage />
       </Suspense>
     ),
   },

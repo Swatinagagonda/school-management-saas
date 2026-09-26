@@ -116,7 +116,7 @@ export function Modal({
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div
-        className="absolute inset-0 bg-ink-950/40"
+        className="absolute inset-0 bg-ink-950/45 backdrop-blur-[2px] animate-fade-in"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -129,17 +129,17 @@ export function Modal({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={cn(
-          'relative w-full rounded-t-xl bg-white shadow-overlay outline-none',
-          'sm:rounded-xl',
+          'relative w-full rounded-t-2xl bg-white shadow-overlay outline-none animate-pop-in',
+          'sm:rounded-2xl',
           // Full width at the bottom of a phone screen, where a thumb is;
           // centred and constrained from sm up.
           size === 'sm' ? 'sm:max-w-md' : 'sm:max-w-2xl',
           'max-h-[90dvh] overflow-y-auto',
         )}
       >
-        <div className="flex items-start gap-4 border-b border-ink-200 px-5 py-4">
+        <div className="flex items-start gap-4 border-b border-ink-100 px-5 py-4 sm:px-6">
           <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="text-base font-semibold text-ink-900">
+            <h2 id={titleId} className="text-base font-semibold tracking-tight text-ink-950">
               {title}
             </h2>
             {description && (
@@ -152,16 +152,16 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="-mr-1 -mt-1 rounded-md p-1.5 text-ink-500 hover:bg-ink-100 hover:text-ink-700"
+            className="-mr-1.5 -mt-1 rounded-lg p-1.5 text-ink-400 transition-colors hover:bg-ink-100 hover:text-ink-700"
           >
             <X className="size-5" aria-hidden="true" />
           </button>
         </div>
 
-        {children && <div className="px-5 py-4">{children}</div>}
+        {children && <div className="px-5 py-5 sm:px-6">{children}</div>}
 
         {footer && (
-          <div className="flex flex-col-reverse gap-2 border-t border-ink-200 px-5 py-4 sm:flex-row sm:justify-end">
+          <div className="flex flex-col-reverse gap-2 rounded-b-2xl border-t border-ink-100 bg-ink-50/60 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
             {footer}
           </div>
         )}

@@ -11,89 +11,146 @@
    primitives in src/components/ui -- no screen invents its own colour or
    spacing. That consistency is what makes the product feel like one product
    rather than a pile of pages.
+
+   Colour roles
+   - brand  : blue. Identity, navigation, active states, primary actions,
+              links. Never a page background.
+   - navy   : the deep blue of the navigation rail, and nothing else.
+   - ink    : slate neutrals with a faint blue cast, so greys sit comfortably
+              next to the brand instead of looking muddy beside it.
+   - canvas : the workspace behind cards -- bright, faintly cool.
+   - success / warning / danger / info : status only, always with text.
    ========================================================================== */
 
 @theme {
-  /* --- Brand -------------------------------------------------------------
-     Indigo. Trustworthy and calm, distinct from the blue every other admin
-     template uses. Our own choice, not taken from any reference product. */
-  --color-brand-50:  oklch(0.970 0.014 275);
-  --color-brand-100: oklch(0.936 0.032 276);
-  --color-brand-200: oklch(0.885 0.062 276);
-  --color-brand-300: oklch(0.811 0.105 277);
-  --color-brand-400: oklch(0.714 0.151 278);
-  --color-brand-500: oklch(0.621 0.188 280);
-  --color-brand-600: oklch(0.541 0.206 282);
-  --color-brand-700: oklch(0.470 0.192 283);
-  --color-brand-800: oklch(0.404 0.160 283);
-  --color-brand-900: oklch(0.357 0.128 281);
-  --color-brand-950: oklch(0.243 0.090 281);
+  /* --- Brand: blue ------------------------------------------------------ */
+  --color-brand-50:  oklch(0.970 0.014 254.6);
+  --color-brand-100: oklch(0.932 0.032 255.6);
+  --color-brand-200: oklch(0.882 0.059 254.1);
+  --color-brand-300: oklch(0.809 0.105 251.8);
+  --color-brand-400: oklch(0.707 0.165 254.6);
+  --color-brand-500: oklch(0.623 0.214 259.8);
+  --color-brand-600: oklch(0.546 0.245 262.9);
+  --color-brand-700: oklch(0.488 0.243 264.4);
+  --color-brand-800: oklch(0.424 0.199 265.6);
+  --color-brand-900: oklch(0.379 0.146 265.5);
+  --color-brand-950: oklch(0.282 0.091 267.9);
 
-  /* --- Ink (neutral text and surfaces) ---------------------------------- */
-  --color-ink-50:  oklch(0.985 0.002 265);
-  --color-ink-100: oklch(0.967 0.003 265);
-  --color-ink-200: oklch(0.928 0.006 265);
-  --color-ink-300: oklch(0.871 0.009 265);
-  --color-ink-400: oklch(0.708 0.014 265);
-  --color-ink-500: oklch(0.556 0.015 265);
-  --color-ink-600: oklch(0.440 0.014 265);
-  --color-ink-700: oklch(0.371 0.013 265);
-  --color-ink-800: oklch(0.269 0.011 265);
-  --color-ink-900: oklch(0.208 0.010 265);
-  --color-ink-950: oklch(0.129 0.008 265);
+  /* --- Navy: the navigation rail --------------------------------------- */
+  --color-navy-700: oklch(0.330 0.080 264);
+  --color-navy-800: oklch(0.275 0.070 265);
+  --color-navy-900: oklch(0.225 0.058 266);
+  --color-navy-950: oklch(0.190 0.048 266);
 
-  /* --- Semantic status ---------------------------------------------------
+  /* --- Ink: slate neutrals ---------------------------------------------- */
+  --color-ink-50:  oklch(0.984 0.003 247.9);
+  --color-ink-100: oklch(0.968 0.007 247.9);
+  --color-ink-200: oklch(0.929 0.013 255.5);
+  --color-ink-300: oklch(0.869 0.022 252.9);
+  --color-ink-400: oklch(0.704 0.040 256.8);
+  --color-ink-500: oklch(0.554 0.046 257.4);
+  --color-ink-600: oklch(0.446 0.043 257.3);
+  --color-ink-700: oklch(0.372 0.044 257.3);
+  --color-ink-800: oklch(0.279 0.041 260.0);
+  --color-ink-900: oklch(0.208 0.042 265.8);
+  --color-ink-950: oklch(0.129 0.042 264.7);
+
+  /* The workspace behind cards. */
+  --color-canvas: oklch(0.977 0.006 255);
+
+  /* --- Status -----------------------------------------------------------
      Used for attendance, fee status, result pass/fail. Never the only signal:
      every status also carries text or an icon, so the UI stays readable for
      colour-blind users. */
-  --color-success-50:  oklch(0.962 0.034 163);
-  --color-success-100: oklch(0.925 0.065 163);
-  --color-success-500: oklch(0.696 0.150 163);
-  --color-success-600: oklch(0.596 0.132 163);
-  --color-success-700: oklch(0.508 0.111 163);
+  --color-success-50:  oklch(0.979 0.021 166.1);
+  --color-success-100: oklch(0.950 0.052 163.1);
+  --color-success-200: oklch(0.905 0.093 164.2);
+  --color-success-500: oklch(0.696 0.170 162.5);
+  --color-success-600: oklch(0.596 0.145 163.2);
+  --color-success-700: oklch(0.508 0.118 165.6);
 
-  --color-warning-50:  oklch(0.973 0.042 85);
-  --color-warning-100: oklch(0.945 0.087 85);
-  --color-warning-500: oklch(0.769 0.160 70);
-  --color-warning-600: oklch(0.681 0.156 59);
-  --color-warning-700: oklch(0.570 0.140 52);
+  --color-warning-50:  oklch(0.987 0.022 95.3);
+  --color-warning-100: oklch(0.962 0.059 95.6);
+  --color-warning-200: oklch(0.924 0.120 95.7);
+  --color-warning-500: oklch(0.769 0.188 70.1);
+  --color-warning-600: oklch(0.666 0.179 58.3);
+  --color-warning-700: oklch(0.555 0.163 48.998);
 
-  --color-danger-50:  oklch(0.968 0.018 18);
-  --color-danger-100: oklch(0.932 0.037 18);
-  --color-danger-500: oklch(0.637 0.208 25);
-  --color-danger-600: oklch(0.567 0.199 25);
-  --color-danger-700: oklch(0.492 0.175 25);
+  --color-danger-50:  oklch(0.971 0.013 17.4);
+  --color-danger-100: oklch(0.936 0.032 17.7);
+  --color-danger-200: oklch(0.885 0.062 18.3);
+  --color-danger-500: oklch(0.637 0.237 25.3);
+  --color-danger-600: oklch(0.577 0.245 27.3);
+  --color-danger-700: oklch(0.505 0.213 27.5);
 
-  --color-info-50:  oklch(0.970 0.018 240);
-  --color-info-100: oklch(0.932 0.037 240);
-  --color-info-500: oklch(0.623 0.170 250);
-  --color-info-600: oklch(0.546 0.176 252);
+  /* Info is sky, not brand blue, so "for your information" never reads as
+     "click me". */
+  --color-info-50:  oklch(0.977 0.013 236.6);
+  --color-info-100: oklch(0.951 0.026 236.8);
+  --color-info-500: oklch(0.685 0.169 237.3);
+  --color-info-600: oklch(0.588 0.158 241.966);
+  --color-info-700: oklch(0.500 0.134 242.749);
 
   /* --- Typography --------------------------------------------------------
-     A system font stack: zero network cost, renders natively on every
-     platform, and avoids the layout shift a web font causes. Tabular numerals
-     matter here -- fee amounts and marks must line up in columns. */
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+     Inter, self-hosted (@fontsource-variable/inter): the same face on every
+     platform, no third-party request. Tabular numerals are switched on for
+     tables and figures, where fees and marks must line up. */
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
                Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 
-  /* --- Radii -------------------------------------------------------------
-     Slightly softer than Tailwind's defaults; reads as friendly rather than
-     corporate, which suits a product used by teachers all day. */
+  /* --- Radii ------------------------------------------------------------
+     md: controls (buttons, inputs). lg: small surfaces. xl: cards.
+     2xl: dialogs and hero panels. */
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.125rem;
 
-  /* --- Shadows -----------------------------------------------------------
-     Deliberately subtle. Heavy shadows on every card is the single clearest
-     sign of a generic dashboard template. */
-  --shadow-card: 0 1px 2px 0 rgb(16 24 40 / 0.04),
-                 0 1px 3px 0 rgb(16 24 40 / 0.06);
-  --shadow-raised: 0 4px 8px -2px rgb(16 24 40 / 0.06),
-                   0 2px 4px -2px rgb(16 24 40 / 0.04);
-  --shadow-overlay: 0 20px 24px -4px rgb(16 24 40 / 0.08),
-                    0 8px 8px -4px rgb(16 24 40 / 0.03);
+  /* --- Shadows ----------------------------------------------------------
+     Soft and slightly cool. A card is separated from the canvas by its
+     border first and its shadow second -- heavy shadows on every card are the
+     clearest sign of a generic template. */
+  --shadow-xs: 0 1px 2px 0 rgb(15 23 42 / 0.05);
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04),
+                 0 1px 3px 0 rgb(15 23 42 / 0.05);
+  --shadow-raised: 0 6px 16px -4px rgb(15 23 42 / 0.08),
+                   0 2px 6px -2px rgb(15 23 42 / 0.05);
+  --shadow-overlay: 0 24px 48px -12px rgb(15 23 42 / 0.18),
+                    0 8px 16px -8px rgb(15 23 42 / 0.08);
+  --shadow-focus: 0 0 0 4px oklch(0.623 0.214 259.8 / 0.18);
+
+  /* --- Motion -----------------------------------------------------------
+     Short, and only on things that appear. Everything is switched off under
+     prefers-reduced-motion below. */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-fade-in: fade-in 160ms var(--ease-out-soft) both;
+  --animate-rise-in: rise-in 220ms var(--ease-out-soft) both;
+  --animate-pop-in: pop-in 180ms var(--ease-out-soft) both;
+  --animate-slide-in-left: slide-in-left 240ms var(--ease-out-soft) both;
+  --animate-slide-in-right: slide-in-right 220ms var(--ease-out-soft) both;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes rise-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes slide-in-left {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(0); }
+  }
+  @keyframes slide-in-right {
+    from { opacity: 0; transform: translateX(16px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
 }
 
 /* ==========================================================================
@@ -103,21 +160,52 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
   }
 
   body {
-    @apply bg-ink-50 text-ink-900 font-sans antialiased;
+    @apply bg-canvas text-ink-900 font-sans antialiased;
+    /* Inter's open digits and straight-sided "l": easier to read in rolls
+       and receipts. */
+    font-feature-settings: "cv11", "ss01";
   }
 
-  /* A single, consistent focus ring everywhere. Accessibility is not a
-     Phase 15 retrofit -- keyboard users exist from day one. */
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  /* One focus indicator everywhere. Controls that draw their own (inputs,
+     selects) override it with a softer halo; nothing removes it. */
   :focus-visible {
-    @apply outline-none ring-2 ring-brand-500 ring-offset-2 ring-offset-white;
+    @apply outline-2 outline-offset-2 outline-brand-500;
   }
 
   /* Numeric columns (fees, marks, attendance counts) must align. */
-  table {
+  table,
+  .tabular {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* A styled chevron on every single-choice select, so no dropdown shows the
+     browser's own arrow beside our controls. The right padding is !important
+     because the px-* utility every select carries would otherwise erase it. */
+  select:not([multiple]) {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.6rem center;
+    background-size: 1.1rem;
+    padding-right: 2.25rem !important;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--color-brand-600);
+  }
+
+  ::selection {
+    background: var(--color-brand-100);
+    color: var(--color-brand-950);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -127,6 +215,24 @@
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
     }
+  }
+}
+
+/* ==========================================================================
+   Components layer: the few patterns that are plain CSS rather than React
+   ========================================================================== */
+
+@layer components {
+  /* Thin, quiet scrollbars for scrolling regions inside the layout (the
+     navigation rail, wide tables), instead of the platform's chunky default. */
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-ink-300) transparent;
+  }
+  .scroll-thin-dark {
+    scrollbar-width: thin;
+    scrollbar-color: oklch(1 0 0 / 0.18) transparent;
   }
 }

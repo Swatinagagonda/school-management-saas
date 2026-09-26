@@ -56,3 +56,8 @@ export async function reinstatePortalAccount(owner: PortalOwner): Promise<Portal
   const { data } = await apiClient.post<PortalAccountView>(`/portal-accounts/${owner.kind}s/${owner.id}/reinstate`)
   return data
 }
+
+/** A temporary password the owner must replace at their next sign-in. */
+export async function resetPortalPassword(owner: PortalOwner, temporaryPassword: string): Promise<void> {
+  await apiClient.post(`/portal-accounts/${owner.kind}s/${owner.id}/reset-password`, { temporaryPassword })
+}

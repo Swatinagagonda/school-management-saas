@@ -32,7 +32,7 @@ export function DefaultersPage() {
   })
 
   return (
-    <PageContainer>
+    <PageContainer width="wide">
       <PageHeader
         title="Defaulters"
         description="Overdue balances, aged so the office knows which call to make first."
@@ -129,19 +129,19 @@ export function DefaultersPage() {
 
               <div className="hidden overflow-x-auto sm:block">
               <table className="w-full border-collapse text-sm">
-                <thead>
+                <thead className="bg-ink-50/80">
                   <tr className="border-b border-ink-200 text-left">
-                    <th className="px-5 py-2.5 font-medium text-ink-700">Student</th>
-                    <th className="px-3 py-2.5 text-right font-medium text-ink-700">0–30</th>
-                    <th className="px-3 py-2.5 text-right font-medium text-ink-700">31–60</th>
-                    <th className="px-3 py-2.5 text-right font-medium text-ink-700">61–90</th>
-                    <th className="px-3 py-2.5 text-right font-medium text-ink-700">90+</th>
-                    <th className="px-5 py-2.5 text-right font-medium text-ink-700">Total</th>
+                    <th className="px-5 py-2.5 text-xs font-semibold uppercase tracking-wide text-ink-500 whitespace-nowrap">Student</th>
+                    <th className="px-3 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-ink-500 whitespace-nowrap">0–30</th>
+                    <th className="px-3 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-ink-500 whitespace-nowrap">31–60</th>
+                    <th className="px-3 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-ink-500 whitespace-nowrap">61–90</th>
+                    <th className="px-3 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-ink-500 whitespace-nowrap">90+</th>
+                    <th className="px-5 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-ink-500 whitespace-nowrap">Total</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.rows.map((row) => (
-                    <tr key={row.studentId} className="border-b border-ink-100">
+                    <tr key={row.studentId} className="border-b border-ink-100 transition-colors hover:bg-brand-50/40">
                       <td className="px-5 py-3">
                         <div className="flex items-center gap-2">
                           <span className="font-medium text-ink-900">{row.studentName}</span>

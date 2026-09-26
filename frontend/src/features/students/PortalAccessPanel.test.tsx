@@ -30,6 +30,7 @@ vi.mock('@/api/endpoints/portalAccounts', () => ({
   setPortalAccess: vi.fn(),
   revokePortalAccount: vi.fn(),
   reinstatePortalAccount: vi.fn(),
+  resetPortalPassword: vi.fn(),
 }))
 
 vi.mock('@/api/endpoints/students', async (importOriginal) => ({
@@ -333,6 +334,30 @@ describe('Revoking a login', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Revoke portal login for Sara Khan' }))
     expect(await screen.findByText(/their staff access is kept/)).toBeInTheDocument()
+  })
+})
+
+describe('Resetting a password', () => {
+  it("sets a temporary password for a parent's login", async () => {
+    api.fetchPortalAccounts.mockResolvedValue(accounts())
+    api.resetPortalPassword.mockResolvedValue()
+
+    renderPanel()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Reset password for Sara Khan' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Reset password for Sara Khan' }))
+    await userEvent.type(dialog.getByLabelText(/^Temporary password/), 'OfficeTemp123456')
+    await userEvent.click(screen.getByRole('button', { name: 'Reset password' }))
+
+    expect(await screen.findByRole('dialog', { name: 'Temporary password set' })).toBeInTheDocument()
+    expect(api.resetPortalPassword).toHaveBeenCalledWith({ kind: 'guardian', id: 'mother' }, 'OfficeTemp123456')
+  })
+
+  it('is not offered for a guardian without a login', async () => {
+    api.fetchPortalAccounts.mockResolvedValue(accounts())
+    renderPanel()
+    await screen.findByText('Omar Khan')
+    expect(screen.queryByRole('button', { name: 'Reset password for Omar Khan' })).not.toBeInTheDocument()
   })
 })
 

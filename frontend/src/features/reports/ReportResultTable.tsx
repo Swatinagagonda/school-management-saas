@@ -50,18 +50,18 @@ export function ReportResultTable({ table }: { table: ReportTable }) {
           This report returned no rows for those parameters.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-ink-200">
+        <div className="scroll-thin overflow-x-auto rounded-xl border border-ink-200/80">
           <table className="w-full border-collapse text-sm">
             <caption className="sr-only">
               {table.title}, {table.rowCount} rows
             </caption>
             <thead>
-              <tr className="bg-ink-50">
+              <tr className="bg-ink-50/80">
                 {table.columns.map((column) => (
                   <th
                     key={column.header}
                     scope="col"
-                    className={`whitespace-nowrap border-b border-ink-200 px-3 py-2.5 font-semibold text-ink-700 ${
+                    className={`whitespace-nowrap border-b border-ink-200 px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-ink-500 ${
                       column.align === 'RIGHT' ? 'text-right' : 'text-left'
                     }`}
                   >
@@ -76,7 +76,7 @@ export function ReportResultTable({ table }: { table: ReportTable }) {
                 // entity, and two students can legitimately share every
                 // visible value. The index is stable because the list is
                 // replaced wholesale on each run rather than reordered.
-                <tr key={rowIndex} className="even:bg-ink-50/50">
+                <tr key={rowIndex} className="transition-colors even:bg-ink-50/50 hover:bg-brand-50/40">
                   {row.map((cell, cellIndex) => (
                     <td
                       key={cellIndex}

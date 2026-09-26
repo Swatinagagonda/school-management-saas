@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, KeyRound, ShieldOff, ShieldCheck, UserPlus, Wand2 } from 'lucide-react'
+import { AlertCircle, KeyRound, ShieldCheck, ShieldOff, UserPlus, Wand2 } from 'lucide-react'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
@@ -10,6 +10,7 @@ import {
   createStudentAccount,
   fetchPortalAccounts,
   reinstatePortalAccount,
+  resetPortalPassword,
   revokePortalAccount,
   setPortalAccess,
   type PortalOwner,
@@ -23,7 +24,9 @@ import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
 import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useToast } from '@/components/ui/ToastProvider'
+import { TemporaryPasswordDialog } from '@/features/auth/TemporaryPasswordDialog'
 import { cn } from '@/lib/cn'
+import { generateTemporaryPassword } from '@/lib/password'
 
 /** Who a login is being created for, and in which shapes. */
 type CreateTarget =
@@ -58,6 +61,7 @@ export function PortalAccessPanel({ studentId }: { studentId: string }) {
   const confirm = useConfirm()
   const toast = useToast()
   const [creating, setCreating] = useState<CreateTarget | null>(null)
+  const [resetting, setResetting] = useState<{ owner: PortalOwner; name: string } | null>(null)
 
   const queryKey = ['portal-accounts', studentId]
   const query = useQuery({ queryKey, queryFn: () => fetchPortalAccounts(studentId) })
@@ -120,6 +124,7 @@ export function PortalAccessPanel({ studentId }: { studentId: string }) {
     <Card>
       <CardHeader
         title="Portal access"
+        icon={<ShieldCheck className="size-[18px]" aria-hidden="true" />}
         description="Parent and student logins, and which guardians can see this student."
       />
       {query.isPending ? (
@@ -145,6 +150,18 @@ export function PortalAccessPanel({ studentId }: { studentId: string }) {
           onToggle={(guardianId, name, on) => void onToggle(guardianId, name, on)}
           onRevoke={(owner, name, account) => void onRevoke(owner, name, account)}
           onReinstate={(owner, name) => void onReinstate(owner, name)}
+          onResetPassword={(owner, name) => setResetting({ owner, name })}
+        />
+      )}
+
+      {resetting && (
+        <TemporaryPasswordDialog
+          name={resetting.name}
+          onClose={() => setResetting(null)}
+          onReset={async (temporaryPassword) => {
+            await resetPortalPassword(resetting.owner, temporaryPassword)
+            refresh()
+          }}
         />
       )}
 
@@ -175,9 +192,19 @@ interface PanelBodyProps {
   onToggle: (guardianId: string, name: string, on: boolean) => void
   onRevoke: (owner: PortalOwner, name: string, account: PortalAccountView) => void
   onReinstate: (owner: PortalOwner, name: string) => void
+  onResetPassword: (owner: PortalOwner, name: string) => void
 }
 
-function PanelBody({ data, busy, toggling, onCreate, onToggle, onRevoke, onReinstate }: PanelBodyProps) {
+function PanelBody({
+  data,
+  busy,
+  toggling,
+  onCreate,
+  onToggle,
+  onRevoke,
+  onReinstate,
+  onResetPassword,
+}: PanelBodyProps) {
   const current = data.studentStatus === 'ACTIVE'
   const studentOwner: PortalOwner = { kind: 'student', id: data.studentId }
 
@@ -207,6 +234,7 @@ function PanelBody({ data, busy, toggling, onCreate, onToggle, onRevoke, onReins
             onCreate={() => onCreate({ kind: 'student', id: data.studentId, name: data.studentName })}
             onRevoke={(account) => onRevoke(studentOwner, data.studentName, account)}
             onReinstate={() => onReinstate(studentOwner, data.studentName)}
+            onResetPassword={() => onResetPassword(studentOwner, data.studentName)}
           />
         </li>
 
@@ -250,6 +278,7 @@ function PanelBody({ data, busy, toggling, onCreate, onToggle, onRevoke, onReins
                 onCreate={() => onCreate({ kind: 'guardian', id: guardian.guardianId, name: guardian.fullName })}
                 onRevoke={(account) => onRevoke(owner, guardian.fullName, account)}
                 onReinstate={() => onReinstate(owner, guardian.fullName)}
+                onResetPassword={() => onResetPassword(owner, guardian.fullName)}
               />
             </li>
           )
@@ -309,6 +338,7 @@ interface AccountActionsProps {
   onCreate: () => void
   onRevoke: (account: PortalAccountView) => void
   onReinstate: () => void
+  onResetPassword: () => void
 }
 
 function AccountActions({
@@ -320,6 +350,7 @@ function AccountActions({
   onCreate,
   onRevoke,
   onReinstate,
+  onResetPassword,
 }: AccountActionsProps) {
   if (!account) {
     return canCreate ? (
@@ -337,16 +368,28 @@ function AccountActions({
 
   if (account.enabled) {
     return (
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={busy}
-        onClick={() => onRevoke(account)}
-        aria-label={`Revoke portal login for ${name}`}
-        leftIcon={<ShieldOff className="size-4" aria-hidden="true" />}
-      >
-        Revoke login
-      </Button>
+      <div className="-ml-3 flex flex-wrap gap-1">
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={busy}
+          onClick={onResetPassword}
+          aria-label={`Reset password for ${name}`}
+          leftIcon={<KeyRound className="size-4" aria-hidden="true" />}
+        >
+          Reset password
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={busy}
+          onClick={() => onRevoke(account)}
+          aria-label={`Revoke portal login for ${name}`}
+          leftIcon={<ShieldOff className="size-4" aria-hidden="true" />}
+        >
+          Revoke login
+        </Button>
+      </div>
     )
   }
 
@@ -426,15 +469,6 @@ const createSchema = z
 
 type CreateValues = z.infer<typeof createSchema>
 
-/** No 0/O, 1/l/I: the password is read out or copied by hand. */
-const PASSWORD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'
-
-function generateTemporaryPassword(length = 14) {
-  const bytes = new Uint32Array(length)
-  crypto.getRandomValues(bytes)
-  return Array.from(bytes, (n) => PASSWORD_ALPHABET[n % PASSWORD_ALPHABET.length]).join('')
-}
-
 function CreateLoginModal({
   target,
   onClose,
@@ -502,7 +536,7 @@ function CreateLoginModal({
         {formError && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-md border border-danger-100 bg-danger-50 px-3 py-2.5 text-sm text-danger-700"
+            className="flex items-start gap-2 rounded-lg border border-danger-100 bg-danger-50/70 px-3 py-2.5 text-sm text-danger-700"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>{formError}</span>

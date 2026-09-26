@@ -1,0 +1,112 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { Menu } from '@/components/ui/Menu'
+import { Pagination } from '@/components/ui/Pagination'
+import { locate, roleLabel } from './navigation'
+import { Sidebar } from './Sidebar'
+
+const auth = vi.hoisted(() => ({ permissions: [] as string[] }))
+
+vi.mock('@/features/auth/AuthProvider', () => ({
+  useAuth: () => ({
+    user: { schoolName: 'Green Valley', permissions: auth.permissions },
+    can: (permission: string) => auth.permissions.includes(permission),
+  }),
+}))
+
+beforeEach(() => {
+  auth.permissions = ['invoice:read', 'fee:collect', 'student:read']
+})
+
+function renderSidebar(path: string) {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Sidebar />
+    </MemoryRouter>,
+  )
+  return within(screen.getByRole('navigation', { name: 'Main' }))
+}
+
+describe('Sidebar', () => {
+  it('marks exactly one item current, even where paths nest', () => {
+    const nav = renderSidebar('/fees/invoices')
+    expect(nav.getByRole('link', { name: 'Invoices' })).toHaveAttribute('aria-current', 'page')
+    expect(nav.getByRole('link', { name: 'Fee collection' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('keeps a record page under its list', () => {
+    const nav = renderSidebar('/students/abc')
+    expect(nav.getByRole('link', { name: 'Students' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('lists only what the caller may open, and always a dashboard', () => {
+    const nav = renderSidebar('/')
+    expect(nav.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
+    expect(nav.queryByRole('link', { name: 'Teachers & staff' })).not.toBeInTheDocument()
+    expect(nav.queryByRole('link', { name: 'Finance overview' })).not.toBeInTheDocument()
+  })
+})
+
+describe('navigation helpers', () => {
+  it('locates the longest matching entry', () => {
+    expect(locate('/attendance/register')?.item.label).toBe('Register')
+    expect(locate('/attendance/mark')?.item.label).toBe('Attendance')
+    expect(locate('/nowhere')).toBeNull()
+  })
+
+  it('turns role codes into words', () => {
+    expect(roleLabel(['SCHOOL_ADMIN'])).toBe('School admin')
+    expect(roleLabel(['TEACHER', 'PARENT'])).toBe('Teacher · Parent')
+  })
+})
+
+describe('Menu', () => {
+  it('opens on click, moves with the keyboard, and closes on Escape back to its trigger', async () => {
+    const onSelect = vi.fn()
+    render(
+      <MemoryRouter>
+        <Menu
+          label="Account"
+          trigger="Me"
+          items={[
+            { kind: 'link', label: 'Change password', to: '/change-password' },
+            { kind: 'button', label: 'Sign out', onSelect },
+          ]}
+        />
+      </MemoryRouter>,
+    )
+
+    const trigger = screen.getByRole('button', { name: 'Account' })
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(trigger)
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('menuitem', { name: 'Change password' })).toHaveFocus()
+
+    await userEvent.keyboard('{ArrowDown}')
+    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toHaveFocus()
+
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+
+    await userEvent.click(trigger)
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }))
+    expect(onSelect).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Pagination', () => {
+  it('says which records are showing and moves between pages', async () => {
+    const onChange = vi.fn()
+    render(
+      <Pagination page={1} totalPages={3} totalElements={42} size={20} first={false} last={false} onChange={onChange} noun="students" />,
+    )
+    expect(screen.getByText(/Showing/)).toHaveTextContent('Showing 21–40 of 42 students')
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(onChange).toHaveBeenCalledWith(2)
+    await userEvent.click(screen.getByRole('button', { name: 'Previous' }))
+    expect(onChange).toHaveBeenCalledWith(0)
+  })
+})

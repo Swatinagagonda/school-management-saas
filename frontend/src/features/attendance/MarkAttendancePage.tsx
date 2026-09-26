@@ -191,7 +191,7 @@ export function MarkAttendancePage() {
       {error && (
         <div
           role="alert"
-          className="mb-4 flex items-start gap-2 rounded-md border border-danger-100 bg-danger-50 px-3 py-2.5 text-sm text-danger-700"
+          className="mb-4 flex items-start gap-2 rounded-lg border border-danger-100 bg-danger-50/70 px-3 py-2.5 text-sm text-danger-700"
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
@@ -201,7 +201,7 @@ export function MarkAttendancePage() {
       {saved && (
         <div
           role="status"
-          className="mb-4 flex items-start gap-2 rounded-md border border-success-100 bg-success-50 px-3 py-2.5 text-sm text-success-700"
+          className="mb-4 flex items-start gap-2 rounded-lg border border-success-100 bg-success-50/70 px-3 py-2.5 text-sm text-success-700"
         >
           <CheckCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{saved}</span>
@@ -244,7 +244,7 @@ export function MarkAttendancePage() {
       )}
 
       {roster && !roster.markable && (
-        <div className="mb-4 flex items-start gap-2 rounded-md border border-warning-100 bg-warning-50 px-3 py-2.5 text-sm text-warning-700">
+        <div className="mb-4 flex items-start gap-2 rounded-lg border border-warning-100 bg-warning-50/70 px-3 py-2.5 text-sm text-warning-700">
           <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{roster.blockedReason}</span>
         </div>

@@ -3,6 +3,7 @@ package com.schoolmanagement.people.staff;
 import com.schoolmanagement.common.dto.PageResponse;
 import com.schoolmanagement.common.error.BusinessRuleException;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
+import com.schoolmanagement.iam.password.PasswordResetService;
 import com.schoolmanagement.common.numbering.NumberSequenceService;
 import com.schoolmanagement.iam.account.AccountProvisioner;
 import com.schoolmanagement.iam.account.RoleAllowList;
@@ -18,6 +19,7 @@ import com.schoolmanagement.people.staff.dto.UpdateStaffStatusRequest;
 import com.schoolmanagement.people.student.Gender;
 import com.schoolmanagement.platform.campus.Campus;
 import com.schoolmanagement.platform.campus.CampusRepository;
+import com.schoolmanagement.tenant.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -26,6 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -48,6 +51,7 @@ public class StaffService {
     private final TokenRevocationService tokenRevocationService;
     private final NumberSequenceService numberSequenceService;
     private final StaffMapper mapper;
+    private final PasswordResetService passwordResetService;
 
     public StaffService(StaffRepository staffRepository,
                         CampusRepository campusRepository,
@@ -55,7 +59,9 @@ public class StaffService {
                         AccountProvisioner accountProvisioner,
                         TokenRevocationService tokenRevocationService,
                         NumberSequenceService numberSequenceService,
-                        StaffMapper mapper) {
+                        StaffMapper mapper,
+                        PasswordResetService passwordResetService) {
+        this.passwordResetService = passwordResetService;
         this.staffRepository = staffRepository;
         this.campusRepository = campusRepository;
         this.userRepository = userRepository;
@@ -228,6 +234,22 @@ public class StaffService {
         staff.markDeleted();
         staffRepository.save(staff);
         log.info("Staff {} archived", staff.getId());
+    }
+
+    /**
+     * Gives a staff member's login a temporary password they must replace at
+     * their next sign-in -- the school office's answer to "I forgot my
+     * password". Their status is left alone: a suspended login stays so.
+     */
+    @Transactional
+    public void resetLoginPassword(UUID id, String temporaryPassword) {
+        Staff staff = find(id);
+        // users is not tenant-aware, so the login is checked against the
+        // caller's school as well as reached through a tenant-scoped row.
+        if (!staff.hasLogin() || !Objects.equals(staff.getUser().getSchoolId(), TenantContext.require())) {
+            throw new ResourceNotFoundException("This staff member has no login");
+        }
+        passwordResetService.setTemporaryPassword(staff.getUser(), temporaryPassword);
     }
 
     // =====================================================================
