@@ -79,8 +79,8 @@ class SchoolAdministrationTest {
     }
 
     private UpdateSchoolRequest profile(String name, String email, String phone, String address) {
-        return new UpdateSchoolRequest(name, email, phone, address, "Karachi", "Pakistan", null,
-                "Asia/Karachi", "PKR", "en",
+        return new UpdateSchoolRequest(name, email, phone, address, "Mysuru", "India",
+                "Asia/Kolkata", "INR", "en-IN",
                 new SchoolSettingsDto(Set.of(DayOfWeek.MONDAY, DayOfWeek.TUESDAY),
                         DayOfWeek.MONDAY, "dd/MM/yyyy", "ADM"));
     }
@@ -97,6 +97,63 @@ class SchoolAdministrationTest {
         assertThat(response.id()).isNotNull();
         assertThat(response.settings()).isNotNull();
         assertThat(response.settings().workingDays()).isNotEmpty();
+    }
+
+    // =====================================================================
+    // Logo
+    // =====================================================================
+
+    /** A real 1x1 PNG: the signature plus enough bytes to be recognised. */
+    private static final byte[] PNG = {
+            (byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R'};
+
+    @Test
+    @DisplayName("a logo is stored, served back with its real type, and survives a profile save")
+    void uploadsAndServesLogo() {
+        var response = as(() -> schoolAdminService.uploadLogo(PNG));
+
+        // The client gets an API path, never the storage key.
+        assertThat(response.logoUrl()).startsWith("/settings/school/logo?v=");
+        var logo = as(() -> schoolAdminService.logo()).orElseThrow();
+        assertThat(logo.contentType()).isEqualTo("image/png");
+        assertThat(logo.content()).isEqualTo(PNG);
+
+        // Saving the profile form must not clear it.
+        as(() -> schoolAdminService.updateCurrentSchool(profile("Renamed", null, null, null)));
+        assertThat(as(() -> schoolAdminService.logo())).isPresent();
+    }
+
+    @Test
+    @DisplayName("a file that is not a PNG, JPEG or WebP is refused, whatever it is called")
+    void refusesNonImages() {
+        byte[] svg = "<svg xmlns='http://www.w3.org/2000/svg'><script/></svg>".getBytes();
+        assertThatThrownBy(() -> as(() -> schoolAdminService.uploadLogo(svg)))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("PNG, JPEG or WebP");
+    }
+
+    @Test
+    @DisplayName("a logo over 2 MB is refused")
+    void refusesLargeLogo() {
+        byte[] big = new byte[2 * 1024 * 1024 + 1];
+        System.arraycopy(PNG, 0, big, 0, PNG.length);
+        assertThatThrownBy(() -> as(() -> schoolAdminService.uploadLogo(big)))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("2 MB");
+    }
+
+    @Test
+    @DisplayName("replacing and removing a logo leaves no logo behind")
+    void replacesAndRemovesLogo() {
+        byte[] jpeg = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 16, 'J', 'F', 'I', 'F', 0, 1};
+        String first = as(() -> schoolAdminService.uploadLogo(PNG)).logoUrl();
+        String second = as(() -> schoolAdminService.uploadLogo(jpeg)).logoUrl();
+
+        assertThat(second).isNotEqualTo(first);
+        assertThat(as(() -> schoolAdminService.logo()).orElseThrow().contentType()).isEqualTo("image/jpeg");
+
+        assertThat(as(() -> schoolAdminService.removeLogo()).logoUrl()).isNull();
+        assertThat(as(() -> schoolAdminService.logo())).isEmpty();
     }
 
     @Test

@@ -82,6 +82,9 @@ class FeeServiceTest {
     @Autowired private PlanRepository planRepository;
     @Autowired private AcademicSessionRepository sessionRepository;
     @Autowired private TransactionTemplate transactionTemplate;
+    @Autowired private com.schoolmanagement.iam.user.UserRepository userRepository;
+    @Autowired private com.schoolmanagement.iam.role.RoleRepository roleRepository;
+    @Autowired private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
 
     private Long schoolId;
     private ClassResponse grade;
@@ -114,7 +117,25 @@ class FeeServiceTest {
 
     @AfterEach
     void clearTenant() {
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
         TenantContext.clear();
+    }
+
+    /** Signs in as a real accountant, so the payment records who took it. */
+    private void signInAsAccountant(String first, String last) {
+        Long userId = as(() -> {
+            var role = roleRepository.findSystemRoleByCode("ACCOUNTANT").orElseThrow();
+            var user = new com.schoolmanagement.iam.user.User(schoolId,
+                    "cashier+" + UUID.randomUUID().toString().substring(0, 8) + "@school.test",
+                    passwordEncoder.encode("IrrelevantPass12345"), first, last);
+            user.addRole(role);
+            return userRepository.save(user).getId();
+        });
+        var loaded = as(() -> userRepository.findByIdWithRolesAndPermissions(userId).orElseThrow());
+        var principal = com.schoolmanagement.security.UserPrincipal.from(loaded);
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+                new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                        principal, null, principal.getAuthorities()));
     }
 
     private <T> T as(Supplier<T> action) {
@@ -413,6 +434,31 @@ class FeeServiceTest {
             assertThat(invoice.paidAmount()).isEqualTo("5000.00");
             assertThat(invoice.balanceAmount()).isEqualTo("0.00");
             assertThat(invoice.status()).isEqualTo(InvoiceStatus.PAID);
+        }
+
+        @Test
+        @DisplayName("a receipt says who took the money, in the list as well as the receipt")
+        void recordsWhoReceivedThePayment() {
+            signInAsAccountant("Meena", "Rao");
+
+            PaymentResponse receipt = as(() -> payments.record(new RecordPaymentRequest(
+                    ayesha.id(), new BigDecimal("1000.00"), PaymentMethod.CASH,
+                    null, null, null, List.of())));
+
+            assertThat(receipt.receivedByName()).isEqualTo("Meena Rao");
+            assertThat(as(() -> payments.forStudent(ayesha.id())))
+                    .extracting(PaymentResponse::receivedByName)
+                    .containsExactly("Meena Rao");
+        }
+
+        @Test
+        @DisplayName("the invoice list carries the discount and late fee, not just the total")
+        void summaryCarriesDiscountAndFine() {
+            InvoiceSummary invoice = onlyInvoiceFor(ayesha);
+
+            assertThat(invoice.discountAmount()).isEqualTo("0.00");
+            assertThat(invoice.fineAmount()).isEqualTo("0.00");
+            assertThat(invoice.netAmount()).isEqualTo("5000.00");
         }
 
         @Test

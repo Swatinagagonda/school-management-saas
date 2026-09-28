@@ -157,7 +157,7 @@ export interface School {
 }
 
 export type UpdateSchoolRequest = Omit<
-  School, 'id' | 'code' | 'subdomain' | 'status' | 'trialEndsAt'
+  School, 'id' | 'code' | 'subdomain' | 'status' | 'trialEndsAt' | 'logoUrl'
 >
 
 export interface Campus {
@@ -903,6 +903,9 @@ export interface InvoiceSummary {
   admissionNumber: string
   billingPeriod: string
   dueDate: string
+  discountAmount: string
+  /** Late fee; zero until a late-fee rule applies one. */
+  fineAmount: string
   netAmount: string
   paidAmount: string
   balanceAmount: string
@@ -946,6 +949,8 @@ export interface PaymentResponse {
   reversal: boolean
   reversalOfReceipt: string | null
   notes: string | null
+  /** Who took the money; null when no user was recorded. */
+  receivedByName: string | null
   allocations: PaymentAllocationResponse[]
 }
 
@@ -1125,6 +1130,8 @@ export interface SubjectResultResponse {
   passed: boolean | null
   percentage: string | null
   grade: string | null
+  /** The teacher's remark on this paper, if any. */
+  remarks: string | null
 }
 
 export interface StudentResultResponse {

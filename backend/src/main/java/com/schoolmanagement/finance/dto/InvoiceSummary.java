@@ -14,6 +14,9 @@ public record InvoiceSummary(
         String admissionNumber,
         String billingPeriod,
         LocalDate dueDate,
+        String discountAmount,
+        /** Late fee added to the invoice; zero until a late-fee rule applies one. */
+        String fineAmount,
         String netAmount,
         String paidAmount,
         String balanceAmount,

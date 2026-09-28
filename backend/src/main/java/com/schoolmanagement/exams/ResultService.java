@@ -249,7 +249,8 @@ public class ResultService {
                     subjectPercentage == null
                             ? null
                             : grading.gradeFor(bands, subjectPercentage)
-                                    .map(GradeBand::getGrade).orElse(null)));
+                                    .map(GradeBand::getGrade).orElse(null),
+                    result == null ? null : result.getRemarks()));
         }
 
         BigDecimal overall = maximum.signum() == 0

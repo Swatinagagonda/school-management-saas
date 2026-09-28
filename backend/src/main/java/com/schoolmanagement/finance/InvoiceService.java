@@ -470,6 +470,8 @@ public class InvoiceService {
                 invoice.getStudent().getUuid(), invoice.getStudent().fullName(),
                 invoice.getStudent().getAdmissionNumber(),
                 invoice.getBillingPeriod(), invoice.getDueDate(),
+                Money.format(invoice.getDiscountAmount()),
+                Money.format(invoice.getFineAmount()),
                 Money.format(invoice.getNetAmount()),
                 Money.format(invoice.getPaidAmount()),
                 Money.format(invoice.getBalanceAmount()),

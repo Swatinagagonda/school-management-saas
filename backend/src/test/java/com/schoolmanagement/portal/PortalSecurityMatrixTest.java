@@ -123,7 +123,10 @@ class PortalSecurityMatrixTest {
                 "/api/v1/staff", "/api/v1/academics/classes", "/api/v1/academics/sessions",
                 "/api/v1/campuses", "/api/v1/settings/school", "/api/v1/timetable/period-slots",
                 "/api/v1/dashboard/admin", "/api/v1/reports",
-                "/api/v1/portal-accounts/students/" + ayesha);
+                "/api/v1/portal-accounts/students/" + ayesha,
+                // STEP 1 additions: parent lookup and grading presets are staff tools.
+                "/api/v1/students/guardian-matches?phone=9876543210",
+                "/api/v1/exams/grade-bands/presets", "/api/v1/fees/structures");
     }
 
     // =====================================================================

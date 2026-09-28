@@ -117,7 +117,12 @@ export function ResultDetailPage() {
                 <tbody className="divide-y divide-ink-100">
                   {result.subjects.map((subject) => (
                     <tr key={subject.subjectId}>
-                      <td className="px-5 py-3 font-medium text-ink-900">{subject.subjectName}</td>
+                      <td className="px-5 py-3">
+                        <span className="font-medium text-ink-900">{subject.subjectName}</span>
+                        {subject.remarks && (
+                          <span className="mt-0.5 block text-xs text-ink-500">Teacher: {subject.remarks}</span>
+                        )}
+                      </td>
                       <td className="px-5 py-3">{marks(subject.absent, subject.marksObtained, subject.maxMarks)}</td>
                       <td className="px-5 py-3">{subject.grade ?? '—'}</td>
                       <td className="px-5 py-3">{outcome(subject.absent, subject.passed)}</td>
@@ -134,6 +139,9 @@ export function ResultDetailPage() {
                         {marks(subject.absent, subject.marksObtained, subject.maxMarks)}
                         {subject.grade && ` · ${subject.grade}`}
                       </p>
+                      {subject.remarks && (
+                        <p className="text-xs text-ink-500">Teacher: {subject.remarks}</p>
+                      )}
                     </div>
                     {outcome(subject.absent, subject.passed)}
                   </li>

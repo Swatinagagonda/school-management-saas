@@ -1,6 +1,9 @@
 package com.schoolmanagement.platform.school;
 
+import com.schoolmanagement.common.error.BusinessRuleException;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
+import com.schoolmanagement.common.storage.FileStorage;
+import com.schoolmanagement.common.storage.ImageType;
 import com.schoolmanagement.platform.school.dto.SchoolResponse;
 import com.schoolmanagement.platform.school.dto.UpdateSchoolRequest;
 import com.schoolmanagement.tenant.TenantContext;
@@ -8,6 +11,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
 
 /**
  * Reading and editing the caller's own school profile.
@@ -26,10 +31,72 @@ public class SchoolAdminService {
 
     private static final Logger log = LoggerFactory.getLogger(SchoolAdminService.class);
 
-    private final SchoolRepository schoolRepository;
+    /** Big enough for a crisp logo on a printed page; small enough to load instantly. */
+    static final int MAX_LOGO_BYTES = 2 * 1024 * 1024;
 
-    public SchoolAdminService(SchoolRepository schoolRepository) {
+    private final SchoolRepository schoolRepository;
+    private final FileStorage fileStorage;
+
+    public SchoolAdminService(SchoolRepository schoolRepository, FileStorage fileStorage) {
         this.schoolRepository = schoolRepository;
+        this.fileStorage = fileStorage;
+    }
+
+    /** A logo's bytes and the type they were checked to be. */
+    public record Logo(byte[] content, String contentType) {
+    }
+
+    /**
+     * Replaces the school's logo.
+     *
+     * <p>The type is decided from the file's own bytes -- PNG, JPEG or WebP --
+     * never from its name or the type the browser claimed.
+     */
+    @Transactional
+    public SchoolResponse uploadLogo(byte[] content) {
+        if (content == null || content.length == 0) {
+            throw new BusinessRuleException("Choose an image to upload");
+        }
+        if (content.length > MAX_LOGO_BYTES) {
+            throw new BusinessRuleException("The logo must be 2 MB or smaller");
+        }
+        ImageType type = ImageType.detect(content)
+                .orElseThrow(() -> new BusinessRuleException("The logo must be a PNG, JPEG or WebP image"));
+
+        School school = loadCurrentSchool();
+        String previous = school.getLogoUrl();
+
+        school.setLogoUrl(fileStorage.store(school.getId(), "logo", type.extension(), content));
+        School saved = schoolRepository.save(school);
+
+        if (previous != null) {
+            fileStorage.delete(school.getId(), previous);
+        }
+        log.info("School {} logo replaced", school.getId());
+        return SchoolResponse.from(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Logo> logo() {
+        School school = loadCurrentSchool();
+        String key = school.getLogoUrl();
+        if (key == null) {
+            return Optional.empty();
+        }
+        return fileStorage.read(school.getId(), key)
+                .flatMap(bytes -> ImageType.fromKey(key).map(type -> new Logo(bytes, type.contentType())));
+    }
+
+    @Transactional
+    public SchoolResponse removeLogo() {
+        School school = loadCurrentSchool();
+        String key = school.getLogoUrl();
+        school.setLogoUrl(null);
+        School saved = schoolRepository.save(school);
+        if (key != null) {
+            fileStorage.delete(school.getId(), key);
+        }
+        return SchoolResponse.from(saved);
     }
 
     @Transactional(readOnly = true)
@@ -47,7 +114,8 @@ public class SchoolAdminService {
         school.setAddress(request.address());
         school.setCity(request.city());
         school.setCountry(request.country());
-        school.setLogoUrl(request.logoUrl());
+        // The logo is not part of the profile form: it has its own upload, and
+        // a profile save must never clear it.
         school.setTimezone(request.timezone());
         school.setCurrency(request.currency());
         school.setLocale(request.locale());

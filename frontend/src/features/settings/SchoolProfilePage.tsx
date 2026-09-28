@@ -12,7 +12,9 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { ErrorState, Skeleton } from '@/components/ui/States'
+import { useAuth } from '@/features/auth/AuthProvider'
 import { setMoneyCurrency } from '@/features/finance/money'
+import { SchoolLogoCard } from './SchoolLogoCard'
 
 const DAYS: DayOfWeek[] = [
   'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY',
@@ -40,6 +42,7 @@ type FormValues = z.infer<typeof schema>
 
 export function SchoolProfilePage() {
   const queryClient = useQueryClient()
+  const { can } = useAuth()
   const [saved, setSaved] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -74,7 +77,9 @@ export function SchoolProfilePage() {
       workingDays: data.settings.workingDays,
       weekStartsOn: data.settings.weekStartsOn,
       admissionNumberPrefix: data.settings.admissionNumberPrefix ?? 'ADM',
-    })
+    // keepDirtyValues: the school is refetched when the logo changes, and that
+    // must not throw away fields the user is halfway through editing.
+    }, { keepDirtyValues: true })
   }, [data, reset])
 
   const mutation = useMutation({
@@ -109,7 +114,6 @@ export function SchoolProfilePage() {
         address: values.address || undefined,
         city: values.city || undefined,
         country: values.country || undefined,
-        logoUrl: undefined,
         timezone: values.timezone,
         currency: values.currency,
         locale: values.locale,
@@ -160,6 +164,11 @@ export function SchoolProfilePage() {
         title="School profile"
         description="Appears on receipts, notices and result cards."
       />
+
+      {/* Outside the form: the logo saves on its own, the moment it is chosen. */}
+      <div className="mb-6">
+        <SchoolLogoCard logoUrl={data.logoUrl} canEdit={can('school:configure')} />
+      </div>
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
         {formError && (

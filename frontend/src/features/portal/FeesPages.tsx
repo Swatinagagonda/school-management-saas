@@ -5,7 +5,7 @@ import { fetchChildInvoices, fetchChildPayments, scopeKey, childScope } from '@/
 import { Badge } from '@/components/ui/Badge'
 import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/States'
-import { formatMoney } from '@/features/finance/money'
+import { formatMoney, isPositive } from '@/features/finance/money'
 import { formatDate, humanize, invoiceTone, paymentTone } from './format'
 import { PortalQuery } from './PortalQuery'
 
@@ -48,6 +48,13 @@ export function InvoicesPage() {
                   <p className="text-sm text-ink-500">
                     {invoice.invoiceNumber} · due {formatDate(invoice.dueDate)}
                   </p>
+                  {(isPositive(invoice.discountAmount) || isPositive(invoice.fineAmount)) && (
+                    <p className="text-sm text-ink-500">
+                      {isPositive(invoice.discountAmount) && `Includes a discount of ${formatMoney(invoice.discountAmount)}`}
+                      {isPositive(invoice.discountAmount) && isPositive(invoice.fineAmount) && ' · '}
+                      {isPositive(invoice.fineAmount) && `Late fee ${formatMoney(invoice.fineAmount)}`}
+                    </p>
+                  )}
                 </div>
                 <dl className="grid grid-cols-3 gap-4 text-sm sm:text-right">
                   <div>

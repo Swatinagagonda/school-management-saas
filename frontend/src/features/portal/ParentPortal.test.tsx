@@ -121,6 +121,7 @@ const result: StudentResultResponse = {
       passed: true,
       percentage: '72.00',
       grade: 'B',
+      remarks: 'Steady work this term',
     },
   ],
   totalMarks: '72',
@@ -272,6 +273,8 @@ describe('A child', () => {
 
     // The total, the desktop table and the phone list each show it.
     expect(await screen.findAllByText('72 / 100')).not.toHaveLength(0)
+    // The teacher's remark reaches the parent.
+    expect(screen.getAllByText('Teacher: Steady work this term')).not.toHaveLength(0)
     expect(screen.getByText('2 of 30')).toBeInTheDocument()
     expect(api.fetchResult).toHaveBeenCalledWith({ kind: 'child', childId: CHILD }, 'exam-mid')
   })
@@ -304,7 +307,7 @@ describe('Fees (portal:fees)', () => {
     api.fetchChildInvoices.mockResolvedValue([
       {
         id: 'inv-1', invoiceNumber: 'INV-2026-000001', studentId: CHILD, studentName: 'Ayesha Khan',
-        admissionNumber: 'ADM-001', billingPeriod: '2026-09', dueDate: '2026-09-10', netAmount: '5000.00',
+        admissionNumber: 'ADM-001', billingPeriod: '2026-09', dueDate: '2026-09-10', discountAmount: '0.00', fineAmount: '0.00', netAmount: '5000.00',
         paidAmount: '2000.00', balanceAmount: '3000.00', status: 'PARTIALLY_PAID',
       },
     ])

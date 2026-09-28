@@ -37,5 +37,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // Browser journeys in e2e/ run under Playwright against real servers.
+    include: ['src/**/*.test.{ts,tsx}'],
   },
 })

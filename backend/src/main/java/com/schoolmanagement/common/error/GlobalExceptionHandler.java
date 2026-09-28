@@ -106,6 +106,14 @@ public class GlobalExceptionHandler {
                 .body(ApiError.of(400, ErrorCode.MALFORMED_REQUEST, message, path(request)));
     }
 
+    /** An upload over the server-wide limit, refused before any of our code runs. */
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiError> handleTooLarge(org.springframework.web.multipart.MaxUploadSizeExceededException ex,
+                                                   HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
+                .body(ApiError.of(413, ErrorCode.VALIDATION_FAILED, "The file is too large", path(request)));
+    }
+
     /** No handler matched the URL. */
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiError> handleNoResource(NoResourceFoundException ex,

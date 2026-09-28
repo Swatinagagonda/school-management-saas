@@ -140,7 +140,7 @@ evidenced elsewhere by the vendor · **B** = strongly implied · **C** = our inf
 | # | Module | Conf. | Video | Ours |
 |---|---|---|---|---|
 | 1 | Admission management | V | 3:09–3:52 | ◐ Direct admission and enrolment. The enquiry and request pipeline is missing (rows 43–46). |
-| 2 | Student information / profiles | V | 3:52–4:26 | ✅ Profiles, search and filters, edit, status, archive. Known defect: an edit erases nationality, religion and photo (Phase 1). |
+| 2 | Student information / profiles | V | 3:52–4:26 | ✅ Profiles, search and filters, edit, status, archive. The edit defect that erased nationality, religion and photo is fixed (STEP 1). |
 | 3 | Student attendance | V | 7:18–8:30 | ◐ Manual daily register with section-level authorisation. Barcode and webcam capture of the ID card are missing. The reference sends an absence SMS to the child's guardian; we send an in-app alert to that child's guardians with portal accounts. |
 | 4 | Staff attendance (biometric + geo-location) | V | 8:30 | ❌ No staff attendance of any kind. Geo-location is not shown in this video. |
 | 5 | Fee structure & auto-generation | V | 9:18–9:44 | ✅ Per-class structures, monthly/quarterly/annual items, duplicate-safe runs. The reference stores a monthly fee on each student's admission form instead. |
@@ -551,6 +551,10 @@ Downloads folder, not in this repository. The "§" numbers below are its section
 Both follow the same pattern: the backend and the frontend API client support the feature,
 but no page, route or menu item uses it.
 
+> **STEP 1 (2026-09-28): both fixed.** Fee setup is at *Finance → Fee setup* (fee heads,
+> class fees, concessions) and the grading scale at *Academics → Grading scale*, with CBSE
+> and Karnataka State Board presets. The text below records what was found.
+
 1. **Fee setup has no screen.** Fee heads, fee structures and concessions have endpoints
    and client functions, but nothing in the UI calls them. The Invoices page's empty state
    tells the user to set up fee structures first, and there is nowhere to do that. A school
@@ -563,17 +567,19 @@ Holidays follow the same pattern: an API, but no screen.
 
 ### 12.3 Stored but never shown (the cheapest wins)
 
+STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
+
 | Data | Where it lives | What's missing |
 |---|---|---|
-| Guardian national ID (the reference's family key), alternate phone, address, emergency-contact flag | `guardians` / `student_guardian`; accepted by the guardian API | Neither the admit form nor Add guardian captures them. Both ask only for name, phone, email, occupation and relationship. |
-| Student nationality, religion and photo | `students` | Not in the form or the profile, and an edit currently erases them (Phase 1) |
-| Staff photo | `staff` | Not on any staff screen, and an edit erases it (Phase 1) |
-| School logo | `schools.logo_url` | School profile has no upload |
-| Late fee on an invoice | `invoices.fine_amount` | No code path ever sets it, so it is always 0 |
-| Teacher remarks per mark | `exam_results.remarks` | Marks entry doesn't capture it and results don't return it |
-| Who received each payment | `payments.received_by` | No screen or report shows it, so per-accountant figures are impossible today |
+| Guardian national ID (the reference's family key), alternate phone, address, emergency-contact flag | `guardians` / `student_guardian`; accepted by the guardian API | ✅ STEP 1: ID number on the admit form; ID, alternate phone and address on Add guardian; all shown on the student profile. Parents already on file are found by phone or ID. Emergency-contact flag still not on the admit form. |
+| Student nationality, religion and photo | `students` | ✅ STEP 1: nationality and religion in the form and profile; an edit no longer erases the photo. A photo upload is still to come. |
+| Staff photo | `staff` | ◐ STEP 1: an edit no longer erases it; no upload or display yet |
+| School logo | `schools.logo_url` | ✅ STEP 1: upload, preview and remove on School profile (PNG/JPEG/WebP, 2 MB, served only to signed-in users of the school). Not yet on printouts. |
+| Late fee on an invoice | `invoices.fine_amount` | ◐ STEP 1: shown on the invoice list and the parent portal when non-zero. The rule that sets it is STEP 2C. |
+| Teacher remarks per mark | `exam_results.remarks` | ✅ STEP 1: a remark per student on marks entry; returned with results and shown in the parent/student portal |
+| Who received each payment | `payments.received_by` | ◐ STEP 1: "received by" on receipts at the fee counter. A per-accountant report is STEP 2C/2D. |
 | Expense vendor and reference number | `expenses` | The expense form doesn't ask for them |
-| Invoice discount and paid amount | `invoices` | Invoice tables show the net total and balance only |
+| Invoice discount and paid amount | `invoices` | ✅ STEP 1: paid, discount and late fee on the invoice list when non-zero |
 | Payment date | Accepted by the payment API | The collection form always records today |
 | Section, when generating invoices | Accepted by the generation API | The form offers class only |
 
@@ -797,7 +803,7 @@ absent, result.
 | Columns: roll, parent | ❌ |
 | Columns: student, days 1–31 | ✅ |
 | Codes P, A, L | ✅ |
-| Code H = holiday | ⚠ **Conflict:** our H means *half day* |
+| Code H = holiday | ✅ Resolved in STEP 1: half day is now **HD**, so H is free to mean holiday |
 | Code S = Sunday / weekly off | ❌ |
 | Present and absent day totals | ◐ A tally per status, plus % |
 | Print | ❌ |
@@ -829,11 +835,11 @@ Ours also has E for excused.
 | 1 | Academic-session selector scoping the whole app | ◐ One school-wide current session; no switcher |
 | 2 | One list component with export | ◐ Shared Table and Pagination; no export, fixed page size |
 | 3 | One filter-bar pattern | ❌ Each page has its own pickers |
-| 4 | Monthly fee stored on the student | ⛔ By design we use class structures plus concessions (section 9), but those need a screen (12.2) |
-| 5 | Guardian ID as the family key | 🗄 Stored, not captured. For India, prefer the guardian's mobile number as the key; the report agrees. |
-| 6 | Barcodes on ID cards and vouchers | ❌ Roadmap Phase 3 |
+| 4 | Monthly fee stored on the student | ⛔ By design we use class structures plus concessions (section 9); both now have a screen (STEP 1) |
+| 5 | Guardian ID as the family key | ✅ STEP 1: on admission, parents on file are found by mobile number (last ten digits, however typed) or ID number, and the clerk confirms the link |
+| 6 | Barcodes on ID cards and vouchers | ⛔ Not building (owner decision, 2026-09-28): attendance stays manual; ID cards without barcodes |
 | 7 | Event SMS templates and per-action notify toggles | ❌ The channel port exists |
-| 8 | Per-accountant figures and a daily cash sheet | 🗄 `received_by` is stored; nothing shows it |
+| 8 | Per-accountant figures and a daily cash sheet | ◐ Receipts show who received them (STEP 1); the per-accountant report and cash sheet are STEP 2C/2D |
 | 9 | Attendance drives salary; loans deducted automatically | ❌ Needs staff attendance first |
 | 10 | Audit-style pages ("Deleted Fees") | ◐ Voids keep a reason and reversals are counter-entries; there's no audit page or log |
 
@@ -841,10 +847,10 @@ Ours also has E for excused.
 
 | Change | Ours |
 |---|---|
-| INR with Indian grouping (1,00,000) | ◐ Currency can be set in School profile but defaults to PKR; amounts show no symbol and use Western grouping |
-| Asia/Kolkata time zone | ◐ Can be set in School profile; defaults to Asia/Karachi |
+| INR with Indian grouping (1,00,000) | ✅ STEP 1: new schools default to INR; every amount shows the school's symbol, rupees in lakh/crore grouping (₹1,00,000.00) |
+| Asia/Kolkata time zone | ✅ STEP 1: the default for new schools (locale en-IN); existing schools keep theirs |
 | UPI / Razorpay | ❌ Roadmap Phase 10 |
 | Transfer Certificate template | ❌ |
-| Guardian mobile or a non-Aadhaar ID instead of CNIC | ◐ A generic national-ID field exists, with no UI (12.3) |
+| Guardian mobile or a non-Aadhaar ID instead of CNIC | ✅ STEP 1: "ID number" (Aadhaar or any ID) captured and searchable; mobile number is the primary lookup |
 | English / Hindi / Kannada | ❌ Roadmap Phase 8 |
-| CBSE and state-board grade bands | ◐ Bands are configurable in the API; no screen and no presets |
+| CBSE and state-board grade bands | ✅ STEP 1: Grading scale screen with CBSE 9-point and Karnataka State Board presets, editable per school |

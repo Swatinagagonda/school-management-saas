@@ -23,6 +23,8 @@ import { cn } from '@/lib/cn'
 interface Draft {
   marks: string
   absent: boolean
+  /** The teacher's comment for this paper, printed on the result. */
+  remarks: string
 }
 
 /**
@@ -73,6 +75,7 @@ export function MarksEntryPage() {
       seeded[row.studentId] = {
         marks: row.marksObtained ?? '',
         absent: row.absent,
+        remarks: row.remarks ?? '',
       }
     }
     setDrafts(seeded)
@@ -86,7 +89,7 @@ export function MarksEntryPage() {
   function update(studentId: string, patch: Partial<Draft>) {
     setDrafts((current) => ({
       ...current,
-      [studentId]: { marks: '', absent: false, ...current[studentId], ...patch },
+      [studentId]: { marks: '', absent: false, remarks: '', ...current[studentId], ...patch },
     }))
     setSaved(null)
   }
@@ -120,11 +123,14 @@ export function MarksEntryPage() {
         marks: students.flatMap<MarkEntry>((row) => {
           const draft = drafts[row.studentId]
           if (!draft) return []
+          // Remarks travel with the row: saving without them would clear any
+          // the teacher had written.
+          const remarks = draft.remarks.trim() || undefined
           if (draft.absent) {
-            return [{ studentId: row.studentId, absent: true }]
+            return [{ studentId: row.studentId, absent: true, remarks }]
           }
           if (draft.marks === '') return []
-          return [{ studentId: row.studentId, marksObtained: draft.marks, absent: false }]
+          return [{ studentId: row.studentId, marksObtained: draft.marks, absent: false, remarks }]
         }),
       }),
     onSuccess: (result) => {
@@ -364,6 +370,16 @@ export function MarksEntryPage() {
                       {row.passed === true && <Badge tone="success">Pass</Badge>}
                       {row.passed === false && <Badge tone="danger">Fail</Badge>}
                     </div>
+
+                    <input
+                      aria-label={`Remark for ${row.studentName}`}
+                      className="basis-full rounded-md border border-ink-300 bg-white px-3 py-1.5 text-sm text-ink-900 placeholder:text-ink-400 disabled:bg-ink-50"
+                      placeholder="Remark (optional), e.g. Good improvement"
+                      maxLength={255}
+                      disabled={!sheet.editable}
+                      value={draft?.remarks ?? ''}
+                      onChange={(e) => update(row.studentId, { remarks: e.target.value })}
+                    />
                   </li>
                 )
               })}

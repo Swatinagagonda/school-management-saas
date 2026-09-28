@@ -35,8 +35,21 @@ public record SchoolResponse(
         return new SchoolResponse(
                 school.getUuid(), school.getName(), school.getCode(), school.getSubdomain(),
                 school.getStatus(), school.getTrialEndsAt(), school.getEmail(), school.getPhone(),
-                school.getAddress(), school.getCity(), school.getCountry(), school.getLogoUrl(),
+                school.getAddress(), school.getCity(), school.getCountry(), logoPath(school.getLogoUrl()),
                 school.getTimezone(), school.getCurrency(), school.getLocale(),
                 SchoolSettingsDto.from(school.getSettings()));
+    }
+
+    /**
+     * Where the client fetches the logo, relative to the API root -- never the
+     * storage key itself. The {@code v} parameter changes with every upload,
+     * so a cached old logo is never shown after a new one.
+     */
+    private static String logoPath(String storageKey) {
+        if (storageKey == null) {
+            return null;
+        }
+        String version = storageKey.substring(storageKey.lastIndexOf('/') + 1, storageKey.lastIndexOf('.'));
+        return "/settings/school/logo?v=" + version;
     }
 }
