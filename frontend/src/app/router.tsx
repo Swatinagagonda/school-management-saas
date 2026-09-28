@@ -60,6 +60,7 @@ const AttendanceRegisterPage = page(() => import('@/features/attendance/Attendan
 
 const FeeCollectionPage = page(() => import('@/features/finance/FeeCollectionPage'), 'FeeCollectionPage')
 const InvoicesPage = page(() => import('@/features/finance/InvoicesPage'), 'InvoicesPage')
+const ReceiptsPage = page(() => import('@/features/finance/ReceiptsPage'), 'ReceiptsPage')
 const FeeSetupPage = page(() => import('@/features/finance/FeeSetupPage'), 'FeeSetupPage')
 const DefaultersPage = page(() => import('@/features/finance/DefaultersPage'), 'DefaultersPage')
 const FinanceOverviewPage = page(() => import('@/features/finance/FinanceOverviewPage'), 'FinanceOverviewPage')
@@ -183,6 +184,7 @@ export const router = createBrowserRouter([
       { path: 'fees', element: <FeeCollectionPage /> },
       { path: 'fees/invoices', element: <InvoicesPage /> },
       { path: 'fees/setup', element: <FeeSetupPage /> },
+      { path: 'fees/receipts', element: <ReceiptsPage /> },
       { path: 'fees/defaulters', element: <DefaultersPage /> },
       { path: 'finance', element: <FinanceOverviewPage /> },
 

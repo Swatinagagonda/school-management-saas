@@ -194,6 +194,21 @@ class StudentServiceTest {
     }
 
     @Test
+    @DisplayName("searching a parent's phone finds their children, however it is typed")
+    void searchFindsChildrenByParentPhone() {
+        StudentDetail child = as(() -> studentService.admit(
+                withGuardians("Meera", "Nair", guardian("Suresh", "+91 99001 22334", true))));
+
+        for (String typed : List.of("9900122334", "99001 22334", "22334")) {
+            assertThat(as(() -> studentService.search(typed, null, null, null, page())).content())
+                    .as(typed)
+                    .extracting(s -> s.id()).containsExactly(child.id());
+        }
+        // Too few digits to be a phone: no accidental matches on every parent.
+        assertThat(as(() -> studentService.search("99", null, null, null, page())).content()).isEmpty();
+    }
+
+    @Test
     @DisplayName("a shared phone alone does not merge two families -- the clerk decides")
     void samePhoneWithoutConfirmationCreatesNewGuardian() {
         String sharedPhone = "+919876500002";

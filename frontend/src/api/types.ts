@@ -340,6 +340,9 @@ export interface StudentFilters {
   status?: StudentStatus
   gender?: Gender
   campusId?: string
+  /** Current enrolment, as the filter bar chooses it. */
+  classId?: string
+  sectionId?: string
   page?: number
   size?: number
   sort?: string
@@ -472,8 +475,8 @@ export interface SectionResponse {
   /** The class this section belongs to; needed to load its curriculum. */
   classId: string
   className: string
-  /** Null means no limit. */
-  capacity: number | null
+  /** Absent (the API omits nulls) or null: no limit. */
+  capacity?: number | null
   /** Seats taken in the current session. */
   occupied: number
   classTeacherId: string | null
@@ -1147,7 +1150,8 @@ export interface StudentResultResponse {
   subjectsFailed: number
   subjectsAbsent: number
   /** Null when the student has no countable marks. */
-  sectionRank: number | null
+  /** Absent when unranked: the API omits nulls. */
+  sectionRank?: number | null
   classRank: number | null
   sectionSize: number
   published: boolean

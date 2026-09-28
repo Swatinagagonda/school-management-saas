@@ -19,6 +19,7 @@ import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { StatCard, type StatTone } from '@/components/ui/StatCard'
 import { compareMoney, formatMoney } from './money'
+import { localToday } from '@/lib/dates'
 
 function monthStart(): string {
   const now = new Date()
@@ -28,7 +29,7 @@ function monthStart(): string {
 }
 
 function today(): string {
-  return new Date().toISOString().slice(0, 10)
+  return localToday()
 }
 
 /**

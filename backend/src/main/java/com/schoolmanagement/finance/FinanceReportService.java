@@ -4,6 +4,9 @@ import com.schoolmanagement.common.error.BusinessRuleException;
 import com.schoolmanagement.finance.dto.CollectionSummary;
 import com.schoolmanagement.finance.dto.DefaulterReport;
 import com.schoolmanagement.finance.dto.DefaulterRow;
+import com.schoolmanagement.people.enrollment.ClassScope;
+import com.schoolmanagement.people.student.StudentRepository;
+import com.schoolmanagement.people.student.StudentSpecifications;
 import com.schoolmanagement.people.guardian.StudentGuardianRepository;
 import com.schoolmanagement.people.student.Student;
 import org.springframework.stereotype.Service;
@@ -33,15 +36,18 @@ public class FinanceReportService {
     private final PaymentRepository paymentRepository;
     private final ExpenseRepository expenseRepository;
     private final StudentGuardianRepository guardianRepository;
+    private final StudentRepository studentRepository;
 
     public FinanceReportService(InvoiceRepository invoiceRepository,
                                 PaymentRepository paymentRepository,
                                 ExpenseRepository expenseRepository,
-                                StudentGuardianRepository guardianRepository) {
+                                StudentGuardianRepository guardianRepository,
+                                StudentRepository studentRepository) {
         this.invoiceRepository = invoiceRepository;
         this.paymentRepository = paymentRepository;
         this.expenseRepository = expenseRepository;
         this.guardianRepository = guardianRepository;
+        this.studentRepository = studentRepository;
     }
 
     /**
@@ -56,8 +62,23 @@ public class FinanceReportService {
      */
     @Transactional(readOnly = true)
     public DefaulterReport defaulters(LocalDate asOf) {
+        return defaulters(asOf, ClassScope.ALL);
+    }
+
+    /** As above, for one campus, class or section (current enrolment). */
+    @Transactional(readOnly = true)
+    public DefaulterReport defaulters(LocalDate asOf, ClassScope scope) {
         LocalDate cutoff = asOf == null ? LocalDate.now() : asOf;
         List<Invoice> overdue = invoiceRepository.findOverdueAsOf(cutoff);
+
+        if (scope.campusId() != null || scope.narrowsByEnrollment()) {
+            // The same students the student list shows for this choice, so the
+            // two screens never disagree about who is in Class 5 A.
+            java.util.Set<Long> inScope = new java.util.HashSet<>(studentRepository.findAll(
+                    StudentSpecifications.filter(null, null, null, scope)).stream()
+                    .map(Student::getId).toList());
+            overdue = overdue.stream().filter(i -> inScope.contains(i.getStudent().getId())).toList();
+        }
 
         Map<Long, Bucket> byStudent = new LinkedHashMap<>();
 

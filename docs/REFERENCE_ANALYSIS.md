@@ -186,7 +186,7 @@ None of these was known when the first draft was written.
 
 | # | Capability | Video | Ours |
 |---|---|---|---|
-| 41 | Global student search in the top bar, with quick actions | 1:20–1:37 | ❌ Search exists on the Students list only. |
+| 41 | Global student search in the top bar, with quick actions | 1:20–1:37 | ◐ STEP 2A: search in the top bar by name, admission number or a parent's phone, opening the profile. No quick actions yet. |
 | 42 | Interface language selector | 1:47 | ❌ Roadmap Phase 8. |
 | 43 | Bulk admission of a whole class from a spreadsheet | 3:18 | ❌ |
 | 44 | Admission requests submitted by parents from the app or website | 3:26 | ❌ |
@@ -587,8 +587,8 @@ STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
 
 | # | Reference screen (§, time) | Ours | Missing |
 |---|---|---|---|
-| 1 | Top bar and shell (§0, 0:00) | ◐ | Global student search, language selector, campus selector, request/message/leave badges, school logo. We have the notification bell and an account menu. |
-| 2 | Standard list page (§0) | ◐ | Rows-per-page choice, Excel/CSV/PDF/Print on every list, per-row action buttons. We have search and fixed-size pagination. |
+| 1 | Top bar and shell (§0, 0:00) | ◐ | STEP 2A added student search, a campus selector (schools with more than one campus) and the current session (switchable by academics managers). Still missing: language selector, request/message/leave badges, school logo in the shell. |
+| 2 | Standard list page (§0) | ◐ | STEP 2A: rows per page (10/25/50/100) and CSV, Excel and Print/PDF on Students, Staff, Invoices, Receipts and Defaulters. Per-row action buttons and the remaining lists are still to come. |
 | 3 | Standard filter bar (§0) | ❌ | One Campus → Class → Section → Filter pattern. No list filters by campus today. |
 | 4 | Running-session selector (§0) | ◐ | Switching the working year, or viewing a past one. We have one school-wide current session. |
 | 5 | Admin dashboard (§1, 2:06) | ◐ | Detail in 12.5.1 |
@@ -746,7 +746,7 @@ students were already invoiced, and how many had no fee structure.
 | Reference | Ours |
 |---|---|
 | Search by student name or roll | ✅ Name or admission number |
-| Cross-campus search; search by guardian ID | ❌ |
+| Cross-campus search; search by guardian ID | ◐ Search covers every campus, and a parent's phone finds their children (STEP 2A). No guardian ID (owner decision). |
 | Invoice columns: roll, parent | ❌ |
 | Invoice column: student | ◐ The selected student, in the header |
 | Invoice column: fee title | ◐ Billing period and invoice number |
@@ -832,9 +832,9 @@ Ours also has E for excused.
 
 | # | Idea | Ours |
 |---|---|---|
-| 1 | Academic-session selector scoping the whole app | ◐ One school-wide current session; no switcher |
-| 2 | One list component with export | ◐ Shared Table and Pagination; no export, fixed page size |
-| 3 | One filter-bar pattern | ❌ Each page has its own pickers |
+| 1 | Academic-session selector scoping the whole app | ◐ STEP 2A: the current session is in the header, and an academics manager can switch it for the school (with a warning). Browsing a past session per user is not built. |
+| 2 | One list component with export | ✅ STEP 2A: one DataTable with rows per page and CSV/Excel/Print-PDF export of every matching row (up to 5,000) |
+| 3 | One filter-bar pattern | ✅ STEP 2A: Campus → Class → Section on Students, Invoices, Receipts and Defaulters (campus only on Staff); class and section mean the current enrolment everywhere |
 | 4 | Monthly fee stored on the student | ⛔ By design we use class structures plus concessions (section 9); both now have a screen (STEP 1) |
 | 5 | Guardian ID as the family key | ✅ STEP 1, adapted: the family key is the parent's mobile number (last ten digits, however typed), and the clerk confirms the link. No ID number is kept (owner decision). |
 | 6 | Barcodes on ID cards and vouchers | ⛔ Not building (owner decision, 2026-09-28): attendance stays manual; ID cards without barcodes |

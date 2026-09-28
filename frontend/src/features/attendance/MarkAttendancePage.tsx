@@ -14,6 +14,7 @@ import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
 import { STATUS_LABELS, STATUS_ORDER } from './statusLabels'
+import { localToday } from '@/lib/dates'
 
 /**
  * Statuses in the order a teacher reaches for them. Each carries a shorthand
@@ -30,7 +31,7 @@ const STATUS_STYLES: Record<AttendanceStatus, string> = {
 }
 
 function today(): string {
-  return new Date().toISOString().slice(0, 10)
+  return localToday()
 }
 
 /**

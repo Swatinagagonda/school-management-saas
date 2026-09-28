@@ -11,6 +11,7 @@ import com.schoolmanagement.finance.dto.GenerateInvoicesRequest;
 import com.schoolmanagement.finance.dto.GenerateInvoicesResponse;
 import com.schoolmanagement.finance.dto.InvoiceResponse;
 import com.schoolmanagement.finance.dto.InvoiceSummary;
+import com.schoolmanagement.people.enrollment.ClassScope;
 import com.schoolmanagement.finance.dto.VoidInvoiceRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -171,10 +172,15 @@ public class FeeController {
     @PreAuthorize("hasAuthority('invoice:read')")
     @Operation(summary = "Invoices, newest first")
     public ResponseEntity<PageResponse<InvoiceSummary>> listInvoices(
+            @RequestParam(required = false) UUID campusId,
+            @RequestParam(required = false) UUID classId,
+            @RequestParam(required = false) UUID sectionId,
+            @RequestParam(required = false) InvoiceStatus status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
 
-        return ResponseEntity.ok(invoiceService.list(pageable(page, size)));
+        return ResponseEntity.ok(invoiceService.list(
+                new ClassScope(campusId, classId, sectionId), status, pageable(page, size)));
     }
 
     @GetMapping("/invoices/{id}")

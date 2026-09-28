@@ -1,6 +1,10 @@
 package com.schoolmanagement.people.student;
 
+import com.schoolmanagement.people.enrollment.ClassScope;
+import com.schoolmanagement.people.guardian.StudentGuardian;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.util.List;
@@ -56,9 +60,27 @@ public final class StudentSpecifications {
             Predicate byAdmissionNumber = cb.like(cb.lower(root.get("admissionNumber")), pattern);
             Predicate byPhone = cb.like(cb.lower(root.get("phone")), pattern);
 
-            return cb.or(byFirstName, byLastName, byFullName, byAdmissionNumber, byPhone);
+            // A parent's phone finds their children, however either was typed:
+            // both sides are compared as digits only. Only when the search has
+            // enough digits to be a phone number, so "5" does not match everyone.
+            String digits = search.replaceAll("[^0-9]", "");
+            if (digits.length() < MIN_PHONE_DIGITS) {
+                return cb.or(byFirstName, byLastName, byFullName, byAdmissionNumber, byPhone);
+            }
+            Subquery<Long> parent = query.subquery(Long.class);
+            Root<StudentGuardian> link = parent.from(StudentGuardian.class);
+            parent.select(link.get("id")).where(
+                    cb.equal(link.get("student"), root),
+                    cb.like(cb.function("regexp_replace", String.class,
+                            link.get("guardian").get("phone"),
+                            cb.literal("[^0-9]"), cb.literal(""), cb.literal("g")),
+                            "%" + digits + "%"));
+
+            return cb.or(byFirstName, byLastName, byFullName, byAdmissionNumber, byPhone, cb.exists(parent));
         };
     }
+
+    private static final int MIN_PHONE_DIGITS = 4;
 
     public static Specification<Student> hasStatus(StudentStatus status) {
         return status == null ? null : (root, query, cb) -> cb.equal(root.get("status"), status);
@@ -68,10 +90,15 @@ public final class StudentSpecifications {
         return gender == null ? null : (root, query, cb) -> cb.equal(root.get("gender"), gender);
     }
 
-    public static Specification<Student> inCampus(UUID campusUuid) {
-        return campusUuid == null
-                ? null
-                : (root, query, cb) -> cb.equal(root.get("campus").get("uuid"), campusUuid);
+    /** Campus, and current class/section enrolment -- see {@link ClassScope}. */
+    public static Specification<Student> inScope(ClassScope scope) {
+        if (scope == null || (scope.campusId() == null && !scope.narrowsByEnrollment())) {
+            return null;
+        }
+        return (root, query, cb) -> cb.and(Stream.of(
+                        scope.onCampus(root, cb), scope.enrolledIn(root, query, cb))
+                .filter(java.util.Objects::nonNull)
+                .toArray(Predicate[]::new));
     }
 
     /**
@@ -84,13 +111,13 @@ public final class StudentSpecifications {
     public static Specification<Student> filter(String search,
                                                 StudentStatus status,
                                                 Gender gender,
-                                                UUID campusUuid) {
+                                                ClassScope scope) {
         List<Specification<Student>> applied = Stream.of(
                         notDeleted(),
                         matching(search),
                         hasStatus(status),
                         hasGender(gender),
-                        inCampus(campusUuid))
+                        inScope(scope))
                 .filter(java.util.Objects::nonNull)
                 .toList();
 

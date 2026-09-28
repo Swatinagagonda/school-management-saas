@@ -23,6 +23,7 @@ import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { localToday } from '@/lib/dates'
 
 const STATUS_TONES: Record<ExamStatus, BadgeTone> = {
   DRAFT: 'neutral',
@@ -35,7 +36,7 @@ const STATUS_TONES: Record<ExamStatus, BadgeTone> = {
 const TYPES: ExamType[] = ['TEST', 'QUIZ', 'MIDTERM', 'FINAL', 'PRACTICAL']
 
 function today(): string {
-  return new Date().toISOString().slice(0, 10)
+  return localToday()
 }
 
 /**

@@ -1,9 +1,9 @@
 # Implementation Plan
 
 **Status:** Phases 1–15 complete, plus the parent/student portal and password reset.
-Now working through the India reference-parity steps (section 23): STEP 1 complete —
-STEP 2A needs its own plan and approval.
-**Last updated:** 2026-09-28
+Now working through the India reference-parity steps (section 23): STEP 1 and 2A complete —
+STEP 2B needs its own plan and approval.
+**Last updated:** 2026-09-29
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
 draft; the phase numbers here are the ones that count, so "START PHASE 1" means
@@ -1392,13 +1392,34 @@ scale, creates a class, sets fees, admits two siblings with the second linked to
 parent, edits a student, enrols both, generates invoices and records a payment. New screens
 checked at 360 px with no horizontal scroll.
 
-Known, not fixed here: a section created without a capacity shows "0 of undefined seats"
-on the Classes page. A printable receipt does not exist yet (STEP 2C).
+A printable receipt does not exist yet (STEP 2C). The "0 of undefined seats" defect noted
+here was fixed in STEP 2A.
 
-### STEP 2 — planned, each part needs its own plan and "ok"
+### STEP 2A — Common UI — **COMPLETE**
 
-- **A. Common UI:** global student search, campus selector, session switcher, reusable table
-  with rows-per-page and Excel/CSV/PDF/Print, filter bar Campus → Class → Section.
+| Piece | What was built |
+|---|---|
+| Student search | Top bar, every staff screen: name, admission number, or a parent's phone (compared as digits). Arrow keys and Enter; an icon on phones |
+| Campus | One workspace-wide campus, remembered per user in the browser, shown when the school has more than one campus and the user may read campuses (`school:read`) |
+| Session | The current session in the header; `academics:manage` can switch the school's current session, after a warning that it changes it for everyone |
+| Table | `DataTable`: 10/25/50/100 rows (remembered per list), phone layout, and **Export** → CSV (UTF-8, formula-safe), Excel (.xlsx via `write-excel-file`, loaded only on export) and Print / save as PDF (a clean print page) |
+| Filter bar | Campus → Class → Section on Students, Invoices, Receipts and Defaulters; campus on Staff |
+| Receipts | New *Finance → Receipts*: every payment by date range and class, with who received it |
+
+Backend: `ClassScope` (people/enrollment) is the one definition of "in Class 5 A": enrolled
+there now, in the current session. Students (`classId`, `sectionId`), invoices (plus
+`status`), payments (plus `from`/`to`) and defaulters all filter through it. Student search
+also matches a parent's phone.
+
+Fixed along the way: "0 of undefined seats" and the edit form showing "undefined" for a
+section with no capacity, and a bare "#" for an unranked student — all because the API
+omits null fields; and "today" computed in UTC, which in India is yesterday until 5:30 am
+(receipts, invoices, attendance and exams all defaulted to the wrong day then).
+
+Not done: per-user browsing of past sessions; exporting lists beyond these five.
+
+### STEP 2 — the rest, each part needs its own plan and "ok"
+
 - **B. Admissions and students.**
 - **C. Fees:** late-fee rule, printable receipt, UPI/Razorpay later.
 - **D. Dashboards and reports.**

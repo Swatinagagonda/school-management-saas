@@ -1,0 +1,75 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as academicsApi from '@/api/endpoints/academics'
+import * as staffApi from '@/api/endpoints/staff'
+import type { SchoolClassResponse } from '@/api/types'
+import { ConfirmProvider } from '@/components/ui/ConfirmProvider'
+import { ToastProvider } from '@/components/ui/ToastProvider'
+import { ClassesPage } from './ClassesPage'
+
+vi.mock('@/features/auth/AuthProvider', () => ({
+  useAuth: () => ({
+    user: { permissions: ['academics:read', 'academics:manage'] },
+    can: () => true,
+  }),
+}))
+vi.mock('@/api/endpoints/academics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/endpoints/academics')>()),
+  fetchClasses: vi.fn(),
+}))
+vi.mock('@/api/endpoints/staff', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/endpoints/staff')>()),
+  fetchTeachers: vi.fn(),
+}))
+
+/**
+ * The server leaves null fields out of its JSON, so a section with no limit
+ * arrives with no `capacity` at all -- the case that used to print
+ * "0 of undefined seats".
+ */
+const CLASS_5 = {
+  id: 'c5', name: 'Class 5', numericLevel: 5, displayOrder: 5, campusId: null, campusName: null, totalStudents: 0,
+  sections: [
+    { id: 's-a', name: 'A', displayName: 'Class 5 - A', classId: 'c5', className: 'Class 5', occupied: 0,
+      classTeacherId: null, classTeacherName: null },
+  ],
+} as unknown as SchoolClassResponse
+
+describe('ClassesPage', () => {
+  beforeEach(() => {
+    vi.mocked(academicsApi.fetchClasses).mockResolvedValue([CLASS_5])
+    vi.mocked(staffApi.fetchTeachers).mockResolvedValue([])
+  })
+
+  function renderPage() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <ToastProvider>
+          <ConfirmProvider>
+            <MemoryRouter>
+              <ClassesPage />
+            </MemoryRouter>
+          </ConfirmProvider>
+        </ToastProvider>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('says "no capacity limit" when the section has none, never "undefined"', async () => {
+    renderPage()
+    expect(await screen.findByText(/0 students · no capacity limit/)).toBeInTheDocument()
+    expect(screen.queryByText(/undefined/)).not.toBeInTheDocument()
+  })
+
+  it('opens the edit form with an empty capacity box, not the word "undefined"', async () => {
+    renderPage()
+    await screen.findByText('Section A')
+    const edits = screen.getAllByRole('button', { name: /^Edit/ })
+    await userEvent.click(edits[edits.length - 1]!)
+    expect(await screen.findByLabelText(/^Capacity/)).toHaveValue(null)
+  })
+})
