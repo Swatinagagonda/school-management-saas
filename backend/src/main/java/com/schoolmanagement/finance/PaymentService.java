@@ -14,6 +14,10 @@ import com.schoolmanagement.iam.user.UserRepository;
 import com.schoolmanagement.people.student.Student;
 import com.schoolmanagement.people.student.StudentRepository;
 import com.schoolmanagement.security.CurrentUser;
+import com.schoolmanagement.people.enrollment.ClassScope;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -300,7 +304,32 @@ public class PaymentService {
 
     @Transactional(readOnly = true)
     public PageResponse<PaymentResponse> list(Pageable pageable) {
-        Page<Payment> page = paymentRepository.findAllByOrderByPaymentDateDescIdDesc(pageable);
+        return list(ClassScope.ALL, null, null, pageable);
+    }
+
+    /**
+     * Receipts newest first, narrowed by the shared filter bar and a date range
+     * (either end optional). Class and section are the payer's current
+     * enrolment, as on every other list.
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<PaymentResponse> list(ClassScope scope, LocalDate from, LocalDate to, Pageable pageable) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new BusinessRuleException("The start date must not be after the end date");
+        }
+        Specification<Payment> spec = (root, query, cb) -> {
+            var student = root.get("student");
+            return cb.and(java.util.stream.Stream.of(
+                            scope.onCampus(student, cb),
+                            scope.enrolledIn(student, query, cb),
+                            from == null ? null : cb.greaterThanOrEqualTo(root.get("paymentDate"), from),
+                            to == null ? null : cb.lessThanOrEqualTo(root.get("paymentDate"), to))
+                    .filter(Objects::nonNull)
+                    .toArray(jakarta.persistence.criteria.Predicate[]::new));
+        };
+        Pageable newestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                Sort.by(Sort.Order.desc("paymentDate"), Sort.Order.desc("id")));
+        Page<Payment> page = paymentRepository.findAll(spec, newestFirst);
         Map<Long, String> names = receiverNames(page.getContent());
         return PageResponse.from(page.map(payment -> build(payment, List.of(), names)));
     }

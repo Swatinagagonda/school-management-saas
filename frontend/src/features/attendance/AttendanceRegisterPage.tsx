@@ -12,6 +12,7 @@ import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
 import { STATUS_LABELS, STATUS_ORDER } from './statusLabels'
+import { localMonth } from '@/lib/dates'
 
 /**
  * Short letters, because a month grid has no room for words.
@@ -45,7 +46,7 @@ function monthBounds(month: string): { from: string; to: string } {
 }
 
 function currentMonth(): string {
-  return new Date().toISOString().slice(0, 7)
+  return localMonth()
 }
 
 /** The monthly register: students as rows, days as columns (ATT-6). */

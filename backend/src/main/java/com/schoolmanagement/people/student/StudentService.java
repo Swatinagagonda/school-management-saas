@@ -6,6 +6,7 @@ import com.schoolmanagement.common.error.BusinessRuleException;
 import com.schoolmanagement.common.error.ErrorCode;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
 import com.schoolmanagement.common.numbering.NumberSequenceService;
+import com.schoolmanagement.people.enrollment.ClassScope;
 import com.schoolmanagement.people.guardian.Guardian;
 import com.schoolmanagement.people.guardian.GuardianKeys;
 import com.schoolmanagement.people.guardian.GuardianRepository;
@@ -84,8 +85,18 @@ public class StudentService {
                                                Gender gender,
                                                UUID campusId,
                                                Pageable pageable) {
+        return searchIn(search, status, gender, new ClassScope(campusId, null, null), pageable);
+    }
+
+    /** As above, narrowed to a campus, class and/or section (current enrolment). */
+    @Transactional(readOnly = true)
+    public PageResponse<StudentSummary> searchIn(String search,
+                                                 StudentStatus status,
+                                                 Gender gender,
+                                                 ClassScope scope,
+                                               Pageable pageable) {
         Page<Student> page = studentRepository.findAll(
-                StudentSpecifications.filter(search, status, gender, campusId), pageable);
+                StudentSpecifications.filter(search, status, gender, scope), pageable);
 
         // Guardians for the whole page in ONE query, then grouped in memory.
         // Asking per student would be 20 extra queries on the most-visited

@@ -159,7 +159,8 @@ export function ClassesPage() {
       editing
         ? {
             name: editing.name,
-            capacity: editing.capacity === null ? '' : String(editing.capacity),
+            // == null, not === null: the API omits null fields, so no limit arrives as undefined.
+            capacity: editing.capacity == null ? '' : String(editing.capacity),
             classTeacherId: editing.classTeacherId ?? '',
           }
         : { name: '', capacity: '', classTeacherId: '' },
@@ -446,7 +447,7 @@ export function ClassesPage() {
                   <ul className="divide-y divide-ink-200">
                     {schoolClass.sections.map((section) => {
                       const full =
-                        section.capacity !== null && section.occupied >= section.capacity
+                        section.capacity != null && section.occupied >= section.capacity
                       return (
                         <li
                           key={section.id}
@@ -461,7 +462,7 @@ export function ClassesPage() {
                             </div>
                             <p className="mt-0.5 text-xs text-ink-500">
                               {section.occupied}
-                              {section.capacity === null
+                              {section.capacity == null
                                 ? ' students · no capacity limit'
                                 : ` of ${section.capacity} seats`}
                               {section.classTeacherName

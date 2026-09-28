@@ -1,6 +1,7 @@
 package com.schoolmanagement.people.student;
 
 import com.schoolmanagement.common.dto.PageResponse;
+import com.schoolmanagement.people.enrollment.ClassScope;
 import com.schoolmanagement.people.guardian.dto.GuardianMatch;
 import com.schoolmanagement.people.guardian.dto.GuardianRequest;
 import com.schoolmanagement.people.student.dto.StudentDetail;
@@ -68,12 +69,14 @@ public class StudentController {
             @RequestParam(required = false) StudentStatus status,
             @RequestParam(required = false) Gender gender,
             @RequestParam(required = false) UUID campusId,
+            @RequestParam(required = false) UUID classId,
+            @RequestParam(required = false) UUID sectionId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "lastName,asc") String sort) {
 
-        return ResponseEntity.ok(
-                studentService.search(search, status, gender, campusId, pageable(page, size, sort)));
+        return ResponseEntity.ok(studentService.searchIn(search, status, gender,
+                new ClassScope(campusId, classId, sectionId), pageable(page, size, sort)));
     }
 
     /**

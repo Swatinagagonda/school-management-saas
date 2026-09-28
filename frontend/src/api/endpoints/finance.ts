@@ -13,6 +13,7 @@ import type {
   GenerateInvoicesRequest,
   GenerateInvoicesResponse,
   InvoiceResponse,
+  InvoiceStatus,
   InvoiceSummary,
   PageResponse,
   PaymentResponse,
@@ -101,13 +102,30 @@ export async function generateInvoices(
   return data
 }
 
+/** Campus → Class → Section, as every list filters. Blank means "all". */
+export interface ScopeFilter {
+  campusId?: string
+  classId?: string
+  sectionId?: string
+}
+
+/** Drops blank values, so the server never sees an empty id. */
+function scopeParams(scope: ScopeFilter = {}): Record<string, string> {
+  const params: Record<string, string> = {}
+  if (scope.campusId) params.campusId = scope.campusId
+  if (scope.classId) params.classId = scope.classId
+  if (scope.sectionId) params.sectionId = scope.sectionId
+  return params
+}
+
 export async function fetchInvoices(
   page = 0,
   size = 20,
+  filters: ScopeFilter & { status?: InvoiceStatus } = {},
 ): Promise<PageResponse<InvoiceSummary>> {
-  const { data } = await apiClient.get<PageResponse<InvoiceSummary>>('/fees/invoices', {
-    params: { page, size },
-  })
+  const params: Record<string, string | number> = { ...scopeParams(filters), page, size }
+  if (filters.status) params.status = filters.status
+  const { data } = await apiClient.get<PageResponse<InvoiceSummary>>('/fees/invoices', { params })
   return data
 }
 
@@ -147,10 +165,12 @@ export async function reversePayment(id: string, reason: string): Promise<Paymen
 export async function fetchPayments(
   page = 0,
   size = 20,
+  filters: ScopeFilter & { from?: string; to?: string } = {},
 ): Promise<PageResponse<PaymentResponse>> {
-  const { data } = await apiClient.get<PageResponse<PaymentResponse>>('/finance/payments', {
-    params: { page, size },
-  })
+  const params: Record<string, string | number> = { ...scopeParams(filters), page, size }
+  if (filters.from) params.from = filters.from
+  if (filters.to) params.to = filters.to
+  const { data } = await apiClient.get<PageResponse<PaymentResponse>>('/finance/payments', { params })
   return data
 }
 
@@ -189,10 +209,10 @@ export async function deleteExpense(id: string): Promise<void> {
 
 /* ------------------------------------------------------------------ reports */
 
-export async function fetchDefaulters(asOf?: string): Promise<DefaulterReport> {
-  const { data } = await apiClient.get<DefaulterReport>('/finance/defaulters', {
-    params: asOf ? { asOf } : {},
-  })
+export async function fetchDefaulters(asOf?: string, scope: ScopeFilter = {}): Promise<DefaulterReport> {
+  const params: Record<string, string> = scopeParams(scope)
+  if (asOf) params.asOf = asOf
+  const { data } = await apiClient.get<DefaulterReport>('/finance/defaulters', { params })
   return data
 }
 

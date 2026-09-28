@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { GraduationCap, Plus, Search, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { GraduationCap, Plus, Search } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import { fetchStudents } from '@/api/endpoints/students'
@@ -10,13 +10,18 @@ import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
-import { Pagination } from '@/components/ui/Pagination'
-import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useDebounced } from '@/hooks/useDebounced'
 import { fieldStyles } from '@/components/ui/fieldStyles'
+import type { StudentSummary } from '@/api/types'
+import { DataTable } from '@/components/data/DataTable'
+import { type ClassFilter, type DataColumn, exportColumns, fetchAllPages, NO_CLASS_FILTER, usePageFor, usePageSize } from '@/components/data/table'
+import { ExportMenu } from '@/components/data/ExportMenu'
+import { FilterBar } from '@/components/data/FilterBar'
+import { useCampusScope } from '@/features/scope/useCampusScope'
+import { localToday } from '@/lib/dates'
 
 const STATUS_TONES: Record<StudentStatus, BadgeTone> = {
   ACTIVE: 'success',
@@ -26,47 +31,119 @@ const STATUS_TONES: Record<StudentStatus, BadgeTone> = {
   WITHDRAWN: 'danger',
 }
 
-const PAGE_SIZE = 20
+function statusLabel(status: string) {
+  return status.charAt(0) + status.slice(1).toLowerCase()
+}
+
+const COLUMNS: DataColumn<StudentSummary>[] = [
+  {
+    key: 'name',
+    header: 'Student',
+    value: (s) => s.fullName,
+    cell: (s) => (
+      <div className="flex items-center gap-3">
+        <Avatar name={s.fullName} size="sm" />
+        <div className="min-w-0">
+          <Link to={`/students/${s.id}`} className="font-medium text-ink-900 hover:text-brand-700">
+            {s.fullName}
+          </Link>
+          {s.campusName && <p className="truncate text-xs text-ink-500">{s.campusName}</p>}
+        </div>
+      </div>
+    ),
+  },
+  {
+    key: 'admission',
+    header: 'Admission no.',
+    value: (s) => s.admissionNumber,
+    cell: (s) => <span className="font-mono text-xs text-ink-600">{s.admissionNumber}</span>,
+  },
+  { key: 'gender', header: 'Gender', exportOnly: true, value: (s) => statusLabel(s.gender) },
+  { key: 'dob', header: 'Date of birth', exportOnly: true, value: (s) => s.dateOfBirth },
+  { key: 'age', header: 'Age', kind: 'number', value: (s) => s.age },
+  { key: 'campus', header: 'Campus', exportOnly: true, value: (s) => s.campusName },
+  {
+    key: 'guardian',
+    header: 'Primary guardian',
+    value: (s) => s.primaryGuardianName,
+    cell: (s) =>
+      s.primaryGuardianName ? (
+        <>
+          <p className="text-ink-800">{s.primaryGuardianName}</p>
+          <p className="text-xs text-ink-500">{s.primaryGuardianPhone}</p>
+        </>
+      ) : (
+        <span className="text-xs text-ink-400">Not recorded</span>
+      ),
+  },
+  { key: 'phone', header: 'Guardian phone', exportOnly: true, value: (s) => s.primaryGuardianPhone },
+  {
+    key: 'status',
+    header: 'Status',
+    value: (s) => statusLabel(s.status),
+    cell: (s) => (
+      <Badge tone={STATUS_TONES[s.status]} withDot>
+        {statusLabel(s.status)}
+      </Badge>
+    ),
+  },
+]
 
 export function StudentsListPage() {
   const { can } = useAuth()
   const navigate = useNavigate()
+  const { campusId, campuses } = useCampusScope()
 
   const [searchInput, setSearchInput] = useState('')
   const [status, setStatus] = useState<StudentStatus | ''>('')
   const [gender, setGender] = useState<Gender | ''>('')
-  const [page, setPage] = useState(0)
+  const [classFilter, setClassFilter] = useState<ClassFilter>(NO_CLASS_FILTER)
+  const [pageSize, setPageSize] = usePageSize('students')
 
   // Debounced so typing does not fire a request per keystroke.
   const search = useDebounced(searchInput, 300)
 
-  // Any filter change invalidates the current page number: staying on page 4
-  // of a result set that now has one page shows an empty screen.
-  useEffect(() => {
-    setPage(0)
-  }, [search, status, gender])
+  const filters = {
+    search: search || undefined,
+    status: status || undefined,
+    gender: gender || undefined,
+    campusId: campusId || undefined,
+    classId: classFilter.classId || undefined,
+    sectionId: classFilter.sectionId || undefined,
+  }
+
+  const [page, setPage] = usePageFor(JSON.stringify({ filters, pageSize }))
 
   const { data, isPending, isError, error, refetch, isFetching } = useQuery({
-    queryKey: ['students', { search, status, gender, page }],
-    queryFn: () =>
-      fetchStudents({
-        search: search || undefined,
-        status: status || undefined,
-        gender: gender || undefined,
-        page,
-        size: PAGE_SIZE,
-      }),
+    queryKey: ['students', { ...filters, page, pageSize }],
+    queryFn: () => fetchStudents({ ...filters, page, size: pageSize }),
     // Keeps the previous page visible while the next loads, instead of
     // flashing a skeleton on every page change.
     placeholderData: keepPreviousData,
   })
 
-  const hasFilters = Boolean(search || status || gender)
+  const hasFilters = Boolean(search || status || gender || campusId || classFilter.classId)
 
   function clearFilters() {
     setSearchInput('')
     setStatus('')
     setGender('')
+    setClassFilter(NO_CLASS_FILTER)
+  }
+
+  async function buildExport() {
+    const { rows, truncated } = await fetchAllPages((p, size) => fetchStudents({ ...filters, page: p, size }))
+    const campus = campuses.find((c) => c.id === campusId)?.name
+    return {
+      truncated,
+      request: {
+        fileName: `students-${localToday()}`,
+        title: 'Students',
+        subtitle: [campus, `${rows.length} students`].filter(Boolean).join(' · '),
+        columns: exportColumns(COLUMNS),
+        rows,
+      },
+    }
   }
 
   return (
@@ -77,30 +154,41 @@ export function StudentsListPage() {
           data ? `${data.totalElements} student${data.totalElements === 1 ? '' : 's'}` : undefined
         }
         action={
-          can('student:create') ? (
-            <Button
-              onClick={() => navigate('/students/new')}
-              leftIcon={<Plus className="size-4" aria-hidden="true" />}
-            >
-              Admit student
-            </Button>
-          ) : null
+          <div className="flex flex-wrap gap-2">
+            <ExportMenu build={buildExport} disabled={!data || data.totalElements === 0} />
+            {can('student:create') && (
+              <Button
+                onClick={() => navigate('/students/new')}
+                leftIcon={<Plus className="size-4" aria-hidden="true" />}
+              >
+                Admit student
+              </Button>
+            )}
+          </div>
         }
       />
 
-      <Card className="mb-4">
-        <CardBody className="grid gap-3 sm:grid-cols-[1fr_auto_auto_auto]">
+      <FilterBar
+        value={classFilter}
+        onChange={setClassFilter}
+        onClear={clearFilters}
+        hasOtherFilters={Boolean(search || status || gender)}
+      >
+        <div className="min-w-52 flex-1 basis-full sm:basis-64">
           <Input
             label="Search"
             hideLabel
-            placeholder="Name, admission number or phone"
+            placeholder="Name, admission number or parent's phone"
             leftIcon={<Search className="size-4" aria-hidden="true" />}
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
           />
+        </div>
 
+        <div className="min-w-36 flex-1 sm:flex-none">
+          <label htmlFor="student-status" className="mb-1 block text-xs font-medium text-ink-600">Status</label>
           <select
-            aria-label="Filter by status"
+            id="student-status"
             className={fieldStyles}
             value={status}
             onChange={(e) => setStatus(e.target.value as StudentStatus | '')}
@@ -112,9 +200,12 @@ export function StudentsListPage() {
             <option value="TRANSFERRED">Transferred</option>
             <option value="WITHDRAWN">Withdrawn</option>
           </select>
+        </div>
 
+        <div className="min-w-36 flex-1 sm:flex-none">
+          <label htmlFor="student-gender" className="mb-1 block text-xs font-medium text-ink-600">Gender</label>
           <select
-            aria-label="Filter by gender"
+            id="student-gender"
             className={fieldStyles}
             value={gender}
             onChange={(e) => setGender(e.target.value as Gender | '')}
@@ -124,18 +215,8 @@ export function StudentsListPage() {
             <option value="FEMALE">Female</option>
             <option value="OTHER">Other</option>
           </select>
-
-          {hasFilters && (
-            <Button
-              variant="ghost"
-              onClick={clearFilters}
-              leftIcon={<X className="size-4" aria-hidden="true" />}
-            >
-              Clear
-            </Button>
-          )}
-        </CardBody>
-      </Card>
+        </div>
+      </FilterBar>
 
       <Card>
         <CardBody className="p-0">
@@ -175,93 +256,31 @@ export function StudentsListPage() {
           )}
 
           {data && data.content.length > 0 && (
-            <>
-              {/* Table on wide screens */}
-              <Table containerClassName="hidden sm:block">
-                <THead>
-                  <Th>Student</Th>
-                  <Th>Admission no.</Th>
-                  <Th align="right">Age</Th>
-                  <Th>Primary guardian</Th>
-                  <Th>Status</Th>
-                </THead>
-                <TBody>
-                  {data.content.map((student) => (
-                    <Tr key={student.id}>
-                      <Td>
-                        <div className="flex items-center gap-3">
-                          <Avatar name={student.fullName} size="sm" />
-                          <div className="min-w-0">
-                            <Link
-                              to={`/students/${student.id}`}
-                              className="font-medium text-ink-900 hover:text-brand-700"
-                            >
-                              {student.fullName}
-                            </Link>
-                            {student.campusName && (
-                              <p className="truncate text-xs text-ink-500">{student.campusName}</p>
-                            )}
-                          </div>
-                        </div>
-                      </Td>
-                      <Td className="font-mono text-xs text-ink-600">{student.admissionNumber}</Td>
-                      <Td align="right" className="tabular">{student.age}</Td>
-                      <Td>
-                        {student.primaryGuardianName ? (
-                          <>
-                            <p className="text-ink-800">{student.primaryGuardianName}</p>
-                            <p className="text-xs text-ink-500">{student.primaryGuardianPhone}</p>
-                          </>
-                        ) : (
-                          <span className="text-xs text-ink-400">Not recorded</span>
-                        )}
-                      </Td>
-                      <Td>
-                        <Badge tone={STATUS_TONES[student.status]} withDot>
-                          {student.status.charAt(0) + student.status.slice(1).toLowerCase()}
-                        </Badge>
-                      </Td>
-                    </Tr>
-                  ))}
-                </TBody>
-              </Table>
-
-              {/* Cards on phones: a five-column table is unusable at 360px */}
-              <ul className="divide-y divide-ink-100 sm:hidden">
-                {data.content.map((student) => (
-                  <li key={student.id}>
-                    <Link to={`/students/${student.id}`} className="block px-4 py-3.5 transition-colors active:bg-ink-50">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="font-medium text-ink-900">{student.fullName}</p>
-                        <Badge tone={STATUS_TONES[student.status]}>
-                          {student.status.charAt(0) + student.status.slice(1).toLowerCase()}
-                        </Badge>
-                      </div>
-                      <p className="mt-0.5 font-mono text-xs text-ink-500">
-                        {student.admissionNumber}
-                      </p>
-                      {student.primaryGuardianName && (
-                        <p className="mt-1 text-xs text-ink-500">
-                          {student.primaryGuardianName} · {student.primaryGuardianPhone}
-                        </p>
-                      )}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-
-              <Pagination
-                page={data.page}
-                totalPages={data.totalPages}
-                totalElements={data.totalElements}
-                size={data.size}
-                first={data.first}
-                last={data.last}
-                onChange={setPage}
-                isFetching={isFetching}
-                noun="students"
-              />
-            </>
+            <DataTable
+              columns={COLUMNS}
+              page={data}
+              rowKey={(s) => s.id}
+              caption="Students"
+              noun="students"
+              onPageChange={setPage}
+              pageSize={pageSize}
+              onPageSizeChange={setPageSize}
+              isFetching={isFetching}
+              mobileRow={(student) => (
+                <Link to={`/students/${student.id}`} className="block px-4 py-3.5 transition-colors active:bg-ink-50">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-medium text-ink-900">{student.fullName}</p>
+                    <Badge tone={STATUS_TONES[student.status]}>{statusLabel(student.status)}</Badge>
+                  </div>
+                  <p className="mt-0.5 font-mono text-xs text-ink-500">{student.admissionNumber}</p>
+                  {student.primaryGuardianName && (
+                    <p className="mt-1 text-xs text-ink-500">
+                      {student.primaryGuardianName} · {student.primaryGuardianPhone}
+                    </p>
+                  )}
+                </Link>
+              )}
+            />
           )}
         </CardBody>
       </Card>

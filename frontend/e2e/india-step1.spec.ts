@@ -94,6 +94,9 @@ test('a new school sets up fees, admits siblings and collects its first payment'
     await sectionForm.getByLabel(/^Name/).fill('A')
     await sectionForm.getByRole('button', { name: 'Add section' }).click()
     await expect(page.getByText('Section A')).toBeVisible()
+    // Created without a capacity: it says so, rather than "undefined seats".
+    await expect(page.getByText(/no capacity limit/)).toBeVisible()
+    await expect(page.getByText(/undefined/)).toHaveCount(0)
   })
 
   await test.step('set up fee heads and what Class 5 pays', async () => {
@@ -163,7 +166,37 @@ test('a new school sets up fees, admits siblings and collects its first payment'
     await expect(page.getByText(/received by Lakshmi Iyer/)).toBeVisible()
     await expect(page.getByText('₹50,000.00').first()).toBeVisible()
 
+    await test.step('STEP 2A: search, filters, receipts and export', async () => {
+      // Header search finds a child by the parent's phone, typed any way.
+      await page.getByRole('combobox', { name: /search students/i }).fill('9845012345')
+      await expect(page.getByRole('option', { name: /Diya Rao/ })).toBeVisible()
+      await page.getByRole('option', { name: /Diya Rao/ }).click()
+      await expect(page).toHaveURL(/\/students\/[0-9a-f-]{36}$/)
+
+      // The shared filter bar narrows the student list to Class 5 A.
+      await page.goto('/students')
+      await page.getByLabel('Class', { exact: true }).selectOption({ label: 'Class 5' })
+      await page.getByLabel('Section', { exact: true }).selectOption({ label: 'A' })
+      await expect(page.getByText('Showing 1–2 of 2 students')).toBeVisible()
+
+      // Receipts: today's payment, with who took it.
+      await page.goto('/fees/receipts')
+      const receipt = page.getByRole('row').filter({ hasText: 'Asha Rao' })
+      await expect(receipt.getByRole('cell', { name: 'Lakshmi Iyer' })).toBeVisible()
+      await expect(receipt.getByRole('cell', { name: '₹50,000.00' })).toBeVisible()
+
+      // Export: a real CSV and a real .xlsx download.
+      await page.getByRole('button', { name: 'Export' }).click()
+      const [csv] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'CSV' }).click()])
+      expect(csv.suggestedFilename()).toMatch(/^receipts-.*\.csv$/)
+      await page.getByRole('button', { name: 'Export' }).click()
+      const [xlsx] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Excel' }).click()])
+      expect(xlsx.suggestedFilename()).toMatch(/\.xlsx$/)
+    })
+
     await page.goto('/fees/invoices')
-    await expect(page.getByText('paid ₹50,000.00')).toBeVisible()
+    // The invoice table has a Paid column now; Asha's row shows the part payment.
+    const ashaRow = page.getByRole('row').filter({ hasText: 'Asha Rao' })
+    await expect(ashaRow.getByRole('cell', { name: '₹50,000.00' })).toBeVisible()
   })
 })

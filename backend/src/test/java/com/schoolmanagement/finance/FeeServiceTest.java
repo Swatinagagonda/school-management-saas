@@ -18,6 +18,7 @@ import com.schoolmanagement.finance.dto.GenerateInvoicesResponse;
 import com.schoolmanagement.finance.dto.InvoiceResponse;
 import com.schoolmanagement.finance.dto.InvoiceSummary;
 import com.schoolmanagement.finance.dto.PaymentAllocationRequest;
+import com.schoolmanagement.finance.dto.DefaulterRow;
 import com.schoolmanagement.finance.dto.PaymentResponse;
 import com.schoolmanagement.finance.dto.RecordPaymentRequest;
 import com.schoolmanagement.finance.dto.ReversePaymentRequest;
@@ -404,6 +405,87 @@ class FeeServiceTest {
 
             assertThat(numbers).hasSize(2).doesNotHaveDuplicates();
             assertThat(numbers).allSatisfy(n -> assertThat(n).startsWith("INV-"));
+        }
+    }
+
+    @Nested
+    @DisplayName("Filters: campus, class, section (STEP 2A)")
+    class Filters {
+
+        private StudentDetail inA;
+        private StudentDetail inB;
+        private SectionResponse sectionB;
+
+        @BeforeEach
+        void twoSections() {
+            structure(new BigDecimal("5000.00"));
+            sectionB = as(() -> academics.createSection(grade.id(), new SectionRequest("B", 40, null)));
+            inA = enrolledStudent("Anu");
+            inB = as(() -> students.admit(new StudentRequest(
+                    "Bala", "Pupil", LocalDate.of(2015, 1, 1), Gender.OTHER,
+                    LocalDate.of(2024, 4, 1), null, null, null, null, null,
+                    null, null, null, null, List.of())));
+            as(() -> enrollments.enrol(new EnrollmentRequest(inB.id(), sectionB.id(), null, null)));
+            generate(APRIL);
+        }
+
+        private com.schoolmanagement.people.enrollment.ClassScope section(SectionResponse s) {
+            return new com.schoolmanagement.people.enrollment.ClassScope(null, null, s.id());
+        }
+
+        @Test
+        @DisplayName("invoices narrow to one section, and the whole class keeps both")
+        void invoicesBySection() {
+            var onlyB = as(() -> invoices.list(section(sectionB), null, PageRequest.of(0, 20))).content();
+            assertThat(onlyB).extracting(InvoiceSummary::studentId).containsExactly(inB.id());
+
+            var wholeClass = as(() -> invoices.list(
+                    new com.schoolmanagement.people.enrollment.ClassScope(null, grade.id(), null),
+                    null, PageRequest.of(0, 20))).content();
+            assertThat(wholeClass).hasSize(2);
+
+            assertThat(as(() -> invoices.list(com.schoolmanagement.people.enrollment.ClassScope.ALL,
+                    InvoiceStatus.PAID, PageRequest.of(0, 20))).content()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("receipts narrow by section and by date")
+        void receiptsBySectionAndDate() {
+            as(() -> payments.record(new RecordPaymentRequest(
+                    inA.id(), new BigDecimal("100.00"), PaymentMethod.CASH, null, null, null, List.of())));
+            as(() -> payments.record(new RecordPaymentRequest(
+                    inB.id(), new BigDecimal("200.00"), PaymentMethod.CASH, null, null, null, List.of())));
+
+            var onlyA = as(() -> payments.list(section(section), null, null, PageRequest.of(0, 20))).content();
+            assertThat(onlyA).extracting(PaymentResponse::amount).containsExactly("100.00");
+
+            LocalDate today = LocalDate.now();
+            assertThat(as(() -> payments.list(com.schoolmanagement.people.enrollment.ClassScope.ALL,
+                    today, today, PageRequest.of(0, 20))).content()).hasSize(2);
+            assertThat(as(() -> payments.list(com.schoolmanagement.people.enrollment.ClassScope.ALL,
+                    today.plusDays(1), null, PageRequest.of(0, 20))).content()).isEmpty();
+            assertThatThrownBy(() -> as(() -> payments.list(com.schoolmanagement.people.enrollment.ClassScope.ALL,
+                    today, today.minusDays(1), PageRequest.of(0, 20))))
+                    .isInstanceOf(BusinessRuleException.class);
+        }
+
+        @Test
+        @DisplayName("defaulters and the student list agree on who is in a section")
+        void defaultersAndStudentsAgree() {
+            var defaulters = as(() -> reports.defaulters(LocalDate.of(2026, 8, 1), section(sectionB)));
+            assertThat(defaulters.rows()).extracting(DefaulterRow::studentId).containsExactly(inB.id());
+
+            var studentsInB = as(() -> students.searchIn(null, null, null, section(sectionB),
+                    PageRequest.of(0, 20))).content();
+            assertThat(studentsInB).extracting(s -> s.id()).containsExactly(inB.id());
+        }
+
+        @Test
+        @DisplayName("a class id from nowhere matches nothing rather than everything")
+        void unknownScopeMatchesNothing() {
+            var nowhere = new com.schoolmanagement.people.enrollment.ClassScope(null, UUID.randomUUID(), null);
+            assertThat(as(() -> invoices.list(nowhere, null, PageRequest.of(0, 20))).content()).isEmpty();
+            assertThat(as(() -> reports.defaulters(LocalDate.of(2026, 8, 1), nowhere)).rows()).isEmpty();
         }
     }
 

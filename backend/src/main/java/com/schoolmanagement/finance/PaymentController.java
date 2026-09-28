@@ -8,6 +8,7 @@ import com.schoolmanagement.finance.dto.ExpenseResponse;
 import com.schoolmanagement.finance.dto.PaymentResponse;
 import com.schoolmanagement.finance.dto.RecordPaymentRequest;
 import com.schoolmanagement.finance.dto.ReversePaymentRequest;
+import com.schoolmanagement.people.enrollment.ClassScope;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -84,9 +85,15 @@ public class PaymentController {
     @PreAuthorize("hasAuthority('invoice:read')")
     @Operation(summary = "Payments, newest first")
     public ResponseEntity<PageResponse<PaymentResponse>> listPayments(
+            @RequestParam(required = false) UUID campusId,
+            @RequestParam(required = false) UUID classId,
+            @RequestParam(required = false) UUID sectionId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return ResponseEntity.ok(paymentService.list(pageable(page, size)));
+        return ResponseEntity.ok(paymentService.list(
+                new ClassScope(campusId, classId, sectionId), from, to, pageable(page, size)));
     }
 
     @GetMapping("/payments/{id}")
@@ -148,8 +155,11 @@ public class PaymentController {
     @Operation(summary = "Overdue families with ageing buckets (FEE-14)")
     public ResponseEntity<DefaulterReport> defaulters(
             @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOf) {
-        return ResponseEntity.ok(reportService.defaulters(asOf));
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOf,
+            @RequestParam(required = false) UUID campusId,
+            @RequestParam(required = false) UUID classId,
+            @RequestParam(required = false) UUID sectionId) {
+        return ResponseEntity.ok(reportService.defaulters(asOf, new ClassScope(campusId, classId, sectionId)));
     }
 
     @GetMapping("/summary")

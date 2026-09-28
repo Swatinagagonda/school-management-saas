@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, FileText, Play } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError } from '@/api/client'
@@ -13,7 +13,13 @@ import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { DataTable } from '@/components/data/DataTable'
+import { type ClassFilter, type DataColumn, exportColumns, fetchAllPages, NO_CLASS_FILTER, usePageFor, usePageSize } from '@/components/data/table'
+import { ExportMenu } from '@/components/data/ExportMenu'
+import { FilterBar } from '@/components/data/FilterBar'
+import { useCampusScope } from '@/features/scope/useCampusScope'
 import { formatMoney, isPositive } from './money'
+import { localToday, localMonth } from '@/lib/dates'
 
 const STATUS_TONES: Record<InvoiceStatus, BadgeTone> = {
   DRAFT: 'neutral',
@@ -24,12 +30,46 @@ const STATUS_TONES: Record<InvoiceStatus, BadgeTone> = {
   VOID: 'neutral',
 }
 
+function statusLabel(status: InvoiceStatus): string {
+  const lower = status.replace('_', ' ').toLowerCase()
+  return lower.charAt(0).toUpperCase() + lower.slice(1)
+}
+
+const COLUMNS: DataColumn<InvoiceSummary>[] = [
+  {
+    key: 'student',
+    header: 'Student',
+    value: (i) => i.studentName,
+    cell: (i) => (
+      <>
+        <p className="font-medium text-ink-900">{i.studentName}</p>
+        <p className="text-xs text-ink-500">{i.invoiceNumber} · {i.billingPeriod}</p>
+      </>
+    ),
+  },
+  { key: 'admission', header: 'Admission no.', exportOnly: true, value: (i) => i.admissionNumber },
+  { key: 'number', header: 'Invoice no.', exportOnly: true, value: (i) => i.invoiceNumber },
+  { key: 'period', header: 'Period', exportOnly: true, value: (i) => i.billingPeriod },
+  { key: 'due', header: 'Due', value: (i) => i.dueDate },
+  { key: 'net', header: 'Amount', kind: 'money', value: (i) => i.netAmount },
+  { key: 'discount', header: 'Discount', kind: 'money', value: (i) => i.discountAmount },
+  { key: 'fine', header: 'Late fee', kind: 'money', value: (i) => i.fineAmount },
+  { key: 'paid', header: 'Paid', kind: 'money', value: (i) => i.paidAmount },
+  { key: 'balance', header: 'Balance', kind: 'money', value: (i) => i.balanceAmount },
+  {
+    key: 'status',
+    header: 'Status',
+    value: (i) => statusLabel(i.status),
+    cell: (i) => <Badge tone={STATUS_TONES[i.status]}>{statusLabel(i.status)}</Badge>,
+  },
+]
+
 function currentPeriod(): string {
-  return new Date().toISOString().slice(0, 7)
+  return localMonth()
 }
 
 function today(): string {
-  return new Date().toISOString().slice(0, 10)
+  return localToday()
 }
 
 /**
@@ -48,7 +88,10 @@ export function InvoicesPage() {
   const [period, setPeriod] = useState(currentPeriod())
   const [issueDate, setIssueDate] = useState(today())
   const [classId, setClassId] = useState('')
-  const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = usePageSize('invoices')
+  const [classFilter, setClassFilter] = useState<ClassFilter>(NO_CLASS_FILTER)
+  const [statusFilter, setStatusFilter] = useState<InvoiceStatus | ''>('')
+  const { campusId, campuses } = useCampusScope()
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<GenerateInvoicesResponse | null>(null)
 
@@ -58,10 +101,37 @@ export function InvoicesPage() {
     enabled: canGenerate,
   })
 
+  const filters = {
+    campusId: campusId || undefined,
+    classId: classFilter.classId || undefined,
+    sectionId: classFilter.sectionId || undefined,
+    status: statusFilter || undefined,
+  }
+  const filtered = Boolean(campusId || classFilter.classId || statusFilter)
+
+  const [page, setPage] = usePageFor(JSON.stringify({ filters, pageSize }))
+
   const invoicesQuery = useQuery({
-    queryKey: ['finance', 'invoices', page],
-    queryFn: () => fetchInvoices(page, 20),
+    queryKey: ['finance', 'invoices', { ...filters, page, pageSize }],
+    queryFn: () => fetchInvoices(page, pageSize, filters),
+    placeholderData: keepPreviousData,
   })
+
+  async function buildExport() {
+    const { rows, truncated } = await fetchAllPages((p, size) => fetchInvoices(p, size, filters))
+    const campus = campuses.find((c) => c.id === campusId)?.name
+    return {
+      truncated,
+      request: {
+        fileName: `invoices-${today()}`,
+        title: 'Invoices',
+        subtitle: [campus, statusFilter && statusLabel(statusFilter), `${rows.length} invoices`]
+          .filter(Boolean).join(' · '),
+        columns: exportColumns(COLUMNS),
+        rows,
+      },
+    }
+  }
 
   const run = useMutation({
     mutationFn: () =>
@@ -193,6 +263,31 @@ export function InvoicesPage() {
         </Card>
       )}
 
+      <FilterBar
+        value={classFilter}
+        onChange={setClassFilter}
+        onClear={() => setStatusFilter('')}
+        hasOtherFilters={Boolean(statusFilter)}
+      >
+        <div className="min-w-40 flex-1 sm:flex-none">
+          <label htmlFor="filter-status" className="mb-1 block text-xs font-medium text-ink-600">Status</label>
+          <select
+            id="filter-status"
+            className={fieldStyles}
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as InvoiceStatus | '')}
+          >
+            <option value="">All statuses</option>
+            {(Object.keys(STATUS_TONES) as InvoiceStatus[]).map((s) => (
+              <option key={s} value={s}>{statusLabel(s)}</option>
+            ))}
+          </select>
+        </div>
+        <div className="ml-auto">
+          <ExportMenu build={buildExport} disabled={!invoices || invoices.totalElements === 0} />
+        </div>
+      </FilterBar>
+
       <Card>
         <CardHeader title="All invoices" />
         <CardBody className="p-0">
@@ -209,7 +304,7 @@ export function InvoicesPage() {
             />
           )}
 
-          {invoices && invoices.content.length === 0 && (
+          {invoices && invoices.content.length === 0 && !filtered && (
             <EmptyState
               icon={<FileText className="size-6" aria-hidden="true" />}
               title="No invoices yet"
@@ -224,63 +319,47 @@ export function InvoicesPage() {
             />
           )}
 
+          {invoices && invoices.content.length === 0 && filtered && (
+            <EmptyState
+              icon={<FileText className="size-6" aria-hidden="true" />}
+              title="No invoices match those filters"
+              description="Choose another class, section or status."
+            />
+          )}
+
           {invoices && invoices.content.length > 0 && (
-            <ul className="divide-y divide-ink-200">
-              {invoices.content.map((invoice) => (
-                <li key={invoice.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+            <DataTable
+              columns={COLUMNS}
+              page={invoices}
+              rowKey={(i) => i.id}
+              caption="Invoices"
+              noun="invoices"
+              onPageChange={setPage}
+              pageSize={pageSize}
+              onPageSizeChange={setPageSize}
+              isFetching={invoicesQuery.isFetching}
+              mobileRow={(invoice) => (
+                <div className="flex flex-wrap items-center gap-3 px-4 py-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <p className="truncate text-sm font-medium text-ink-900">
-                        {invoice.studentName}
-                      </p>
-                      <Badge tone={STATUS_TONES[invoice.status]}>
-                        {invoice.status.replace('_', ' ').toLowerCase()}
-                      </Badge>
+                      <p className="truncate text-sm font-medium text-ink-900">{invoice.studentName}</p>
+                      <Badge tone={STATUS_TONES[invoice.status]}>{statusLabel(invoice.status)}</Badge>
                     </div>
                     <p className="mt-0.5 text-xs text-ink-500">
                       {invoice.invoiceNumber} · {invoice.billingPeriod} · due {invoice.dueDate}
                     </p>
                     <InvoiceBreakdown invoice={invoice} />
                   </div>
-
                   <div className="text-right">
-                    <p className="text-sm font-medium text-ink-900">
-                      {formatMoney(invoice.balanceAmount)}
-                    </p>
+                    <p className="text-sm font-medium text-ink-900">{formatMoney(invoice.balanceAmount)}</p>
                     <p className="text-xs text-ink-500">of {formatMoney(invoice.netAmount)}</p>
                   </div>
-                </li>
-              ))}
-            </ul>
+                </div>
+              )}
+            />
           )}
         </CardBody>
       </Card>
-
-      {invoices && invoices.totalPages > 1 && (
-        <div className="mt-4 flex items-center justify-between">
-          <p className="text-xs text-ink-500">
-            Page {invoices.page + 1} of {invoices.totalPages}
-          </p>
-          <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={invoices.page === 0}
-              onClick={() => setPage((p) => Math.max(0, p - 1))}
-            >
-              Previous
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={invoices.page + 1 >= invoices.totalPages}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
-      )}
     </PageContainer>
   )
 }

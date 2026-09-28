@@ -179,7 +179,7 @@ export function ResultsPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="font-medium text-ink-900">
-                          {row.sectionRank !== null && (
+                          {row.sectionRank != null && (
                             <span className="mr-1.5 inline-flex items-center gap-1 text-ink-600">
                               {row.sectionRank === 1 && (
                                 <Trophy
@@ -243,7 +243,7 @@ export function ResultsPage() {
                     {data.results.map((row) => (
                       <tr key={row.studentId} className="border-b border-ink-100 transition-colors hover:bg-brand-50/40">
                         <td className="px-4 py-3 text-ink-600">
-                          {row.sectionRank === null ? (
+                          {row.sectionRank == null ? (
                             <span className="text-ink-300">—</span>
                           ) : (
                             <span className="inline-flex items-center gap-1">

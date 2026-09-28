@@ -20,6 +20,10 @@ import com.schoolmanagement.people.student.StudentRepository;
 import com.schoolmanagement.platform.session.AcademicSession;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.schoolmanagement.people.enrollment.ClassScope;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -384,7 +388,30 @@ public class InvoiceService {
 
     @Transactional(readOnly = true)
     public PageResponse<InvoiceSummary> list(Pageable pageable) {
-        Page<Invoice> page = invoiceRepository.findAllByOrderByIssueDateDescIdDesc(pageable);
+        return list(ClassScope.ALL, null, pageable);
+    }
+
+    /**
+     * Invoices newest first, narrowed by the shared filter bar and a status.
+     *
+     * <p>Campus is the student's; class and section are the student's current
+     * enrolment (see {@link ClassScope}), so the list agrees with the student
+     * list for the same choice.
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<InvoiceSummary> list(ClassScope scope, InvoiceStatus status, Pageable pageable) {
+        Specification<Invoice> spec = (root, query, cb) -> {
+            var student = root.get("student");
+            return cb.and(java.util.stream.Stream.of(
+                            scope.onCampus(student, cb),
+                            scope.enrolledIn(student, query, cb),
+                            status == null ? null : cb.equal(root.get("status"), status))
+                    .filter(java.util.Objects::nonNull)
+                    .toArray(jakarta.persistence.criteria.Predicate[]::new));
+        };
+        Pageable newestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                Sort.by(Sort.Order.desc("issueDate"), Sort.Order.desc("id")));
+        Page<Invoice> page = invoiceRepository.findAll(spec, newestFirst);
         return PageResponse.from(page.map(InvoiceService::toSummary));
     }
 

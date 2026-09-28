@@ -9,8 +9,11 @@ import { PageSkeleton } from '@/components/ui/States'
 import { hasPortal } from '@/features/auth/access'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
+import { CampusScopeProvider } from '@/features/scope/CampusScope'
 import { cn } from '@/lib/cn'
 import { locate, roleLabel } from './navigation'
+import { GlobalStudentSearch } from './GlobalStudentSearch'
+import { HeaderCampusPicker, HeaderSessionPicker } from './HeaderScopePickers'
 import { Sidebar } from './Sidebar'
 
 const COLLAPSED_KEY = 'sm.sidebarCollapsed'
@@ -32,7 +35,7 @@ function readCollapsed(): boolean {
  * holds the account menu.
  */
 export function AppShell() {
-  const { user, signOut } = useAuth()
+  const { user, signOut, can } = useAuth()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const location = useLocation()
@@ -79,6 +82,7 @@ export function AppShell() {
   ]
 
   return (
+    <CampusScopeProvider>
     <div className="min-h-dvh bg-canvas">
       <OfflineBanner />
 
@@ -152,6 +156,9 @@ export function AppShell() {
           )}
 
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
+            {can('student:read') && <GlobalStudentSearch />}
+            <HeaderCampusPicker />
+            <HeaderSessionPicker />
             {/* A teacher whose child is at the school holds one account with
                 both roles (D2); this is their way across. */}
             {hasPortal(user) && (
@@ -210,5 +217,6 @@ export function AppShell() {
         </main>
       </div>
     </div>
+    </CampusScopeProvider>
   )
 }

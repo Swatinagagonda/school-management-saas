@@ -15,6 +15,7 @@ import {
   Megaphone,
   PenLine,
   Receipt,
+  ReceiptText,
   Scale,
   School,
   Send,
@@ -97,6 +98,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Fee collection', to: '/fees', icon: Receipt, permission: 'fee:collect' },
       { label: 'Invoices', to: '/fees/invoices', icon: FileText, permission: 'invoice:read' },
+      { label: 'Receipts', to: '/fees/receipts', icon: ReceiptText, permission: 'invoice:read' },
       { label: 'Fee setup', to: '/fees/setup', icon: SlidersHorizontal, permission: 'invoice:read' },
       { label: 'Defaulters', to: '/fees/defaulters', icon: TriangleAlert, permission: 'report:financial' },
       { label: 'Finance overview', to: '/finance', icon: Wallet, permission: 'report:financial' },

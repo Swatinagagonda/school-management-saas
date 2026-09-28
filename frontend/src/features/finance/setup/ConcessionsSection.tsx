@@ -17,9 +17,10 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { useDebounced } from '@/hooks/useDebounced'
 import { formatMoney } from '../money'
 import { CONCESSION_LABELS, isAmount } from './labels'
+import { localToday } from '@/lib/dates'
 
 function today(): string {
-  return new Date().toISOString().slice(0, 10)
+  return localToday()
 }
 
 interface GrantForm {
