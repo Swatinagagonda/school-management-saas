@@ -1,7 +1,7 @@
 # Reference Analysis
 
-**Status:** Draft for approval — Phase 0
-**Last updated:** 2026-09-19
+**Status:** Updated with evidence from the demo video's transcript
+**Last updated:** 2026-09-28 (first drafted 2026-09-19 in Phase 0)
 
 ---
 
@@ -19,9 +19,12 @@ We are building an independent implementation. Specifically:
 - All product naming, branding, copy, and visual assets in our system are our own.
 - Any screenshot or video frame from the reference is used here for **analysis only** and is
   not redistributed in our product.
+- The video's transcript was read for analysis only. It is **not** stored in this repository;
+  everything below is our own paraphrase, with timestamps so each claim can be checked
+  against the public video.
 
 No proprietary source code was accessed at any point. Everything below comes from the
-vendor's own public marketing material.
+vendor's own public material.
 
 ---
 
@@ -32,14 +35,17 @@ vendor's own public marketing material.
 | Video | `https://youtu.be/-CLz6F1dKts` |
 | Video title | *School Management System DEMO - School Management Software In Pakistan* |
 | Channel | `OurSchoolSoftware` (`@schoolmanagementsystem`) |
+| Published | 16 December 2022 |
 | Duration | 1418 s (approx. 23 min 38 s) |
+| Narration | Urdu, one presenter logged in as the school's super admin |
 | Product site | `ourschoolsoftware.com` |
 | Vendor | "A project of EasySchoolin EdTech", F8 Markaz, Islamabad, Pakistan |
-| Market | Pakistani K-12 private schools and academy chains |
+| Market | Pakistani K-12 private schools and academy chains (the narration calls it the country's leading system) |
 | Claimed scale | 1,200+ schools, 13,560+ teachers, 32 cities, 13 years |
 | Delivery | Cloud SaaS on AWS + a single shared Android/iOS app for all roles |
 
-**Commercial model** (directly relevant to us, because we are also building a SaaS):
+**Commercial model** (directly relevant to us, because we are also building a SaaS; as
+recorded from the vendor's site on 2026-09-19):
 
 | Plan | Price | Students | Campuses |
 |---|---|---|---|
@@ -53,30 +59,46 @@ Add-ons: branded white-label mobile app (Rs. 50,000 one-time), reseller programm
 
 **Takeaway for us:** the product is metered on **student count** and **campus count**.
 Those two numbers must therefore be cheap to compute and enforce in our data model —
-they are billing primitives, not just statistics.
+they are billing primitives, not just statistics. (Done: `plans` carries both limits and the
+admin dashboard reports usage against them.)
 
 ---
 
 ## 3. Evidence and its limits
 
-Being explicit about this matters, because several decisions below rest on inference
-rather than direct observation.
-
 | Source | Accessed | What it gave us |
 |---|---|---|
-| Video metadata (oEmbed + watch page) | Yes | Title, channel, duration, description |
-| Video captions / transcript | **No** | Blocked — YouTube returned a bot-detection page for the `timedtext` API |
-| Video frames / visual UI | **No** | No video decoding available in this environment |
-| Vendor channel video catalogue (22 videos) | Yes | **Highest-value source.** Per-module demo titles |
+| Video metadata (oEmbed + watch page) | Yes | Title, channel, duration, publish date, description |
+| **Video transcript** | **Yes — 2026-09-28** | The full auto-generated transcript, 162 segments from 0:00 to 23:34, read in a real browser through the page's own "...more" → "Show transcript" panel. No login was used. |
+| Video frames / visual UI | **Partly** | One frame: the paused player at 0:00 shows the admin sidebar, top bar and dashboard. Later frames were not decoded. |
+| **Screen-by-screen report** (`School_SaaS_Reference_Screens.md`) | **Yes — 2026-09-28** | A frame-by-frame review of the same video at 1080p, supplied by the product owner: every screen's fields, table columns and buttons, with timestamps. Compared field by field in section 12. |
+| Vendor channel video catalogue (22 videos) | Yes | Per-module demo titles |
 | Vendor homepage (full text) | Yes | Feature grid, FAQ, pricing, document catalogue, security claims |
 | Vendor blog: "What is school software & how it works" | Yes | Module taxonomy |
 | Vendor mobile-app page | Yes | Thin — download links only |
 | Third-party reviews / directories | Yes | Corroborated multi-campus, WhatsApp alerts, biometrics |
 
-### The single most useful artefact
+On 2026-09-19 the transcript API returned a bot-detection page, so the first draft of this
+document had to infer the product from the vendor's video *titles*. Reading the transcript
+in a browser worked, and it is now the primary evidence for everything this video shows.
 
-We could not watch the video, but the channel publishes **one demo video per module**.
-That catalogue is effectively the product's own feature list, written by the vendor:
+### Limits that still apply
+
+- **Auto-generated captions.** YouTube transcribed Urdu narration into Devanagari script,
+  with the usual misrecognitions (the vendor's own domain name is mangled, and a few words
+  are clearly mis-heard). The findings below are our reading of what the narration means,
+  not a word-for-word record.
+- **Fields and columns are now known; layouts stay theirs.** The owner's screen-by-screen
+  report records each screen's fields, columns and buttons (section 12). Their visual
+  layout, colours and artwork are still not something we copy. Where section 5 describes a
+  screen's internals, that remains **our design**.
+- **The presenter skips things.** Near the end (22:34) he says many features were left out
+  to keep the video short, and that the mobile app gets its own video. Absence from this
+  video is therefore not evidence of absence from the product.
+
+### The vendor's per-module video catalogue
+
+Still useful, because it covers modules this particular video does not demonstrate:
 
 ```
 Fee Management & Vouchers
@@ -103,94 +125,129 @@ School Management System FULL DEMO 2023
 School Management System DEMO   <-- our reference video
 ```
 
-This is strong evidence: a vendor does not produce a dedicated demo video for a module
-that does not exist.
-
-> **Honest caveat.** Because the transcript and frames were unavailable, we know *which*
-> modules exist with high confidence, but we do **not** know the reference's exact screen
-> layouts, field-by-field forms, or click paths. Where this document describes a screen's
-> internals, that is **our design**, informed by the module's purpose — not a transcription
-> of the reference. This is flagged again in section 5.
-
 ---
 
-## 4. Module inventory
+## 4. Module inventory and how our build compares
 
-Confidence key: **A** = directly evidenced (vendor names it) · **B** = strongly implied
-(a named module cannot function without it) · **C** = our inference.
+**Confidence:** **V** = shown in this demo video (timestamp given) · **A** = directly
+evidenced elsewhere by the vendor · **B** = strongly implied · **C** = our inference.
 
-### 4.1 Confirmed — present in the reference
+**Ours** (as of 2026-09-28, checked against the code, not the plan): ✅ built ·
+◐ partly built · ❌ not built · ⛔ deliberately out of scope.
 
-| # | Module | Conf. | Evidence |
+### 4.1 Modules listed in the first draft
+
+| # | Module | Conf. | Video | Ours |
+|---|---|---|---|---|
+| 1 | Admission management | V | 3:09–3:52 | ◐ Direct admission and enrolment. The enquiry and request pipeline is missing (rows 43–46). |
+| 2 | Student information / profiles | V | 3:52–4:26 | ✅ Profiles, search and filters, edit, status, archive. Known defect: an edit erases nationality, religion and photo (Phase 1). |
+| 3 | Student attendance | V | 7:18–8:30 | ◐ Manual daily register with section-level authorisation. Barcode and webcam capture of the ID card are missing. The reference sends an absence SMS to the child's guardian; we send an in-app alert to that child's guardians with portal accounts. |
+| 4 | Staff attendance (biometric + geo-location) | V | 8:30 | ❌ No staff attendance of any kind. Geo-location is not shown in this video. |
+| 5 | Fee structure & auto-generation | V | 9:18–9:44 | ✅ Per-class structures, monthly/quarterly/annual items, duplicate-safe runs. The reference stores a monthly fee on each student's admission form instead. |
+| 6 | Fee vouchers & receipts | V | 11:17–12:07 | ◐ Receipts are numbered per school. Nothing is printable yet. |
+| 7 | Fee collection (counter) | V | 12:07–13:14 | ✅ Full and partial payments, oldest-invoice-first allocation, reversal by counter-entry. |
+| 8 | Online fee payment | A | — | ❌ Not shown in this video. Roadmap Phase 10 (UPI). |
+| 9 | Parent wallet / family credit | V | 9:44–10:22 | ❌ The `WALLET` payment method is reserved; the feature is deferred. |
+| 10 | Concessions, discounts, arrears | V | 11:46, 13:03 | ◐ Per-student concessions and arrears via invoices and defaulters. A discount given at the counter while taking payment is missing. |
+| 11 | Accounting: income, expenses | V | 13:45–14:18, 15:53–16:14 | ◐ Simple ledger: expenses plus a billed/collected/outstanding summary for any date range. No day-by-day or month-by-month profit-and-loss view. |
+| 12 | Settlement: day-end cash balance per accountant | V | 16:59–17:51 | ❌ The reference prints a daily cash-in-hand sheet per accountant for handover. Period carry-forward is not shown in this video. |
+| 13 | Staff / HR records | V | 5:37 | ✅ |
+| 14 | Payroll: salary from attendance | V | 14:18–15:05 | ❌ Only a `basic_salary` field exists. |
+| 15 | Staff loans with instalments | V | 15:05–15:53 | ❌ |
+| 16 | Exam management & scheduling | V | 18:09–19:51 | ✅ Exams, papers, marks entry, publication gate. |
+| 17 | Test management | V | 19:31–19:41 | ✅ Exam types include test and quiz. Combining several tests is row 60. |
+| 18 | Marks entry & marksheets | V | 18:45–19:13 | ◐ On-screen results with grade and rank. Grading defects are under Phase 1. The printable marksheet is roadmap Phase 4. |
+| 19 | Timetable (class + exam) | V | 8:58, 18:29 | ◐ Class timetable with database-enforced clash prevention. Exam papers carry dates and times, but there is no exam-timetable view and nothing prints. |
+| 20 | Certificates | V | 19:51 | ❌ |
+| 21 | Student & staff ID cards | V | 5:47–6:23 | ❌ Roadmap Phase 3. |
+| 22 | Shop / stock / inventory (point of sale) | V | 18:00 | ❌ |
+| 23 | WhatsApp alerts | A | — | ❌ Not in this video (it uses SMS). A WhatsApp channel slot exists; roadmap Phase 11. |
+| 24 | WhatsApp virtual assistant | A | — | ⛔ Deferred until WhatsApp itself is mature. |
+| 25 | SMS alerts | V | 7:37, 13:30, 20:58–21:35 | ❌ A channel slot exists with no provider. |
+| 26 | Email alerts | V | 21:53 | ◐ Password-reset email only. |
+| 27 | Reports | V | 15:53–16:59 | ◐ Five reports (student list, attendance summary, fee collection, defaulters, result summary) with CSV export. No salary, discount or admission-date reports; no Excel/PDF/print. |
+| 28 | Multi-campus management | V | 1:47–2:06, 22:02 | ◐ Campuses with plan limits. No campus switcher, no campus-scoped users, no campus transfer. |
+| 29 | Role-based multi-portal | V | 0:34–1:11 | ✅ Admin, teacher, accountant and staff areas, plus the parent and student portal. |
+| 30 | Mobile app for all roles | V | 4:53–5:37, 23:01 | ◐ Responsive PWA. Native apps are ⛔ for now (roadmap Phase 14 is preparation only). |
+| 31 | Self-service signup + free trial | A | 23:18 | ✅ |
+| 32 | Onboarding / setup wizard | A | — | ◐ A setup checklist on the admin dashboard. |
+| 33 | Transport management | V | 10:22, 22:17 | ⛔ Removed from our roadmap. A school can still bill transport as a fee head. |
+| 34 | Classes / sections / subjects | V | 7:09 | ✅ Plus per-class curriculum. |
+| 35 | Academic sessions / years | V | 0:00 frame, 4:26 | ✅ |
+| 36 | Parent records & parent-to-student links | V | 4:53 | ✅ Guardians carry a national ID; one guardian links to several children. |
+| 37 | Notices / announcements | V | 21:53 | ✅ Audiences and validity windows. Pictures on notices are missing. |
+| 38 | Auth, users, roles, permissions | V | 0:34, 22:08 | ◐ Roles, permissions, lockout, password reset. No screen to add further administrators. |
+| 39 | Audit trail | C | — | ❌ Payments record who received them; there is no general audit log. |
+| 40 | Student promotion (year rollover) | V | 4:26 | ❌ |
+
+### 4.2 Additional capabilities the video shows
+
+None of these was known when the first draft was written.
+
+| # | Capability | Video | Ours |
 |---|---|---|---|
-| 1 | Admission management (enquiry to admission test to enrolment to leaving certificate) | A | Blog module list; "Leaving Certificate Design" |
-| 2 | Student information / profiles | A | Blog: personal, academic, family data; ID cards |
-| 3 | Student attendance | A | 3 dedicated videos (barcode, webcam, mobile) |
-| 4 | Staff attendance (biometric + geo-location) | A | "Connect Biometric Device", "Teachers Geo Location Attendance" |
-| 5 | Fee structure & auto-generation | A | "Auto Student FEE & Staff SALARY Generation" |
-| 6 | Fee vouchers & receipts | A | "Fee Management & Vouchers"; voucher/receipt designs |
-| 7 | Fee collection (counter) | A | "Easy FEE Payment" |
-| 8 | Online fee payment (Easypaisa, JazzCash, bank, card) | A | Homepage "Digital Payments"; dedicated video |
-| 9 | Parent wallet / advance balance | A | "Parent Wallet System" |
-| 10 | Concessions, discounts, arrears | A | Blog: "deductions/concessions", pending fees |
-| 11 | Accounting: income, expenses, ledgers | A | Homepage "Full Accounting"; "Easy Reports" |
-| 12 | Period settlement & balance carry-forward | A | "School Accounts Settlement / Balance Carryforward" |
-| 13 | Staff / HR records | A | Blog "HR Management" |
-| 14 | Payroll: salary generation | A | "Auto ... Staff SALARY Generation" |
-| 15 | Staff loans & advances | A | "Staff Salary / Loan & Attendance Management FULL" |
-| 16 | Exam management & scheduling | A | "FULL School EXAM & TEST Management System" |
-| 17 | Test management (subject/section-wise) | A | "Subject/Section Wise TEST MANAGEMENT SYSTEM" |
-| 18 | Marks entry & result cards / marksheets | A | "Student Marksheet Design" |
-| 19 | Timetable (class + exam) | A | Blog "Timetable Management" |
-| 20 | Certificates (leaving, experience) | A | Document design gallery |
-| 21 | Student ID cards | A | "Student ID Card Designs" |
-| 22 | Shop / stock / inventory | A | "School Shop / Stock & Inventory Management" |
-| 23 | WhatsApp alerts + WhatsApp API integration | A | 2 videos + homepage feature |
-| 24 | WhatsApp virtual assistant (parent self-service via chat) | A | "School Assistant" video |
-| 25 | SMS alerts (incl. Android-phone SMS gateway) | A | "Connect SMS Service - Android SMS" |
-| 26 | Email alerts | A | FAQ: "WhatsApp, SMS & Email" |
-| 27 | Reports (financial, academic, attendance, family fee) | A | "Easy Reports", "Family Fee Report" |
-| 28 | Multi-campus management | A | Pricing tiers; FAQ |
-| 29 | Role-based multi-portal | A | Homepage "Multi Portal"; FAQ role list |
-| 30 | Mobile app for all roles | A | Homepage; "Teacher's Mobile App DEMO" |
-| 31 | Self-service school signup + free trial | A | "Create Trial Account", 3-day trial, checkout flow |
-| 32 | Onboarding / setup wizard | A | "How To Start Guide" |
-| 33 | Transport management (routes, vehicles, drivers, fare) | B | Blog lists it; absent from video catalogue — may be generic copy |
-| 34 | Classes / sections / subjects | B | Prerequisite of #17 and #19; "Subject/Section Wise" |
-| 35 | Academic sessions / years | B | Prerequisite of carry-forward (#12) and promotion |
-| 36 | Parent records & parent-to-student links | B | "Family Fee Report", parent wallet, parent portal |
-| 37 | Notices / announcements | B | FAQ: "any announcement" alert type |
-| 38 | Auth, users, roles, permissions | B | Prerequisite of #29 |
-| 39 | Audit trail | C | Required for money handling; not evidenced |
-| 40 | Student promotion (year rollover) | C | Implied by the session model |
+| 41 | Global student search in the top bar, with quick actions | 1:20–1:37 | ❌ Search exists on the Students list only. |
+| 42 | Interface language selector | 1:47 | ❌ Roadmap Phase 8. |
+| 43 | Bulk admission of a whole class from a spreadsheet | 3:18 | ❌ |
+| 44 | Admission requests submitted by parents from the app or website | 3:26 | ❌ |
+| 45 | Admission enquiries, converted to admissions in one step | 3:34 | ❌ |
+| 46 | Print blank admission forms per class | 3:44 | ❌ |
+| 47 | Export any list to Excel, CSV or PDF, or print it | 3:57 | ◐ CSV on the reports hub only. |
+| 48 | Office resets a student's password on request | 4:16 | ✅ Also for guardians and staff, with a forced change at next sign-in. |
+| 49 | Student birthdays: print a card or send a wish | 4:35 | ❌ |
+| 50 | Transfer students between campuses | 4:44 | ❌ Transfers exist between sections only. |
+| 51 | Online video classes | 8:39 | ❌ |
+| 52 | Custom fee titles and fee types | 10:22 | ✅ One-time and optional fee heads. |
+| 53 | Family fee view: every sibling's dues, paid together | 10:30, 12:15 | ❌ Payments are per student. |
+| 54 | SMS all fee defaulters in a class | 10:58 | ❌ The defaulters report exists. |
+| 55 | Bulk fee increase or decrease by percentage or amount | 11:08 | ❌ |
+| 56 | Automatic payment receipt message to the parent | 13:30 | ❌ No payment event is published. |
+| 57 | Admit cards generated from the exam timetable | 18:29 | ❌ |
+| 58 | Tabulation sheet and position holders | 18:19 | ◐ Class results with ranks on screen; no printable tabulation sheet. |
+| 59 | Send marks to parents | 18:38 | ❌ Parents get an in-app "results published" alert and can read results in the portal. |
+| 60 | Combined result across several terms or tests, with remarks | 19:13–19:41 | ❌ Exams already store a weightage for this. |
+| 61 | Homework diary, in the parent and student apps | 20:02–20:23 | ❌ |
+| 62 | Study material: documents, videos, video links | 20:33–20:49 | ❌ |
+| 63 | Leave requests from parents, approved or rejected by the school | 5:27, 20:49 | ❌ |
+| 64 | Messages and complaints from parents and the public | 7:00, 0:00 frame | ❌ |
+| 65 | Editable SMS templates with name placeholders, plus send history | 21:07–21:35 | ❌ We have an in-app notification inbox. |
+| 66 | Mobile push notifications | 21:35–21:53 | ❌ |
+| 67 | School website management | 22:26 | ⛔ Out of scope. |
+| 68 | Register biometric devices | 22:17 | ❌ Roadmap Phase 9 (design only). |
+| 69 | Dashboard: gender split, class-wise strength and monthly collection per class | 2:06–3:00, 0:00 frame | ◐ Dashboard covers finance, attendance, students, staff, payments and notices; no gender split and no class-wise table. |
 
-### 4.2 Deliberately NOT in our MVP
+### 4.3 Deliberately NOT in our current scope
 
 Listed so their absence is a decision, not an oversight:
 
-| Item | Why deferred |
+| Item | Why |
 |---|---|
-| Free school website builder | Marketing bundle, not core product |
+| School website builder / website management | Marketing bundle, not core product |
 | Reseller programme | Business process, not software |
 | Branded white-label mobile apps | Services offering |
-| Native mobile apps | We build a responsive PWA first; native is a later track |
-| WhatsApp virtual assistant | Depends on a mature WhatsApp integration; Phase 13+ |
-| Biometric / barcode hardware integration | Needs physical devices to test honestly |
-| Transport management | Confidence B only; low value until customers ask |
+| Native mobile apps | Responsive PWA first; the API is prepared for native later (roadmap Phase 14) |
+| WhatsApp virtual assistant | Depends on a mature WhatsApp integration |
+| Transport management | Removed from the roadmap by the product owner |
+| Bus / GPS tracking | Removed from the roadmap by the product owner |
 
-### 4.3 Marketing claims that are *operational*, not features
+Biometric hardware was listed here in the first draft. It is now on the roadmap as a design
+exercise (Phase 9), with no vendor chosen.
+
+### 4.4 Marketing claims that are *operational*, not features
 
 Worth separating, because it is easy to mistake these for things to "build":
 256-bit TLS, AWS hosting, 30-minute backups, 99.9% uptime, DDoS/WAF protection.
-These are **Phase 19–20 deployment concerns**, handled in `IMPLEMENTATION_PLAN.md`.
+These are deployment concerns, handled in `IMPLEMENTATION_PLAN.md`.
 
 ---
 
 ## 5. Screen inventory
 
-**Read this section as a design proposal, not a transcription.** The reference's actual
-screens were not observable (see section 3). Each screen's *existence* is justified by an
-evidenced module; its *contents* are our design.
+**Read this section as the original design proposal, not a transcription.** Only one frame
+of the reference was observable (see section 3). Each screen's *existence* is justified by an
+evidenced module; its *contents* are our design. Some routes as built differ from this
+proposal (for example, fee collection is `/fees`, not `/fees/collect`); `router.tsx` is the
+source of truth.
 
 Routes are our own. `:id` denotes a path parameter.
 
@@ -209,7 +266,10 @@ Routes are our own. `:id` denotes a path parameter.
 - **Content area** — breadcrumb, page title, primary action button, body
 - **Global states** — loading skeletons, empty states with a call to action, error states with retry, toasts
 
-### 5.3 Core authenticated screens (MVP scope)
+The reference's header (frame at 0:00) has exactly this shape: student search, language
+selector, campus selector, notification icons and the signed-in role.
+
+### 5.3 Core authenticated screens
 
 | Screen | Route | Roles | Purpose |
 |---|---|---|---|
@@ -249,9 +309,15 @@ Routes are our own. `:id` denotes a path parameter.
 | Student dashboard | `/portal` | Student | Own timetable, attendance, results, notices |
 | Teacher home | `/` | Teacher | Today's periods, classes to mark, pending marks entry |
 
+The reference's parent app (4:53–5:37) shows children, dues, attendance, payments,
+timetable, marks, homework diary and leave requests. Ours covers the first six; the diary and
+leave requests are rows 61 and 63.
+
 ### 5.5 Platform (our operator) screens
 
-Not visible in the reference's customer-facing demo, but required to run a SaaS:
+Not visible in the reference's customer-facing demo, but required to run a SaaS. **Not yet
+built:** the platform operator account is bootstrapped, but there are no platform endpoints
+or screens.
 
 | Screen | Route | Role | Purpose |
 |---|---|---|---|
@@ -281,6 +347,9 @@ The vendor makes repeated, specific claims:
 >
 > "Every campus will have its **own database & users**."
 
+The demo narration repeats the campus claim (1:56): a super admin manages every campus from
+one login, while each campus otherwise has its own database, users, teachers and students.
+
 So the reference appears to use **schema-per-tenant** (possibly database-per-tenant),
 and — notably — isolation at the **campus** level, not merely the school level.
 
@@ -297,6 +366,10 @@ migration path to schema-per-tenant for premium tiers) is specified with full re
 `ARCHITECTURE.md` (ADR-002). We deliberately do **not** simply copy the reference here, and
 the rationale is recorded there.
 
+**Status:** school-level isolation is built and tested at three layers: Hibernate
+`@TenantId`, PostgreSQL row-level security, and a test that fails the build for any tenant
+table without a policy. Campus-level scoping of *users* (row 28) is not built.
+
 ---
 
 ## 7. Roles observed
@@ -307,20 +380,24 @@ The vendor states the role list twice, consistently:
 >
 > "separate accounts for Teacher, Admin, Accountant, Student & Parent — each with their own tailored features and access permissions"
 
-Mapped to our system (plus the two the reference cannot show in a customer demo):
+The demo confirms it (0:43): admin, teacher, accountant, parent and student logins. A
+teacher's session is shown with a deliberately narrow menu (0:53): their class list,
+attendance, marks entry, study material, diary and online classes. Several accountant
+logins can coexist, including one per campus, and each payment records who received it
+(6:50).
 
-| Our role | In reference | Note |
+Mapped to our system:
+
+| Our role | In reference | Seeded in our database? |
 |---|---|---|
-| `SUPER_ADMIN` | implied | Vendor-side platform operator |
-| `SCHOOL_ADMIN` | Yes — Administrator | Full access within one school |
-| `CAMPUS_ADMIN` | implied by multi-campus | Scoped to one campus |
-| `ACCOUNTANT` | Yes — Accountant | Fees, payments, accounting; no academic write access |
-| `TEACHER` | Yes — Teacher | Own classes: attendance, marks |
-| `STAFF` | Yes — Management Staff | Non-teaching; narrow permissions |
-| `STUDENT` | Yes — Student | Own data, read-only |
-| `PARENT` | Yes — Parent | Linked children only; can pay |
-
-Justification for the two additions is in `PRODUCT_REQUIREMENTS.md`, Roles section.
+| `SUPER_ADMIN` | Yes — manages all campuses (1:56, 22:08) | ✅ |
+| `SCHOOL_ADMIN` | Yes — Administrator | ✅ |
+| `CAMPUS_ADMIN` | implied by multi-campus | ❌ Not yet — needs campus-scoped users (row 28) |
+| `ACCOUNTANT` | Yes — Accountant | ✅ |
+| `TEACHER` | Yes — Teacher | ✅ |
+| `STAFF` | Yes — Management Staff | ✅ |
+| `STUDENT` | Yes — Student | ✅ |
+| `PARENT` | Yes — Parent | ✅ |
 
 ---
 
@@ -328,15 +405,35 @@ Justification for the two additions is in `PRODUCT_REQUIREMENTS.md`, Roles secti
 
 The reference sells these as a differentiator ("Real reports and designs"). They are
 genuinely hard to retrofit, because they impose layout, numbering, and localisation
-requirements on the data model:
+requirements on the data model.
 
-Student marksheet · Student ID card · Fee voucher · Fee receipt · Thermal-printer voucher ·
-Parent voucher (multi-child) · Family fee report · Leaving certificate · Experience
-certificate · Birthday card
+From the vendor's catalogue: student marksheet · student ID card · fee voucher · fee
+receipt · thermal-printer voucher · parent voucher (multi-child) · family fee report ·
+leaving certificate · experience certificate · birthday card.
+
+The demo adds detail on several:
+
+| Document | Video | What it contains |
+|---|---|---|
+| Student / staff ID card | 5:47–6:23 | Generated for a whole class at once, with a barcode that later drives attendance; background configurable separately for student and staff cards |
+| Fee voucher | 11:17–12:07 | Multi-copy, or three students to a page to save paper; month, previous arrears, subtotal, the school's bank details and a barcode for the bank |
+| Admission form | 3:44 | Blank forms printed per class |
+| Birthday card | 4:35 | For students with a birthday that day |
+| Salary slip | 14:46–15:05 | With bonus and deductions |
+| Admit card | 18:29 | Generated from the exam timetable |
+| Tabulation sheet | 18:19 | Whole-class marks with position holders |
+| Marksheet | 18:45–19:13 | Subject-wise percentage, pass/fail, grade and a chart |
+| Combined result | 19:13–19:41 | Several terms together, with remarks and a chart |
+| Certificates | 19:51 | Per student, for any class |
+| Day-end balance sheet | 16:59–17:51 | Per accountant: income minus expenses equals cash in hand |
 
 **Implication:** invoices, receipts, and certificates need **stable, human-readable,
 per-school sequential numbers** (for example `INV-2026-000451`) generated server-side and
-never reused. That is a schema decision, so it is made now in `DATABASE_DESIGN.md`, not later.
+never reused. That is a schema decision, so it is made in `DATABASE_DESIGN.md`, not later.
+
+**Status:** the numbering is built (`number_sequences`: admission, employee, invoice and
+receipt numbers). None of the documents above can be printed yet; ID cards and report cards
+are roadmap Phases 3 and 4.
 
 We design our own layouts. We do not copy theirs.
 
@@ -347,7 +444,9 @@ We design our own layouts. We do not copy theirs.
 | Reference | Ours | Why |
 |---|---|---|
 | Schema-per-tenant | Shared schema + Hibernate `@TenantId` + PostgreSQL RLS | Simpler to operate and test as a small team; isolation is still database-enforced. Migration path documented (ADR-002) |
-| Android-phone SMS gateway | Provider API behind an abstraction port | The phone-gateway approach is fragile and does not scale |
+| SMS as the default alert channel, via an Android-phone gateway | In-app notifications first; SMS, WhatsApp and email as adapters behind one channel port | The phone-gateway approach is fragile and does not scale, and an adapter can be swapped without touching what raises the alert |
+| Monthly fee typed into each student's admission form | Per-class fee structures, with per-student concessions | One change to a structure reprices a class; per-student amounts drift |
+| Mistakes corrected by editing payments (not shown otherwise) | Payments are never edited; a reversal posts a counter-entry | Money needs a trail a school can audit |
 | Native mobile app | Responsive PWA first | One codebase; native only once revenue justifies it |
 | Marketing-led security claims | Documented threat model + automated tenant-isolation tests | Claims we can actually prove |
 | MySQL-era design (assumed) | PostgreSQL | RLS, partial indexes, `jsonb`, stronger constraints |
@@ -356,15 +455,396 @@ We design our own layouts. We do not copy theirs.
 
 ## 10. Open questions for the product owner
 
-Carried into `PRODUCT_REQUIREMENTS.md`; listed here because they arose from this analysis.
+Raised by this analysis; status as of 2026-09-28.
 
-1. **Market.** Pakistan (Rs., Easypaisa/JazzCash, Urdu, local board result formats), or
-   India / Gulf / global? This drives currency, payment gateways, i18n, and report formats.
-2. **Campus isolation depth.** Should a chain's head office see consolidated reporting
-   across campuses, or is each campus fully walled off?
-3. **Grading.** Percentage, GPA, letter grades, or configurable per school? Affects the
-   results schema.
-4. **Accounting depth.** Simple income/expense ledger, or double-entry with a chart of
-   accounts? This is the single biggest scope variable in the product.
-5. **Payment gateway.** Which provider, and do you have (or can you obtain) a merchant
-   account? Until then, Phase 10 ships counter and manual payments only.
+1. **Market — still open, and now urgent.** Pakistan (Rs., Easypaisa/JazzCash, Urdu, local
+   board result formats), or India / Gulf / global? The roadmap now names Kannada and Hindi and
+   UPI, which points to India, but new schools still default to PKR and `Asia/Karachi`, the
+   signup form cannot change either, and amounts display without a currency symbol in
+   Western digit grouping. Needs deciding before i18n (Phase 8) and online payments (Phase 10).
+2. **Campus isolation depth — still open.** Should a chain's head office see consolidated
+   reporting across campuses, or is each campus fully walled off? The reference walls each
+   campus off (section 6).
+3. **Grading — answered.** Configurable per school through grade bands (EXM-6). But there is
+   still no screen for a school to set its scale up; that is part of Phase 1.
+4. **Accounting depth — answered for v1.** A simple income/expense ledger (built in Phase
+   10). The reference goes further with day-end cash balancing per accountant (row 12).
+5. **Payment gateway — still open.** Roadmap Phase 10 plans UPI; the provider and merchant
+   account are still to be chosen.
+
+---
+
+## 11. Summary of the comparison
+
+Across the 69 capabilities in section 4, checked against the code on 2026-09-28:
+
+| | Count |
+|---|---|
+| ✅ Built | 14 |
+| ◐ Partly built | 16 |
+| ❌ Not built | 36 |
+| ⛔ Deliberately out of scope | 3 |
+
+An earlier estimate, made from module names alone, put 18 of the first 40 as built. The
+transcript shows sub-features inside several of those modules (barcode attendance, exam
+timetables, extra administrators), so a few moved to partly built. That reflects better
+evidence, not lost functionality.
+
+Section 12 goes one level deeper, to individual fields and columns. It found two **dead
+ends**: fee setup and grading scales exist in the backend but have no screen, so a school
+set up through the UI can neither bill nor grade (section 12.2). Fixing those comes before
+any new module.
+
+### Covered by the current roadmap
+
+ID cards (row 21) · printable marksheets and report cards (18) · online payment by UPI (8) ·
+WhatsApp alerts (23) · staff attendance and biometric design (4, 68) · language selector (42) ·
+mobile readiness (30).
+
+### Not on the roadmap, highest value first
+
+These appear in the reference and are missing from both our build and our plan:
+
+1. **Payroll and staff loans** (rows 14, 15). The vendor gives them dedicated demo videos,
+   and the demo spends about 90 seconds on them. They depend on staff attendance (row 4).
+2. **Student promotion** (row 40). Every school needs it at year end.
+3. **Parent engagement in the portal:** homework diary, study material and leave requests
+   (rows 61–63). These are what give parents a reason to open the app daily.
+4. **Admissions pipeline:** enquiries, requests and bulk spreadsheet admission (rows 43–46).
+5. **SMS alerts and templates** (rows 25, 65). The reference relies on SMS for absence,
+   payment and marks.
+6. **Printable fee vouchers and family fee handling:** paying for siblings together, and
+   bulk fee changes (rows 6, 53, 55).
+7. **Certificates** (row 20). In Indian schools the Transfer Certificate is a legal document.
+8. **Audit trail** (row 39). The original plan reserved a migration for it; that version
+   number went to the portal instead.
+9. **Global student search and export to Excel/PDF** (rows 41, 47).
+
+### Where we are already ahead of the demo
+
+- Payments are reversed by counter-entry rather than edited, so the ledger keeps its history.
+- Tenant isolation is enforced by the database and tested in the build (section 6).
+- A teacher cannot be double-booked in the timetable; the database refuses it.
+- Grading is configurable per school, and unpublished results stay hidden from families.
+- Password reset works by email, and the office can issue temporary passwords.
+
+---
+
+## 12. Screen-by-screen comparison: fields and columns
+
+### 12.1 Source and method
+
+**Reference:** `School_SaaS_Reference_Screens.md`, a frame-by-frame review of the same demo at
+1080p, supplied by the product owner on 2026-09-28. It currently lives in the owner's
+Downloads folder, not in this repository. The "§" numbers below are its section numbers.
+
+**Ours:** read from the code on 2026-09-28, not from the plan:
+- the fields each form renders and the columns each table renders;
+- the fields each entity and API request carries;
+- the columns each report produces.
+
+**Legend:** ✅ we have it · ◐ partly · ❌ missing · ⛔ deliberately out of scope ·
+🗄 stored in our database or accepted by our API, but **not shown on any screen**.
+
+### 12.2 Two dead ends
+
+Both follow the same pattern: the backend and the frontend API client support the feature,
+but no page, route or menu item uses it.
+
+1. **Fee setup has no screen.** Fee heads, fee structures and concessions have endpoints
+   and client functions, but nothing in the UI calls them. The Invoices page's empty state
+   tells the user to set up fee structures first, and there is nowhere to do that. A school
+   set up only through the UI therefore cannot generate a single invoice, so it has nothing
+   to collect. This is the most likely cause of the fee problem reported in Phase 1: the
+   Phase 1 diagnosis created its fee setup through the API, which skips this step.
+2. **Grade bands have no screen** (found in the Phase 1 diagnosis), so grades never appear.
+
+Holidays follow the same pattern: an API, but no screen.
+
+### 12.3 Stored but never shown (the cheapest wins)
+
+| Data | Where it lives | What's missing |
+|---|---|---|
+| Guardian national ID (the reference's family key), alternate phone, address, emergency-contact flag | `guardians` / `student_guardian`; accepted by the guardian API | Neither the admit form nor Add guardian captures them. Both ask only for name, phone, email, occupation and relationship. |
+| Student nationality, religion and photo | `students` | Not in the form or the profile, and an edit currently erases them (Phase 1) |
+| Staff photo | `staff` | Not on any staff screen, and an edit erases it (Phase 1) |
+| School logo | `schools.logo_url` | School profile has no upload |
+| Late fee on an invoice | `invoices.fine_amount` | No code path ever sets it, so it is always 0 |
+| Teacher remarks per mark | `exam_results.remarks` | Marks entry doesn't capture it and results don't return it |
+| Who received each payment | `payments.received_by` | No screen or report shows it, so per-accountant figures are impossible today |
+| Expense vendor and reference number | `expenses` | The expense form doesn't ask for them |
+| Invoice discount and paid amount | `invoices` | Invoice tables show the net total and balance only |
+| Payment date | Accepted by the payment API | The collection form always records today |
+| Section, when generating invoices | Accepted by the generation API | The form offers class only |
+
+### 12.4 Every reference screen, and what is missing
+
+| # | Reference screen (§, time) | Ours | Missing |
+|---|---|---|---|
+| 1 | Top bar and shell (§0, 0:00) | ◐ | Global student search, language selector, campus selector, request/message/leave badges, school logo. We have the notification bell and an account menu. |
+| 2 | Standard list page (§0) | ◐ | Rows-per-page choice, Excel/CSV/PDF/Print on every list, per-row action buttons. We have search and fixed-size pagination. |
+| 3 | Standard filter bar (§0) | ❌ | One Campus → Class → Section → Filter pattern. No list filters by campus today. |
+| 4 | Running-session selector (§0) | ◐ | Switching the working year, or viewing a past one. We have one school-wide current session. |
+| 5 | Admin dashboard (§1, 2:06) | ◐ | Detail in 12.5.1 |
+| 6 | Teacher dashboard (§1, 0:53) | ◐ | Class counts with gender split, latest admissions, present/absent chart, links to study material, diary, online classes, video tutorials and support chat |
+| 7 | Accountant dashboard (§1, 6:32) | ◐ | Figures per accountant, today's income and expense, charts. Our figures are school-wide. |
+| 8 | Global student search results (§2, 1:28) | ❌ | The whole screen: roll, photo, name, parent, class, section, campus, parent phone; Generate ID, Dues & Payments, View Profile, Actions |
+| 9 | Admit student (§3, 3:18) | ◐ | Detail in 12.5.2 |
+| 10 | Admit bulk students (§3, 3:26) | ❌ | Class and section, file upload, "create parent accounts?", import, sample file, instructions |
+| 11 | Admission requests (§3) | ❌ | Requests from the app or website, approved here, with a count badge |
+| 12 | Admission inquiries (§3) | ❌ | Saved enquiries, converted to an admission in one step, SMS to enquirers |
+| 13 | Print admission forms (§3) | ❌ | Bulk print by campus, class, section and range |
+| 14 | Student information (§4, 3:57) | ◐ | Detail in 12.5.3 |
+| 15 | Student promotion (§4, 4:26) | ❌ | Campus; promote from class + section to class + section; list and confirm |
+| 16 | Student birthdays (§4, 4:35) | ❌ | Today's birthdays with photo, parent, class and section; wish by SMS; print a card |
+| 17 | Student transfer between campuses (§4, 4:44) | ❌ | We transfer between sections only |
+| 18 | Manage parent accounts (§5, 4:53) | ❌ | A list of every parent (ID, name, email, phone, national ID, profile, options) and Add New Parent. Parents are reachable only through each student today. |
+| 19 | Parent account requests (§5) | ❌ | Requests with a count badge |
+| 20 | Sibling linking by national ID (§5) | ◐ | The model links one guardian to several children, but Add guardian always creates a new record and doesn't capture the national ID, so siblings end up with duplicate parents |
+| 21 | Parent mobile app (§5, 5:01) | ◐ | Online classes, homework diary, leave application. Our portal has due amount, children, attendance, payments, timetable, marks and notices. |
+| 22 | ID card printing (§6, 5:47) | ❌ | Roadmap Phase 3. Front: logo, school name, photo, name, roll-ID barcode. Back: campus, class, student ID, father's name, emergency contact, school address/phone/email. A whole class at once, 4 cards per A4 page. |
+| 23 | ID card settings (§6) | ❌ | Background artwork, separately for student and staff cards |
+| 24 | Manual student attendance (§7, 7:18) | ◐ | A manual/digital type choice, and an automatic SMS to the absent child's parent. We send an in-app alert to guardians with portal accounts, when enabled. |
+| 25 | Digital (barcode) attendance (§7, 8:14) | ❌ | Webcam or USB scanner reading the ID-card barcode, camera selector, flash toggle, close and save |
+| 26 | Staff attendance (§7, 8:39) | ❌ | Campus, staff category, biometric/manual, date; mark all present/absent/holiday/Sunday; columns ID, name, father or husband, designation, status, late arrival; notify late and absent staff; entry time |
+| 27 | Online class management (§8, 8:49) | ❌ | Topic, start time, password, class, section, date, timing, created by, join, approve, delete, add |
+| 28 | Timetable management (§8, 9:07) | ◐ | Printing. Section grid, teacher view and bell schedule exist, with clash prevention. |
+| 29 | Fee types (fee heads) (§9) | ❌ 🗄 | The screen itself. The API exists (12.2). |
+| 30 | Fee structures (§9) | ❌ 🗄 | The screen itself. The API exists (12.2). The reference stores the fee on each student instead. |
+| 31 | Generate monthly fee (§9, 9:26) | ◐ | Detail in 12.5.4 |
+| 32 | Generate custom / transport fee (§9, 10:22) | ❌ | Custom fees need fee heads, which have no screen. Transport is ⛔. |
+| 33 | Family credit system (§9, 9:54) | ❌ | Per-parent credit, top-up, and automatic settlement of newly generated fees |
+| 34 | Family fee calculator (§9, 10:39) | ❌ | Find every sibling's unpaid invoices by the guardian's ID, then pay or print them together |
+| 35 | Direct payment (§9) | ❌ | We refuse a payment when there is no open invoice |
+| 36 | SMS to fee defaulters (§9) | ❌ | A whole class at once |
+| 37 | Daily balance sheet (§9, 17:16) | ❌ | Tabs per day; date, campus and accountant; payments and expenses tables; cash in hand; signature lines |
+| 38 | Deleted fees (§9) | ◐ | Invoices are voided with a reason and never deleted, but no page lists them as an audit |
+| 39 | Fee increment / decrement (§9) | ❌ | Bulk change by percentage or amount |
+| 40 | Discounted students (§9) | ❌ 🗄 | Concessions exist in the API; no screen |
+| 41 | Print fee vouchers (§9, 11:27) | ❌ | Voucher fields in 12.5.5 |
+| 42 | Fee payment (§9, 12:15) | ◐ | Detail in 12.5.5 |
+| 43 | Expense management (§10, 13:54) | ✅ | Vendor and reference number are stored but not in the form |
+| 44 | Staff salary management (§10, 14:27) | ❌ | Generate by month; slip ID, photo, name, month, present, absent, late, basic, generated, paid, loan repayment, status; issue with bonus and deductions; print slip; notify the employee |
+| 45 | Salary generation settings (§10) | ❌ | |
+| 46 | Teacher loan management (§10, 15:14) | ❌ | Requested, approved, instalments, repaid, remaining, status; automatic deduction from salary |
+| 47 | Reports hub (§11, 15:53) | ◐ | Detail in 12.5.6 |
+| 48 | Accounts summary, day by day or month by month (§11) | ◐ | We total a date range; no rows per day or month and no profit/loss |
+| 49 | Student attendance sheet (§11) | ◐ | Detail in 12.5.7 |
+| 50 | Staff attendance report with entry time (§11) | ❌ | Needs staff attendance first |
+| 51 | Exam term list (§12) | ✅ | |
+| 52 | Assign exam grades (§12) | ❌ 🗄 | The API exists; no screen (Phase 1) |
+| 53 | Marks entry (§12) | ✅ | Teacher remarks |
+| 54 | Teacher remarks (§12) | ❌ 🗄 | Stored per mark; never captured or shown |
+| 55 | Exam timetable (§12) | ◐ | Papers carry date and time, but there is no timetable view or print |
+| 56 | Tabulation sheet (§12) | ◐ | Ranked class results on screen; not printable |
+| 57 | Position holders (§12) | ◐ | Ranks are shown; no position-holder list |
+| 58 | Print admit cards (§12) | ❌ | |
+| 59 | Send marks by SMS (§12) | ❌ | Parents get an in-app "results published" alert and can read results in the portal |
+| 60 | Print term marksheets (§12, 18:55) | ❌ | Roadmap Phase 4. Field detail in 12.5.8. |
+| 61 | Final combined result card (§12, 19:13) | ❌ | Exams already store a weightage for it |
+| 62 | Certificate printing and editable templates (§12, 19:51) | ❌ | Including a Transfer Certificate template for India |
+| 63 | Daily homework diary (§13, 20:02) | ❌ | Campus, class, section, date; one entry per subject; shown in the portal; send to the class |
+| 64 | Study materials – LMS (§13, 20:33) | ❌ | Code, title, description, subject, uploader, date, file type, file or link, view/download, delete |
+| 65 | Leave management (§13, 20:49) | ❌ | Request ID, student, requested by, reason, from, to, status, approve/reject |
+| 66 | SMS management and history (§13, 20:58) | ❌ | Send to parents, staff or numbers; history with status and resend; balance check |
+| 67 | SMS templates with tags (§13) | ❌ | One template per event, with name and class placeholders |
+| 68 | Mobile app push notifications (§13, 21:35) | ❌ | We have the in-app inbox |
+| 69 | Email alerts (§13) | ❌ | We send password-reset email only |
+| 70 | School noticeboard (§13) | ◐ | Images on notices |
+| 71 | Manage campuses (§13) | ✅ | |
+| 72 | Admin roles management (§13, 22:08) | ◐ | An admin list with "admin of campus" and super/campus-admin type, reset password, Add New Admin. Today a staff member can be given the School administrator role from the staff form. |
+| 73 | Public messages / complaints (§13, 7:00) | ❌ | |
+| 74 | Transport (§13) | ⛔ | |
+| 75 | Manage biometric devices (§13) | ❌ | Roadmap Phase 9 (design only) |
+| 76 | Website management (§13) | ⛔ | |
+| 77 | Stock and inventory with point of sale (§13, 18:00) | ❌ | Categories, products and stock, bulk add, barcodes, point of sale |
+
+### 12.5 Field and column detail for the screens we have
+
+#### 12.5.1 Admin dashboard (§1)
+
+| Reference | Ours |
+|---|---|
+| Dues: count and amount | ◐ Outstanding amount; no count of unpaid invoices |
+| Income today / this month / this year | ◐ This month only |
+| Profit this month | ❌ |
+| Expense today / this month / this year | ◐ This month only |
+| Month-wise paid/unpaid chart | ❌ |
+| Total students, with boys/girls | ◐ Active students; no gender split |
+| Parents registered | ❌ |
+| Staff, with male/female | ◐ Total only |
+| Present students today, with % | ✅ |
+| Class-wise table: strength, present, absent, on leave, expected, generated, paid, balance, totals | ❌ We list the sections still to mark today |
+| Month-wise income chart; staff attendance donut | ❌ |
+| Figures update after each payment or expense | ✅ Verified in Phase 1 |
+
+Ours also shows collected against billed, collected by method, recent payments, the notice
+board, a setup checklist, plan and usage, and five quick actions.
+
+#### 12.5.2 Admit student form (§3)
+
+| Reference field | Ours |
+|---|---|
+| Name | ✅ First and last name |
+| Gender, date of birth | ✅ |
+| Photo upload | ❌ 🗄 |
+| Father's name | ◐ A guardian with a name and a relationship |
+| Father's national ID | ❌ 🗄 |
+| Father's email, father's phone | ✅ |
+| Mother's phone | ◐ Add her as a second guardian |
+| Religion | ❌ 🗄 |
+| Home address | ✅ |
+| Monthly fee | By design, no: fees come from the class fee structure (section 9). That structure needs a screen first (12.2). |
+| Discounted student? | ❌ 🗄 Concessions have no screen |
+| Transport route | ⛔ |
+| Student code (automatic) | ✅ Admission number |
+| Campus | ✅ |
+| Class and section | ◐ Enrolment is a separate step on the section roster |
+
+Ours also asks for admission date, blood group, city and the guardian's occupation.
+
+#### 12.5.3 Student information list (§4)
+
+| Reference | Ours |
+|---|---|
+| Filters: campus, class, section | ❌ |
+| Filter: active / inactive | ✅ Five statuses. We also filter by gender and search by text. |
+| Column: roll ID | ◐ Admission number. The roll number is stored on the enrolment but not shown. |
+| Columns: photo, class, section | ❌ |
+| Columns: name, parent name, parent phone | ✅ |
+| Column: campus | ◐ Shown in the row, but not a filter |
+| Row buttons: Generate ID | ❌ |
+| Row buttons: Reset Password | ◐ On the profile's portal-access panel |
+| Row buttons: View Profile | ✅ The row opens the profile |
+| Row buttons: edit / delete / deactivate | ◐ On the profile only |
+
+Ours also shows age and status.
+
+#### 12.5.4 Generate monthly fee (§9)
+
+| Reference field | Ours |
+|---|---|
+| Campus | ❌ |
+| Class | ✅ |
+| Section | ◐ The API accepts it; the form offers class only |
+| Fee month and year | ✅ Billing period |
+| Due date | ◐ Taken from the structure's due day, not entered |
+| Late fee | ❌ 🗄 |
+| Warning when already generated | ✅ |
+
+Ours also asks for the issue date and reports how many invoices were generated, how many
+students were already invoiced, and how many had no fee structure.
+
+#### 12.5.5 Fee payment and fee vouchers (§9)
+
+| Reference | Ours |
+|---|---|
+| Search by student name or roll | ✅ Name or admission number |
+| Cross-campus search; search by guardian ID | ❌ |
+| Invoice columns: roll, parent | ❌ |
+| Invoice column: student | ◐ The selected student, in the header |
+| Invoice column: fee title | ◐ Billing period and invoice number |
+| Invoice column: total | ✅ |
+| Invoice columns: discount, late fee, paid | ❌ 🗄 We show the balance only |
+| Invoice columns: due, status | ✅ |
+| Row button: Print Receipt | ❌ |
+| Row button: Take Payment | ◐ One payment form per student, allocated oldest invoice first |
+| Payments history | ✅ The six most recent receipts, with reversals marked |
+| Take payment: total due, partial payment, method | ✅ Cash, cheque, bank transfer, card |
+| Take payment: late fee, discount | ❌ |
+| Take payment: date | ❌ 🗄 Always today |
+| Take payment: SMS yes/no | ❌ |
+| Reference number | ✅ Ours only |
+| Message to the parent after saving | ❌ |
+| Dashboard updates after saving | ✅ |
+
+**The printed voucher.** None of it is printable yet. For each field:
+- **Have the data:** voucher number (our invoice number), the month's fee, total, due date,
+  and roll, class, name and campus.
+- **Only partly:** arrears. Older unpaid months are separate invoices.
+- **Stored, never shown:** the late fee.
+- **Missing:** the three copy labels (parent, school, bank), logo and school name, barcode,
+  bank block (we store no bank details), subtotal, the amount payable after the due date,
+  "valid till", signature and stamp footer, and the three-students-per-page mode.
+
+#### 12.5.6 Reports hub (§11)
+
+| Reference report | Ours |
+|---|---|
+| Fee defaulter | ✅ Defaulters: admission no, student, class, guardian phone, invoices, total due, 0–30, 31–60, 61–90, over 90 days, oldest (days) |
+| Income / detailed income | ✅ Fee collection: receipt no, date, admission no, student, method, reference, status, amount. Fee income only, and no "received by" column 🗄. |
+| Expense | ◐ Expense list on Finance overview; no report or export |
+| List of paid invoices | ◐ The invoice list; no paid-only report |
+| Discount | ❌ |
+| Accounts summary | ◐ Row 48 in 12.4 |
+| Salary | ❌ |
+| Admission date | ◐ An "Admitted on" column in the student list report |
+| Student information | ✅ Student list: admission no, name, class, section, roll no, gender, status, phone, admitted on |
+| Attendance (students) | ✅ Attendance summary: present, absent, late, half day, excused, days counted, % |
+| Attendance (staff) | ❌ |
+| Balance sheet per account | ❌ |
+| Formats: Excel, CSV, PDF, Print | ◐ CSV only |
+
+Ours also has a result summary report: rank, marks, out of, %, grade, passed, failed,
+absent, result.
+
+#### 12.5.7 Student attendance sheet (§11)
+
+| Reference | Ours (monthly register) |
+|---|---|
+| School header, campus | ❌ |
+| Class, section, month | ✅ |
+| Columns: roll, parent | ❌ |
+| Columns: student, days 1–31 | ✅ |
+| Codes P, A, L | ✅ |
+| Code H = holiday | ⚠ **Conflict:** our H means *half day* |
+| Code S = Sunday / weekly off | ❌ |
+| Present and absent day totals | ◐ A tally per status, plus % |
+| Print | ❌ |
+
+Ours also has E for excused.
+
+#### 12.5.8 Term marksheet (§12), compared with our result data
+
+| Reference | Ours |
+|---|---|
+| Student, class, section | ✅ |
+| Roll | ◐ Admission number |
+| Parent, campus, photo | ❌ |
+| Session | ◐ Implied by the exam |
+| Per subject: subject, obtained, total, minimum, percentage, pass/fail | ✅ |
+| Per subject: highest in class | ❌ |
+| Per subject: teacher remarks | ❌ 🗄 |
+| Per subject: attendance | ❌ |
+| Summary: total obtained, total marks, percentage, status, final result | ✅ |
+| Summary: position | ✅ Section and class rank |
+| Summary: grade | ✅ Once grade bands exist (Phase 1) |
+| Summary: passing marks overall | ❌ |
+| Progress chart; stamp, signature, print date | ❌ |
+
+### 12.6 The report's design ideas (§14): where we stand
+
+| # | Idea | Ours |
+|---|---|---|
+| 1 | Academic-session selector scoping the whole app | ◐ One school-wide current session; no switcher |
+| 2 | One list component with export | ◐ Shared Table and Pagination; no export, fixed page size |
+| 3 | One filter-bar pattern | ❌ Each page has its own pickers |
+| 4 | Monthly fee stored on the student | ⛔ By design we use class structures plus concessions (section 9), but those need a screen (12.2) |
+| 5 | Guardian ID as the family key | 🗄 Stored, not captured. For India, prefer the guardian's mobile number as the key; the report agrees. |
+| 6 | Barcodes on ID cards and vouchers | ❌ Roadmap Phase 3 |
+| 7 | Event SMS templates and per-action notify toggles | ❌ The channel port exists |
+| 8 | Per-accountant figures and a daily cash sheet | 🗄 `received_by` is stored; nothing shows it |
+| 9 | Attendance drives salary; loans deducted automatically | ❌ Needs staff attendance first |
+| 10 | Audit-style pages ("Deleted Fees") | ◐ Voids keep a reason and reversals are counter-entries; there's no audit page or log |
+
+### 12.7 The report's India changes (§15): where we stand
+
+| Change | Ours |
+|---|---|
+| INR with Indian grouping (1,00,000) | ◐ Currency can be set in School profile but defaults to PKR; amounts show no symbol and use Western grouping |
+| Asia/Kolkata time zone | ◐ Can be set in School profile; defaults to Asia/Karachi |
+| UPI / Razorpay | ❌ Roadmap Phase 10 |
+| Transfer Certificate template | ❌ |
+| Guardian mobile or a non-Aadhaar ID instead of CNIC | ◐ A generic national-ID field exists, with no UI (12.3) |
+| English / Hindi / Kannada | ❌ Roadmap Phase 8 |
+| CBSE and state-board grade bands | ◐ Bands are configurable in the API; no screen and no presets |
