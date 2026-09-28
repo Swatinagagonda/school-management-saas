@@ -1,0 +1,101 @@
+import { lazy, type ComponentType } from 'react'
+import { Outlet, type RouteObject } from 'react-router-dom'
+import { NotFoundPage } from '@/components/layout/NotFoundPage'
+import { FEES_PERMISSION, PARENT_PERMISSION, STUDENT_PERMISSION } from '@/features/auth/access'
+import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
+import { PortalShell } from './PortalShell'
+
+function page<M extends Record<string, unknown>>(load: () => Promise<M>, name: keyof M & string) {
+  return lazy(async () => ({ default: (await load())[name] as ComponentType }))
+}
+
+const PortalDashboardPage = page(() => import('./PortalDashboardPage'), 'PortalDashboardPage')
+const ChildrenPage = page(() => import('./ChildrenPage'), 'ChildrenPage')
+const SubjectLayout = page(() => import('./SubjectLayout'), 'SubjectLayout')
+const ProfilePage = page(() => import('./ProfilePage'), 'ProfilePage')
+const AttendancePage = page(() => import('./AttendancePage'), 'AttendancePage')
+const ResultsListPage = page(() => import('./ResultsPages'), 'ResultsListPage')
+const ResultDetailPage = page(() => import('./ResultsPages'), 'ResultDetailPage')
+const PortalTimetablePage = page(() => import('./PortalTimetablePage'), 'PortalTimetablePage')
+const InvoicesPage = page(() => import('./FeesPages'), 'InvoicesPage')
+const PaymentsPage = page(() => import('./FeesPages'), 'PaymentsPage')
+const PortalNoticesPage = page(() => import('./PortalNoticesPage'), 'PortalNoticesPage')
+const InboxPage = page(() => import('@/features/notifications/InboxPage'), 'InboxPage')
+
+/** The pages every subject has: a parent's child, or the student themselves. */
+const subjectPages: RouteObject[] = [
+  { index: true, element: <ProfilePage /> },
+  { path: 'attendance', element: <AttendancePage /> },
+  { path: 'results', element: <ResultsListPage /> },
+  { path: 'results/:examId', element: <ResultDetailPage /> },
+  { path: 'timetable', element: <PortalTimetablePage /> },
+]
+
+/**
+ * The parent and student portal.
+ *
+ * Each branch is guarded by the permission its endpoints need -- parent
+ * pages by portal:parent, fee pages also by portal:fees, student pages by
+ * portal:student -- so a student following a parent link lands back on the
+ * portal home instead of on an error. That is a courtesy: the server refuses
+ * every one of those calls to the wrong account whatever the router does.
+ *
+ * Student routes take no id. There is nothing in a /portal/me URL to change.
+ */
+export const portalRoute: RouteObject = {
+  path: '/portal',
+  element: (
+    <ProtectedRoute anyPermission={[PARENT_PERMISSION, STUDENT_PERMISSION]}>
+      <PortalShell />
+    </ProtectedRoute>
+  ),
+  children: [
+    { index: true, element: <PortalDashboardPage /> },
+    { path: 'notices', element: <PortalNoticesPage /> },
+    { path: 'notifications', element: <InboxPage /> },
+    {
+      path: 'children',
+      element: (
+        <ProtectedRoute requirePermission={PARENT_PERMISSION} fallback="/portal">
+          <Outlet />
+        </ProtectedRoute>
+      ),
+      children: [
+        { index: true, element: <ChildrenPage /> },
+        {
+          path: ':childId',
+          element: <SubjectLayout />,
+          children: [
+            ...subjectPages,
+            {
+              path: 'invoices',
+              element: (
+                <ProtectedRoute requirePermission={FEES_PERMISSION} fallback="/portal">
+                  <InvoicesPage />
+                </ProtectedRoute>
+              ),
+            },
+            {
+              path: 'payments',
+              element: (
+                <ProtectedRoute requirePermission={FEES_PERMISSION} fallback="/portal">
+                  <PaymentsPage />
+                </ProtectedRoute>
+              ),
+            },
+          ],
+        },
+      ],
+    },
+    {
+      path: 'me',
+      element: (
+        <ProtectedRoute requirePermission={STUDENT_PERMISSION} fallback="/portal">
+          <SubjectLayout />
+        </ProtectedRoute>
+      ),
+      children: subjectPages,
+    },
+    { path: '*', element: <NotFoundPage home="/portal" /> },
+  ],
+}

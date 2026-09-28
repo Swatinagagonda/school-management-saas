@@ -20,7 +20,7 @@ interface SkeletonProps {
 export function Skeleton({ className }: SkeletonProps) {
   return (
     <div
-      className={cn('animate-pulse rounded-md bg-ink-200', className)}
+      className={cn('animate-pulse rounded-md bg-ink-200/70', className)}
       aria-hidden="true"
     />
   )
@@ -36,11 +36,11 @@ export function Skeleton({ className }: SkeletonProps) {
  */
 export function PageSkeleton() {
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6" role="status" aria-label="Loading">
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8" role="status" aria-label="Loading">
       <span className="sr-only">Loading</span>
-      <Skeleton className="h-7 w-52" />
-      <Skeleton className="mt-2 h-4 w-72" />
-      <div className="mt-6 rounded-lg border border-ink-200 bg-white p-4">
+      <Skeleton className="h-8 w-56" />
+      <Skeleton className="mt-2 h-4 w-80 max-w-full" />
+      <div className="mt-6 rounded-xl border border-ink-200/80 bg-white p-5 shadow-card">
         <TableSkeleton rows={6} columns={4} />
       </div>
     </div>
@@ -92,10 +92,10 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <div className={cn('flex flex-col items-center justify-center px-6 py-12 text-center', className)}>
-      <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-ink-100 text-ink-400">
+      <div className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-500 ring-1 ring-brand-100 ring-offset-4 ring-offset-white [&_svg]:size-6">
         {icon ?? <Inbox className="size-6" aria-hidden="true" />}
       </div>
-      <h3 className="text-sm font-semibold text-ink-900">{title}</h3>
+      <h3 className="text-[15px] font-semibold text-ink-900">{title}</h3>
       {description && (
         <p className="mt-1 max-w-sm text-sm text-ink-500">{description}</p>
       )}
@@ -127,10 +127,10 @@ export function ErrorState({
       role="alert"
       className={cn('flex flex-col items-center justify-center px-6 py-12 text-center', className)}
     >
-      <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-danger-50 text-danger-600">
+      <div className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-danger-50 text-danger-600 ring-1 ring-danger-100 ring-offset-4 ring-offset-white">
         <AlertCircle className="size-6" aria-hidden="true" />
       </div>
-      <h3 className="text-sm font-semibold text-ink-900">{title}</h3>
+      <h3 className="text-[15px] font-semibold text-ink-900">{title}</h3>
       <p className="mt-1 max-w-md text-sm text-ink-500">{message}</p>
       {correlationId && (
         <p className="mt-2 font-mono text-xs text-ink-400">Reference: {correlationId}</p>

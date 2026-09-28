@@ -21,6 +21,8 @@ export type ApiErrorCode =
   | 'ACCOUNT_SUSPENDED'
   | 'SCHOOL_SUSPENDED'
   | 'ACCESS_DENIED'
+  /** Signed in, but still holding a password the school set (D4). */
+  | 'PASSWORD_CHANGE_REQUIRED'
   | 'PLAN_LIMIT_EXCEEDED'
   | 'RATE_LIMIT_EXCEEDED'
   | 'INTERNAL_ERROR'
@@ -1404,4 +1406,146 @@ export interface ReportTable {
   rowCount: number
   truncated: boolean
   appliedParameters: Record<string, string>
+}
+
+/* ========================================================================== */
+/* Parent and student portal (P4 read API)                                    */
+/* ========================================================================== */
+
+/*
+ * Attendance, results, invoices and timetables reuse the staff types above:
+ * the portal endpoints return the very same DTOs, only ever for a child the
+ * server has already verified belongs to the caller.
+ */
+
+/** GET /portal/children -- one child the signed-in parent may see. */
+export interface PortalChild {
+  id: string
+  fullName: string
+  /** Null when the child is not enrolled this session. */
+  className: string | null
+  sectionName: string | null
+  status: StudentStatus
+  relationship: Relationship
+}
+
+/**
+ * GET /portal/children/{id} and /portal/me.
+ *
+ * Deliberately minimal on the server: no national id, address, contact
+ * details or other guardians ever arrive here.
+ */
+export interface PortalProfile {
+  id: string
+  admissionNumber: string
+  firstName: string
+  lastName: string
+  fullName: string
+  dateOfBirth: string
+  gender: Gender
+  status: StudentStatus
+  photoUrl?: string | null
+  sessionName?: string | null
+  className?: string | null
+  sectionName?: string | null
+  rollNumber?: string | null
+  /** The parent's relationship to the child; absent for a student's own profile. */
+  relationship?: Relationship | null
+}
+
+/** A published exam the student has a result for. */
+export interface PortalExam {
+  id: string
+  name: string
+  examType: ExamType
+  startDate: string
+  endDate: string
+  publishedAt: string | null
+}
+
+/** A receipt as a family sees it: no office notes, no allocations. */
+export interface PortalPayment {
+  id: string
+  receiptNumber: string
+  amount: string
+  method: PaymentMethod
+  referenceNumber?: string | null
+  paymentDate: string
+  status: PaymentStatus
+  reversal: boolean
+  reversalOfReceipt?: string | null
+}
+
+/** A notice on the portal board. Drafts and staff notices never arrive. */
+export interface PortalNotice {
+  id: string
+  title: string
+  content: string
+  pinned: boolean
+  publishFrom?: string | null
+  publishedAt?: string | null
+}
+
+export interface PortalChildCard {
+  id: string
+  fullName: string
+  className?: string | null
+  sectionName?: string | null
+  /** Null until the child has any counted attendance this session. */
+  attendancePercentage?: string | null
+  belowMinimum: boolean
+  publishedResults: number
+  /** Present only for readers holding portal:fees. */
+  balanceDue?: string | null
+}
+
+/** GET /portal/dashboard */
+export interface PortalDashboard {
+  viewer: 'PARENT' | 'STUDENT'
+  children: PortalChildCard[]
+  notices: number
+}
+
+// ---------------------------------------------------------------------------
+// Portal accounts: the school administrator's view (portal:manage)
+// ---------------------------------------------------------------------------
+
+/** A portal login as the administrator sees it. No id: it is addressed by its owner. */
+export interface PortalAccountView {
+  email: string
+  /** Active and still holding its portal role. */
+  enabled: boolean
+  /** Still on the password the school set. */
+  mustChangePassword: boolean
+  /** The same login is a member of staff's; revoking it removes only portal access. */
+  alsoStaff: boolean
+  lastLoginAt: string | null
+}
+
+export interface GuardianPortalAccess {
+  guardianId: string
+  fullName: string
+  relationship: Relationship
+  /** Whether this guardian may see this student. */
+  portalAccess: boolean
+  account: PortalAccountView | null
+}
+
+export interface PortalAccountsResponse {
+  studentId: string
+  studentName: string
+  studentStatus: StudentStatus
+  account: PortalAccountView | null
+  guardians: GuardianPortalAccess[]
+}
+
+export interface CreateParentAccountRequest {
+  email: string
+  initialPassword?: string
+  linkExistingAccount?: boolean
+}
+
+export interface CreateStudentAccountRequest {
+  email: string
+  initialPassword: string
 }

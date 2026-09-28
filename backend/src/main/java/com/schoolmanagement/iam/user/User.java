@@ -175,8 +175,44 @@ public class User extends BaseEntity {
         this.mustChangePassword = false;
     }
 
+    /**
+     * An administrator's reset: a temporary password the owner must replace
+     * at their next sign-in (D4). Clears any lockout -- being locked out is
+     * usually why the reset was asked for -- but not the account's status: a
+     * suspended or revoked login stays that way.
+     */
+    public void setTemporaryPassword(String temporaryPasswordHash) {
+        this.passwordHash = temporaryPasswordHash;
+        this.mustChangePassword = true;
+        this.failedLoginAttempts = 0;
+        this.lockedUntil = null;
+    }
+
+    /** A reset the owner completed themselves, from an emailed link. */
+    public void completePasswordReset(String newPasswordHash) {
+        this.passwordHash = newPasswordHash;
+        this.mustChangePassword = false;
+        this.failedLoginAttempts = 0;
+        this.lockedUntil = null;
+    }
+
     public void addRole(Role role) {
         this.roles.add(role);
+    }
+
+    /**
+     * Whether this account holds the <em>system</em> role with this code.
+     *
+     * <p>System only: a school may create its own role with the same code, and
+     * a label a school typed is not a grant a migration made.
+     */
+    public boolean holdsSystemRole(String code) {
+        return roles.stream().anyMatch(role -> role.getSchoolId() == null && role.getCode().equals(code));
+    }
+
+    /** Removes the system role with this code, if held. */
+    public void removeSystemRole(String code) {
+        roles.removeIf(role -> role.getSchoolId() == null && role.getCode().equals(code));
     }
 
     // ---------------------------------------------------------------------

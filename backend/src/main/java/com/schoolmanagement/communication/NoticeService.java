@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -42,6 +43,9 @@ public class NoticeService {
      * screen can use it without this link having to lie in the meantime.
      */
     private static final String NOTICE_BOARD_PATH = "/notices";
+
+    /** Where a portal-only recipient reads notices: the staff board refuses them. */
+    private static final String PORTAL_NOTICES_PATH = "/portal/notices";
 
     private final NoticeRepository notices;
     private final AcademicStructureService academics;
@@ -82,6 +86,38 @@ public class NoticeService {
     @Transactional(readOnly = true)
     public List<NoticeResponse> board() {
         return notices.findCurrent(Instant.now()).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    /**
+     * The board as a family sees it (portal).
+     *
+     * <p>The same "current" as {@link #board()} -- published, and inside its
+     * window -- so drafts, archived, scheduled and expired notices never
+     * appear. Narrowed to what is addressed to this reader: everyone, their
+     * side of the portal, or a class or section one of their children is in.
+     * Notices for staff and teachers are never included, whoever asks.
+     *
+     * @param parent     the reader sees PARENTS notices
+     * @param student    the reader sees STUDENTS notices
+     * @param classIds   classes the reader's children are enrolled in
+     * @param sectionIds sections the reader's children are enrolled in
+     */
+    @Transactional(readOnly = true)
+    public List<NoticeResponse> portalBoard(boolean parent, boolean student,
+                                            Collection<Long> classIds, Collection<Long> sectionIds) {
+        return notices.findCurrent(Instant.now()).stream()
+                .filter(notice -> switch (notice.getAudience()) {
+                    case ALL -> true;
+                    case PARENTS -> parent;
+                    case STUDENTS -> student;
+                    case CLASS -> notice.getTargetClass() != null
+                            && classIds.contains(notice.getTargetClass().getId());
+                    case SECTION -> notice.getTargetSection() != null
+                            && sectionIds.contains(notice.getTargetSection().getId());
+                    case STAFF, TEACHERS -> false;
+                })
                 .map(this::toResponse)
                 .toList();
     }
@@ -181,7 +217,10 @@ public class NoticeService {
         notice.publish(currentUser.id(), now);
         Notice saved = notices.saveAndFlush(notice);
 
-        AudienceResolver.Audience audience = audiences.resolve(saved.getAudience());
+        AudienceResolver.Audience audience = audiences.resolve(
+                saved.getAudience(),
+                saved.getTargetClass() == null ? null : saved.getTargetClass().getId(),
+                saved.getTargetSection() == null ? null : saved.getTargetSection().getId());
         NotificationDispatcher.FanOut fanOut = dispatcher.dispatch(
                 audience,
                 new NotificationDispatcher.Message(
@@ -197,7 +236,11 @@ public class NoticeService {
                         // board is the read surface, it shows the notice in
                         // full, and everyone who receives this can open it.
                         // entityId still records which notice it was.
-                        NOTICE_BOARD_PATH));
+                        //
+                        // Portal recipients hold no notice:read, so the staff
+                        // board would refuse them too: they get the portal's
+                        // own, audience-filtered notice page instead.
+                        NOTICE_BOARD_PATH, PORTAL_NOTICES_PATH));
 
         log.info("Published notice {} to {} recipient(s)", saved.getId(), fanOut.recipients());
 
@@ -327,7 +370,10 @@ public class NoticeService {
                 notice.getContent(),
                 notice.getAudience(),
                 audienceLabel(notice),
-                !notice.getAudience().isAwaitingPortal(),
+                // Every audience now resolves to accounts; whether a given
+                // publication reached anyone is the fan-out count, reported
+                // at publish time with the reason when it was nobody.
+                true,
                 targetClass == null ? null : targetClass.getUuid(),
                 targetClass == null ? null : targetClass.getName(),
                 targetSection == null ? null : targetSection.getUuid(),

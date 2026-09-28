@@ -1,34 +1,51 @@
 package com.schoolmanagement.communication;
 
+import com.schoolmanagement.platform.session.AcademicSession;
+import com.schoolmanagement.platform.session.AcademicSessionRepository;
 import com.schoolmanagement.tenant.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 
 /**
  * Turns an audience description into the user accounts it actually means.
  *
  * <p>This is the seam the whole module is built around. Producers say "tell
- * the parents"; only this class knows who that is today. When the parent and
- * student portal arrives (ADR-010), the portal phase changes this file and
- * nothing else -- no producer, no event, no controller.
+ * the parents"; only this class knows who that is. The event handlers, the
+ * notice service and the dispatcher never ask who a parent is -- they ask this
+ * class, and a rule changed here changes everywhere at once.
  *
- * <h2>Why several audiences resolve to nobody</h2>
+ * <h2>Families are reached through portal eligibility, never through a role</h2>
  *
- * <p>{@code PARENTS}, {@code STUDENTS}, {@code CLASS} and {@code SECTION} all
- * describe families, and families cannot hold accounts yet: the
- * {@code guardians} and {@code students} tables carry no {@code user_id}, only
- * {@code staff} does. So they resolve to the empty set.
+ * <p>A guardian is reached only through a {@code student_guardian} link with
+ * {@code portal_access = true}, from an active account holding the system
+ * {@code PARENT} role; a student only through their own active account holding
+ * {@code STUDENT}. See {@link AudienceRepository} for the full rule. Holding a
+ * portal role is necessary and never sufficient: nothing here selects
+ * "everyone who is a parent".
  *
- * <p>They resolve to empty <em>loudly</em>. The result carries why it is
- * empty, the API repeats it, and the UI says "in-app only, and parent accounts
- * arrive with the portal". The failure mode worth avoiding is a school
- * believing it has told four hundred families something when it has told
- * nobody -- and a fan-out that reports success to an empty list is exactly how
- * that happens.
+ * <p>That distinction is the difference between the two kinds of question
+ * this class answers. A <em>notice</em> addressed to {@code PARENTS} is meant
+ * for every family, so it resolves to every eligible guardian. An
+ * <em>event</em> -- one child absent, one family invoiced -- is about specific
+ * students, and resolves through {@link #guardiansOf} to their families only.
+ * Before the portal every event addressed {@code PARENTS}; that was harmless
+ * only while {@code PARENTS} meant nobody, and would have told the whole
+ * school that one child was absent the moment it meant anybody.
+ *
+ * <h2>Empty is still said loudly</h2>
+ *
+ * <p>An audience that reaches nobody carries a reason, the API repeats it, and
+ * a school is never left believing it told four hundred families something it
+ * told nobody.
  *
  * <h2>Tenancy here is manual, and has to be</h2>
  *
@@ -46,75 +63,209 @@ public class AudienceResolver {
     /** Role held by staff who teach. Drives the TEACHERS audience. */
     private static final String TEACHER_ROLE = "TEACHER";
 
-    private final AudienceRepository audiences;
+    /** System portal roles (V14). Matched only where {@code school_id IS NULL}. */
+    static final String PARENT_ROLE = "PARENT";
+    static final String STUDENT_ROLE = "STUDENT";
+    private static final List<String> PORTAL_ROLES = List.of(PARENT_ROLE, STUDENT_ROLE);
 
-    public AudienceResolver(AudienceRepository audiences) {
+    private final AudienceRepository audiences;
+    private final AcademicSessionRepository sessions;
+
+    public AudienceResolver(AudienceRepository audiences, AcademicSessionRepository sessions) {
         this.audiences = audiences;
+        this.sessions = sessions;
     }
 
+    // =====================================================================
+    // Notices: an audience the author chose
+    // =====================================================================
+
     /**
-     * The accounts an audience means right now.
+     * The accounts a notice's audience means right now.
      *
-     * @param audience who the author had in mind
+     * @param audience        who the author had in mind
+     * @param targetClassId   the class, for {@code CLASS}; otherwise ignored
+     * @param targetSectionId the section, for {@code SECTION}; otherwise ignored
      * @return the recipients, and -- when there are none -- why
      */
-    public Audience resolve(NoticeAudience audience) {
+    public Audience resolve(NoticeAudience audience, Long targetClassId, Long targetSectionId) {
         Long schoolId = TenantContext.require();
 
-        if (audience.isAwaitingPortal()) {
-            // Not a failure. The notice is still a real editorial act; there
-            // is simply nobody holding an account to put it in front of.
-            log.info("Audience {} resolved to 0 recipients for school {}: no accounts exist yet",
-                    audience, schoolId);
-            return Audience.emptyAwaitingPortal(audience);
-        }
-
-        List<Long> recipients = switch (audience) {
-            case ALL -> audiences.findActiveUserIds(schoolId);
-            case STAFF -> audiences.findActiveStaffUserIds();
-            case TEACHERS -> audiences.findActiveUserIdsWithRole(schoolId, TEACHER_ROLE);
-            // Unreachable: every remaining constant is awaitingPortal and was
-            // handled above. Listed so that adding a constant breaks the build
-            // here rather than silently notifying nobody.
-            case PARENTS, STUDENTS, CLASS, SECTION -> List.of();
+        Audience resolved = switch (audience) {
+            case STAFF -> Audience.staff(audiences.findActiveStaffUserIds(),
+                    "No active member of staff has an account.");
+            case TEACHERS -> Audience.staff(
+                    audiences.findActiveUserIdsWithRole(schoolId, TEACHER_ROLE),
+                    "No active teacher has an account.");
+            // D5: everyone who reached ALL before the portal, plus eligible
+            // portal users -- and only eligible ones.
+            case ALL -> Audience.of(
+                    audiences.findActiveNonPortalUserIds(schoolId, PORTAL_ROLES),
+                    union(audiences.findPortalParentUserIds(schoolId, PARENT_ROLE),
+                            audiences.findPortalStudentUserIds(schoolId, STUDENT_ROLE)),
+                    "No active accounts match this audience.");
+            case PARENTS -> Audience.portal(
+                    audiences.findPortalParentUserIds(schoolId, PARENT_ROLE),
+                    "No guardian of a current student has portal access yet.");
+            case STUDENTS -> Audience.portal(
+                    audiences.findPortalStudentUserIds(schoolId, STUDENT_ROLE),
+                    "No current student has a portal account yet.");
+            case CLASS -> enrolledIn(targetClassId, "class",
+                    audiences::findStudentIdsEnrolledInClass);
+            case SECTION -> enrolledIn(targetSectionId, "section",
+                    audiences::findStudentIdsEnrolledInSection);
         };
 
-        return Audience.of(audience, recipients);
+        log.info("Audience {} resolved to {} staff and {} portal recipient(s) for school {}",
+                audience, resolved.staffUserIds().size(), resolved.portalUserIds().size(), schoolId);
+        return resolved;
+    }
+
+    // =====================================================================
+    // Events: particular students
+    // =====================================================================
+
+    /**
+     * The portal-enabled guardians of particular students, and nobody else.
+     *
+     * <p>What an absence or an invoice is addressed to. Guardians only: a
+     * student is not told they were marked absent, and students do not see
+     * fees in this version.
+     */
+    public Audience guardiansOf(Collection<Long> studentIds) {
+        Long schoolId = TenantContext.require();
+        if (studentIds.isEmpty()) {
+            return Audience.portal(List.of(), "No students were named.");
+        }
+        return Audience.portal(
+                audiences.findGuardianUserIdsOf(schoolId, studentIds, PARENT_ROLE),
+                "None of their guardians has portal access.");
     }
 
     /**
-     * The outcome of resolving an audience.
+     * Particular students' own accounts and their portal-enabled guardians.
      *
-     * @param audience       what was asked for
-     * @param userIds        the accounts found, possibly empty
-     * @param emptinessReason why it is empty, or null when it is not
+     * <p>What news about those students' work is addressed to.
      */
-    public record Audience(NoticeAudience audience, List<Long> userIds, String emptinessReason) {
+    public Audience familiesOf(Collection<Long> studentIds) {
+        Long schoolId = TenantContext.require();
+        if (studentIds.isEmpty()) {
+            return Audience.portal(List.of(), "No students were named.");
+        }
+        return Audience.portal(
+                union(audiences.findGuardianUserIdsOf(schoolId, studentIds, PARENT_ROLE),
+                        audiences.findStudentUserIdsOf(schoolId, studentIds, STUDENT_ROLE)),
+                "Neither these students nor their guardians have portal access.");
+    }
 
-        /** Said when an audience describes people who cannot yet hold accounts. */
-        public static final String AWAITING_PORTAL =
-                "Parent and student accounts do not exist yet, so nobody received an in-app copy. "
-                        + "The notice is published and will reach them when the portal is enabled.";
+    /** The families of every pupil in a class that sat an exam (EXM-8). */
+    public Audience familiesSittingExam(Long examId) {
+        TenantContext.require();
+        List<Long> studentIds = audiences.findStudentIdsSittingExam(examId);
+        if (studentIds.isEmpty()) {
+            return Audience.portal(List.of(), "No enrolled student sat this exam.");
+        }
+        return familiesOf(studentIds);
+    }
+
+    // =====================================================================
+    // Internals
+    // =====================================================================
+
+    /**
+     * {@code CLASS} or {@code SECTION}: the families of the pupils enrolled in
+     * it this session.
+     */
+    private Audience enrolledIn(Long targetId, String what, EnrolmentLookup lookup) {
+        if (targetId == null) {
+            // NoticeService refuses a CLASS or SECTION notice without a
+            // target, so this is a programming error rather than a user one.
+            // Said rather than thrown: the notice is already published.
+            return Audience.portal(List.of(), "The notice names no " + what + ".");
+        }
+        Optional<AcademicSession> session = sessions.findByCurrentTrue();
+        if (session.isEmpty()) {
+            return Audience.portal(List.of(), "There is no current academic session.");
+        }
+        List<Long> studentIds = lookup.studentIds(session.get().getId(), targetId);
+        if (studentIds.isEmpty()) {
+            return Audience.portal(List.of(), "No student is enrolled in this " + what + ".");
+        }
+        return familiesOf(studentIds);
+    }
+
+    @FunctionalInterface
+    private interface EnrolmentLookup {
+        List<Long> studentIds(Long sessionId, Long targetId);
+    }
+
+    private static List<Long> union(List<Long> first, List<Long> second) {
+        Set<Long> merged = new LinkedHashSet<>(first);
+        merged.addAll(second);
+        return new ArrayList<>(merged);
+    }
+
+    // =====================================================================
+    // The result
+    // =====================================================================
+
+    /**
+     * The outcome of resolving an audience, split by where each recipient
+     * reads.
+     *
+     * <p>Split because the link in a notification has to be one the
+     * recipient can open. Staff read the staff screens; a portal-only account
+     * holds none of the staff permissions, so a staff link would be a dead end
+     * for exactly the people it was sent to. The dispatcher picks each
+     * recipient's link from the group they are in.
+     *
+     * <p>Someone in both groups -- a teacher whose child is at the school,
+     * reached by {@code ALL} both as staff and as a parent -- is kept once, as
+     * staff. The staff screens are open to them, and one notice is one
+     * notification however many routes led to the person.
+     *
+     * @param staffUserIds    recipients who read the staff screens
+     * @param portalUserIds   recipients who read the portal only
+     * @param emptinessReason why nobody was reached, or null when somebody was
+     */
+    public record Audience(List<Long> staffUserIds, List<Long> portalUserIds,
+                           String emptinessReason) {
 
         public Audience {
-            userIds = List.copyOf(Objects.requireNonNull(userIds));
+            staffUserIds = List.copyOf(Objects.requireNonNull(staffUserIds));
+            Set<Long> staff = Set.copyOf(staffUserIds);
+            portalUserIds = Objects.requireNonNull(portalUserIds).stream()
+                    .filter(id -> !staff.contains(id))
+                    .distinct()
+                    .toList();
         }
 
-        static Audience of(NoticeAudience audience, List<Long> userIds) {
-            return new Audience(audience, userIds,
-                    userIds.isEmpty() ? "No active accounts match this audience." : null);
+        static Audience of(List<Long> staffUserIds, List<Long> portalUserIds, String ifEmpty) {
+            boolean empty = staffUserIds.isEmpty() && portalUserIds.isEmpty();
+            return new Audience(staffUserIds, portalUserIds, empty ? ifEmpty : null);
         }
 
-        static Audience emptyAwaitingPortal(NoticeAudience audience) {
-            return new Audience(audience, List.of(), AWAITING_PORTAL);
+        static Audience staff(List<Long> userIds, String ifEmpty) {
+            return of(userIds, List.of(), ifEmpty);
+        }
+
+        static Audience portal(List<Long> userIds, String ifEmpty) {
+            return of(List.of(), userIds, ifEmpty);
+        }
+
+        /** Every recipient, staff first, each once. */
+        public List<Long> userIds() {
+            List<Long> all = new ArrayList<>(staffUserIds);
+            all.addAll(portalUserIds);
+            return all;
         }
 
         public int size() {
-            return userIds.size();
+            return staffUserIds.size() + portalUserIds.size();
         }
 
         public boolean isEmpty() {
-            return userIds.isEmpty();
+            return size() == 0;
         }
     }
 }

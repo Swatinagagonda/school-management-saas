@@ -1,5 +1,6 @@
 package com.schoolmanagement.people.student;
 
+import com.schoolmanagement.iam.user.User;
 import com.schoolmanagement.platform.campus.Campus;
 import com.schoolmanagement.tenant.TenantAware;
 import jakarta.persistence.Column;
@@ -9,6 +10,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
@@ -103,6 +105,16 @@ public class Student extends TenantAware {
      */
     @Column(name = "deleted_at")
     private Instant deletedAt;
+
+    /**
+     * Optional portal login, mirroring {@code Staff.user}.
+     *
+     * <p>LAZY because almost nothing that loads a student needs the account,
+     * and a partial unique index guarantees at most one student row per user.
+     */
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private User user;
 
     protected Student() {
         // Required by JPA.
@@ -280,5 +292,20 @@ public class Student extends TenantAware {
 
     public Instant getDeletedAt() {
         return deletedAt;
+    }
+
+    /** The portal login, or null when this student has none. */
+    public User getUser() {
+        return user;
+    }
+
+    /**
+     * Links the portal login.
+     *
+     * <p>Only portal provisioning calls this. There is no unlink: a revoked
+     * login stays linked so its history still names the student.
+     */
+    public void linkAccount(User user) {
+        this.user = user;
     }
 }

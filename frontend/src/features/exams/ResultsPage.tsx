@@ -45,7 +45,7 @@ export function ResultsPage() {
   const data = resultsQuery.data
 
   return (
-    <PageContainer>
+    <PageContainer width="wide">
       <PageHeader
         title="Results"
         description="Totals, grades and positions, computed from the marks entered."
@@ -221,19 +221,19 @@ export function ResultsPage() {
 
               <div className="hidden overflow-x-auto sm:block">
                 <table className="w-full border-collapse text-sm">
-                  <thead>
+                  <thead className="bg-ink-50/80">
                     <tr className="border-b border-ink-200 text-left">
-                      <th className="px-4 py-2.5 font-medium text-ink-700">#</th>
-                      <th className="px-3 py-2.5 font-medium text-ink-700">Student</th>
-                      <th className="px-3 py-2.5 text-right font-medium text-ink-700">Total</th>
-                      <th className="px-3 py-2.5 text-right font-medium text-ink-700">%</th>
-                      <th className="px-3 py-2.5 text-center font-medium text-ink-700">Grade</th>
-                      <th className="px-4 py-2.5 text-center font-medium text-ink-700">Result</th>
+                      <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-ink-500 whitespace-nowrap">#</th>
+                      <th className="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-ink-500 whitespace-nowrap">Student</th>
+                      <th className="px-3 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-ink-500 whitespace-nowrap">Total</th>
+                      <th className="px-3 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-ink-500 whitespace-nowrap">%</th>
+                      <th className="px-3 py-2.5 text-center text-xs font-semibold uppercase tracking-wide text-ink-500 whitespace-nowrap">Grade</th>
+                      <th className="px-4 py-2.5 text-center text-xs font-semibold uppercase tracking-wide text-ink-500 whitespace-nowrap">Result</th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.results.map((row) => (
-                      <tr key={row.studentId} className="border-b border-ink-100">
+                      <tr key={row.studentId} className="border-b border-ink-100 transition-colors hover:bg-brand-50/40">
                         <td className="px-4 py-3 text-ink-600">
                           {row.sectionRank === null ? (
                             <span className="text-ink-300">—</span>

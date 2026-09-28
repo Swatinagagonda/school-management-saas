@@ -32,7 +32,7 @@ export function TeacherTimetablePage() {
   const grid = gridQuery.data
 
   return (
-    <PageContainer>
+    <PageContainer width="wide">
       <PageHeader
         title="Teacher timetable"
         description="Where a teacher is, hour by hour, across every class they teach."

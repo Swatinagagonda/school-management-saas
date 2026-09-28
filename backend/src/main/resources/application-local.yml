@@ -15,6 +15,12 @@ management:
     health:
       show-details: always
 
+app:
+  password-reset:
+    # No mail server on a developer's machine: print reset links to the
+    # console instead, so the flow can be tried end to end.
+    log-links: true
+
 springdoc:
   api-docs:
     enabled: true

@@ -8,12 +8,14 @@ import com.schoolmanagement.iam.auth.dto.ChangePasswordRequest;
 import com.schoolmanagement.iam.auth.dto.LoginRequest;
 import com.schoolmanagement.iam.auth.dto.LoginResponse;
 import com.schoolmanagement.iam.token.RefreshToken;
+import com.schoolmanagement.iam.password.PasswordResetTokenRepository;
 import com.schoolmanagement.iam.token.RefreshTokenRepository;
 import com.schoolmanagement.iam.token.TokenRevocationService;
 import com.schoolmanagement.iam.user.User;
 import com.schoolmanagement.iam.user.UserRepository;
 import com.schoolmanagement.platform.school.School;
 import com.schoolmanagement.platform.school.SchoolRepository;
+import com.schoolmanagement.security.StudentAccountStanding;
 import com.schoolmanagement.security.UserPrincipal;
 import com.schoolmanagement.security.jwt.JwtService;
 import org.slf4j.Logger;
@@ -54,26 +56,38 @@ public class AuthService {
     private final TokenRevocationService tokenRevocationService;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final StudentAccountStanding studentAccountStanding;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
 
     public AuthService(UserRepository userRepository,
                        SchoolRepository schoolRepository,
                        RefreshTokenRepository refreshTokenRepository,
                        TokenRevocationService tokenRevocationService,
                        PasswordEncoder passwordEncoder,
-                       JwtService jwtService) {
+                       JwtService jwtService,
+                       StudentAccountStanding studentAccountStanding,
+                       PasswordResetTokenRepository passwordResetTokenRepository) {
+        this.passwordResetTokenRepository = passwordResetTokenRepository;
         this.userRepository = userRepository;
         this.schoolRepository = schoolRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.tokenRevocationService = tokenRevocationService;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.studentAccountStanding = studentAccountStanding;
     }
 
     // =====================================================================
     // Login
     // =====================================================================
 
-    @Transactional
+    /**
+     * No rollback on a refused sign-in: the failure counter it just
+     * incremented must be kept, or the lockout never engages. Rolling back
+     * on these exceptions undid every recorded failure, which allowed
+     * unlimited password guessing over HTTP.
+     */
+    @Transactional(noRollbackFor = {AuthenticationFailedException.class, AccountLockedException.class})
     public LoginResponse login(LoginRequest request, String ipAddress, String userAgent) {
         // A list, not an Optional. Email is unique per school, not globally,
         // so the same address can legitimately exist at two schools. Treating
@@ -109,6 +123,13 @@ public class AuthService {
         // Password is correct. Account state is checked only now, so the
         // distinct messages below cannot be used to probe accounts.
         if (!user.getStatus().permitsLogin()) {
+            throw new AccountSuspendedException("This account is not active. Contact your administrator.");
+        }
+
+        // A student's login works only while they are at the school. Same
+        // answer as a suspended account: the password was right, the access
+        // is what has ended.
+        if (!studentAccountStanding.permitsInOwnTransaction(user)) {
             throw new AccountSuspendedException("This account is not active. Contact your administrator.");
         }
 
@@ -206,7 +227,7 @@ public class AuthService {
         User user = userRepository.findById(stored.getUserId())
                 .orElseThrow(() -> new AuthenticationFailedException("Invalid refresh token"));
 
-        if (!user.canAuthenticate()) {
+        if (!user.canAuthenticate() || !studentAccountStanding.permitsInOwnTransaction(user)) {
             throw new AccountSuspendedException("This account is not active.");
         }
 
@@ -272,6 +293,8 @@ public class AuthService {
         // because it was compromised, leaving other sessions alive would
         // defeat the point.
         refreshTokenRepository.revokeAllForUser(userId, Instant.now());
+        // And any emailed reset link still outstanding, so it cannot undo this.
+        passwordResetTokenRepository.retireAllForUser(userId, Instant.now());
 
         log.info("Password changed for user {}; all sessions revoked", userId);
     }

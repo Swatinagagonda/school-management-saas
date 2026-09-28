@@ -201,10 +201,14 @@ function CellButton({
           <span className="block text-sm font-medium text-ink-900">{entry.subjectName}</span>
           {/* On a teacher's grid the class is the useful second line; on a
               section's grid it is the teacher. Same record, different question. */}
-          <span className="mt-0.5 block text-xs text-ink-500">
-            {scope === 'TEACHER' ? entry.sectionName : (entry.staffName ?? 'No teacher yet')}
-          </span>
-          {entry.staffName == null && scope === 'SECTION' && (
+          {/* A missing teacher is the editor's to-do, not something to show a
+              parent, a student or a read-only viewer. */}
+          {(scope === 'TEACHER' || entry.staffName != null || editable) && (
+            <span className="mt-0.5 block text-xs text-ink-500">
+              {scope === 'TEACHER' ? entry.sectionName : (entry.staffName ?? 'No teacher yet')}
+            </span>
+          )}
+          {entry.staffName == null && scope === 'SECTION' && editable && (
             <Badge tone="warning" className="mt-1.5">
               unstaffed
             </Badge>

@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/Input'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useState } from 'react'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 
 /**
  * Mirrors StudentRequest on the backend.
@@ -181,7 +182,7 @@ export function StudentFormPage() {
 
   if (isEdit && existing.isPending) {
     return (
-      <PageContainer>
+      <PageContainer width="narrow">
         <PageHeader title="Edit student" />
         <Card>
           <CardBody className="space-y-4" role="status" aria-label="Loading">
@@ -195,7 +196,7 @@ export function StudentFormPage() {
 
   if (isEdit && existing.isError) {
     return (
-      <PageContainer>
+      <PageContainer width="narrow">
         <PageHeader title="Edit student" />
         <ErrorState
           message={
@@ -210,7 +211,7 @@ export function StudentFormPage() {
   }
 
   return (
-    <PageContainer>
+    <PageContainer width="narrow">
       <PageHeader
         title={isEdit ? 'Edit student' : 'Admit student'}
         description={
@@ -224,7 +225,7 @@ export function StudentFormPage() {
         {formError && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-md border border-danger-100 bg-danger-50 px-3 py-2.5 text-sm text-danger-700"
+            className="flex items-start gap-2 rounded-lg border border-danger-100 bg-danger-50/70 px-3 py-2.5 text-sm text-danger-700"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>{formError}</span>
@@ -250,7 +251,7 @@ export function StudentFormPage() {
               </label>
               <select
                 id="gender"
-                className="min-h-10 w-full rounded-md border border-ink-300 bg-white px-3 text-sm"
+                className={fieldStyles}
                 {...register('gender')}
               >
                 <option value="">Select</option>
@@ -277,7 +278,7 @@ export function StudentFormPage() {
               </label>
               <select
                 id="campusId"
-                className="min-h-10 w-full rounded-md border border-ink-300 bg-white px-3 text-sm"
+                className={fieldStyles}
                 {...register('campusId')}
               >
                 <option value="">Primary campus</option>
@@ -370,7 +371,7 @@ export function StudentFormPage() {
                       </label>
                       <select
                         id={`rel-${index}`}
-                        className="min-h-10 w-full rounded-md border border-ink-300 bg-white px-3 text-sm"
+                        className={fieldStyles}
                         {...register(`guardians.${index}.relationship`)}
                       >
                         {RELATIONSHIPS.map((r) => (

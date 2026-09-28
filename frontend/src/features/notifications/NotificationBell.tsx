@@ -15,8 +15,10 @@ const BADGE_CAP = 9
  * Sixty seconds is deliberately unhurried. An in-app notification is not a
  * chat message, and a school with three hundred staff refreshing every five
  * seconds would generate more load than the rest of the product combined.
+ *
+ * `to` is where the inbox lives for this shell: the portal has its own.
  */
-export function NotificationBell() {
+export function NotificationBell({ to = '/notifications' }: { to?: string } = {}) {
   const countQuery = useQuery({
     queryKey: ['notifications', 'unread-count'],
     queryFn: fetchUnreadCount,
@@ -31,15 +33,15 @@ export function NotificationBell() {
 
   return (
     <Link
-      to="/notifications"
+      to={to}
       aria-label={label}
-      className="relative rounded-md p-2 text-ink-600 transition-colors hover:bg-ink-100 hover:text-ink-900"
+      className="relative flex size-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-900"
     >
       <Bell className="size-5" aria-hidden="true" />
 
       {unread > 0 && (
         <span
-          className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-danger-600 px-1 text-[10px] font-semibold leading-4 text-white"
+          className="absolute right-1 top-1 flex min-w-4 items-center justify-center rounded-full bg-danger-600 px-1 text-[10px] font-semibold leading-4 text-white ring-2 ring-white"
           // The count is already in the link's aria-label, so announcing it
           // again here would read it twice.
           aria-hidden="true"

@@ -24,4 +24,14 @@ public interface ExamRepository extends JpaRepository<Exam, Long> {
     List<Exam> findForSession(@Param("sessionId") Long sessionId);
 
     Optional<Exam> findByNameAndSessionId(String name, Long sessionId);
+
+    /**
+     * Published exams a class sat in a session: those with at least one
+     * paper scheduled for it. What a family may open results for.
+     */
+    @Query("SELECT e FROM Exam e WHERE e.session.id = :sessionId "
+            + "AND e.status = com.schoolmanagement.exams.ExamStatus.PUBLISHED "
+            + "AND EXISTS (SELECT s.id FROM ExamSchedule s WHERE s.exam = e AND s.schoolClass.id = :classId) "
+            + "ORDER BY e.startDate DESC, e.id DESC")
+    List<Exam> findPublishedForClass(@Param("sessionId") Long sessionId, @Param("classId") Long classId);
 }

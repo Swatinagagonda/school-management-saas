@@ -34,7 +34,7 @@ export function AttendanceOverviewPage() {
   const total = data?.length ?? 0
 
   return (
-    <PageContainer>
+    <PageContainer width="wide">
       <PageHeader
         title="Attendance"
         description="Which registers have been taken, and which are still outstanding."

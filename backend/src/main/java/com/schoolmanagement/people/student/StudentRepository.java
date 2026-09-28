@@ -50,6 +50,26 @@ public interface StudentRepository
     long countByStatusAndDeletedAtIsNull(StudentStatus status);
 
     /**
+     * Whether this account belongs to a student currently at the school.
+     *
+     * <p>Asked on every request a student account makes. Phrased as a
+     * positive -- "is there an active student behind this login" -- so that if
+     * the tenant were ever missing, the answer is no and the login is refused,
+     * rather than "no inactive student found" and the login is let through.
+     */
+    @Query("SELECT COUNT(s) > 0 FROM Student s WHERE s.user.id = :userId "
+            + "AND s.deletedAt IS NULL "
+            + "AND s.status = com.schoolmanagement.people.student.StudentStatus.ACTIVE")
+    boolean existsActiveWithUserId(@Param("userId") Long userId);
+
+    /** Whether this account is a student's login, in any state. */
+    boolean existsByUserId(Long userId);
+
+    /** The student whose own login this is, if not archived. */
+    @Query("SELECT s FROM Student s WHERE s.user.id = :userId AND s.deletedAt IS NULL")
+    Optional<Student> findLiveByUserId(@Param("userId") Long userId);
+
+    /**
      * The student list report (DSH-7), streamed.
      *
      * <p>Three things here are deliberate.

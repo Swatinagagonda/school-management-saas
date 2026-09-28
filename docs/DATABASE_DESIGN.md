@@ -652,18 +652,18 @@ diverged from the Phase 0 sketch as work landed, and Flyway numbers are immutabl
 | `V11__exams.sql` | `exams`, `exam_schedules`, `exam_results`, `grade_bands` + RLS on all four | **11 (done)** |
 | `V12__communication.sql` | `notices`, `notifications`, `notification_deliveries` + RLS on all three | **12 (done)** |
 | `V13__timetable.sql` | `period_slots`, `timetable_entries` + RLS on both | **13 (done)** |
+| `V14__portal.sql` | `user_id` on `guardians` and `students`, `student_guardian.portal_access`; `PARENT` and `STUDENT` roles; `portal:*` permissions and grants. No new table, so no new policy | **Portal P1 (done)** |
 
 **Phase 14 (reports) added no migration.** Reports are reads over what the earlier phases
 already store, and the indexes they need were already in place — `idx_attendance_school_date`
 for the attendance tally, `idx_invoices_defaulters` for ageing, `idx_payments_date` for the
-collection register. There is no `V14` for reports; the next version number is free, and the
-audit log below still claims it.
+collection register. There is no `V14` for reports; that number went to the portal.
 
 Planned:
 
 | Version | Contents | Phase |
 |---|---|---|
-| `V14__audit.sql` | audit_log | 17 |
+| `V15__audit.sql` | audit_log | 17 |
 
 RLS grants for tables created after V5 need no `GRANT` of their own: V5 sets
 `ALTER DEFAULT PRIVILEGES` for `school_app`, so every table Flyway creates afterwards is

@@ -1,193 +1,123 @@
-import {
-  Award,
-  BookOpen,
-  Building2,
-  CalendarDays,
-  CalendarRange,
-  Clock,
-  ClipboardCheck,
-  FileBarChart,
-  FileCheck2,
-  FileText,
-  GraduationCap,
-  Layers,
-  LayoutDashboard,
-  Megaphone,
-  PenLine,
-  Receipt,
-  Send,
-  Settings,
-  TriangleAlert,
-  Users,
-  Wallet,
-  type LucideIcon,
-} from 'lucide-react'
-import { NavLink } from 'react-router-dom'
+import { GraduationCap, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
 import { cn } from '@/lib/cn'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { locate, visibleGroups } from './navigation'
 
-interface NavItem {
-  label: string
-  to: string
-  icon: LucideIcon
-  /** Permission required to see this item. Undefined means always visible. */
-  permission?: string
-  /**
-   * Visible when the caller holds ANY of these.
-   *
-   * The report hub is reachable with either report permission, and an
-   * accountant holding only the financial one would be hidden from a screen
-   * that would have offered them three reports. Mirrors the hasAnyAuthority
-   * on the endpoint behind it.
-   */
-  anyPermission?: string[]
-  /** Renders greyed out with a badge; the module is not built yet. */
-  upcoming?: boolean
-}
-
-interface NavGroup {
-  label: string
-  items: NavItem[]
+interface SidebarProps {
+  onNavigate?: () => void
+  /** Icon-only rail (desktop). Labels stay available to screen readers. */
+  collapsed?: boolean
+  onToggleCollapsed?: () => void
 }
 
 /**
- * Navigation, filtered by the caller's permissions.
+ * The navigation rail: the product's identity at the top, the caller's
+ * permitted screens in labelled groups, and (on desktop) a collapse control.
  *
- * <p>Hiding an item is a USABILITY measure, not a security one: it stops
- * someone navigating to a screen they cannot use. The endpoints behind each
- * screen are independently authorised on the server, which is what actually
- * protects the data.
- *
- * Items for modules that do not exist yet are shown as "Soon" rather than
- * omitted, so the product reads as a coherent whole rather than as a handful
- * of unrelated screens.
+ * Deep navy so the workspace beside it stays bright; blue marks where you
+ * are. See `navigation.ts` for what is listed and why hiding is not security.
  */
-const NAV_GROUPS: NavGroup[] = [
-  {
-    label: 'Overview',
-    items: [{ label: 'Dashboard', to: '/', icon: LayoutDashboard, permission: 'dashboard:admin' }],
-  },
-  {
-    label: 'People',
-    items: [
-      { label: 'Students', to: '/students', icon: GraduationCap, permission: 'student:read' },
-      { label: 'Teachers & staff', to: '/staff', icon: Users, permission: 'staff:read' },
-    ],
-  },
-  {
-    label: 'Academics',
-    items: [
-      { label: 'Classes', to: '/academics/classes', icon: Layers, permission: 'academics:read' },
-      { label: 'Subjects', to: '/academics/subjects', icon: BookOpen, permission: 'academics:read' },
-      { label: 'Attendance', to: '/attendance', icon: ClipboardCheck, permission: 'attendance:read' },
-      { label: 'Register', to: '/attendance/register', icon: CalendarDays, permission: 'attendance:read' },
-      { label: 'Exams', to: '/exams', icon: FileCheck2, permission: 'result:read' },
-      { label: 'Enter marks', to: '/exams/marks', icon: PenLine, permission: 'marks:enter' },
-      { label: 'Results', to: '/exams/results', icon: Award, permission: 'result:read' },
-    ],
-  },
-  {
-    label: 'Timetable',
-    items: [
-      { label: 'Section timetable', to: '/timetable', icon: CalendarRange, permission: 'timetable:read' },
-      { label: 'Teacher timetable', to: '/timetable/teacher', icon: Users, permission: 'timetable:read' },
-      { label: 'Bell schedule', to: '/timetable/periods', icon: Clock, permission: 'timetable:manage' },
-    ],
-  },
-  {
-    label: 'Finance',
-    items: [
-      { label: 'Fee collection', to: '/fees', icon: Receipt, permission: 'fee:collect' },
-      { label: 'Invoices', to: '/fees/invoices', icon: FileText, permission: 'invoice:read' },
-      { label: 'Defaulters', to: '/fees/defaulters', icon: TriangleAlert, permission: 'report:financial' },
-      { label: 'Overview', to: '/finance', icon: Wallet, permission: 'report:financial' },
-    ],
-  },
-  {
-    label: 'Reports',
-    items: [
-      {
-        label: 'Report hub',
-        to: '/reports',
-        icon: FileBarChart,
-        anyPermission: ['report:academic', 'report:financial'],
-      },
-    ],
-  },
-  {
-    label: 'Communication',
-    items: [
-      { label: 'Notice board', to: '/notices', icon: Megaphone, permission: 'notice:read' },
-      { label: 'Manage notices', to: '/notices/manage', icon: Send, permission: 'notice:manage' },
-    ],
-  },
-  {
-    label: 'Administration',
-    items: [
-      { label: 'School profile', to: '/settings/school', icon: Settings, permission: 'school:read' },
-      { label: 'Campuses', to: '/settings/campuses', icon: Building2, permission: 'school:read' },
-      { label: 'Academic sessions', to: '/settings/sessions', icon: CalendarRange, permission: 'academics:read' },
-    ],
-  },
-]
-
-export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const { can } = useAuth()
-
-  const visibleGroups = NAV_GROUPS.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => {
-      if (item.anyPermission) {
-        return item.anyPermission.some((permission) => can(permission))
-      }
-      return !item.permission || can(item.permission)
-    }),
-  })).filter((group) => group.items.length > 0)
+export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: SidebarProps) {
+  const { user, can } = useAuth()
+  const groups = visibleGroups(can)
+  // One active item: the longest match. prefix matching alone would light up
+  // both "Fee collection" (/fees) and "Invoices" (/fees/invoices).
+  const current = locate(useLocation().pathname)?.item.to
 
   return (
-    <nav className="flex h-full flex-col gap-6 overflow-y-auto px-3 py-4" aria-label="Main">
-      {visibleGroups.map((group) => (
-        <div key={group.label}>
-          <p className="mb-1.5 px-3 text-xs font-semibold uppercase tracking-wide text-ink-400">
-            {group.label}
-          </p>
-          <ul className="space-y-0.5">
-            {group.items.map((item) => (
-              <li key={item.to}>
-                {item.upcoming ? (
-                  <span
-                    className="flex cursor-not-allowed items-center gap-2.5 rounded-md px-3 py-2 text-sm text-ink-400"
-                    aria-disabled="true"
-                  >
-                    <item.icon className="size-4 shrink-0" aria-hidden="true" />
-                    <span className="flex-1">{item.label}</span>
-                    <span className="rounded-full bg-ink-100 px-1.5 py-0.5 text-[10px] font-medium text-ink-500">
-                      Soon
-                    </span>
-                  </span>
-                ) : (
-                  <NavLink
+    <div className="flex h-full flex-col bg-navy-950 bg-linear-to-b from-navy-900 to-navy-950 text-white">
+      {/* Identity */}
+      <div className={cn('flex h-16 shrink-0 items-center gap-3 border-b border-white/[0.07]', collapsed ? 'justify-center px-2' : 'px-5', onNavigate && 'pr-14')}>
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-brand-400 to-brand-600 shadow-[0_4px_12px_-2px_rgb(37_99_235/0.5)]">
+          <GraduationCap className="size-5 text-white" aria-hidden="true" />
+        </span>
+        {!collapsed && (
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold leading-5 text-white" title={user?.schoolName}>
+              {user?.schoolName ?? 'School Management'}
+            </p>
+            <p className="truncate text-xs text-white/50">School workspace</p>
+          </div>
+        )}
+      </div>
+
+      <nav
+        aria-label="Main"
+        className={cn('scroll-thin-dark flex-1 overflow-y-auto overscroll-contain py-4', collapsed ? 'px-2' : 'px-3')}
+      >
+        {groups.map((group, index) => (
+          <div key={group.label} className={cn(index > 0 && (collapsed ? 'mt-3 border-t border-white/[0.07] pt-3' : 'mt-5'))}>
+            {collapsed ? (
+              <p className="sr-only">{group.label}</p>
+            ) : (
+              <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-white/40">
+                {group.label}
+              </p>
+            )}
+            <ul className="space-y-0.5">
+              {group.items.map((item) => (
+                <li key={item.to}>
+                  <Link
                     to={item.to}
-                    end={item.to === '/'}
                     onClick={onNavigate}
-                    className={({ isActive }) =>
-                      cn(
-                        'flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors',
-                        isActive
-                          ? 'bg-brand-50 text-brand-700'
-                          : 'text-ink-600 hover:bg-ink-100 hover:text-ink-900',
-                      )
-                    }
+                    title={collapsed ? item.label : undefined}
+                    aria-current={item.to === current ? 'page' : undefined}
+                    className={cn(
+                      'group relative flex items-center gap-3 rounded-lg text-sm font-medium transition-colors duration-150',
+                      'focus-visible:outline-brand-300',
+                      collapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2',
+                      item.to === current
+                        ? 'bg-white/[0.1] text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06)]'
+                        : 'text-white/65 hover:bg-white/[0.06] hover:text-white',
+                    )}
                   >
-                    <item.icon className="size-4 shrink-0" aria-hidden="true" />
-                    {item.label}
-                  </NavLink>
-                )}
-              </li>
-            ))}
-          </ul>
+                    {item.to === current && (
+                      <span
+                        className={cn('absolute inset-y-1.5 w-1 rounded-r-full bg-brand-400', collapsed ? '-left-2' : '-left-3')}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <item.icon
+                      className={cn(
+                        'size-[18px] shrink-0 transition-colors',
+                        item.to === current ? 'text-brand-300' : 'text-white/45 group-hover:text-white/80',
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span className={cn('truncate', collapsed && 'sr-only')}>{item.label}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </nav>
+
+      {onToggleCollapsed && (
+        <div className={cn('shrink-0 border-t border-white/[0.07] p-3', collapsed && 'px-2')}>
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+            aria-pressed={collapsed}
+            className={cn(
+              'flex w-full items-center gap-3 rounded-lg py-2 text-sm font-medium text-white/55 transition-colors hover:bg-white/[0.06] hover:text-white',
+              'focus-visible:outline-brand-300',
+              collapsed ? 'justify-center px-0' : 'px-3',
+            )}
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="size-[18px]" aria-hidden="true" />
+            ) : (
+              <>
+                <PanelLeftClose className="size-[18px]" aria-hidden="true" />
+                Collapse
+              </>
+            )}
+          </button>
         </div>
-      ))}
-    </nav>
+      )}
+    </div>
   )
 }

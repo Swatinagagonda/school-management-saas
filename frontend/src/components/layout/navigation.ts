@@ -1,0 +1,160 @@
+import {
+  Award,
+  BookOpen,
+  Building2,
+  CalendarDays,
+  CalendarRange,
+  Clock,
+  ClipboardCheck,
+  FileBarChart,
+  FileCheck2,
+  FileText,
+  GraduationCap,
+  Layers,
+  LayoutDashboard,
+  Megaphone,
+  PenLine,
+  Receipt,
+  School,
+  Send,
+  TriangleAlert,
+  UserRound,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react'
+
+export interface NavItem {
+  label: string
+  to: string
+  icon: LucideIcon
+  /** Permission required to see this item. Undefined means always visible. */
+  permission?: string
+  /**
+   * Visible when the caller holds ANY of these.
+   *
+   * The report hub is reachable with either report permission, and an
+   * accountant holding only the financial one would be hidden from a screen
+   * that would have offered them three reports. Mirrors the hasAnyAuthority
+   * on the endpoint behind it.
+   */
+  anyPermission?: string[]
+}
+
+export interface NavGroup {
+  label: string
+  items: NavItem[]
+}
+
+/**
+ * The staff navigation, filtered by the caller's permissions.
+ *
+ * Hiding an item is a USABILITY measure, not a security one: it stops
+ * someone navigating to a screen they cannot use. The endpoints behind each
+ * screen are independently authorised on the server, which is what actually
+ * protects the data.
+ *
+ * The dashboard needs no permission: it composes only the panels the caller
+ * can see, so every member of staff has a home page.
+ */
+export const NAV_GROUPS: NavGroup[] = [
+  {
+    label: 'Overview',
+    items: [{ label: 'Dashboard', to: '/', icon: LayoutDashboard }],
+  },
+  {
+    label: 'People',
+    items: [
+      { label: 'Students', to: '/students', icon: GraduationCap, permission: 'student:read' },
+      { label: 'Teachers & staff', to: '/staff', icon: Users, permission: 'staff:read' },
+    ],
+  },
+  {
+    label: 'Academics',
+    items: [
+      { label: 'Classes', to: '/academics/classes', icon: Layers, permission: 'academics:read' },
+      { label: 'Subjects', to: '/academics/subjects', icon: BookOpen, permission: 'academics:read' },
+      { label: 'Attendance', to: '/attendance', icon: ClipboardCheck, permission: 'attendance:read' },
+      { label: 'Register', to: '/attendance/register', icon: CalendarDays, permission: 'attendance:read' },
+      { label: 'Exams', to: '/exams', icon: FileCheck2, permission: 'result:read' },
+      { label: 'Enter marks', to: '/exams/marks', icon: PenLine, permission: 'marks:enter' },
+      { label: 'Results', to: '/exams/results', icon: Award, permission: 'result:read' },
+    ],
+  },
+  {
+    label: 'Timetable',
+    items: [
+      { label: 'Section timetable', to: '/timetable', icon: CalendarRange, permission: 'timetable:read' },
+      { label: 'Teacher timetable', to: '/timetable/teacher', icon: UserRound, permission: 'timetable:read' },
+      { label: 'Bell schedule', to: '/timetable/periods', icon: Clock, permission: 'timetable:manage' },
+    ],
+  },
+  {
+    label: 'Finance',
+    items: [
+      { label: 'Fee collection', to: '/fees', icon: Receipt, permission: 'fee:collect' },
+      { label: 'Invoices', to: '/fees/invoices', icon: FileText, permission: 'invoice:read' },
+      { label: 'Defaulters', to: '/fees/defaulters', icon: TriangleAlert, permission: 'report:financial' },
+      { label: 'Finance overview', to: '/finance', icon: Wallet, permission: 'report:financial' },
+    ],
+  },
+  {
+    label: 'Reports',
+    items: [
+      {
+        label: 'Report hub',
+        to: '/reports',
+        icon: FileBarChart,
+        anyPermission: ['report:academic', 'report:financial'],
+      },
+    ],
+  },
+  {
+    label: 'Communication',
+    items: [
+      { label: 'Notice board', to: '/notices', icon: Megaphone, permission: 'notice:read' },
+      { label: 'Manage notices', to: '/notices/manage', icon: Send, permission: 'notice:manage' },
+    ],
+  },
+  {
+    label: 'Administration',
+    items: [
+      { label: 'School profile', to: '/settings/school', icon: School, permission: 'school:read' },
+      { label: 'Campuses', to: '/settings/campuses', icon: Building2, permission: 'school:read' },
+      { label: 'Academic sessions', to: '/settings/sessions', icon: CalendarRange, permission: 'academics:read' },
+    ],
+  },
+]
+
+/** The groups and items this caller may see. */
+export function visibleGroups(can: (permission: string) => boolean): NavGroup[] {
+  return NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) =>
+      item.anyPermission ? item.anyPermission.some((p) => can(p)) : !item.permission || can(item.permission),
+    ),
+  })).filter((group) => group.items.length > 0)
+}
+
+/**
+ * The nav entry a path belongs to, for the header's "Finance / Invoices".
+ * Longest match wins, so /attendance/register is Register, not Attendance.
+ */
+export function locate(pathname: string): { group: string; item: NavItem } | null {
+  let best: { group: string; item: NavItem } | null = null
+  for (const group of NAV_GROUPS) {
+    for (const item of group.items) {
+      const hit = item.to === '/' ? pathname === '/' : pathname === item.to || pathname.startsWith(item.to + '/')
+      if (hit && (!best || item.to.length > best.item.to.length)) best = { group: group.label, item }
+    }
+  }
+  return best
+}
+
+/** "SCHOOL_ADMIN" -> "School admin". */
+export function roleLabel(roles: string[] | undefined): string {
+  if (!roles || roles.length === 0) return ''
+  return roles
+    .map((role) => role.charAt(0) + role.slice(1).toLowerCase().replaceAll('_', ' '))
+    .join(' · ')
+}

@@ -254,7 +254,7 @@ public class AttendanceService {
             Long schoolId = section.getSchoolId();
             for (Student student : newlyAbsent) {
                 events.publishEvent(new SystemEvents.StudentMarkedAbsent(
-                        schoolId, student.getId(), student.fullName(),
+                        schoolId, student.getId(), student.getUuid(), student.fullName(),
                         section.displayName(), request.date()));
             }
         }

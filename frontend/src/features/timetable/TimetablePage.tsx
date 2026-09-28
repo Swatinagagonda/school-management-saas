@@ -144,7 +144,7 @@ export function TimetablePage() {
   const grid = gridQuery.data
 
   return (
-    <PageContainer>
+    <PageContainer width="wide">
       <PageHeader
         title="Timetable"
         description="One section's week. Click a slot to schedule a lesson."

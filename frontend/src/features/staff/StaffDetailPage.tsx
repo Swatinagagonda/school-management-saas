@@ -1,17 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Archive, ArrowLeft, KeyRound, Pencil, Phone } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Activity, Archive, BriefcaseBusiness, History, KeyRound, Pencil, Phone } from 'lucide-react'
+import { useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
-import { archiveStaff, changeStaffStatus, fetchStaffMember } from '@/api/endpoints/staff'
+import { archiveStaff, changeStaffStatus, fetchStaffMember, resetStaffPassword } from '@/api/endpoints/staff'
 import type { StaffStatus, StaffType } from '@/api/types'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
-import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
+import { BackLink, PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { TemporaryPasswordDialog } from '@/features/auth/TemporaryPasswordDialog'
 
 const STATUS_TONES: Record<StaffStatus, BadgeTone> = {
   ACTIVE: 'success',
@@ -44,6 +46,7 @@ export function StaffDetailPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { can } = useAuth()
+  const [resettingPassword, setResettingPassword] = useState(false)
 
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ['staff', id],
@@ -144,13 +147,7 @@ export function StaffDetailPage() {
 
   return (
     <PageContainer>
-      <Link
-        to="/staff"
-        className="mb-4 inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-ink-700"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        Back to staff
-      </Link>
+      <BackLink to="/staff">Back to staff</BackLink>
 
       <PageHeader
         title={data.fullName}
@@ -184,6 +181,7 @@ export function StaffDetailPage() {
           <Card>
             <CardHeader
               title="Employment"
+              icon={<BriefcaseBusiness className="size-[18px]" aria-hidden="true" />}
               action={
                 <Badge tone={STATUS_TONES[data.status]} withDot>
                   {humanise(data.status)}
@@ -211,7 +209,7 @@ export function StaffDetailPage() {
           </Card>
 
           <Card>
-            <CardHeader title="Contact" />
+            <CardHeader title="Contact" icon={<Phone className="size-[18px]" aria-hidden="true" />} />
             <CardBody>
               <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
                 <div>
@@ -240,7 +238,7 @@ export function StaffDetailPage() {
 
         <div className="space-y-6">
           <Card>
-            <CardHeader title="System access" />
+            <CardHeader title="System access" icon={<KeyRound className="size-[18px]" aria-hidden="true" />} />
             <CardBody>
               {data.hasLogin ? (
                 <div className="space-y-2">
@@ -254,6 +252,24 @@ export function StaffDetailPage() {
                       <Badge key={role} tone="brand">{humanise(role)}</Badge>
                     ))}
                   </div>
+                  {can('user:manage') && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="mt-2"
+                      onClick={() => setResettingPassword(true)}
+                      leftIcon={<KeyRound className="size-4" aria-hidden="true" />}
+                    >
+                      Reset password
+                    </Button>
+                  )}
+                  {resettingPassword && (
+                    <TemporaryPasswordDialog
+                      name={data.fullName}
+                      onClose={() => setResettingPassword(false)}
+                      onReset={(temporaryPassword) => resetStaffPassword(data.id, temporaryPassword)}
+                    />
+                  )}
                 </div>
               ) : (
                 <p className="text-sm text-ink-500">
@@ -267,6 +283,7 @@ export function StaffDetailPage() {
             <Card>
               <CardHeader
                 title="Employment status"
+                icon={<Activity className="size-[18px]" aria-hidden="true" />}
                 description="A departure also suspends their sign-in."
               />
               <CardBody className="space-y-2">
@@ -286,7 +303,7 @@ export function StaffDetailPage() {
           )}
 
           <Card>
-            <CardHeader title="Record" />
+            <CardHeader title="Record" icon={<History className="size-[18px]" aria-hidden="true" />} />
             <CardBody>
               <dl className="space-y-3">
                 <Field label="Created" value={new Date(data.createdAt).toLocaleString()} />

@@ -8,52 +8,35 @@ package com.schoolmanagement.communication;
  * {@link AudienceResolver}, which is what lets the same stored notice mean
  * "the seven teachers we have today" and "the nine we have next term".
  *
- * <p>{@link #PARENTS} and {@link #STUDENTS} resolve to nobody at present:
- * those roles are deferred (ADR-010) and neither {@code guardians} nor
- * {@code students} carries a {@code user_id}, so there is no account to
- * deliver to. They are kept here rather than removed because the notice is
- * still a real editorial act -- the school wrote something for parents -- and
- * because when the portal lands, only the resolver changes.
+ * <p>The family audiences -- {@link #PARENTS}, {@link #STUDENTS},
+ * {@link #CLASS} and {@link #SECTION} -- reach portal accounts, and only
+ * eligible ones: a guardian through a link with portal access, a student
+ * through their own account. Until a school has enabled anyone, they resolve
+ * to nobody, and the resolver says so rather than reporting a fan-out to an
+ * empty list as a success.
  */
 public enum NoticeAudience {
 
-    /** Everyone with an account in the school. */
-    ALL(false),
+    /** Everyone who works here, plus every eligible portal account. */
+    ALL,
 
     /** All staff accounts, teaching and non-teaching. */
-    STAFF(false),
+    STAFF,
 
     /** Staff whose role is TEACHER. */
-    TEACHERS(false),
+    TEACHERS,
 
-    /** Guardians of enrolled students. No accounts yet. */
-    PARENTS(true),
+    /** Guardians with portal access to a current student. */
+    PARENTS,
 
-    /** Enrolled students. No accounts yet. */
-    STUDENTS(true),
+    /** Current students with a portal account. */
+    STUDENTS,
 
-    /** Guardians and students of one class. No accounts yet. */
-    CLASS(true),
+    /** Eligible guardians and students of one class, this session. */
+    CLASS,
 
-    /** Guardians and students of one section. No accounts yet. */
-    SECTION(true);
-
-    private final boolean awaitingPortal;
-
-    NoticeAudience(boolean awaitingPortal) {
-        this.awaitingPortal = awaitingPortal;
-    }
-
-    /**
-     * Whether this audience is made up of people who cannot yet hold an
-     * account.
-     *
-     * <p>Drives the honest empty case: the API reports zero recipients and
-     * says why, rather than reporting a successful fan-out to nobody.
-     */
-    public boolean isAwaitingPortal() {
-        return awaitingPortal;
-    }
+    /** Eligible guardians and students of one section, this session. */
+    SECTION;
 
     /** Whether this audience needs a class or section to be meaningful. */
     public boolean requiresTarget() {

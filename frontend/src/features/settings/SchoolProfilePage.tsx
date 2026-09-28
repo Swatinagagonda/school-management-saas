@@ -125,7 +125,7 @@ export function SchoolProfilePage() {
 
   if (isPending) {
     return (
-      <PageContainer>
+      <PageContainer width="narrow">
         <PageHeader title="School profile" />
         <Card>
           <CardBody className="space-y-4" role="status" aria-label="Loading">
@@ -141,7 +141,7 @@ export function SchoolProfilePage() {
 
   if (isError) {
     return (
-      <PageContainer>
+      <PageContainer width="narrow">
         <PageHeader title="School profile" />
         <ErrorState
           message={error instanceof ApiError ? error.message : 'An unexpected error occurred.'}
@@ -152,7 +152,7 @@ export function SchoolProfilePage() {
   }
 
   return (
-    <PageContainer>
+    <PageContainer width="narrow">
       <PageHeader
         title="School profile"
         description="Appears on receipts, notices and result cards."
@@ -162,7 +162,7 @@ export function SchoolProfilePage() {
         {formError && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-md border border-danger-100 bg-danger-50 px-3 py-2.5 text-sm text-danger-700"
+            className="flex items-start gap-2 rounded-lg border border-danger-100 bg-danger-50/70 px-3 py-2.5 text-sm text-danger-700"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>{formError}</span>
@@ -172,7 +172,7 @@ export function SchoolProfilePage() {
         {saved && !isDirty && (
           <div
             role="status"
-            className="flex items-start gap-2 rounded-md border border-success-100 bg-success-50 px-3 py-2.5 text-sm text-success-700"
+            className="flex items-start gap-2 rounded-lg border border-success-100 bg-success-50/70 px-3 py-2.5 text-sm text-success-700"
           >
             <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>Your changes have been saved.</span>

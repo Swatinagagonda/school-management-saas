@@ -77,7 +77,7 @@ export function ReportsPage() {
   const financial = catalogue.filter((report) => report.category === 'FINANCIAL')
 
   return (
-    <PageContainer>
+    <PageContainer width="wide">
       <PageHeader
         title="Reports"
         description="Run a report, review it on screen, and export it to CSV."
@@ -157,7 +157,7 @@ export function ReportsPage() {
               ))}
           </nav>
 
-          <div>
+          <div className="min-w-0">
             {!selected && (
               <Card>
                 <CardBody>

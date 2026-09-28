@@ -89,7 +89,7 @@ export function InvoicesPage() {
   const invoices = invoicesQuery.data
 
   return (
-    <PageContainer>
+    <PageContainer width="wide">
       <PageHeader
         title="Invoices"
         description="Generate a billing period and review what was issued."
@@ -98,7 +98,7 @@ export function InvoicesPage() {
       {error && (
         <div
           role="alert"
-          className="mb-4 flex items-start gap-2 rounded-md border border-danger-100 bg-danger-50 px-3 py-2.5 text-sm text-danger-700"
+          className="mb-4 flex items-start gap-2 rounded-lg border border-danger-100 bg-danger-50/70 px-3 py-2.5 text-sm text-danger-700"
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>

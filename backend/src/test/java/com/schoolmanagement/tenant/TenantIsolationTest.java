@@ -48,6 +48,11 @@ import com.schoolmanagement.academics.section.Section;
 import com.schoolmanagement.academics.section.SectionRepository;
 import com.schoolmanagement.people.enrollment.Enrollment;
 import com.schoolmanagement.people.enrollment.EnrollmentRepository;
+import com.schoolmanagement.people.guardian.Guardian;
+import com.schoolmanagement.people.guardian.GuardianRepository;
+import com.schoolmanagement.people.guardian.Relationship;
+import com.schoolmanagement.people.guardian.StudentGuardian;
+import com.schoolmanagement.people.guardian.StudentGuardianRepository;
 import com.schoolmanagement.platform.campus.Campus;
 import com.schoolmanagement.people.staff.Staff;
 import com.schoolmanagement.people.staff.StaffRepository;
@@ -125,6 +130,8 @@ class TenantIsolationTest {
     @Autowired private UserRepository userRepository;
     @Autowired private PeriodSlotRepository periodSlotRepository;
     @Autowired private TimetableEntryRepository timetableEntryRepository;
+    @Autowired private GuardianRepository guardianRepository;
+    @Autowired private StudentGuardianRepository studentGuardianRepository;
     @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private EntityManager entityManager;
 
@@ -1040,6 +1047,62 @@ class TenantIsolationTest {
 
         assertThat(tallyForA).hasSize(1);
         assertThat((Long) tallyForA.get(0)[2]).isEqualTo(1L);
+    }
+
+    // =====================================================================
+    // Portal P1 -- guardian links and portal_access
+    // =====================================================================
+
+    /** A student with one linked guardian, as a tenant. Returns the link's id. */
+    private Long linkAGuardianAs(Long schoolId) {
+        return TenantContext.runAs(schoolId, () -> transactionTemplate.execute(status -> {
+            Student student = studentRepository.save(new Student(
+                    "ADM-" + UUID.randomUUID().toString().substring(0, 8),
+                    "Linked", "Pupil", LocalDate.of(2015, 1, 1),
+                    Gender.OTHER, LocalDate.of(2024, 4, 1)));
+            Guardian guardian = guardianRepository.save(
+                    new Guardian("Linked", "Parent", "+923001234567"));
+            return studentGuardianRepository.save(
+                    new StudentGuardian(student, guardian, Relationship.MOTHER)).getId();
+        }));
+    }
+
+    private Object portalAccessOf(Long schoolId, Long linkId) {
+        return as(schoolId, () -> entityManager
+                .createNativeQuery("SELECT portal_access FROM student_guardian WHERE id = :id")
+                .setParameter("id", linkId)
+                .getSingleResult());
+    }
+
+    @Test
+    @DisplayName("a new guardian link has no portal access until someone grants it")
+    void newLinksHaveNoPortalAccess() {
+        Long link = linkAGuardianAs(schoolA);
+
+        // Read back from the table rather than the entity: what matters is
+        // what is stored. Linked is not the same as allowed to see -- an
+        // emergency contact, or a parent under a custody order -- so a link
+        // made by the existing code, which knows nothing about the portal,
+        // must fail closed.
+        assertThat(portalAccessOf(schoolA, link)).isEqualTo(Boolean.FALSE);
+    }
+
+    @Test
+    @DisplayName("raw SQL cannot grant portal access to another school's child")
+    void rawSqlCannotGrantPortalAccessAcrossTenants() {
+        Long linkInB = linkAGuardianAs(schoolB);
+
+        // Layer-4 proof for the new column. Hibernate is bypassed, so only the
+        // PostgreSQL policy stands between school A and a flag that, from
+        // P4 on, decides who may read a child's records. The USING clause
+        // hides B's row from A's UPDATE, so nothing matches.
+        int updated = as(schoolA, () -> entityManager
+                .createNativeQuery("UPDATE student_guardian SET portal_access = TRUE WHERE id = :id")
+                .setParameter("id", linkInB)
+                .executeUpdate());
+
+        assertThat(updated).isZero();
+        assertThat(portalAccessOf(schoolB, linkInB)).isEqualTo(Boolean.FALSE);
     }
 
     // =====================================================================

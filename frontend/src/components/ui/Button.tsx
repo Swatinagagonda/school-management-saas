@@ -2,7 +2,19 @@ import { Loader2 } from 'lucide-react'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
+/**
+ * The button hierarchy, most to least emphatic:
+ *
+ * - `primary`   -- the one main action on a screen or in a dialog.
+ * - `secondary` -- an alternative next to it (Cancel, Export, Edit).
+ * - `tertiary`  -- a low-emphasis action in brand colour, for inline links
+ *                  that must behave as buttons ("Add guardian", "Set up").
+ * - `ghost`     -- a quiet neutral action in toolbars and list rows.
+ * - `danger`    -- destroys or revokes something. Pair with a confirmation.
+ * - `success`   -- completes a positive, committing flow (Record payment,
+ *                  Publish). Used sparingly, so it keeps its meaning.
+ */
+export type ButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'ghost' | 'danger' | 'success'
 export type ButtonSize = 'sm' | 'md' | 'lg'
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -15,10 +27,19 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800 shadow-card',
-  secondary: 'bg-white text-ink-700 border border-ink-300 hover:bg-ink-50 active:bg-ink-100',
-  ghost: 'bg-transparent text-ink-600 hover:bg-ink-100 active:bg-ink-200',
-  danger: 'bg-danger-600 text-white hover:bg-danger-700 active:bg-danger-700 shadow-card',
+  primary:
+    'bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800 ' +
+    'shadow-[inset_0_1px_0_0_rgb(255_255_255/0.12),0_1px_2px_0_rgb(15_23_42/0.08)]',
+  secondary:
+    'bg-white text-ink-800 border border-ink-200 shadow-xs hover:bg-ink-50 hover:border-ink-300 active:bg-ink-100',
+  tertiary: 'bg-transparent text-brand-700 hover:bg-brand-50 active:bg-brand-100',
+  ghost: 'bg-transparent text-ink-600 hover:bg-ink-100 hover:text-ink-900 active:bg-ink-200',
+  danger:
+    'bg-danger-600 text-white hover:bg-danger-700 active:bg-danger-700 ' +
+    'shadow-[inset_0_1px_0_0_rgb(255_255_255/0.12),0_1px_2px_0_rgb(15_23_42/0.08)]',
+  success:
+    'bg-success-600 text-white hover:bg-success-700 active:bg-success-700 ' +
+    'shadow-[inset_0_1px_0_0_rgb(255_255_255/0.12),0_1px_2px_0_rgb(15_23_42/0.08)]',
 }
 
 const SIZES: Record<ButtonSize, string> = {
@@ -26,7 +47,7 @@ const SIZES: Record<ButtonSize, string> = {
   // which matters for the attendance and fee-collection screens.
   sm: 'text-sm px-3 py-1.5 gap-1.5 min-h-9',
   md: 'text-sm px-4 py-2 gap-2 min-h-10',
-  lg: 'text-base px-5 py-2.5 gap-2 min-h-11',
+  lg: 'text-[15px] px-5 py-2.5 gap-2 min-h-11',
 }
 
 export function Button({
@@ -51,9 +72,10 @@ export function Button({
       // Tells assistive technology the control is busy, not merely disabled.
       aria-busy={isLoading || undefined}
       className={cn(
-        'inline-flex items-center justify-center rounded-md font-medium',
-        'transition-colors duration-150',
-        'disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none',
+        'inline-flex select-none items-center justify-center whitespace-nowrap rounded-lg font-medium',
+        'transition-[background-color,border-color,color,box-shadow,transform] duration-150',
+        'active:translate-y-px',
+        'disabled:cursor-not-allowed disabled:opacity-50 disabled:pointer-events-none',
         VARIANTS[variant],
         SIZES[size],
         fullWidth && 'w-full',

@@ -49,6 +49,17 @@ public class StudentGuardian extends TenantAware {
     @Column(name = "can_pickup", nullable = false)
     private boolean canPickup = true;
 
+    /**
+     * Whether this guardian may see this child in the portal.
+     *
+     * <p>Per link, and off by default. Being linked to a child is not the same
+     * as being allowed to read their records: an emergency contact, or a parent
+     * under a custody order, is linked but must not see them. Failing closed
+     * means a link created without a decision gets the safe answer.
+     */
+    @Column(name = "portal_access", nullable = false)
+    private boolean portalAccess;
+
     protected StudentGuardian() {
         // Required by JPA.
     }
@@ -97,5 +108,13 @@ public class StudentGuardian extends TenantAware {
 
     public void setCanPickup(boolean canPickup) {
         this.canPickup = canPickup;
+    }
+
+    public boolean isPortalAccess() {
+        return portalAccess;
+    }
+
+    public void setPortalAccess(boolean portalAccess) {
+        this.portalAccess = portalAccess;
     }
 }

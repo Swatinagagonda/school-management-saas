@@ -14,6 +14,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { ErrorState, Skeleton } from '@/components/ui/States'
+import { fieldStyles } from '@/components/ui/fieldStyles'
 
 /**
  * Mirrors StaffRequest on the backend.
@@ -198,7 +199,7 @@ export function StaffFormPage() {
 
   if (isEdit && existing.isPending) {
     return (
-      <PageContainer>
+      <PageContainer width="narrow">
         <PageHeader title="Edit staff member" />
         <Card>
           <CardBody className="space-y-4" role="status" aria-label="Loading">
@@ -212,7 +213,7 @@ export function StaffFormPage() {
 
   if (isEdit && existing.isError) {
     return (
-      <PageContainer>
+      <PageContainer width="narrow">
         <PageHeader title="Edit staff member" />
         <ErrorState
           message={
@@ -227,7 +228,7 @@ export function StaffFormPage() {
   }
 
   return (
-    <PageContainer>
+    <PageContainer width="narrow">
       <PageHeader
         title={isEdit ? 'Edit staff member' : 'Add staff member'}
         description={
@@ -241,7 +242,7 @@ export function StaffFormPage() {
         {formError && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-md border border-danger-100 bg-danger-50 px-3 py-2.5 text-sm text-danger-700"
+            className="flex items-start gap-2 rounded-lg border border-danger-100 bg-danger-50/70 px-3 py-2.5 text-sm text-danger-700"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>{formError}</span>
@@ -260,7 +261,7 @@ export function StaffFormPage() {
               </label>
               <select
                 id="gender"
-                className="min-h-10 w-full rounded-md border border-ink-300 bg-white px-3 text-sm"
+                className={fieldStyles}
                 {...register('gender')}
               >
                 <option value="">Select</option>
@@ -305,7 +306,7 @@ export function StaffFormPage() {
               </label>
               <select
                 id="staffType"
-                className="min-h-10 w-full rounded-md border border-ink-300 bg-white px-3 text-sm"
+                className={fieldStyles}
                 {...register('staffType')}
               >
                 <option value="TEACHING">Teaching</option>
@@ -331,7 +332,7 @@ export function StaffFormPage() {
               </label>
               <select
                 id="campusId"
-                className="min-h-10 w-full rounded-md border border-ink-300 bg-white px-3 text-sm"
+                className={fieldStyles}
                 {...register('campusId')}
               >
                 <option value="">Primary campus</option>
@@ -380,7 +381,7 @@ export function StaffFormPage() {
 
               {createLogin && (
                 <>
-                  <div className="flex items-start gap-2 rounded-md border border-info-100 bg-info-50 px-3 py-2.5 text-sm text-info-600">
+                  <div className="flex items-start gap-2 rounded-lg border border-info-100 bg-info-50/70 px-3 py-2.5 text-sm text-info-600">
                     <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                     <span>
                       You set an initial password because email delivery is not built yet. They
@@ -412,7 +413,7 @@ export function StaffFormPage() {
                       </label>
                       <select
                         id="roleCode"
-                        className="min-h-10 w-full rounded-md border border-ink-300 bg-white px-3 text-sm"
+                        className={fieldStyles}
                         {...register('roleCode')}
                       >
                         {ROLES.map((r) => (

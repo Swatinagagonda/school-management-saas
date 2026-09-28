@@ -10,7 +10,11 @@ import java.util.UUID;
  * A notice as the API returns it.
  *
  * @param audienceLabel   the audience in words, so the UI does not re-implement it
- * @param reachesAccounts false when this audience has nobody holding an account
+ * @param reachesAccounts true for every audience since the portal: each one
+ *                        resolves to accounts. Kept in the contract so clients
+ *                        built against it keep working; whether a particular
+ *                        publication reached anyone is the publish response's
+ *                        recipient count and reason
  *                        yet -- the UI uses it to warn before publishing rather
  *                        than after
  * @param current         whether it is live right now (NOT-2)

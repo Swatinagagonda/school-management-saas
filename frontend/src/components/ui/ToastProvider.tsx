@@ -34,9 +34,9 @@ const DURATIONS: Record<ToastTone, number> = {
 }
 
 const TONES: Record<ToastTone, { chip: string; icon: typeof Info }> = {
-  success: { chip: 'border-success-100 bg-success-50 text-success-700', icon: CircleCheck },
-  error: { chip: 'border-danger-100 bg-danger-50 text-danger-700', icon: CircleAlert },
-  info: { chip: 'border-info-100 bg-info-50 text-info-600', icon: Info },
+  success: { chip: 'bg-success-50 text-success-600 ring-success-100', icon: CircleCheck },
+  error: { chip: 'bg-danger-50 text-danger-600 ring-danger-100', icon: CircleAlert },
+  info: { chip: 'bg-info-50 text-info-600 ring-info-100', icon: Info },
 }
 
 /**
@@ -121,18 +121,17 @@ function ToastCard({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
       // role=alert on errors so they are announced even where a live region
       // was registered too late.
       role={toast.tone === 'error' ? 'alert' : 'status'}
-      className={cn(
-        'pointer-events-auto flex w-full max-w-sm items-start gap-2.5 rounded-lg border px-4 py-3 shadow-raised',
-        chip,
-      )}
+      className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-ink-200/80 bg-white p-3 pr-2 shadow-overlay animate-rise-in sm:animate-slide-in-right"
     >
-      <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-      <p className="min-w-0 flex-1 text-sm">{toast.message}</p>
+      <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg ring-1', chip)}>
+        <Icon className="size-4" aria-hidden="true" />
+      </span>
+      <p className="min-w-0 flex-1 self-center text-sm text-ink-800">{toast.message}</p>
       <button
         type="button"
         onClick={() => onDismiss(toast.id)}
         aria-label="Dismiss"
-        className="-mr-1 -mt-0.5 rounded p-1 hover:bg-ink-950/5"
+        className="rounded-md p-1 text-ink-400 transition-colors hover:bg-ink-100 hover:text-ink-700"
       >
         <X className="size-4" aria-hidden="true" />
       </button>

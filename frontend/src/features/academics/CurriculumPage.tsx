@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, ArrowLeft, BookOpen, UserCheck } from 'lucide-react'
+import { AlertCircle, BookOpen, UserCheck } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import {
   addSubjectToClass,
@@ -17,7 +17,7 @@ import { fetchTeachers } from '@/api/endpoints/staff'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
-import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
+import { BackLink, PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
@@ -127,13 +127,7 @@ export function CurriculumPage() {
 
   return (
     <PageContainer>
-      <Link
-        to="/academics/classes"
-        className="mb-3 inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-ink-900"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        Classes
-      </Link>
+      <BackLink to="/academics/classes">Classes</BackLink>
 
       <PageHeader
         title={schoolClass ? `${schoolClass.name} curriculum` : 'Curriculum'}
@@ -143,7 +137,7 @@ export function CurriculumPage() {
       {error && (
         <div
           role="alert"
-          className="mb-4 flex items-start gap-2 rounded-md border border-danger-100 bg-danger-50 px-3 py-2.5 text-sm text-danger-700"
+          className="mb-4 flex items-start gap-2 rounded-lg border border-danger-100 bg-danger-50/70 px-3 py-2.5 text-sm text-danger-700"
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>

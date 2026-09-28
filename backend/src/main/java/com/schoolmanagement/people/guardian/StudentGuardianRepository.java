@@ -36,4 +36,37 @@ public interface StudentGuardianRepository extends JpaRepository<StudentGuardian
     Optional<StudentGuardian> findPrimaryForStudent(@Param("studentId") Long studentId);
 
     long countByGuardianId(Long guardianId);
+
+    // =====================================================================
+    // Portal: the only two ways a parent reaches a child
+    // =====================================================================
+
+    /**
+     * The children a portal account may see: linked to the guardian whose
+     * login it is, with {@code portal_access} switched on, neither side
+     * archived.
+     *
+     * <p>Starts from the account, never from a child id, so there is nothing
+     * in a request that could widen it. Tenant-filtered by Hibernate and by
+     * row-level security like every other query here.
+     */
+    @Query("SELECT sg FROM StudentGuardian sg JOIN FETCH sg.student s JOIN FETCH sg.guardian g "
+            + "WHERE g.user.id = :userId AND sg.portalAccess = TRUE "
+            + "AND s.deletedAt IS NULL AND g.deletedAt IS NULL "
+            + "ORDER BY s.firstName, s.lastName, s.id")
+    List<StudentGuardian> findPortalChildren(@Param("userId") Long userId);
+
+    /**
+     * One child, only if this account may see them.
+     *
+     * <p>Every condition of {@link #findPortalChildren} plus the requested id,
+     * in one query, so "not yours", "access off", "archived", "another
+     * school's" and "no such child" are the same empty result -- there is no
+     * second query whose presence or absence could tell them apart.
+     */
+    @Query("SELECT sg FROM StudentGuardian sg JOIN FETCH sg.student s JOIN FETCH sg.guardian g "
+            + "WHERE g.user.id = :userId AND s.uuid = :childId AND sg.portalAccess = TRUE "
+            + "AND s.deletedAt IS NULL AND g.deletedAt IS NULL")
+    Optional<StudentGuardian> findPortalChild(@Param("userId") Long userId,
+                                              @Param("childId") java.util.UUID childId);
 }
