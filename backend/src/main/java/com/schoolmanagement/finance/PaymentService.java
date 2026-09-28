@@ -9,6 +9,8 @@ import com.schoolmanagement.finance.dto.PaymentAllocationResponse;
 import com.schoolmanagement.finance.dto.PaymentResponse;
 import com.schoolmanagement.finance.dto.RecordPaymentRequest;
 import com.schoolmanagement.finance.dto.ReversePaymentRequest;
+import com.schoolmanagement.iam.user.User;
+import com.schoolmanagement.iam.user.UserRepository;
 import com.schoolmanagement.people.student.Student;
 import com.schoolmanagement.people.student.StudentRepository;
 import com.schoolmanagement.security.CurrentUser;
@@ -25,7 +27,10 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.UUID;
 
 /**
@@ -59,17 +64,20 @@ public class PaymentService {
     private final StudentRepository studentRepository;
     private final NumberSequenceService numbering;
     private final CurrentUser currentUser;
+    private final UserRepository userRepository;
 
     public PaymentService(PaymentRepository paymentRepository,
                           InvoiceRepository invoiceRepository,
                           StudentRepository studentRepository,
                           NumberSequenceService numbering,
-                          CurrentUser currentUser) {
+                          CurrentUser currentUser,
+                          UserRepository userRepository) {
         this.paymentRepository = paymentRepository;
         this.invoiceRepository = invoiceRepository;
         this.studentRepository = studentRepository;
         this.numbering = numbering;
         this.currentUser = currentUser;
+        this.userRepository = userRepository;
     }
 
     // =====================================================================
@@ -293,7 +301,8 @@ public class PaymentService {
     @Transactional(readOnly = true)
     public PageResponse<PaymentResponse> list(Pageable pageable) {
         Page<Payment> page = paymentRepository.findAllByOrderByPaymentDateDescIdDesc(pageable);
-        return PageResponse.from(page.map(PaymentService::toResponseWithoutAllocations));
+        Map<Long, String> names = receiverNames(page.getContent());
+        return PageResponse.from(page.map(payment -> build(payment, List.of(), names)));
     }
 
     @Transactional(readOnly = true)
@@ -305,8 +314,10 @@ public class PaymentService {
     @Transactional(readOnly = true)
     public List<PaymentResponse> forStudent(UUID studentId) {
         Student student = findStudent(studentId);
-        return paymentRepository.findForStudent(student.getId()).stream()
-                .map(PaymentService::toResponseWithoutAllocations)
+        List<Payment> payments = paymentRepository.findForStudent(student.getId());
+        Map<Long, String> names = receiverNames(payments);
+        return payments.stream()
+                .map(payment -> build(payment, List.of(), names))
                 .toList();
     }
 
@@ -324,7 +335,23 @@ public class PaymentService {
     // Mapping
     // =====================================================================
 
-    static PaymentResponse toResponse(Payment payment) {
+    /**
+     * Names of the people who took these payments, in one query.
+     *
+     * <p>Batched because a receipts page shows twenty payments and asking per
+     * row would be twenty lookups. Tenant-filtered like every user query.
+     */
+    private Map<Long, String> receiverNames(List<Payment> payments) {
+        List<Long> ids = payments.stream().map(Payment::getReceivedBy)
+                .filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return userRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(User::getId, User::fullName, (a, b) -> a));
+    }
+
+    private PaymentResponse toResponse(Payment payment) {
         List<PaymentAllocationResponse> allocations = payment.getAllocations().stream()
                 .map(allocation -> new PaymentAllocationResponse(
                         allocation.getInvoice().getUuid(),
@@ -333,16 +360,12 @@ public class PaymentService {
                         Money.format(allocation.getInvoice().getBalanceAmount())))
                 .toList();
 
-        return build(payment, allocations);
-    }
-
-    /** For list screens, which show the receipt but not its breakdown. */
-    static PaymentResponse toResponseWithoutAllocations(Payment payment) {
-        return build(payment, List.of());
+        return build(payment, allocations, receiverNames(List.of(payment)));
     }
 
     private static PaymentResponse build(Payment payment,
-                                         List<PaymentAllocationResponse> allocations) {
+                                         List<PaymentAllocationResponse> allocations,
+                                         Map<Long, String> receiverNames) {
         return new PaymentResponse(
                 payment.getUuid(), payment.getReceiptNumber(),
                 payment.getStudent().getUuid(), payment.getStudent().fullName(),
@@ -352,6 +375,8 @@ public class PaymentService {
                 payment.getPaymentDate(), payment.getStatus(),
                 payment.isReversal(),
                 payment.isReversal() ? payment.getReversalOf().getReceiptNumber() : null,
-                payment.getNotes(), allocations);
+                payment.getNotes(),
+                payment.getReceivedBy() == null ? null : receiverNames.get(payment.getReceivedBy()),
+                allocations);
     }
 }

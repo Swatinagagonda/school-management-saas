@@ -1,0 +1,170 @@
+import { expect, type Page, test } from '@playwright/test'
+
+/**
+ * STEP 1 journey: a new Indian school from sign-up to its first fee receipt.
+ *
+ * Register → grading preset → class and section → fee heads and class fees →
+ * admit two siblings (the second linked to the first's parent) → enrol →
+ * generate invoices → collect a payment → see the receipt.
+ */
+
+const run = Date.now().toString(36)
+const admin = {
+  email: `principal+${run}@e2e.test`,
+  password: 'Journey-Pass-2026',
+}
+const PARENT_PHONE = '+91 98450 12345'
+
+async function signIn(page: Page) {
+  await page.goto('/login')
+  await page.getByLabel('Email').fill(admin.email)
+  await page.getByLabel('Password').fill(admin.password)
+  await page.getByRole('button', { name: /sign in/i }).click()
+  await expect(page).not.toHaveURL(/\/login/)
+}
+
+async function admit(page: Page, first: string, guardian: 'new' | 'link') {
+  await page.goto('/students/new')
+  await page.getByLabel(/^First name/).first().fill(first)
+  await page.getByLabel(/^Last name/).first().fill('Rao')
+  await page.getByLabel(/^Date of birth/).fill('2016-06-15')
+  await page.locator('#gender').selectOption('FEMALE')
+  await page.getByLabel(/^Admission date/).fill('2026-04-01')
+  await page.getByLabel('Nationality').fill('Indian')
+  await page.getByLabel('Religion').fill('Hindu')
+
+  await page.getByRole('button', { name: 'Add guardian' }).click()
+  const guardianCard = page.locator('div.rounded-md.border').filter({ hasText: 'Guardian 1' })
+  await guardianCard.getByLabel(/^Phone/).fill(guardian === 'new' ? PARENT_PHONE : '098450-12345')
+
+  if (guardian === 'link') {
+    // Typed differently from the first time; still recognised.
+    await expect(page.getByText('Already on file: Ravi Rao')).toBeVisible()
+    await page.getByRole('button', { name: 'Same person' }).click()
+    await expect(page.getByText('Linked to Ravi Rao, already on file')).toBeVisible()
+  } else {
+    await guardianCard.getByLabel(/^ID number/).fill('1234 5678 9012')
+    await guardianCard.getByLabel(/^First name/).fill('Ravi')
+    await guardianCard.getByLabel(/^Last name/).fill('Rao')
+  }
+
+  await page.getByRole('button', { name: 'Admit student' }).click()
+  await expect(page).toHaveURL(/\/students\/[0-9a-f-]{36}$/)
+}
+
+test('a new school sets up fees, admits siblings and collects its first payment', async ({ page }) => {
+  await test.step('register the school and sign in', async () => {
+    await page.goto('/register')
+    await page.getByLabel(/^School name/).fill(`Sunrise Public School ${run}`)
+    await page.getByLabel(/^Subdomain/).fill(`sunrise-${run}`)
+    await page.getByLabel(/^Your first name/).fill('Lakshmi')
+    await page.getByLabel(/^Your last name/).fill('Iyer')
+    await page.getByLabel(/^Your email/).fill(admin.email)
+    await page.getByLabel(/^Password/).fill(admin.password)
+    await page.getByRole('button', { name: 'Create school' }).click()
+    await expect(page.getByText('School created')).toBeVisible()
+    await signIn(page)
+  })
+
+  await test.step('new schools start in rupees and Indian time', async () => {
+    await page.goto('/settings/school')
+    await expect(page.getByLabel(/^Currency/)).toHaveValue('INR')
+    await expect(page.getByLabel(/^Timezone/)).toHaveValue('Asia/Kolkata')
+  })
+
+  await test.step('apply the Karnataka State Board grading scale', async () => {
+    await page.goto('/exams/grading')
+    await expect(page.getByText('No grades yet')).toBeVisible()
+    const karnataka = page.locator('div.rounded-lg.border').filter({ hasText: 'Karnataka State Board' })
+    await karnataka.getByRole('button', { name: 'Use this scale' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Use this scale' }).click()
+    await expect(page.getByRole('cell', { name: 'A+', exact: true })).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'Not passed' }).first()).toBeVisible()
+  })
+
+  await test.step('create Class 5 with section A', async () => {
+    await page.goto('/academics/classes')
+    await page.getByRole('button', { name: 'Add class' }).first().click()
+    const classForm = page.locator('form')
+    await classForm.getByLabel(/^Name/).fill('Class 5')
+    await classForm.getByLabel(/^Level/).fill('5')
+    await classForm.getByRole('button', { name: 'Add class' }).click()
+    await expect(page.getByText('Class 5').first()).toBeVisible()
+    await page.getByRole('button', { name: 'Add section' }).first().click()
+    const sectionForm = page.locator('form')
+    await sectionForm.getByLabel(/^Name/).fill('A')
+    await sectionForm.getByRole('button', { name: 'Add section' }).click()
+    await expect(page.getByText('Section A')).toBeVisible()
+  })
+
+  await test.step('set up fee heads and what Class 5 pays', async () => {
+    await page.goto('/fees/setup')
+    await page.getByRole('button', { name: 'Add fee heads' }).click()
+    await page.getByRole('button', { name: 'Add fee head' }).first().click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(/^Name/).fill('Tuition fee')
+    await dialog.getByLabel(/^Code/).fill('TUITION')
+    await dialog.getByLabel(/^Default amount/).fill('125000')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByRole('cell', { name: '₹1,25,000.00' })).toBeVisible()
+
+    await page.getByRole('tab', { name: 'Class fees' }).click()
+    await page.getByRole('button', { name: 'Set class fees' }).first().click()
+    await dialog.locator('#structure-class').selectOption({ label: 'Class 5' })
+    await dialog.getByRole('textbox', { name: /^Name/ }).fill('Class 5 fees 2026-27')
+    await dialog.getByLabel('Fee head').selectOption({ label: 'Tuition fee' })
+    await expect(dialog.getByRole('textbox', { name: /^Amount/ })).toHaveValue('125000.00')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByText('Class 5 fees 2026-27 · ₹1,25,000.00 a month')).toBeVisible()
+  })
+
+  await test.step('admit two siblings, linking the second to the parent on file', async () => {
+    await admit(page, 'Asha', 'new')
+    await expect(page.getByText('Nationality')).toBeVisible()
+    await expect(page.getByText('ID number:')).toBeVisible()
+    await admit(page, 'Diya', 'link')
+    // One parent record, shared.
+    await expect(page.getByText('Ravi Rao')).toBeVisible()
+  })
+
+  await test.step('editing a student keeps nationality and religion', async () => {
+    await page.getByRole('button', { name: /^Edit/ }).first().click()
+    await expect(page.getByLabel('Nationality')).toHaveValue('Indian')
+    await page.getByLabel('Religion').fill('Hindu (updated)')
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByText('Hindu (updated)')).toBeVisible()
+    await expect(page.getByText('Indian', { exact: true })).toBeVisible()
+  })
+
+  await test.step('enrol both into Class 5 A', async () => {
+    await page.goto('/academics/classes')
+    await page.getByRole('link', { name: 'Roster' }).click()
+    for (const name of ['Asha Rao', 'Diya Rao']) {
+      const option = page.locator('#student option', { hasText: name })
+      await page.locator('#student').selectOption(await option.getAttribute('value') ?? '')
+      await page.getByRole('button', { name: 'Enrol', exact: true }).click()
+      await expect(page.getByText(name).first()).toBeVisible()
+    }
+  })
+
+  await test.step('generate this month\'s invoices', async () => {
+    await page.goto('/fees/invoices')
+    await page.locator('#period').fill('2026-09')
+    await page.getByRole('button', { name: 'Generate' }).click()
+    await expect(page.getByText(/2 invoice\(s\) generated for 2026-09/)).toBeVisible()
+    await expect(page.getByText('₹2,50,000.00').first()).toBeVisible()
+  })
+
+  await test.step('collect a part payment and see who received it', async () => {
+    await page.goto('/fees')
+    await page.locator('#search').fill('Asha')
+    await page.getByRole('button', { name: /Asha Rao/ }).click()
+    await page.locator('#amount').fill('50000')
+    await page.getByRole('button', { name: 'Record payment' }).click()
+    await expect(page.getByText(/received by Lakshmi Iyer/)).toBeVisible()
+    await expect(page.getByText('₹50,000.00').first()).toBeVisible()
+
+    await page.goto('/fees/invoices')
+    await expect(page.getByText('paid ₹50,000.00')).toBeVisible()
+  })
+})

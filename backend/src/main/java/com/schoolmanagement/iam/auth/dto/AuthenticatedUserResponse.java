@@ -21,6 +21,8 @@ public record AuthenticatedUserResponse(
         List<String> permissions,
         UUID schoolId,
         String schoolName,
+        /** ISO 4217 code the school keeps its books in; the client formats money with it. */
+        String schoolCurrency,
         boolean platformUser,
         boolean mustChangePassword
 ) {

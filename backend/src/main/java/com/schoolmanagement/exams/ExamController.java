@@ -7,6 +7,7 @@ import com.schoolmanagement.exams.dto.ExamScheduleResponse;
 import com.schoolmanagement.exams.dto.ExamStatusRequest;
 import com.schoolmanagement.exams.dto.GradeBandRequest;
 import com.schoolmanagement.exams.dto.GradeBandResponse;
+import com.schoolmanagement.exams.dto.GradingPresetResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -143,6 +144,20 @@ public class ExamController {
     @Operation(summary = "The school's grading scale, highest band first")
     public ResponseEntity<List<GradeBandResponse>> gradeBands() {
         return ResponseEntity.ok(gradingService.list());
+    }
+
+    @GetMapping("/grade-bands/presets")
+    @PreAuthorize("hasAuthority('result:read')")
+    @Operation(summary = "Ready-made grading scales (CBSE, Karnataka State Board)")
+    public ResponseEntity<List<GradingPresetResponse>> gradingPresets() {
+        return ResponseEntity.ok(gradingService.presets());
+    }
+
+    @PostMapping("/grade-bands/presets/{preset}")
+    @PreAuthorize("hasAuthority('exam:manage')")
+    @Operation(summary = "Replace the school's grading scale with a ready-made one")
+    public ResponseEntity<List<GradeBandResponse>> applyGradingPreset(@PathVariable GradingPreset preset) {
+        return ResponseEntity.ok(gradingService.applyPreset(preset));
     }
 
     @PostMapping("/grade-bands")

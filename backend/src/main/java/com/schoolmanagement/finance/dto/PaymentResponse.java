@@ -22,6 +22,8 @@ public record PaymentResponse(
         boolean reversal,
         String reversalOfReceipt,
         String notes,
+        /** Who took the money at the counter; null for payments with no recorded user. */
+        String receivedByName,
         List<PaymentAllocationResponse> allocations
 ) {
 }

@@ -293,6 +293,7 @@ export function FeeCollectionPage() {
                           <p className="text-xs text-ink-500">
                             {payment.paymentDate} · {payment.method.replace('_', ' ').toLowerCase()}
                             {payment.reversal ? ` · reverses ${payment.reversalOfReceipt}` : ''}
+                            {payment.receivedByName ? ` · received by ${payment.receivedByName}` : ''}
                           </p>
                         </div>
                         <span

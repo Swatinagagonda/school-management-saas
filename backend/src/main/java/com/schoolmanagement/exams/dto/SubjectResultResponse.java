@@ -13,6 +13,8 @@ public record SubjectResultResponse(
         boolean absent,
         Boolean passed,
         String percentage,
-        String grade
+        String grade,
+        /** The teacher's remark on this paper, if any. */
+        String remarks
 ) {
 }

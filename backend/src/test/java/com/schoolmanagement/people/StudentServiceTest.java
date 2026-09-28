@@ -89,7 +89,24 @@ class StudentServiceTest {
 
     private GuardianRequest guardian(String first, String phone, boolean primary) {
         return new GuardianRequest(first, "Khan", phone, null, null, null, null, null,
-                Relationship.FATHER, primary, false, true);
+                Relationship.FATHER, primary, false, true, null);
+    }
+
+    private GuardianRequest guardianWithId(String first, String phone, String nationalId) {
+        return new GuardianRequest(first, "Khan", phone, null, null, null, nationalId, null,
+                Relationship.FATHER, true, false, true, null);
+    }
+
+    /** Links a parent already on file, as the admission screen does after the clerk confirms. */
+    private GuardianRequest existing(UUID guardianId, String phone) {
+        return new GuardianRequest("Ignored", "Ignored", phone, null, null, null, null, null,
+                Relationship.FATHER, true, false, true, guardianId);
+    }
+
+    private StudentRequest withDetails(String first, String nationality, String religion, String photoUrl) {
+        return new StudentRequest(first, "Details", LocalDate.of(2015, 6, 15), Gender.FEMALE,
+                LocalDate.of(2024, 4, 1), null, "B+", nationality, religion, photoUrl,
+                null, null, null, null, null);
     }
 
     // =====================================================================
@@ -164,19 +181,93 @@ class StudentServiceTest {
     }
 
     @Test
-    @DisplayName("an existing guardian is reused when the phone matches, not duplicated")
+    @DisplayName("a sibling is linked to the parent already on file, not a duplicate")
     void reusesGuardianAcrossSiblings() {
-        String sharedPhone = "+923009999999";
+        String sharedPhone = "+919876500001";
 
         StudentDetail first = as(() -> studentService.admit(
                 withGuardians("Sibling", "One", guardian("Imran", sharedPhone, true))));
+        UUID parent = first.guardians().getFirst().id();
         StudentDetail second = as(() -> studentService.admit(
-                withGuardians("Sibling", "Two", guardian("Imran", sharedPhone, true))));
+                withGuardians("Sibling", "Two", existing(parent, sharedPhone))));
 
         // The same guardian record, so a phone change updates both children
         // and the family fee report groups them together.
+        assertThat(second.guardians().getFirst().id()).isEqualTo(parent);
+        // The record on file wins over whatever the form carried.
+        assertThat(second.guardians().getFirst().firstName()).isEqualTo("Imran");
+    }
+
+    @Test
+    @DisplayName("a shared phone alone does not merge two families -- the clerk decides")
+    void samePhoneWithoutConfirmationCreatesNewGuardian() {
+        String sharedPhone = "+919876500002";
+
+        StudentDetail first = as(() -> studentService.admit(
+                withGuardians("Family", "One", guardian("Imran", sharedPhone, true))));
+        StudentDetail second = as(() -> studentService.admit(
+                withGuardians("Family", "Two", guardian("Salim", sharedPhone, true))));
+
         assertThat(second.guardians().getFirst().id())
-                .isEqualTo(first.guardians().getFirst().id());
+                .isNotEqualTo(first.guardians().getFirst().id());
+    }
+
+    @Test
+    @DisplayName("the lookup finds a parent however the phone number is written")
+    void findsGuardianByNormalisedPhone() {
+        StudentDetail child = as(() -> studentService.admit(
+                withGuardians("Asha", "Rao", guardian("Ravi", "+91 98765 43210", true))));
+
+        for (String typed : List.of("09876543210", "98765-43210", "+919876543210", "(987) 654 3210")) {
+            var matches = as(() -> studentService.findGuardianMatches(typed, null));
+            assertThat(matches).as(typed).hasSize(1);
+            assertThat(matches.getFirst().id()).isEqualTo(child.guardians().getFirst().id());
+            assertThat(matches.getFirst().matchedOn()).containsExactly("PHONE");
+            assertThat(matches.getFirst().children())
+                    .extracting(c -> c.admissionNumber())
+                    .containsExactly(child.admissionNumber());
+        }
+
+        assertThat(as(() -> studentService.findGuardianMatches("9876543211", null))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("the lookup finds a parent by ID number, ignoring spaces, dashes and case")
+    void findsGuardianByNationalId() {
+        StudentDetail child = as(() -> studentService.admit(
+                withGuardians("Id", "Match", guardianWithId("Kiran", "+919000000001", "abcd 5678 9012"))));
+
+        var matches = as(() -> studentService.findGuardianMatches(null, "ABCD-5678-9012"));
+
+        assertThat(matches).hasSize(1);
+        assertThat(matches.getFirst().id()).isEqualTo(child.guardians().getFirst().id());
+        assertThat(matches.getFirst().matchedOn()).containsExactly("NATIONAL_ID");
+        assertThat(child.guardians().getFirst().nationalId()).isEqualTo("abcd 5678 9012");
+    }
+
+    @Test
+    @DisplayName("too little to go on returns nothing rather than every parent")
+    void lookupNeedsEnoughToMatch() {
+        as(() -> studentService.admit(withGuardians("Short", "Query", guardian("Anil", "+919000000002", true))));
+
+        assertThat(as(() -> studentService.findGuardianMatches("12", null))).isEmpty();
+        assertThat(as(() -> studentService.findGuardianMatches(null, "A1"))).isEmpty();
+        assertThat(as(() -> studentService.findGuardianMatches(null, null))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("another school's parent is never suggested and cannot be linked")
+    void lookupAndLinkStayInsideTheSchool() {
+        StudentDetail mine = as(() -> studentService.admit(
+                withGuardians("Mine", "Child", guardian("Suresh", "+919000000003", true))));
+        UUID myGuardian = mine.guardians().getFirst().id();
+
+        createSchool();   // schoolId is now a different, fresh school
+
+        assertThat(as(() -> studentService.findGuardianMatches("+919000000003", null))).isEmpty();
+        assertThatThrownBy(() -> as(() -> studentService.admit(
+                withGuardians("Their", "Child", existing(myGuardian, "+919000000003")))))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
@@ -196,8 +287,10 @@ class StudentServiceTest {
         StudentDetail student = as(() -> studentService.admit(
                 withGuardians("Dup", "Guardian", guardian("Imran", "+923003333333", true))));
 
+        UUID linked = student.guardians().getFirst().id();
+
         assertThatThrownBy(() -> as(() -> studentService.addGuardian(
-                student.id(), guardian("Imran", "+923003333333", false))))
+                student.id(), existing(linked, "+923003333333"))))
                 .isInstanceOf(BusinessRuleException.class);
     }
 
@@ -207,10 +300,10 @@ class StudentServiceTest {
         String sharedPhone = "+923004444444";
         StudentDetail first = as(() -> studentService.admit(
                 withGuardians("Keep", "One", guardian("Imran", sharedPhone, true))));
-        StudentDetail second = as(() -> studentService.admit(
-                withGuardians("Keep", "Two", guardian("Imran", sharedPhone, true))));
-
         UUID guardianId = first.guardians().getFirst().id();
+        StudentDetail second = as(() -> studentService.admit(
+                withGuardians("Keep", "Two", existing(guardianId, sharedPhone))));
+
         as(() -> studentService.removeGuardian(first.id(), guardianId));
 
         // Unlinked from the first child, still attached to the second.
@@ -296,6 +389,22 @@ class StudentServiceTest {
 
         assertThat(updated.firstName()).isEqualTo("After");
         assertThat(updated.admissionNumber()).isEqualTo(original);
+    }
+
+    @Test
+    @DisplayName("editing keeps the photo, and saves nationality and religion")
+    void editKeepsPhotoAndSavesDetails() {
+        StudentDetail student = as(() -> studentService.admit(
+                withDetails("Photo", "Indian", "Hindu", "https://files.example/p.jpg")));
+
+        // The edit form sends no photo: that must not delete it.
+        StudentDetail updated = as(() -> studentService.update(student.id(),
+                withDetails("Photo", "Indian", "Jain", null)));
+
+        assertThat(updated.photoUrl()).isEqualTo("https://files.example/p.jpg");
+        assertThat(updated.nationality()).isEqualTo("Indian");
+        assertThat(updated.religion()).isEqualTo("Jain");
+        assertThat(updated.bloodGroup()).isEqualTo("B+");
     }
 
     @Test

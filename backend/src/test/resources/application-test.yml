@@ -43,6 +43,9 @@ logging:
     org.flywaydb: WARN
 
 app:
+  # Throwaway folder, so tests never write into a developer's real uploads.
+  storage:
+    local-dir: ${java.io.tmpdir}/school-management-test-files
   jwt:
     # TEST-ONLY signing key. Not a secret: it protects nothing, signs nothing
     # that leaves the test JVM, and is deliberately obvious so it can never be

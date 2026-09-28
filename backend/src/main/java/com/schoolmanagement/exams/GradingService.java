@@ -5,10 +5,13 @@ import com.schoolmanagement.common.error.DuplicateResourceException;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
 import com.schoolmanagement.exams.dto.GradeBandRequest;
 import com.schoolmanagement.exams.dto.GradeBandResponse;
+import com.schoolmanagement.exams.dto.GradingPresetResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -81,6 +84,45 @@ public class GradingService {
         return toResponse(bandRepository.save(band));
     }
 
+    /** The ready-made scales, with their bands, for the school to compare. */
+    public List<GradingPresetResponse> presets() {
+        return Arrays.stream(GradingPreset.values())
+                .map(preset -> new GradingPresetResponse(preset.name(), preset.displayName(),
+                        preset.description(),
+                        preset.bands().stream()
+                                .map(b -> new GradeBandResponse(null, b.grade(),
+                                        b.min().toPlainString(), b.max().toPlainString(),
+                                        b.gradePoint() == null ? null : b.gradePoint().toPlainString(),
+                                        b.remarks(), b.passing()))
+                                .toList()))
+                .toList();
+    }
+
+    /**
+     * Replaces the school's whole scale with a preset, in one transaction.
+     *
+     * <p>Replace, not merge: half a CBSE scale mixed with half of the old one
+     * would overlap or leave gaps. The school edits the copied bands afterwards
+     * if it grades differently.
+     */
+    @Transactional
+    public List<GradeBandResponse> applyPreset(GradingPreset preset) {
+        bandRepository.deleteAll(bandRepository.findAllByOrderByMinPercentageDesc());
+        // Deletes must reach the database before the inserts: the new bands
+        // reuse grade codes, and (school, grade) is unique. Hibernate would
+        // otherwise run the inserts first.
+        bandRepository.flush();
+
+        for (GradingPreset.Band b : preset.bands()) {
+            GradeBand band = new GradeBand(b.grade(), b.min(), b.max());
+            band.setGradePoint(b.gradePoint());
+            band.setRemarks(b.remarks());
+            band.setPassing(b.passing());
+            bandRepository.save(band);
+        }
+        return list();
+    }
+
     @Transactional
     public void delete(UUID id) {
         // Hard delete: a band is configuration, not a record. Results already
@@ -91,7 +133,12 @@ public class GradingService {
     }
 
     /**
-     * The grade for a percentage, or empty when the school has no matching band.
+     * The grade for a percentage: the band with the highest minimum at or
+     * below it. Empty when the school has no band that low.
+     *
+     * <p>Matching on the minimum alone, not "between min and max", is what
+     * closes the gaps boards leave between whole-number ranges: with 81-90 and
+     * 91-100, a child on 90.50% gets the 81 band instead of no grade at all.
      *
      * <p>Returns empty rather than inventing a grade. A school that has not
      * configured bands should see no grade at all, not a fabricated "N/A" that
@@ -99,7 +146,8 @@ public class GradingService {
      */
     public Optional<GradeBand> gradeFor(List<GradeBand> bands, BigDecimal percentage) {
         return bands.stream()
-                .filter(band -> band.contains(percentage))
+                .sorted(Comparator.comparing(GradeBand::getMinPercentage).reversed())
+                .filter(band -> percentage.compareTo(band.getMinPercentage()) >= 0)
                 .findFirst();
     }
 

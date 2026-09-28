@@ -27,7 +27,6 @@ public record UpdateSchoolRequest(
         @Size(max = 500) String address,
         @Size(max = 100) String city,
         @Size(max = 100) String country,
-        @Size(max = 500) String logoUrl,
 
         @NotBlank(message = "Timezone is required")
         @Size(max = 50) String timezone,

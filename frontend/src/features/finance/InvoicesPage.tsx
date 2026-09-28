@@ -3,8 +3,9 @@ import { AlertCircle, FileText, Play } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError } from '@/api/client'
 import { fetchClasses } from '@/api/endpoints/academics'
+import { Link } from 'react-router-dom'
 import { fetchInvoices, generateInvoices } from '@/api/endpoints/finance'
-import type { GenerateInvoicesResponse, InvoiceStatus } from '@/api/types'
+import type { GenerateInvoicesResponse, InvoiceStatus, InvoiceSummary } from '@/api/types'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
@@ -12,7 +13,7 @@ import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
-import { formatMoney } from './money'
+import { formatMoney, isPositive } from './money'
 
 const STATUS_TONES: Record<InvoiceStatus, BadgeTone> = {
   DRAFT: 'neutral',
@@ -212,7 +213,14 @@ export function InvoicesPage() {
             <EmptyState
               icon={<FileText className="size-6" aria-hidden="true" />}
               title="No invoices yet"
-              description="Set up fee structures, then generate a billing period."
+              description="Set what each class pays in Fee setup, then generate a billing period."
+              action={
+                can('invoice:read') ? (
+                  <Link to="/fees/setup" className="text-sm font-medium text-brand-600 hover:text-brand-700">
+                    Go to fee setup
+                  </Link>
+                ) : undefined
+              }
             />
           )}
 
@@ -232,6 +240,7 @@ export function InvoicesPage() {
                     <p className="mt-0.5 text-xs text-ink-500">
                       {invoice.invoiceNumber} · {invoice.billingPeriod} · due {invoice.dueDate}
                     </p>
+                    <InvoiceBreakdown invoice={invoice} />
                   </div>
 
                   <div className="text-right">
@@ -274,4 +283,18 @@ export function InvoicesPage() {
       )}
     </PageContainer>
   )
+}
+
+/**
+ * Paid so far, discount and late fee -- only the ones that are not zero, so
+ * an ordinary unpaid invoice stays a single line.
+ */
+function InvoiceBreakdown({ invoice }: { invoice: InvoiceSummary }) {
+  const parts = [
+    isPositive(invoice.paidAmount) && `paid ${formatMoney(invoice.paidAmount)}`,
+    isPositive(invoice.discountAmount) && `discount ${formatMoney(invoice.discountAmount)}`,
+    isPositive(invoice.fineAmount) && `late fee ${formatMoney(invoice.fineAmount)}`,
+  ].filter(Boolean)
+  if (parts.length === 0) return null
+  return <p className="mt-0.5 text-xs text-ink-500">{parts.join(' · ')}</p>
 }

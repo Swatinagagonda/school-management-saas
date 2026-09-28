@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { ApiError } from '@/api/client'
 import { fetchCampuses } from '@/api/endpoints/schoolAdmin'
 import { admitStudent, fetchStudent, updateStudent } from '@/api/endpoints/students'
-import type { Gender, Relationship, StudentRequest } from '@/api/types'
+import type { Gender, GuardianMatch, Relationship, StudentRequest } from '@/api/types'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
@@ -16,6 +16,7 @@ import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useState } from 'react'
 import { fieldStyles } from '@/components/ui/fieldStyles'
+import { GuardianMatchPrompt } from './GuardianMatchPrompt'
 
 /**
  * Mirrors StudentRequest on the backend.
@@ -32,8 +33,11 @@ const guardianSchema = z.object({
     .regex(/^[+0-9][0-9 ()+-]{6,29}$/, 'Enter a valid phone number'),
   email: z.string().email('Enter a valid email address').or(z.literal('')),
   occupation: z.string().max(100),
+  nationalId: z.string().max(40),
   relationship: z.string().min(1, 'Relationship is required'),
   primary: z.boolean(),
+  /** Set when the clerk links a parent already on file. */
+  existingGuardianId: z.string(),
 })
 
 const schema = z
@@ -45,6 +49,8 @@ const schema = z
     admissionDate: z.string().min(1, 'Admission date is required'),
     campusId: z.string(),
     bloodGroup: z.string().max(5),
+    nationality: z.string().max(60),
+    religion: z.string().max(60),
     phone: z.string().max(30),
     email: z.string().email('Enter a valid email address').or(z.literal('')),
     address: z.string().max(500),
@@ -88,17 +94,40 @@ export function StudentFormPage() {
     control,
     reset,
     setError,
+    setValue,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       firstName: '', lastName: '', dateOfBirth: '', gender: '', admissionDate: '',
-      campusId: '', bloodGroup: '', phone: '', email: '', address: '', city: '',
+      campusId: '', bloodGroup: '', nationality: '', religion: '',
+      phone: '', email: '', address: '', city: '',
       guardians: [],
     },
   })
 
   const guardians = useFieldArray({ control, name: 'guardians' })
+
+  // Parents linked from the "already on file" prompt, by the field's stable
+  // id -- indexes shift when a guardian above is removed.
+  const [linked, setLinked] = useState<Record<string, GuardianMatch>>({})
+
+  function linkGuardian(fieldId: string, index: number, match: GuardianMatch) {
+    setLinked((current) => ({ ...current, [fieldId]: match }))
+    // The server uses the record on file; these only keep the form valid and
+    // show the clerk who was linked.
+    setValue(`guardians.${index}.firstName`, match.firstName, { shouldValidate: true })
+    setValue(`guardians.${index}.lastName`, match.lastName, { shouldValidate: true })
+    setValue(`guardians.${index}.phone`, match.phone, { shouldValidate: true })
+    setValue(`guardians.${index}.nationalId`, match.nationalId ?? '')
+    setValue(`guardians.${index}.existingGuardianId`, match.id)
+  }
+
+  function unlinkGuardian(fieldId: string, index: number) {
+    setLinked(({ [fieldId]: _removed, ...rest }) => rest)
+    setValue(`guardians.${index}.existingGuardianId`, '')
+  }
 
   useEffect(() => {
     if (!existing.data) return
@@ -111,6 +140,8 @@ export function StudentFormPage() {
       admissionDate: s.admissionDate,
       campusId: s.campusId ?? '',
       bloodGroup: s.bloodGroup ?? '',
+      nationality: s.nationality ?? '',
+      religion: s.religion ?? '',
       phone: s.phone ?? '',
       email: s.email ?? '',
       address: s.address ?? '',
@@ -142,6 +173,9 @@ export function StudentFormPage() {
         admissionDate: values.admissionDate,
         campusId: values.campusId || undefined,
         bloodGroup: values.bloodGroup || undefined,
+        nationality: values.nationality || undefined,
+        religion: values.religion || undefined,
+        // No photoUrl: the server keeps the photo on file when none is sent.
         phone: values.phone || undefined,
         email: values.email || undefined,
         address: values.address || undefined,
@@ -154,10 +188,12 @@ export function StudentFormPage() {
               phone: g.phone,
               email: g.email || undefined,
               occupation: g.occupation || undefined,
+              nationalId: g.nationalId || undefined,
               relationship: g.relationship as Relationship,
               primary: g.primary,
               emergencyContact: false,
               canPickup: true,
+              existingGuardianId: g.existingGuardianId || undefined,
             })),
       })
     } catch (err) {
@@ -289,6 +325,13 @@ export function StudentFormPage() {
             </div>
 
             <Input label="Blood group" error={errors.bloodGroup?.message} {...register('bloodGroup')} />
+            <Input
+              label="Nationality"
+              placeholder="e.g. Indian"
+              error={errors.nationality?.message}
+              {...register('nationality')}
+            />
+            <Input label="Religion" error={errors.religion?.message} {...register('religion')} />
             <Input label="Phone" error={errors.phone?.message} {...register('phone')} />
             <Input label="Email" type="email" error={errors.email?.message} {...register('email')} />
             <Input label="City" error={errors.city?.message} {...register('city')} />
@@ -302,7 +345,7 @@ export function StudentFormPage() {
           <Card>
             <CardHeader
               title="Guardians"
-              description="A guardian already on file with the same phone number is reused, keeping siblings together."
+              description="Enter a phone number or ID and we will tell you if the parent is already on file, so siblings share one record."
               action={
                 <Button
                   type="button"
@@ -312,8 +355,9 @@ export function StudentFormPage() {
                   onClick={() =>
                     guardians.append({
                       firstName: '', lastName: '', phone: '', email: '',
-                      occupation: '', relationship: 'FATHER',
+                      occupation: '', nationalId: '', relationship: 'FATHER',
                       primary: guardians.fields.length === 0,
+                      existingGuardianId: '',
                     })
                   }
                 >
@@ -336,7 +380,10 @@ export function StudentFormPage() {
                       type="button"
                       variant="ghost"
                       size="sm"
-                      onClick={() => guardians.remove(index)}
+                      onClick={() => {
+                        unlinkGuardian(field.id, index)
+                        guardians.remove(index)
+                      }}
                       leftIcon={<Trash2 className="size-4" aria-hidden="true" />}
                     >
                       Remove
@@ -345,22 +392,41 @@ export function StudentFormPage() {
 
                   <div className="grid gap-3 sm:grid-cols-2">
                     <Input
+                      label="Phone"
+                      required
+                      readOnly={Boolean(linked[field.id])}
+                      error={errors.guardians?.[index]?.phone?.message}
+                      {...register(`guardians.${index}.phone`)}
+                    />
+                    <Input
+                      label="ID number"
+                      hint="Aadhaar or any ID the school records"
+                      readOnly={Boolean(linked[field.id])}
+                      error={errors.guardians?.[index]?.nationalId?.message}
+                      {...register(`guardians.${index}.nationalId`)}
+                    />
+                    <div className="sm:col-span-2">
+                      <GuardianMatchPrompt
+                        phone={watch(`guardians.${index}.phone`) ?? ''}
+                        nationalId={watch(`guardians.${index}.nationalId`) ?? ''}
+                        linked={linked[field.id] ?? null}
+                        onLink={(match) => linkGuardian(field.id, index, match)}
+                        onUnlink={() => unlinkGuardian(field.id, index)}
+                      />
+                    </div>
+                    <Input
                       label="First name"
                       required
+                      readOnly={Boolean(linked[field.id])}
                       error={errors.guardians?.[index]?.firstName?.message}
                       {...register(`guardians.${index}.firstName`)}
                     />
                     <Input
                       label="Last name"
                       required
+                      readOnly={Boolean(linked[field.id])}
                       error={errors.guardians?.[index]?.lastName?.message}
                       {...register(`guardians.${index}.lastName`)}
-                    />
-                    <Input
-                      label="Phone"
-                      required
-                      error={errors.guardians?.[index]?.phone?.message}
-                      {...register(`guardians.${index}.phone`)}
                     />
                     <div>
                       <label

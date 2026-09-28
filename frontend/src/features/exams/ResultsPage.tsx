@@ -206,7 +206,15 @@ export function ResultsPage() {
                     </div>
 
                     <div className="mt-2 flex flex-wrap items-center gap-2">
-                      {row.grade && <Badge tone="brand">{row.grade}</Badge>}
+                      {row.grade ? (
+                        <Badge tone="brand">{row.grade}</Badge>
+                      ) : (
+                        // Marks but no grade: the scale has no band this low,
+                        // or none at all. Said, not silently omitted.
+                        row.subjectsPassed + row.subjectsFailed > 0 && (
+                          <span className="text-xs text-ink-400">No grade</span>
+                        )
+                      )}
                       {row.subjectsPassed + row.subjectsFailed === 0 ? (
                         <span className="text-xs text-ink-400">No marks</span>
                       ) : row.passed ? (

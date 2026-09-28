@@ -11,29 +11,24 @@ import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
+import { STATUS_LABELS, STATUS_ORDER } from './statusLabels'
 
 /**
- * Single letters, because a month grid has no room for words.
+ * Short letters, because a month grid has no room for words.
  *
  * The legend below the table carries the meaning, so colour is never the only
  * signal -- the letter is readable regardless of colour vision.
  */
 const CELL: Record<AttendanceStatus, { short: string; className: string }> = {
-  PRESENT: { short: 'P', className: 'bg-success-50 text-success-700' },
-  ABSENT: { short: 'A', className: 'bg-danger-50 text-danger-700' },
-  LATE: { short: 'L', className: 'bg-warning-50 text-warning-700' },
-  HALF_DAY: { short: 'H', className: 'bg-info-50 text-info-600' },
-  EXCUSED: { short: 'E', className: 'bg-ink-100 text-ink-600' },
+  PRESENT: { short: STATUS_LABELS.PRESENT.short, className: 'bg-success-50 text-success-700' },
+  ABSENT: { short: STATUS_LABELS.ABSENT.short, className: 'bg-danger-50 text-danger-700' },
+  LATE: { short: STATUS_LABELS.LATE.short, className: 'bg-warning-50 text-warning-700' },
+  HALF_DAY: { short: STATUS_LABELS.HALF_DAY.short, className: 'bg-info-50 text-info-600' },
+  EXCUSED: { short: STATUS_LABELS.EXCUSED.short, className: 'bg-ink-100 text-ink-600' },
 }
 
 /** Spelled out for the phone tally, where the grid's legend is not on screen. */
-const LONG: Record<AttendanceStatus, string> = {
-  PRESENT: 'Present',
-  ABSENT: 'Absent',
-  LATE: 'Late',
-  HALF_DAY: 'Half day',
-  EXCUSED: 'Excused',
-}
+const LONG = (status: AttendanceStatus) => STATUS_LABELS[status].label
 
 function monthBounds(month: string): { from: string; to: string } {
   // Parsed explicitly rather than by destructuring split(): under
@@ -206,7 +201,7 @@ export function AttendanceRegisterPage() {
                         .filter((status) => (tally[status] ?? 0) > 0)
                         .map((status) => (
                           <span key={status}>
-                            {LONG[status]} {tally[status]}
+                            {LONG(status)} {tally[status]}
                           </span>
                         ))}
                       {row.days.every((cell) => !cell.status) && (
@@ -284,8 +279,8 @@ export function AttendanceRegisterPage() {
 
       {register && register.rows.length > 0 && (
         <p className="mt-4 text-xs text-ink-500">
-          P present · A absent · L late · H half day · E excused · · unmarked school day ·
-          — non-working day. A half day counts as 0.5; excused days are left out of the
+          {STATUS_ORDER.map((s) => `${STATUS_LABELS[s].short} ${STATUS_LABELS[s].label.toLowerCase()}`).join(' · ')}
+          {' '}· · unmarked school day · — non-working day. A half day counts as 0.5; excused days are left out of the
           percentage entirely.
         </p>
       )}

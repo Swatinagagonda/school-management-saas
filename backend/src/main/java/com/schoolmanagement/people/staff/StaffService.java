@@ -274,7 +274,12 @@ public class StaffService {
         staff.setEmail(request.email());
         staff.setAddress(request.address());
         staff.setCity(request.city());
-        staff.setPhotoUrl(request.photoUrl());
+        // The edit form has no photo field -- photos are uploaded on their own --
+        // so an absent photo means "leave it alone", not "delete it".
+        // Without this, every edit silently removed the photo.
+        if (request.photoUrl() != null) {
+            staff.setPhotoUrl(request.photoUrl());
+        }
         staff.setDepartment(request.department());
         staff.setQualification(request.qualification());
         staff.setExperienceYears(request.experienceYears());

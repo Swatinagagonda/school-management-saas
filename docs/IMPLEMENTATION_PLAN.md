@@ -1,7 +1,9 @@
 # Implementation Plan
 
-**Status:** Phase 15 complete — awaiting `START PHASE 16`
-**Last updated:** 2026-09-22
+**Status:** Phases 1–15 complete, plus the parent/student portal and password reset.
+Now working through the India reference-parity steps (section 23): STEP 1 complete —
+STEP 2A needs its own plan and approval.
+**Last updated:** 2026-09-28
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
 draft; the phase numbers here are the ones that count, so "START PHASE 1" means
@@ -1337,3 +1339,67 @@ a scanner enforces it from Phase 16.
 - [ ] Documentation updated to match what was actually built
 - [ ] Committed with a meaningful message
 - [ ] Summary written: what was built, what to understand, what is next
+
+---
+
+## 23. Reference parity for Indian schools (STEP 0 onwards)
+
+Added 2026-09-28. Goal: match the reference product's features for schools in India,
+extending the existing code in the existing patterns. Each step gets a short plan, the
+owner's "ok", tests (backend, frontend and a browser journey), then a commit.
+
+**Not building (owner decision):** barcode or webcam attendance, barcode scanners,
+barcodes on ID cards or vouchers, the transport module, a website builder. Attendance
+stays manual. Our own design and wording throughout — nothing copied from the reference.
+
+### STEP 0 — **COMPLETE**
+
+Reference analysis committed (`docs/REFERENCE_ANALYSIS.md`, `docs/School_SaaS_Reference_Screens.md`).
+
+### STEP 1 — India defaults and the Phase 1 gaps — **COMPLETE**
+
+| # | Item | What was built |
+|---|---|---|
+| 1 | Edit erased data | Student and staff edits keep the photo when the form sends none; nationality and religion are on the student form and profile |
+| 2 | Fee setup screen | *Finance → Fee setup*: fee heads, class fees (one structure per class and campus), concessions per student |
+| 3 | Grading scale | *Academics → Grading scale*: add/edit/remove bands; CBSE 9-point and Karnataka State Board presets that copy into the school's own scale |
+| 4 | Sibling linking | `GET /students/guardian-matches` finds parents on file by phone (last ten digits) or ID number; the clerk confirms and the admission links by `existingGuardianId`. A shared phone alone no longer merges families |
+| 5 | India defaults | V16: new schools default to INR, Asia/Kolkata, en-IN (existing schools unchanged). Money shows the school's symbol, rupees in lakh/crore grouping |
+| 6 | Attendance "H" | Half day is "HD"; the labels live in one shared table |
+| 7 | Stored but hidden data | Guardian ID, alternate phone and address; school logo upload; late fee, discount and paid amount on invoices; teacher remarks on marks and results; who received each payment |
+
+Rules decided in STEP 1:
+
+- **Grade matching is by minimum.** A percentage gets the band with the highest minimum at
+  or below it, so a published scale's gaps (90–91) never leave a result without a grade.
+  A student with no marks gets no grade, not the bottom one.
+- **Presets are copies.** Nothing links back to the preset, so a board changing its scale
+  never silently changes printed grades.
+- **Files** go through a `FileStorage` port. The first adapter is a local folder
+  (`FILE_STORAGE_DIR`, default `./data/files`); keys always start with the school, and every
+  read goes through an authenticated endpoint. Logos: PNG, JPEG or WebP by content, 2 MB.
+- **Late fee:** displayed now; the rule that applies it is STEP 2C.
+
+Verified: backend suite and 132 frontend tests passing; new isolation tests for the guardian
+lookup (including native SQL naming another school's id) and grading presets; the portal
+security matrix covers the new staff endpoints; a Playwright journey (`frontend/e2e/`,
+`npm run e2e`, needs the backend running) registers a school, applies the Karnataka
+scale, creates a class, sets fees, admits two siblings with the second linked to the first's
+parent, edits a student, enrols both, generates invoices and records a payment. New screens
+checked at 360 px with no horizontal scroll.
+
+Known, not fixed here: a section created without a capacity shows "0 of undefined seats"
+on the Classes page. A printable receipt does not exist yet (STEP 2C).
+
+### STEP 2 — planned, each part needs its own plan and "ok"
+
+- **A. Common UI:** global student search, campus selector, session switcher, reusable table
+  with rows-per-page and Excel/CSV/PDF/Print, filter bar Campus → Class → Section.
+- **B. Admissions and students.**
+- **C. Fees:** late-fee rule, printable receipt, UPI/Razorpay later.
+- **D. Dashboards and reports.**
+- **E. Staff attendance, salary and loans.**
+- **F. Exams:** timetable, admit cards, printable marksheet, combined results, position
+  holders, certificates (Transfer Certificate, leaving, bonafide).
+- **G. Learning and communication.**
+- **H. Admin list, ID cards (no barcode), stock and inventory.**

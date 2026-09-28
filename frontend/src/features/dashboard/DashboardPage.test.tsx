@@ -96,7 +96,7 @@ describe('Dashboard', () => {
 
     renderDashboard()
 
-    expect(await screen.findAllByText('25,000.00')).not.toHaveLength(0)
+    expect(await screen.findAllByText('₹25,000.00')).not.toHaveLength(0)
     expect(await screen.findByText('12')).toBeInTheDocument()
     expect(screen.getByText('Finish setting up')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Complete your school profile/ })).toHaveAttribute('href', '/settings/school')

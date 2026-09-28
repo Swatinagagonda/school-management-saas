@@ -89,6 +89,14 @@ spring:
       # Reject unknown JSON fields -- prevents mass-assignment style mistakes.
       fail-on-unknown-properties: true
 
+  # Uploads. The school logo is capped at 2 MB by the service, which says so
+  # in plain words; this outer limit only stops anything far larger from
+  # being read into memory at all.
+  servlet:
+    multipart:
+      max-file-size: 3MB
+      max-request-size: 3MB
+
 server:
   port: ${SERVER_PORT:8080}
   error:
@@ -110,6 +118,12 @@ management:
 app:
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
+
+  # Uploaded files (logos now; photos and documents later). A folder on this
+  # server, outside the web root, read only through authenticated endpoints.
+  # Point FILE_STORAGE_DIR at a backed-up disk in production.
+  storage:
+    local-dir: ${FILE_STORAGE_DIR:./data/files}
 
   jwt:
     # NO DEFAULT on purpose. A missing JWT_SECRET must stop the application,

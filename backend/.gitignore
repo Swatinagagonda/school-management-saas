@@ -31,3 +31,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Uploaded files (FILE_STORAGE_DIR default) ###
+data/

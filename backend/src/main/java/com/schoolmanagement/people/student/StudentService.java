@@ -7,9 +7,11 @@ import com.schoolmanagement.common.error.ErrorCode;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
 import com.schoolmanagement.common.numbering.NumberSequenceService;
 import com.schoolmanagement.people.guardian.Guardian;
+import com.schoolmanagement.people.guardian.GuardianKeys;
 import com.schoolmanagement.people.guardian.GuardianRepository;
 import com.schoolmanagement.people.guardian.StudentGuardian;
 import com.schoolmanagement.people.guardian.StudentGuardianRepository;
+import com.schoolmanagement.people.guardian.dto.GuardianMatch;
 import com.schoolmanagement.people.guardian.dto.GuardianRequest;
 import com.schoolmanagement.people.student.dto.StudentDetail;
 import com.schoolmanagement.people.student.dto.StudentRequest;
@@ -30,7 +32,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -195,6 +199,46 @@ public class StudentService {
     // Guardians
     // =====================================================================
 
+    /**
+     * Parents already on file who match a phone number or ID being typed in.
+     *
+     * <p>Only suggestions: the clerk decides whether it is the same person,
+     * and links them by sending the id back in the admission request.
+     */
+    @Transactional(readOnly = true)
+    public List<GuardianMatch> findGuardianMatches(String phone, String nationalId) {
+        String phoneKey = GuardianKeys.phoneKey(phone);
+        String idKey = GuardianKeys.idKey(nationalId);
+        if (phoneKey == null && idKey == null) {
+            return List.of();
+        }
+
+        List<Guardian> guardians = guardianRepository.findMatches(TenantContext.require(), phoneKey, idKey);
+        if (guardians.isEmpty()) {
+            return List.of();
+        }
+
+        Map<Long, List<GuardianMatch.Child>> children = new LinkedHashMap<>();
+        for (StudentGuardian link : studentGuardianRepository.findAllByGuardianIdIn(
+                guardians.stream().map(Guardian::getId).toList())) {
+            Student child = link.getStudent();
+            children.computeIfAbsent(link.getGuardian().getId(), k -> new ArrayList<>())
+                    .add(new GuardianMatch.Child(child.getUuid(), child.fullName(), child.getAdmissionNumber()));
+        }
+
+        return guardians.stream().map(g -> {
+            List<String> matchedOn = new ArrayList<>();
+            if (phoneKey != null && phoneKey.equals(GuardianKeys.phoneKey(g.getPhone()))) {
+                matchedOn.add("PHONE");
+            }
+            if (idKey != null && idKey.equals(GuardianKeys.idKey(g.getNationalId()))) {
+                matchedOn.add("NATIONAL_ID");
+            }
+            return new GuardianMatch(g.getUuid(), g.getFirstName(), g.getLastName(), g.fullName(), g.getPhone(), g.getNationalId(),
+                    matchedOn, children.getOrDefault(g.getId(), List.of()));
+        }).toList();
+    }
+
     @Transactional
     public StudentDetail addGuardian(UUID studentId, GuardianRequest request) {
         Student student = find(studentId);
@@ -261,7 +305,12 @@ public class StudentService {
         student.setBloodGroup(request.bloodGroup());
         student.setNationality(request.nationality());
         student.setReligion(request.religion());
-        student.setPhotoUrl(request.photoUrl());
+        // The edit form has no photo field -- photos are uploaded on their own --
+        // so an absent photo means "leave it alone", not "delete it".
+        // Without this, every edit silently removed the photo.
+        if (request.photoUrl() != null) {
+            student.setPhotoUrl(request.photoUrl());
+        }
         student.setPhone(request.phone());
         student.setEmail(request.email());
         student.setAddress(request.address());
@@ -284,11 +333,13 @@ public class StudentService {
     }
 
     /**
-     * Links guardians, reusing any already on file with the same phone number.
+     * Links guardians: an existing one when the request names it, else a new one.
      *
-     * <p>Reuse matters: creating a second record for a parent who already has
-     * a child here would split the family fee report and mean a phone number
-     * change had to be made twice.
+     * <p>Reuse matters -- a second record for a parent who already has a child
+     * here would split the family fee report and mean a phone change had to be
+     * made twice -- but it is the clerk's call, made on the admission screen
+     * after the lookup shows who is on file. Matching silently on phone alone
+     * would merge two families who happen to share a number.
      */
     private List<StudentGuardian> attachGuardians(Student student, List<GuardianRequest> requests) {
         if (requests == null || requests.isEmpty()) {
@@ -298,9 +349,12 @@ public class StudentService {
         List<StudentGuardian> created = new ArrayList<>();
 
         for (GuardianRequest request : requests) {
-            Guardian guardian = guardianRepository
-                    .findByPhoneAndDeletedAtIsNull(request.phone())
-                    .orElseGet(() -> guardianRepository.save(newGuardian(request)));
+            // findByUuid is tenant-filtered: another school's guardian id is
+            // simply not found.
+            Guardian guardian = request.existingGuardianId() != null
+                    ? guardianRepository.findByUuidAndDeletedAtIsNull(request.existingGuardianId())
+                            .orElseThrow(() -> ResourceNotFoundException.of("Guardian", request.existingGuardianId()))
+                    : guardianRepository.save(newGuardian(request));
 
             if (studentGuardianRepository
                     .findByStudentIdAndGuardianId(student.getId(), guardian.getId())
