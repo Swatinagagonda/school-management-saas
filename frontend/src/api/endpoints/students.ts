@@ -76,14 +76,8 @@ export async function removeGuardian(
   return data
 }
 
-/** Parents already on file with this phone or ID number, for linking a sibling. */
-export async function findGuardianMatches(
-  phone: string | undefined,
-  nationalId: string | undefined,
-): Promise<GuardianMatch[]> {
-  const params: Record<string, string> = {}
-  if (phone) params.phone = phone
-  if (nationalId) params.nationalId = nationalId
-  const { data } = await apiClient.get<GuardianMatch[]>('/students/guardian-matches', { params })
+/** Parents already on file with this phone number, for linking a sibling. */
+export async function findGuardianMatches(phone: string): Promise<GuardianMatch[]> {
+  const { data } = await apiClient.get<GuardianMatch[]>('/students/guardian-matches', { params: { phone } })
   return data
 }

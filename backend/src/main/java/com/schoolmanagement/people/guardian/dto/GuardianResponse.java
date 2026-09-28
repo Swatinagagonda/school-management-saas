@@ -14,7 +14,6 @@ public record GuardianResponse(
         String alternatePhone,
         String email,
         String occupation,
-        String nationalId,
         String address,
         Relationship relationship,
         boolean primary,

@@ -47,9 +47,6 @@ public class Guardian extends TenantAware {
     @Column(name = "occupation", length = 100)
     private String occupation;
 
-    @Column(name = "national_id", length = 40)
-    private String nationalId;
-
     @Column(name = "address", length = 500)
     private String address;
 
@@ -142,14 +139,6 @@ public class Guardian extends TenantAware {
 
     public void setOccupation(String occupation) {
         this.occupation = occupation;
-    }
-
-    public String getNationalId() {
-        return nationalId;
-    }
-
-    public void setNationalId(String nationalId) {
-        this.nationalId = nationalId;
     }
 
     public String getAddress() {

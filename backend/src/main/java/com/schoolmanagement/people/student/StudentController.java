@@ -77,18 +77,17 @@ public class StudentController {
     }
 
     /**
-     * Parents already on file with this phone or ID, for linking a sibling.
+     * Parents already on file with this phone number, for linking a sibling.
      *
      * <p>Declared before {@code /{id}} for readability only; Spring prefers the
      * literal path either way.
      */
     @GetMapping("/guardian-matches")
     @PreAuthorize("hasAnyAuthority('student:create', 'student:update')")
-    @Operation(summary = "Find guardians already on file by phone or ID number")
+    @Operation(summary = "Find guardians already on file by phone number")
     public ResponseEntity<List<GuardianMatch>> guardianMatches(
-            @RequestParam(required = false) String phone,
-            @RequestParam(required = false) String nationalId) {
-        return ResponseEntity.ok(studentService.findGuardianMatches(phone, nationalId));
+            @RequestParam(required = false) String phone) {
+        return ResponseEntity.ok(studentService.findGuardianMatches(phone));
     }
 
     @GetMapping("/{id}")

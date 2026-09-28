@@ -30,7 +30,6 @@ const schema = z.object({
   alternatePhone: z.string().max(30),
   email: z.string().email('Enter a valid email address').or(z.literal('')),
   occupation: z.string().max(100),
-  nationalId: z.string().max(40),
   address: z.string().max(500),
   relationship: z.string().min(1),
   primary: z.boolean(),
@@ -62,7 +61,6 @@ export function AddGuardianPage() {
       alternatePhone: '',
       email: '',
       occupation: '',
-      nationalId: '',
       address: '',
       relationship: 'FATHER',
       primary: false,
@@ -80,7 +78,6 @@ export function AddGuardianPage() {
         alternatePhone: values.alternatePhone || undefined,
         email: values.email || undefined,
         occupation: values.occupation || undefined,
-        nationalId: values.nationalId || undefined,
         address: values.address || undefined,
         relationship: values.relationship as Relationship,
         primary: values.primary,
@@ -100,7 +97,6 @@ export function AddGuardianPage() {
     setValue('firstName', match.firstName, { shouldValidate: true })
     setValue('lastName', match.lastName, { shouldValidate: true })
     setValue('phone', match.phone, { shouldValidate: true })
-    setValue('nationalId', match.nationalId ?? '')
   }
 
   async function onSubmit(values: FormValues) {
@@ -119,7 +115,7 @@ export function AddGuardianPage() {
 
       <PageHeader
         title="Add guardian"
-        description="Type the phone number or ID first: if this parent is already on file for a brother or sister, you can link the same record."
+        description="Type the phone number first: if this parent is already on file for a brother or sister, you can link the same record."
       />
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
@@ -143,17 +139,9 @@ export function AddGuardianPage() {
               error={errors.phone?.message}
               {...register('phone')}
             />
-            <Input
-              label="ID number"
-              hint="Aadhaar or any ID the school records"
-              readOnly={Boolean(linked)}
-              error={errors.nationalId?.message}
-              {...register('nationalId')}
-            />
             <div className="sm:col-span-2">
               <GuardianMatchPrompt
                 phone={watch('phone') ?? ''}
-                nationalId={watch('nationalId') ?? ''}
                 linked={linked}
                 onLink={link}
                 onUnlink={() => setLinked(null)}

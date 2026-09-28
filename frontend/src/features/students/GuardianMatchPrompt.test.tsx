@@ -15,7 +15,6 @@ const RAVI: GuardianMatch = {
   lastName: 'Rao',
   fullName: 'Ravi Rao',
   phone: '+91 98765 43210',
-  matchedOn: ['PHONE'],
   children: [{ id: 's-1', fullName: 'Asha Rao', admissionNumber: 'ADM-0007' }],
 }
 
@@ -25,7 +24,7 @@ function renderPrompt(props: Partial<Parameters<typeof GuardianMatchPrompt>[0]> 
   const onUnlink = vi.fn()
   render(
     <QueryClientProvider client={client}>
-      <GuardianMatchPrompt phone="" nationalId="" linked={null} onLink={onLink} onUnlink={onUnlink} {...props} />
+      <GuardianMatchPrompt phone="" linked={null} onLink={onLink} onUnlink={onUnlink} {...props} />
     </QueryClientProvider>,
   )
   return { onLink, onUnlink }
