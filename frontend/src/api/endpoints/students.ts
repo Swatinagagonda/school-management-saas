@@ -1,5 +1,6 @@
 import { apiClient } from '../client'
 import type {
+  GuardianMatch,
   GuardianRequest,
   PageResponse,
   StudentDetail,
@@ -72,5 +73,17 @@ export async function removeGuardian(
   const { data } = await apiClient.delete<StudentDetail>(
     `/students/${studentId}/guardians/${guardianId}`,
   )
+  return data
+}
+
+/** Parents already on file with this phone or ID number, for linking a sibling. */
+export async function findGuardianMatches(
+  phone: string | undefined,
+  nationalId: string | undefined,
+): Promise<GuardianMatch[]> {
+  const params: Record<string, string> = {}
+  if (phone) params.phone = phone
+  if (nationalId) params.nationalId = nationalId
+  const { data } = await apiClient.get<GuardianMatch[]>('/students/guardian-matches', { params })
   return data
 }

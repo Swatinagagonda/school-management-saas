@@ -7,12 +7,16 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import java.util.UUID;
+
 /**
  * A guardian to attach to a student.
  *
- * <p>If a guardian with this phone number already exists in the school, the
- * service links the existing record rather than creating a duplicate -- that
- * is what keeps siblings on one family fee report.
+ * <p>To link a parent already on file -- a sibling's -- send their id in
+ * {@code existingGuardianId}; the record on file is used and the name and
+ * phone here are ignored. Without it a new guardian is created. The screen
+ * finds candidates with the guardian-matches lookup and the clerk confirms
+ * the match: two people can share a phone, so it is not guessed.
  */
 public record GuardianRequest(
 
@@ -45,6 +49,8 @@ public record GuardianRequest(
 
         boolean primary,
         boolean emergencyContact,
-        boolean canPickup
+        boolean canPickup,
+
+        UUID existingGuardianId
 ) {
 }

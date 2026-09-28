@@ -15,6 +15,7 @@ import {
   Megaphone,
   PenLine,
   Receipt,
+  Scale,
   School,
   Send,
   TriangleAlert,
@@ -79,6 +80,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'Exams', to: '/exams', icon: FileCheck2, permission: 'result:read' },
       { label: 'Enter marks', to: '/exams/marks', icon: PenLine, permission: 'marks:enter' },
       { label: 'Results', to: '/exams/results', icon: Award, permission: 'result:read' },
+      { label: 'Grading scale', to: '/exams/grading', icon: Scale, permission: 'result:read' },
     ],
   },
   {

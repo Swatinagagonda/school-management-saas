@@ -256,7 +256,10 @@ public class ResultService {
                 ? BigDecimal.ZERO
                 : percentage(obtained, maximum);
 
-        Optional<GradeBand> band = grading.gradeFor(bands, overall);
+        // A child with no marks entered yet has no result, not the bottom
+        // grade: 0% would otherwise land in the lowest band and print an F.
+        boolean hasMarks = passed + failed > 0;
+        Optional<GradeBand> band = hasMarks ? grading.gradeFor(bands, overall) : Optional.empty();
 
         // Failing any single subject fails the result. That is how schools in
         // this market actually work, and a percentage alone would let a strong
@@ -282,7 +285,7 @@ public class ResultService {
                 sectionSize,
                 exam.isPublished());
 
-        return new Computed(response, overall, passed + failed > 0);
+        return new Computed(response, overall, hasMarks);
     }
 
     /**

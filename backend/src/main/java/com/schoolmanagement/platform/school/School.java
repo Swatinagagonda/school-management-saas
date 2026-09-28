@@ -97,13 +97,13 @@ public class School extends BaseEntity {
     private String logoUrl;
 
     @Column(name = "timezone", nullable = false, length = 50)
-    private String timezone = "Asia/Karachi";
+    private String timezone = "Asia/Kolkata";
 
     @Column(name = "currency", nullable = false, length = 3)
-    private String currency = "PKR";
+    private String currency = "INR";
 
     @Column(name = "locale", nullable = false, length = 10)
-    private String locale = "en";
+    private String locale = "en-IN";
 
     /**
      * Per-school preferences, stored as JSONB.

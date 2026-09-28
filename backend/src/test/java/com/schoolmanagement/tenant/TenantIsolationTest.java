@@ -131,6 +131,7 @@ class TenantIsolationTest {
     @Autowired private PeriodSlotRepository periodSlotRepository;
     @Autowired private TimetableEntryRepository timetableEntryRepository;
     @Autowired private GuardianRepository guardianRepository;
+    @Autowired private com.schoolmanagement.exams.GradingService gradingService;
     @Autowired private StudentGuardianRepository studentGuardianRepository;
     @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private EntityManager entityManager;
@@ -337,6 +338,41 @@ class TenantIsolationTest {
 
         assertThat(as(schoolA, () -> studentRepository.findByUuid(studentB))).isEmpty();
         assertThat(as(schoolB, () -> studentRepository.findByUuid(studentA))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("applying a grading preset replaces only the caller's own scale")
+    void gradingPresetIsIsolated() {
+        as(schoolB, () -> gradeBandRepository.save(new com.schoolmanagement.exams.GradeBand(
+                "PASS", new java.math.BigDecimal("40.00"), new java.math.BigDecimal("100.00"))));
+
+        as(schoolA, () -> gradingService.applyPreset(com.schoolmanagement.exams.GradingPreset.CBSE));
+
+        assertThat(as(schoolA, () -> gradeBandRepository.findAll())).hasSize(9);
+        assertThat(as(schoolB, () -> gradeBandRepository.findAll()))
+                .extracting(com.schoolmanagement.exams.GradeBand::getGrade)
+                .containsExactly("PASS");
+    }
+
+    @Test
+    @DisplayName("the guardian lookup cannot reach another school, even when told its id")
+    void guardianLookupIsIsolated() {
+        UUID guardianA = as(schoolA, () ->
+                guardianRepository.save(new Guardian("Ravi", "Rao", "+91 98123 45678")).getUuid());
+
+        // The lookup is native SQL, so Hibernate's filter does not apply; the
+        // explicit school id and row-level security must both hold.
+        assertThat(as(schoolA, () -> guardianRepository.findMatches(schoolA, "9812345678", null)))
+                .hasSize(1);
+        assertThat(as(schoolB, () -> guardianRepository.findMatches(schoolB, "9812345678", null)))
+                .isEmpty();
+        // Tenant B naming school A's id outright: RLS still returns nothing.
+        assertThat(as(schoolB, () -> guardianRepository.findMatches(schoolA, "9812345678", null)))
+                .isEmpty();
+
+        // Linking by id cannot reach across either.
+        assertThat(as(schoolB, () -> guardianRepository.findByUuidAndDeletedAtIsNull(guardianA)))
+                .isEmpty();
     }
 
     @Test

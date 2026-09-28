@@ -349,6 +349,7 @@ public class AuthService {
                 List.copyOf(user.permissionCodes()),
                 school == null ? null : school.getUuid(),
                 school == null ? null : school.getName(),
+                school == null ? null : school.getCurrency(),
                 user.isPlatformUser(),
                 user.isMustChangePassword());
     }

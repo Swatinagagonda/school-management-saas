@@ -80,6 +80,8 @@ export interface AuthenticatedUser {
   /** Absent for platform operators, who belong to no school. */
   schoolId?: string
   schoolName?: string
+  /** ISO 4217 code; money on screen is formatted in it. */
+  schoolCurrency?: string
   platformUser: boolean
   mustChangePassword: boolean
 }
@@ -239,11 +241,24 @@ export interface GuardianResponse {
   alternatePhone?: string
   email?: string
   occupation?: string
+  nationalId?: string
   address?: string
   relationship: Relationship
   primary: boolean
   emergencyContact: boolean
   canPickup: boolean
+}
+
+/** A parent already on file who may be the one being entered. */
+export interface GuardianMatch {
+  id: string
+  firstName: string
+  lastName: string
+  fullName: string
+  phone: string
+  nationalId?: string
+  matchedOn: ('PHONE' | 'NATIONAL_ID')[]
+  children: { id: string; fullName: string; admissionNumber: string }[]
 }
 
 export interface GuardianRequest {
@@ -259,6 +274,8 @@ export interface GuardianRequest {
   primary: boolean
   emergencyContact: boolean
   canPickup: boolean
+  /** Link this parent already on file instead of creating a new record. */
+  existingGuardianId?: string
 }
 
 /** A row in the students list. Deliberately narrower than the detail view. */
@@ -1154,6 +1171,14 @@ export interface GradeBandResponse {
   gradePoint: string | null
   remarks: string | null
   passing: boolean
+}
+
+/** A ready-made scale; its bands have no id until applied. */
+export interface GradingPreset {
+  code: string
+  name: string
+  description: string
+  bands: Omit<GradeBandResponse, 'id'>[]
 }
 
 export interface GradeBandRequest {

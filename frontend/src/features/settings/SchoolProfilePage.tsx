@@ -12,6 +12,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { ErrorState, Skeleton } from '@/components/ui/States'
+import { setMoneyCurrency } from '@/features/finance/money'
 
 const DAYS: DayOfWeek[] = [
   'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY',
@@ -28,7 +29,7 @@ const schema = z.object({
   timezone: z.string().min(1, 'Timezone is required').max(50),
   currency: z
     .string()
-    .regex(/^[A-Z]{3}$/, 'Use a 3-letter ISO code, for example PKR'),
+    .regex(/^[A-Z]{3}$/, 'Use a 3-letter ISO code, for example INR'),
   locale: z.string().min(1).max(10),
   workingDays: z.array(z.string()).min(1, 'Select at least one working day'),
   weekStartsOn: z.string().min(1),
@@ -118,6 +119,8 @@ export function SchoolProfilePage() {
           admissionNumberPrefix: values.admissionNumberPrefix || undefined,
         },
       })
+      // Amounts elsewhere switch to the new currency without signing in again.
+      setMoneyCurrency(values.currency)
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : 'Could not save your changes.')
     }

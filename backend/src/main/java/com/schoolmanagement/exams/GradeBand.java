@@ -50,19 +50,6 @@ public class GradeBand extends TenantAware {
         this.maxPercentage = maxPercentage;
     }
 
-    /**
-     * Whether a percentage falls in this band.
-     *
-     * <p>Inclusive at both ends. Bands are validated as non-overlapping when
-     * they are saved, so an inclusive upper bound cannot produce an ambiguous
-     * match -- and it avoids the gap that a half-open range leaves at exactly
-     * 100.00.
-     */
-    public boolean contains(BigDecimal percentage) {
-        return percentage.compareTo(minPercentage) >= 0
-                && percentage.compareTo(maxPercentage) <= 0;
-    }
-
     public boolean overlaps(GradeBand other) {
         return minPercentage.compareTo(other.maxPercentage) <= 0
                 && other.minPercentage.compareTo(maxPercentage) <= 0;

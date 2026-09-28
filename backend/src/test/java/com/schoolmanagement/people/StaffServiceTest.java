@@ -155,6 +155,21 @@ class StaffServiceTest {
     }
 
     @Test
+    @DisplayName("editing keeps the photo when the form does not send one")
+    void editKeepsPhoto() {
+        StaffRequest withPhoto = new StaffRequest("Photo", "Kept", Gender.FEMALE, "+919000000010",
+                "Teacher", StaffType.TEACHING, LocalDate.of(2020, 4, 1),
+                LocalDate.of(1990, 5, 20), null, null, null, null, "https://files.example/s.jpg",
+                null, null, null, null, null);
+        StaffDetail staff = as(() -> staffService.hire(withPhoto));
+
+        StaffDetail updated = as(() -> staffService.update(staff.id(), teacher("Photo", "Kept")));
+
+        assertThat(updated.photoUrl()).isEqualTo("https://files.example/s.jpg");
+        assertThat(updated.department()).isEqualTo("Mathematics");
+    }
+
+    @Test
     @DisplayName("joining before the date of birth is refused")
     void rejectsJoiningBeforeBirth() {
         StaffRequest invalid = new StaffRequest("Time", "Traveller", Gender.OTHER, "+923001111111",

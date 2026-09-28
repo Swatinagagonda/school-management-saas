@@ -690,7 +690,12 @@ class ExamServiceTest {
             assertThat(classResults.results())
                     .filteredOn(r -> r.studentName().startsWith("Ghost"))
                     .singleElement()
-                    .satisfies(r -> assertThat(r.sectionRank()).isNull());
+                    .satisfies(r -> {
+                        assertThat(r.sectionRank()).isNull();
+                        // No marks is no result -- not 0% and the bottom grade.
+                        assertThat(r.grade()).isNull();
+                        assertThat(r.passed()).isFalse();
+                    });
 
             assertThat(classResults.results())
                     .filteredOn(r -> r.studentName().startsWith("Ayesha"))
@@ -736,6 +741,79 @@ class ExamServiceTest {
             assertThat(as(() -> grading.list()))
                     .extracting(b -> b.grade())
                     .containsExactly("A", "B", "C", "F");
+        }
+
+        private String gradeOf(String percentage) {
+            return as(() -> grading.gradeFor(grading.allBands(), new BigDecimal(percentage))
+                    .map(GradeBand::getGrade).orElse(null));
+        }
+
+        @Test
+        @DisplayName("applying CBSE replaces the whole scale with its nine grades")
+        void appliesCbsePreset() {
+            var bands = as(() -> grading.applyPreset(GradingPreset.CBSE));
+
+            assertThat(bands).extracting(b -> b.grade())
+                    .containsExactly("A1", "A2", "B1", "B2", "C1", "C2", "D", "E1", "E2");
+            assertThat(bands.getFirst().gradePoint()).isEqualTo("10.00");
+            assertThat(bands).filteredOn(b -> !b.passing())
+                    .extracting(b -> b.grade()).containsExactly("E1", "E2");
+        }
+
+        @Test
+        @DisplayName("a percentage between two published ranges takes the lower band, never no grade")
+        void floorMatchingClosesGaps() {
+            as(() -> grading.applyPreset(GradingPreset.CBSE));
+
+            assertThat(gradeOf("100.00")).isEqualTo("A1");
+            assertThat(gradeOf("91.00")).isEqualTo("A1");
+            assertThat(gradeOf("90.50")).isEqualTo("A2");   // between 81-90 and 91-100
+            assertThat(gradeOf("32.99")).isEqualTo("E1");
+            assertThat(gradeOf("33.00")).isEqualTo("D");
+            assertThat(gradeOf("0.00")).isEqualTo("E2");
+        }
+
+        @Test
+        @DisplayName("Karnataka State Board: 35 passes, 34.99 does not")
+        void appliesKarnatakaPreset() {
+            as(() -> grading.applyPreset(GradingPreset.KARNATAKA_STATE));
+
+            assertThat(gradeOf("89.50")).isEqualTo("A");
+            assertThat(gradeOf("90.00")).isEqualTo("A+");
+            assertThat(gradeOf("35.00")).isEqualTo("C");
+            assertThat(gradeOf("34.99")).isEqualTo("D");
+            assertThat(as(() -> grading.allBands()).stream()
+                    .filter(b -> b.getGrade().equals("D")).findFirst().orElseThrow().isPassing())
+                    .isFalse();
+        }
+
+        @Test
+        @DisplayName("a preset can be applied again, and the copied bands stay editable")
+        void presetIsACopyTheSchoolOwns() {
+            as(() -> grading.applyPreset(GradingPreset.KARNATAKA_STATE));
+            var again = as(() -> grading.applyPreset(GradingPreset.KARNATAKA_STATE));
+            assertThat(again).hasSize(7);
+
+            var aPlus = again.getFirst();
+            as(() -> grading.update(aPlus.id(), new GradeBandRequest(
+                    "A+", new BigDecimal("95.00"), new BigDecimal("100.00"),
+                    null, "Top of the class", true)));
+
+            assertThat(gradeOf("92.00")).isEqualTo("A");
+        }
+
+        @Test
+        @DisplayName("with no band low enough, there is no grade rather than an invented one")
+        void noBandNoGrade() {
+            // Start from a scale whose lowest band begins at 50.
+            as(() -> {
+                grading.allBands().forEach(b -> grading.delete(b.getUuid()));
+                return null;
+            });
+            band("A", "50.00", "100.00", true);
+
+            assertThat(gradeOf("49.99")).isNull();
+            assertThat(gradeOf("50.00")).isEqualTo("A");
         }
     }
 

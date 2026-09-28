@@ -66,6 +66,7 @@ const FinanceOverviewPage = page(() => import('@/features/finance/FinanceOvervie
 const ExamsPage = page(() => import('@/features/exams/ExamsPage'), 'ExamsPage')
 const MarksEntryPage = page(() => import('@/features/exams/MarksEntryPage'), 'MarksEntryPage')
 const ResultsPage = page(() => import('@/features/exams/ResultsPage'), 'ResultsPage')
+const GradingScalePage = page(() => import('@/features/exams/GradingScalePage'), 'GradingScalePage')
 
 const TimetablePage = page(() => import('@/features/timetable/TimetablePage'), 'TimetablePage')
 const TeacherTimetablePage = page(() => import('@/features/timetable/TeacherTimetablePage'), 'TeacherTimetablePage')
@@ -187,6 +188,7 @@ export const router = createBrowserRouter([
       { path: 'exams', element: <ExamsPage /> },
       { path: 'exams/marks', element: <MarksEntryPage /> },
       { path: 'exams/results', element: <ResultsPage /> },
+      { path: 'exams/grading', element: <GradingScalePage /> },
 
       // Timetable: one section's week, one teacher's week, and the bell
       // schedule both are built from.

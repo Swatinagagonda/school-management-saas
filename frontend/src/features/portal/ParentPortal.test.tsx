@@ -161,7 +161,7 @@ describe('Parent dashboard', () => {
 
     expect(await screen.findByRole('heading', { name: 'Ayesha Khan' })).toBeInTheDocument()
     expect(screen.getByText('92.50%')).toBeInTheDocument()
-    expect(screen.getByText('3,000.00')).toBeInTheDocument()
+    expect(screen.getByText('₹3,000.00')).toBeInTheDocument()
     expect(screen.getByText('3 notices on the board')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Open Ayesha's records/ })).toHaveAttribute(
       'href',
@@ -317,7 +317,7 @@ describe('Fees (portal:fees)', () => {
 
     renderPortal(`/portal/children/${CHILD}/invoices`)
     expect(await screen.findByText('Partially paid')).toBeInTheDocument()
-    expect(screen.getByText('3,000.00')).toBeInTheDocument()
+    expect(screen.getByText('₹3,000.00')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('link', { name: 'Payments' }))
     expect(await screen.findByText('RCP-2026-000001')).toBeInTheDocument()

@@ -11,6 +11,7 @@ import { setSessionExpiredHandler } from '@/api/client'
 import * as authApi from '@/api/endpoints/auth'
 import { tokenStore } from '@/api/tokenStore'
 import type { AuthenticatedUser } from '@/api/types'
+import { setMoneyCurrency } from '@/features/finance/money'
 
 interface AuthContextValue {
   user: AuthenticatedUser | null
@@ -65,6 +66,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cancelled = true
     }
   }, [])
+
+  // Money is formatted in the school's own currency. Set during render, not
+  // in an effect, so the very first screen after sign-in already shows it.
+  setMoneyCurrency(user?.schoolCurrency)
 
   // The Axios interceptor cannot reach React state, so it calls this when a
   // refresh fails and the session is unrecoverable.

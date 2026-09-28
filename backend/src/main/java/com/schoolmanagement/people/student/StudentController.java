@@ -1,6 +1,7 @@
 package com.schoolmanagement.people.student;
 
 import com.schoolmanagement.common.dto.PageResponse;
+import com.schoolmanagement.people.guardian.dto.GuardianMatch;
 import com.schoolmanagement.people.guardian.dto.GuardianRequest;
 import com.schoolmanagement.people.student.dto.StudentDetail;
 import com.schoolmanagement.people.student.dto.StudentRequest;
@@ -73,6 +74,21 @@ public class StudentController {
 
         return ResponseEntity.ok(
                 studentService.search(search, status, gender, campusId, pageable(page, size, sort)));
+    }
+
+    /**
+     * Parents already on file with this phone or ID, for linking a sibling.
+     *
+     * <p>Declared before {@code /{id}} for readability only; Spring prefers the
+     * literal path either way.
+     */
+    @GetMapping("/guardian-matches")
+    @PreAuthorize("hasAnyAuthority('student:create', 'student:update')")
+    @Operation(summary = "Find guardians already on file by phone or ID number")
+    public ResponseEntity<List<GuardianMatch>> guardianMatches(
+            @RequestParam(required = false) String phone,
+            @RequestParam(required = false) String nationalId) {
+        return ResponseEntity.ok(studentService.findGuardianMatches(phone, nationalId));
     }
 
     @GetMapping("/{id}")

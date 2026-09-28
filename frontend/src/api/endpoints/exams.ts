@@ -8,6 +8,7 @@ import type {
   ExamStatus,
   GradeBandRequest,
   GradeBandResponse,
+  GradingPreset,
   MarksSheetResponse,
   SaveMarksRequest,
   SaveMarksResponse,
@@ -90,8 +91,28 @@ export async function createGradeBand(
   return data
 }
 
+export async function updateGradeBand(
+  id: string,
+  payload: GradeBandRequest,
+): Promise<GradeBandResponse> {
+  const { data } = await apiClient.put<GradeBandResponse>(`/exams/grade-bands/${id}`, payload)
+  return data
+}
+
 export async function deleteGradeBand(id: string): Promise<void> {
   await apiClient.delete(`/exams/grade-bands/${id}`)
+}
+
+/** Ready-made scales (CBSE, Karnataka State Board), with their bands. */
+export async function fetchGradingPresets(): Promise<GradingPreset[]> {
+  const { data } = await apiClient.get<GradingPreset[]>('/exams/grade-bands/presets')
+  return data
+}
+
+/** Replaces the school's whole scale with a preset; returns the new bands. */
+export async function applyGradingPreset(code: string): Promise<GradeBandResponse[]> {
+  const { data } = await apiClient.post<GradeBandResponse[]>(`/exams/grade-bands/presets/${code}`)
+  return data
 }
 
 /* -------------------------------------------------------- marks and results */

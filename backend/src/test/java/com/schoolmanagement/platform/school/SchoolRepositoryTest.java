@@ -51,15 +51,15 @@ class SchoolRepositoryTest {
     }
 
     @Test
-    @DisplayName("defaults to TRIAL status with PKR and Asia/Karachi")
+    @DisplayName("defaults to TRIAL status with INR, Asia/Kolkata and en-IN")
     void appliesSensibleDefaults() {
         School saved = schoolRepository.saveAndFlush(
                 newSchool("Default School", "DEF", "defaults"));
 
         assertThat(saved.getStatus()).isEqualTo(SchoolStatus.TRIAL);
-        assertThat(saved.getCurrency()).isEqualTo("PKR");
-        assertThat(saved.getTimezone()).isEqualTo("Asia/Karachi");
-        assertThat(saved.getLocale()).isEqualTo("en");
+        assertThat(saved.getCurrency()).isEqualTo("INR");
+        assertThat(saved.getTimezone()).isEqualTo("Asia/Kolkata");
+        assertThat(saved.getLocale()).isEqualTo("en-IN");
     }
 
     @Test

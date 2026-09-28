@@ -13,21 +13,13 @@ import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
+import { STATUS_LABELS, STATUS_ORDER } from './statusLabels'
 
 /**
- * Statuses in the order a teacher reaches for them.
- *
- * Present first because it is the overwhelming majority of taps, then absent,
- * then the exceptions. Each carries a single-letter shorthand so the buttons
- * stay legible at phone width without wrapping.
+ * Statuses in the order a teacher reaches for them. Each carries a shorthand
+ * so the buttons stay legible at phone width without wrapping.
  */
-const STATUS_OPTIONS: { value: AttendanceStatus; label: string; short: string }[] = [
-  { value: 'PRESENT', label: 'Present', short: 'P' },
-  { value: 'ABSENT', label: 'Absent', short: 'A' },
-  { value: 'LATE', label: 'Late', short: 'L' },
-  { value: 'HALF_DAY', label: 'Half day', short: 'H' },
-  { value: 'EXCUSED', label: 'Excused', short: 'E' },
-]
+const STATUS_OPTIONS = STATUS_ORDER.map((value) => ({ value, ...STATUS_LABELS[value] }))
 
 const STATUS_STYLES: Record<AttendanceStatus, string> = {
   PRESENT: 'bg-success-600 text-white border-success-600',

@@ -37,6 +37,11 @@ public interface StudentGuardianRepository extends JpaRepository<StudentGuardian
 
     long countByGuardianId(Long guardianId);
 
+    /** The children of several guardians at once, for the sibling match list. */
+    @Query("SELECT sg FROM StudentGuardian sg JOIN FETCH sg.student s JOIN FETCH sg.guardian g "
+            + "WHERE g.id IN :guardianIds AND s.deletedAt IS NULL ORDER BY s.firstName, s.lastName")
+    List<StudentGuardian> findAllByGuardianIdIn(@Param("guardianIds") List<Long> guardianIds);
+
     // =====================================================================
     // Portal: the only two ways a parent reaches a child
     // =====================================================================
