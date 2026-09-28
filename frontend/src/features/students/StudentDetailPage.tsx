@@ -248,13 +248,10 @@ export function StudentDetailPage() {
                           {guardian.phone}
                         </a>
                         {/* Only what is on file: a missing detail is simply not shown. */}
-                        {(guardian.alternatePhone || guardian.nationalId || guardian.email || guardian.address) && (
+                        {(guardian.alternatePhone || guardian.email || guardian.address) && (
                           <dl className="mt-1.5 space-y-0.5 text-xs text-ink-500">
                             {guardian.alternatePhone && (
                               <div><dt className="inline">Alternate phone: </dt><dd className="inline text-ink-700">{guardian.alternatePhone}</dd></div>
-                            )}
-                            {guardian.nationalId && (
-                              <div><dt className="inline">ID number: </dt><dd className="inline text-ink-700">{guardian.nationalId}</dd></div>
                             )}
                             {guardian.email && (
                               <div><dt className="inline">Email: </dt><dd className="inline break-all text-ink-700">{guardian.email}</dd></div>

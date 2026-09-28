@@ -42,7 +42,6 @@ public record GuardianRequest(
         @Size(max = 255) String email,
 
         @Size(max = 100) String occupation,
-        @Size(max = 40) String nationalId,
         @Size(max = 500) String address,
 
         @NotNull(message = "Relationship is required") Relationship relationship,

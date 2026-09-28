@@ -362,12 +362,12 @@ class TenantIsolationTest {
 
         // The lookup is native SQL, so Hibernate's filter does not apply; the
         // explicit school id and row-level security must both hold.
-        assertThat(as(schoolA, () -> guardianRepository.findMatches(schoolA, "9812345678", null)))
+        assertThat(as(schoolA, () -> guardianRepository.findMatches(schoolA, "9812345678")))
                 .hasSize(1);
-        assertThat(as(schoolB, () -> guardianRepository.findMatches(schoolB, "9812345678", null)))
+        assertThat(as(schoolB, () -> guardianRepository.findMatches(schoolB, "9812345678")))
                 .isEmpty();
         // Tenant B naming school A's id outright: RLS still returns nothing.
-        assertThat(as(schoolB, () -> guardianRepository.findMatches(schoolA, "9812345678", null)))
+        assertThat(as(schoolB, () -> guardianRepository.findMatches(schoolA, "9812345678")))
                 .isEmpty();
 
         // Linking by id cannot reach across either.

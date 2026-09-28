@@ -88,18 +88,13 @@ class StudentServiceTest {
     }
 
     private GuardianRequest guardian(String first, String phone, boolean primary) {
-        return new GuardianRequest(first, "Khan", phone, null, null, null, null, null,
+        return new GuardianRequest(first, "Khan", phone, null, null, null, null,
                 Relationship.FATHER, primary, false, true, null);
-    }
-
-    private GuardianRequest guardianWithId(String first, String phone, String nationalId) {
-        return new GuardianRequest(first, "Khan", phone, null, null, null, nationalId, null,
-                Relationship.FATHER, true, false, true, null);
     }
 
     /** Links a parent already on file, as the admission screen does after the clerk confirms. */
     private GuardianRequest existing(UUID guardianId, String phone) {
-        return new GuardianRequest("Ignored", "Ignored", phone, null, null, null, null, null,
+        return new GuardianRequest("Ignored", "Ignored", phone, null, null, null, null,
                 Relationship.FATHER, true, false, true, guardianId);
     }
 
@@ -219,30 +214,15 @@ class StudentServiceTest {
                 withGuardians("Asha", "Rao", guardian("Ravi", "+91 98765 43210", true))));
 
         for (String typed : List.of("09876543210", "98765-43210", "+919876543210", "(987) 654 3210")) {
-            var matches = as(() -> studentService.findGuardianMatches(typed, null));
+            var matches = as(() -> studentService.findGuardianMatches(typed));
             assertThat(matches).as(typed).hasSize(1);
             assertThat(matches.getFirst().id()).isEqualTo(child.guardians().getFirst().id());
-            assertThat(matches.getFirst().matchedOn()).containsExactly("PHONE");
             assertThat(matches.getFirst().children())
                     .extracting(c -> c.admissionNumber())
                     .containsExactly(child.admissionNumber());
         }
 
-        assertThat(as(() -> studentService.findGuardianMatches("9876543211", null))).isEmpty();
-    }
-
-    @Test
-    @DisplayName("the lookup finds a parent by ID number, ignoring spaces, dashes and case")
-    void findsGuardianByNationalId() {
-        StudentDetail child = as(() -> studentService.admit(
-                withGuardians("Id", "Match", guardianWithId("Kiran", "+919000000001", "abcd 5678 9012"))));
-
-        var matches = as(() -> studentService.findGuardianMatches(null, "ABCD-5678-9012"));
-
-        assertThat(matches).hasSize(1);
-        assertThat(matches.getFirst().id()).isEqualTo(child.guardians().getFirst().id());
-        assertThat(matches.getFirst().matchedOn()).containsExactly("NATIONAL_ID");
-        assertThat(child.guardians().getFirst().nationalId()).isEqualTo("abcd 5678 9012");
+        assertThat(as(() -> studentService.findGuardianMatches("9876543211"))).isEmpty();
     }
 
     @Test
@@ -250,9 +230,8 @@ class StudentServiceTest {
     void lookupNeedsEnoughToMatch() {
         as(() -> studentService.admit(withGuardians("Short", "Query", guardian("Anil", "+919000000002", true))));
 
-        assertThat(as(() -> studentService.findGuardianMatches("12", null))).isEmpty();
-        assertThat(as(() -> studentService.findGuardianMatches(null, "A1"))).isEmpty();
-        assertThat(as(() -> studentService.findGuardianMatches(null, null))).isEmpty();
+        assertThat(as(() -> studentService.findGuardianMatches("12"))).isEmpty();
+        assertThat(as(() -> studentService.findGuardianMatches(null))).isEmpty();
     }
 
     @Test
@@ -264,7 +243,7 @@ class StudentServiceTest {
 
         createSchool();   // schoolId is now a different, fresh school
 
-        assertThat(as(() -> studentService.findGuardianMatches("+919000000003", null))).isEmpty();
+        assertThat(as(() -> studentService.findGuardianMatches("+919000000003"))).isEmpty();
         assertThatThrownBy(() -> as(() -> studentService.admit(
                 withGuardians("Their", "Child", existing(myGuardian, "+919000000003")))))
                 .isInstanceOf(ResourceNotFoundException.class);

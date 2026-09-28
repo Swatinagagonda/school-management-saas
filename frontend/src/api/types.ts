@@ -241,7 +241,6 @@ export interface GuardianResponse {
   alternatePhone?: string
   email?: string
   occupation?: string
-  nationalId?: string
   address?: string
   relationship: Relationship
   primary: boolean
@@ -256,8 +255,6 @@ export interface GuardianMatch {
   lastName: string
   fullName: string
   phone: string
-  nationalId?: string
-  matchedOn: ('PHONE' | 'NATIONAL_ID')[]
   children: { id: string; fullName: string; admissionNumber: string }[]
 }
 
@@ -268,7 +265,6 @@ export interface GuardianRequest {
   alternatePhone?: string
   email?: string
   occupation?: string
-  nationalId?: string
   address?: string
   relationship: Relationship
   primary: boolean

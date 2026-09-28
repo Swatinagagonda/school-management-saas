@@ -1363,12 +1363,16 @@ Reference analysis committed (`docs/REFERENCE_ANALYSIS.md`, `docs/School_SaaS_Re
 | 1 | Edit erased data | Student and staff edits keep the photo when the form sends none; nationality and religion are on the student form and profile |
 | 2 | Fee setup screen | *Finance → Fee setup*: fee heads, class fees (one structure per class and campus), concessions per student |
 | 3 | Grading scale | *Academics → Grading scale*: add/edit/remove bands; CBSE 9-point and Karnataka State Board presets that copy into the school's own scale |
-| 4 | Sibling linking | `GET /students/guardian-matches` finds parents on file by phone (last ten digits) or ID number; the clerk confirms and the admission links by `existingGuardianId`. A shared phone alone no longer merges families |
+| 4 | Sibling linking | `GET /students/guardian-matches` finds parents on file by phone number (last ten digits, however typed); the clerk confirms and the admission links by `existingGuardianId`. A shared phone alone no longer merges families |
 | 5 | India defaults | V16: new schools default to INR, Asia/Kolkata, en-IN (existing schools unchanged). Money shows the school's symbol, rupees in lakh/crore grouping |
 | 6 | Attendance "H" | Half day is "HD"; the labels live in one shared table |
-| 7 | Stored but hidden data | Guardian ID, alternate phone and address; school logo upload; late fee, discount and paid amount on invoices; teacher remarks on marks and results; who received each payment |
+| 7 | Stored but hidden data | Guardian alternate phone and address; school logo upload; late fee, discount and paid amount on invoices; teacher remarks on marks and results; who received each payment |
 
 Rules decided in STEP 1:
+
+- **No guardian ID number (owner decision, after STEP 1).** The field was removed from the
+  forms, the profile and the API, and V17 drops `guardians.national_id` and its index.
+  Parents are matched on phone number only.
 
 - **Grade matching is by minimum.** A percentage gets the band with the highest minimum at
   or below it, so a published scale's gaps (90–91) never leave a result without a grade.

@@ -43,7 +43,6 @@ async function admit(page: Page, first: string, guardian: 'new' | 'link') {
     await page.getByRole('button', { name: 'Same person' }).click()
     await expect(page.getByText('Linked to Ravi Rao, already on file')).toBeVisible()
   } else {
-    await guardianCard.getByLabel(/^ID number/).fill('1234 5678 9012')
     await guardianCard.getByLabel(/^First name/).fill('Ravi')
     await guardianCard.getByLabel(/^Last name/).fill('Rao')
   }
@@ -121,7 +120,7 @@ test('a new school sets up fees, admits siblings and collects its first payment'
   await test.step('admit two siblings, linking the second to the parent on file', async () => {
     await admit(page, 'Asha', 'new')
     await expect(page.getByText('Nationality')).toBeVisible()
-    await expect(page.getByText('ID number:')).toBeVisible()
+    await expect(page.getByText('ID number')).toHaveCount(0)
     await admit(page, 'Diya', 'link')
     // One parent record, shared.
     await expect(page.getByText('Ravi Rao')).toBeVisible()

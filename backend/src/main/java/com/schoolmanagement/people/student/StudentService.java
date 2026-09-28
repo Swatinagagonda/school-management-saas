@@ -200,20 +200,19 @@ public class StudentService {
     // =====================================================================
 
     /**
-     * Parents already on file who match a phone number or ID being typed in.
+     * Parents already on file who match a phone number being typed in.
      *
      * <p>Only suggestions: the clerk decides whether it is the same person,
      * and links them by sending the id back in the admission request.
      */
     @Transactional(readOnly = true)
-    public List<GuardianMatch> findGuardianMatches(String phone, String nationalId) {
+    public List<GuardianMatch> findGuardianMatches(String phone) {
         String phoneKey = GuardianKeys.phoneKey(phone);
-        String idKey = GuardianKeys.idKey(nationalId);
-        if (phoneKey == null && idKey == null) {
+        if (phoneKey == null) {
             return List.of();
         }
 
-        List<Guardian> guardians = guardianRepository.findMatches(TenantContext.require(), phoneKey, idKey);
+        List<Guardian> guardians = guardianRepository.findMatches(TenantContext.require(), phoneKey);
         if (guardians.isEmpty()) {
             return List.of();
         }
@@ -226,17 +225,10 @@ public class StudentService {
                     .add(new GuardianMatch.Child(child.getUuid(), child.fullName(), child.getAdmissionNumber()));
         }
 
-        return guardians.stream().map(g -> {
-            List<String> matchedOn = new ArrayList<>();
-            if (phoneKey != null && phoneKey.equals(GuardianKeys.phoneKey(g.getPhone()))) {
-                matchedOn.add("PHONE");
-            }
-            if (idKey != null && idKey.equals(GuardianKeys.idKey(g.getNationalId()))) {
-                matchedOn.add("NATIONAL_ID");
-            }
-            return new GuardianMatch(g.getUuid(), g.getFirstName(), g.getLastName(), g.fullName(), g.getPhone(), g.getNationalId(),
-                    matchedOn, children.getOrDefault(g.getId(), List.of()));
-        }).toList();
+        return guardians.stream()
+                .map(g -> new GuardianMatch(g.getUuid(), g.getFirstName(), g.getLastName(), g.fullName(),
+                        g.getPhone(), children.getOrDefault(g.getId(), List.of())))
+                .toList();
     }
 
     @Transactional
@@ -388,7 +380,6 @@ public class StudentService {
         guardian.setAlternatePhone(request.alternatePhone());
         guardian.setEmail(request.email());
         guardian.setOccupation(request.occupation());
-        guardian.setNationalId(request.nationalId());
         guardian.setAddress(request.address());
         return guardian;
     }

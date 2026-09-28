@@ -39,5 +39,8 @@ export default defineConfig({
     css: false,
     // Browser journeys in e2e/ run under Playwright against real servers.
     include: ['src/**/*.test.{ts,tsx}'],
+    // Half the cores. One jsdom per core starved the machine and made
+    // unrelated tests time out at random; the suite is no slower this way.
+    maxWorkers: '50%',
   },
 })

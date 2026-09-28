@@ -7,13 +7,12 @@ import { Button } from '@/components/ui/Button'
 import { useDebounced } from '@/hooks/useDebounced'
 
 /** Enough digits that a match is likely family, not coincidence. Mirrors GuardianKeys. */
-function worthLookingUp(phone: string, nationalId: string): boolean {
-  return phone.replace(/\D/g, '').length >= 7 || nationalId.replace(/[^A-Za-z0-9]/g, '').length >= 4
+function worthLookingUp(phone: string): boolean {
+  return phone.replace(/\D/g, '').length >= 7
 }
 
 interface GuardianMatchPromptProps {
   phone: string
-  nationalId: string
   /** The parent this form is linked to, if the clerk already chose one. */
   linked: GuardianMatch | null
   onLink: (match: GuardianMatch) => void
@@ -27,14 +26,13 @@ interface GuardianMatchPromptProps {
  * confirms. Linking keeps siblings on one record, which is what makes the
  * family fee view and a single phone-number change work.
  */
-export function GuardianMatchPrompt({ phone, nationalId, linked, onLink, onUnlink }: GuardianMatchPromptProps) {
+export function GuardianMatchPrompt({ phone, linked, onLink, onUnlink }: GuardianMatchPromptProps) {
   const debouncedPhone = useDebounced(phone.trim(), 400)
-  const debouncedId = useDebounced(nationalId.trim(), 400)
-  const enabled = !linked && worthLookingUp(debouncedPhone, debouncedId)
+  const enabled = !linked && worthLookingUp(debouncedPhone)
 
   const matches = useQuery({
-    queryKey: ['students', 'guardian-matches', debouncedPhone, debouncedId],
-    queryFn: () => findGuardianMatches(debouncedPhone || undefined, debouncedId || undefined),
+    queryKey: ['students', 'guardian-matches', debouncedPhone],
+    queryFn: () => findGuardianMatches(debouncedPhone),
     enabled,
     staleTime: 30_000,
   })
@@ -74,8 +72,7 @@ export function GuardianMatchPrompt({ phone, nationalId, linked, onLink, onUnlin
             </Button>
           }
         >
-          {match.phone}
-          {match.matchedOn.includes('NATIONAL_ID') && ' · same ID number'}. {childrenLine(match)} If
+          Same phone, {match.phone}. {childrenLine(match)} If
           this is the same parent, link them so the children share one record.
         </Alert>
       ))}

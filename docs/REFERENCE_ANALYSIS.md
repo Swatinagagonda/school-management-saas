@@ -174,7 +174,7 @@ evidenced elsewhere by the vendor · **B** = strongly implied · **C** = our inf
 | 33 | Transport management | V | 10:22, 22:17 | ⛔ Removed from our roadmap. A school can still bill transport as a fee head. |
 | 34 | Classes / sections / subjects | V | 7:09 | ✅ Plus per-class curriculum. |
 | 35 | Academic sessions / years | V | 0:00 frame, 4:26 | ✅ |
-| 36 | Parent records & parent-to-student links | V | 4:53 | ✅ Guardians carry a national ID; one guardian links to several children. |
+| 36 | Parent records & parent-to-student links | V | 4:53 | ✅ One guardian links to several children, matched by phone number. We keep no parent ID number (owner decision). |
 | 37 | Notices / announcements | V | 21:53 | ✅ Audiences and validity windows. Pictures on notices are missing. |
 | 38 | Auth, users, roles, permissions | V | 0:34, 22:08 | ◐ Roles, permissions, lockout, password reset. No screen to add further administrators. |
 | 39 | Audit trail | C | — | ❌ Payments record who received them; there is no general audit log. |
@@ -571,7 +571,7 @@ STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
 
 | Data | Where it lives | What's missing |
 |---|---|---|
-| Guardian national ID (the reference's family key), alternate phone, address, emergency-contact flag | `guardians` / `student_guardian`; accepted by the guardian API | ✅ STEP 1: ID number on the admit form; ID, alternate phone and address on Add guardian; all shown on the student profile. Parents already on file are found by phone or ID. Emergency-contact flag still not on the admit form. |
+| Guardian alternate phone, address, emergency-contact flag | `guardians` / `student_guardian`; accepted by the guardian API | ✅ STEP 1: alternate phone and address on Add guardian and on the student profile; parents on file are found by phone. Emergency-contact flag still not on the admit form. The guardian national ID was **removed** (owner decision; V17 drops the column). |
 | Student nationality, religion and photo | `students` | ✅ STEP 1: nationality and religion in the form and profile; an edit no longer erases the photo. A photo upload is still to come. |
 | Staff photo | `staff` | ◐ STEP 1: an edit no longer erases it; no upload or display yet |
 | School logo | `schools.logo_url` | ✅ STEP 1: upload, preview and remove on School profile (PNG/JPEG/WebP, 2 MB, served only to signed-in users of the school). Not yet on printouts. |
@@ -604,9 +604,9 @@ STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
 | 15 | Student promotion (§4, 4:26) | ❌ | Campus; promote from class + section to class + section; list and confirm |
 | 16 | Student birthdays (§4, 4:35) | ❌ | Today's birthdays with photo, parent, class and section; wish by SMS; print a card |
 | 17 | Student transfer between campuses (§4, 4:44) | ❌ | We transfer between sections only |
-| 18 | Manage parent accounts (§5, 4:53) | ❌ | A list of every parent (ID, name, email, phone, national ID, profile, options) and Add New Parent. Parents are reachable only through each student today. |
+| 18 | Manage parent accounts (§5, 4:53) | ❌ | A list of every parent (ID, name, email, phone, profile, options) and Add New Parent. Parents are reachable only through each student today. We will not show a national ID column (owner decision). |
 | 19 | Parent account requests (§5) | ❌ | Requests with a count badge |
-| 20 | Sibling linking by national ID (§5) | ◐ | The model links one guardian to several children, but Add guardian always creates a new record and doesn't capture the national ID, so siblings end up with duplicate parents |
+| 20 | Sibling linking (§5 uses a national ID) | ✅ | STEP 1: siblings are linked by the parent's phone number, which the clerk confirms. No national ID (owner decision). |
 | 21 | Parent mobile app (§5, 5:01) | ◐ | Online classes, homework diary, leave application. Our portal has due amount, children, attendance, payments, timetable, marks and notices. |
 | 22 | ID card printing (§6, 5:47) | ❌ | Roadmap Phase 3. Front: logo, school name, photo, name, roll-ID barcode. Back: campus, class, student ID, father's name, emergency contact, school address/phone/email. A whole class at once, 4 cards per A4 page. |
 | 23 | ID card settings (§6) | ❌ | Background artwork, separately for student and staff cards |
@@ -695,7 +695,7 @@ board, a setup checklist, plan and usage, and five quick actions.
 | Gender, date of birth | ✅ |
 | Photo upload | ❌ 🗄 |
 | Father's name | ◐ A guardian with a name and a relationship |
-| Father's national ID | ❌ 🗄 |
+| Father's national ID | ⛔ Not kept (owner decision) |
 | Father's email, father's phone | ✅ |
 | Mother's phone | ◐ Add her as a second guardian |
 | Religion | ❌ 🗄 |
@@ -836,7 +836,7 @@ Ours also has E for excused.
 | 2 | One list component with export | ◐ Shared Table and Pagination; no export, fixed page size |
 | 3 | One filter-bar pattern | ❌ Each page has its own pickers |
 | 4 | Monthly fee stored on the student | ⛔ By design we use class structures plus concessions (section 9); both now have a screen (STEP 1) |
-| 5 | Guardian ID as the family key | ✅ STEP 1: on admission, parents on file are found by mobile number (last ten digits, however typed) or ID number, and the clerk confirms the link |
+| 5 | Guardian ID as the family key | ✅ STEP 1, adapted: the family key is the parent's mobile number (last ten digits, however typed), and the clerk confirms the link. No ID number is kept (owner decision). |
 | 6 | Barcodes on ID cards and vouchers | ⛔ Not building (owner decision, 2026-09-28): attendance stays manual; ID cards without barcodes |
 | 7 | Event SMS templates and per-action notify toggles | ❌ The channel port exists |
 | 8 | Per-accountant figures and a daily cash sheet | ◐ Receipts show who received them (STEP 1); the per-accountant report and cash sheet are STEP 2C/2D |
@@ -851,6 +851,6 @@ Ours also has E for excused.
 | Asia/Kolkata time zone | ✅ STEP 1: the default for new schools (locale en-IN); existing schools keep theirs |
 | UPI / Razorpay | ❌ Roadmap Phase 10 |
 | Transfer Certificate template | ❌ |
-| Guardian mobile or a non-Aadhaar ID instead of CNIC | ✅ STEP 1: "ID number" (Aadhaar or any ID) captured and searchable; mobile number is the primary lookup |
+| Guardian mobile or a non-Aadhaar ID instead of CNIC | ✅ Mobile number only. No ID number is recorded (owner decision, V17). |
 | English / Hindi / Kannada | ❌ Roadmap Phase 8 |
 | CBSE and state-board grade bands | ✅ STEP 1: Grading scale screen with CBSE 9-point and Karnataka State Board presets, editable per school |

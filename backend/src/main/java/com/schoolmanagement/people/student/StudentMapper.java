@@ -52,7 +52,6 @@ public interface StudentMapper {
     @Mapping(target = "alternatePhone", source = "guardian.alternatePhone")
     @Mapping(target = "email", source = "guardian.email")
     @Mapping(target = "occupation", source = "guardian.occupation")
-    @Mapping(target = "nationalId", source = "guardian.nationalId")
     @Mapping(target = "address", source = "guardian.address")
     @Mapping(target = "relationship", source = "relationship")
     @Mapping(target = "primary", source = "primary")
