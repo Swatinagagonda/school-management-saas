@@ -1,5 +1,7 @@
 package com.schoolmanagement.people.enrollment;
 
+import com.schoolmanagement.people.enrollment.dto.PromotionResult;
+import com.schoolmanagement.people.enrollment.dto.PromotionRequest;
 import com.schoolmanagement.people.enrollment.dto.EnrollmentRequest;
 import com.schoolmanagement.people.enrollment.dto.EnrollmentResponse;
 import com.schoolmanagement.people.enrollment.dto.TransferRequest;
@@ -49,6 +51,13 @@ public class EnrollmentController {
         return ResponseEntity
                 .created(URI.create("/api/v1/enrollments/" + created.id()))
                 .body(created);
+    }
+
+    @PostMapping("/promote")
+    @PreAuthorize("hasAuthority('student:update')")
+    @Operation(summary = "Promote chosen students of a section into next session's section")
+    public ResponseEntity<PromotionResult> promote(@Valid @RequestBody PromotionRequest request) {
+        return ResponseEntity.ok(enrollmentService.promote(request));
     }
 
     @PostMapping("/{id}/transfer")

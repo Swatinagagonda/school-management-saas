@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ImageIcon, Trash2, Upload } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { ApiError } from '@/api/client'
-import { fetchSchoolLogo, removeSchoolLogo, uploadSchoolLogo } from '@/api/endpoints/schoolAdmin'
+import { useRef, useState } from 'react'
+import { ApiError, fetchImageDataUrl } from '@/api/client'
+import { removeSchoolLogo, uploadSchoolLogo } from '@/api/endpoints/schoolAdmin'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
@@ -24,25 +24,14 @@ export function SchoolLogoCard({ logoUrl, canEdit }: { logoUrl: string | null | 
   const toast = useToast()
   const input = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
-  const [preview, setPreview] = useState<string | null>(null)
 
   const logoQuery = useQuery({
     queryKey: ['settings', 'school', 'logo', logoUrl],
-    queryFn: () => fetchSchoolLogo(logoUrl!),
+    queryFn: () => fetchImageDataUrl(logoUrl!),
     enabled: Boolean(logoUrl),
     staleTime: Infinity,
   })
-
-  // Object URLs hold the image in memory until revoked.
-  useEffect(() => {
-    if (!logoQuery.data) {
-      setPreview(null)
-      return
-    }
-    const url = URL.createObjectURL(logoQuery.data)
-    setPreview(url)
-    return () => URL.revokeObjectURL(url)
-  }, [logoQuery.data])
+  const preview = logoUrl ? (logoQuery.data ?? null) : null
 
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['settings', 'school'] })
   const upload = useMutation({ mutationFn: uploadSchoolLogo, onSuccess: refresh })

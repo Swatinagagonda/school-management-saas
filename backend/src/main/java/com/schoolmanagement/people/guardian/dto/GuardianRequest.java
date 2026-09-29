@@ -1,5 +1,6 @@
 package com.schoolmanagement.people.guardian.dto;
 
+import com.schoolmanagement.common.validation.PhoneNumber;
 import com.schoolmanagement.people.guardian.Relationship;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -32,10 +33,10 @@ public record GuardianRequest(
          * "plausible length".
          */
         @NotBlank(message = "Phone number is required")
-        @Pattern(regexp = "^[+0-9][0-9 ()+-]{6,29}$",
-                message = "Enter a valid phone number")
-        String phone,
+        @PhoneNumber
+        @Size(max = 30) String phone,
 
+        @PhoneNumber
         @Size(max = 30) String alternatePhone,
 
         @Email(message = "Enter a valid email address")

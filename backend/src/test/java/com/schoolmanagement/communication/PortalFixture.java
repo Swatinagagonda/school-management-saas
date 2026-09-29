@@ -205,7 +205,7 @@ public final class PortalFixture {
         StudentDetail detail = as(school, () -> studentService.admit(new StudentRequest(
                 first, "Pupil", LocalDate.of(2015, 1, 1), Gender.OTHER,
                 LocalDate.of(2024, 4, 1), null, null, null, null, null,
-                null, null, null, null, List.of())));
+                null, null, null, null, List.of(), null, null)));
         Long id = as(school, () -> studentRepository.findByUuid(detail.id()).orElseThrow().getId());
         return new StudentRef(detail.id(), id, detail.fullName());
     }

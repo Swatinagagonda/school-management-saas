@@ -5,8 +5,10 @@ import { useEffect } from 'react'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { useNavigate, useParams } from 'react-router-dom'
 import { z } from 'zod'
+import { isPhoneNumber, PHONE_MESSAGE } from '@/lib/phone'
 import { ApiError } from '@/api/client'
 import { fetchCampuses } from '@/api/endpoints/schoolAdmin'
+import { fetchClasses } from '@/api/endpoints/academics'
 import { admitStudent, fetchStudent, updateStudent } from '@/api/endpoints/students'
 import type { Gender, GuardianMatch, Relationship, StudentRequest } from '@/api/types'
 import { Button } from '@/components/ui/Button'
@@ -30,11 +32,13 @@ const guardianSchema = z.object({
   phone: z
     .string()
     .min(1, 'Phone number is required')
-    .regex(/^[+0-9][0-9 ()+-]{6,29}$/, 'Enter a valid phone number'),
+    .refine(isPhoneNumber, PHONE_MESSAGE),
   email: z.string().email('Enter a valid email address').or(z.literal('')),
   occupation: z.string().max(100),
   relationship: z.string().min(1, 'Relationship is required'),
   primary: z.boolean(),
+  emergencyContact: z.boolean(),
+  canPickup: z.boolean(),
   /** Set when the clerk links a parent already on file. */
   existingGuardianId: z.string(),
 })
@@ -47,10 +51,15 @@ const schema = z
     gender: z.string().min(1, 'Gender is required'),
     admissionDate: z.string().min(1, 'Admission date is required'),
     campusId: z.string(),
+    previousSchool: z.string().max(200),
+    /** Admission only: place the student in a section straight away. */
+    classId: z.string(),
+    sectionId: z.string(),
+    rollNumber: z.string().max(20),
     bloodGroup: z.string().max(5),
     nationality: z.string().max(60),
     religion: z.string().max(60),
-    phone: z.string().max(30),
+    phone: z.string().max(30).refine(isPhoneNumber, PHONE_MESSAGE),
     email: z.string().email('Enter a valid email address').or(z.literal('')),
     address: z.string().max(500),
     city: z.string().max(100),
@@ -58,6 +67,10 @@ const schema = z
   })
   // Cross-field rule. The server enforces it independently -- this is only
   // here so the user finds out before submitting.
+  .refine((v) => !v.classId || Boolean(v.sectionId), {
+    message: 'Choose a section, or set the class back to "Not yet"',
+    path: ['sectionId'],
+  })
   .refine((v) => !v.dateOfBirth || !v.admissionDate || v.admissionDate >= v.dateOfBirth, {
     message: 'Admission date cannot be before the date of birth',
     path: ['admissionDate'],
@@ -81,6 +94,12 @@ export function StudentFormPage() {
     queryFn: fetchCampuses,
   })
 
+  const { data: classes } = useQuery({
+    queryKey: ['academics', 'classes'],
+    queryFn: fetchClasses,
+    enabled: !isEdit,
+  })
+
   const existing = useQuery({
     queryKey: ['students', id],
     queryFn: () => fetchStudent(id!),
@@ -100,13 +119,15 @@ export function StudentFormPage() {
     resolver: zodResolver(schema),
     defaultValues: {
       firstName: '', lastName: '', dateOfBirth: '', gender: '', admissionDate: '',
-      campusId: '', bloodGroup: '', nationality: '', religion: '',
+      campusId: '', previousSchool: '', classId: '', sectionId: '', rollNumber: '',
+      bloodGroup: '', nationality: '', religion: '',
       phone: '', email: '', address: '', city: '',
       guardians: [],
     },
   })
 
   const guardians = useFieldArray({ control, name: 'guardians' })
+  const chosenClass = classes?.find((c) => c.id === watch('classId'))
 
   // Parents linked from the "already on file" prompt, by the field's stable
   // id -- indexes shift when a guardian above is removed.
@@ -137,6 +158,10 @@ export function StudentFormPage() {
       gender: s.gender,
       admissionDate: s.admissionDate,
       campusId: s.campusId ?? '',
+      previousSchool: s.previousSchool ?? '',
+      classId: '',
+      sectionId: '',
+      rollNumber: '',
       bloodGroup: s.bloodGroup ?? '',
       nationality: s.nationality ?? '',
       religion: s.religion ?? '',
@@ -170,6 +195,10 @@ export function StudentFormPage() {
         gender: values.gender as Gender,
         admissionDate: values.admissionDate,
         campusId: values.campusId || undefined,
+        previousSchool: values.previousSchool || undefined,
+        // Placement happens on admission only; afterwards it is a transfer.
+        sectionId: isEdit ? undefined : values.sectionId || undefined,
+        rollNumber: isEdit ? undefined : values.rollNumber || undefined,
         bloodGroup: values.bloodGroup || undefined,
         nationality: values.nationality || undefined,
         religion: values.religion || undefined,
@@ -188,8 +217,8 @@ export function StudentFormPage() {
               occupation: g.occupation || undefined,
               relationship: g.relationship as Relationship,
               primary: g.primary,
-              emergencyContact: false,
-              canPickup: true,
+              emergencyContact: g.emergencyContact,
+              canPickup: g.canPickup,
               existingGuardianId: g.existingGuardianId || undefined,
             })),
       })
@@ -321,6 +350,48 @@ export function StudentFormPage() {
               </select>
             </div>
 
+            {!isEdit && (
+              <>
+                <div>
+                  <label htmlFor="classId" className="mb-1.5 block text-sm font-medium text-ink-700">
+                    Class
+                  </label>
+                  <select
+                    id="classId"
+                    className={fieldStyles}
+                    {...register('classId', { onChange: () => setValue('sectionId', '') })}
+                  >
+                    <option value="">Not yet — place later</option>
+                    {classes?.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="sectionId" className="mb-1.5 block text-sm font-medium text-ink-700">
+                    Section
+                  </label>
+                  <select
+                    id="sectionId"
+                    className={fieldStyles}
+                    {...register('sectionId')}
+                  >
+                    <option value="">{chosenClass ? 'Choose a section' : 'Choose a class first'}</option>
+                    {chosenClass?.sections.map((s) => (
+                      <option key={s.id} value={s.id}>{s.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <Input
+                  label="Roll number"
+                  hint="Optional"
+                  error={errors.rollNumber?.message}
+                  {...register('rollNumber')}
+                />
+              </>
+            )}
+
+            <Input label="Previous school" error={errors.previousSchool?.message} {...register('previousSchool')} />
             <Input label="Blood group" error={errors.bloodGroup?.message} {...register('bloodGroup')} />
             <Input
               label="Nationality"
@@ -354,6 +425,8 @@ export function StudentFormPage() {
                       firstName: '', lastName: '', phone: '', email: '',
                       occupation: '', relationship: 'FATHER',
                       primary: guardians.fields.length === 0,
+                      emergencyContact: guardians.fields.length === 0,
+                      canPickup: true,
                       existingGuardianId: '',
                     })
                   }
@@ -449,14 +522,32 @@ export function StudentFormPage() {
                     />
                   </div>
 
-                  <label className="mt-3 flex items-center gap-2.5 text-sm text-ink-700">
-                    <input
-                      type="checkbox"
-                      className="size-4 rounded border-ink-300 text-brand-600"
-                      {...register(`guardians.${index}.primary`)}
-                    />
-                    Primary contact
-                  </label>
+                  <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+                    <label className="flex items-center gap-2.5 text-sm text-ink-700">
+                      <input
+                        type="checkbox"
+                        className="size-4 rounded border-ink-300 text-brand-600"
+                        {...register(`guardians.${index}.primary`)}
+                      />
+                      Primary contact
+                    </label>
+                    <label className="flex items-center gap-2.5 text-sm text-ink-700">
+                      <input
+                        type="checkbox"
+                        className="size-4 rounded border-ink-300 text-brand-600"
+                        {...register(`guardians.${index}.emergencyContact`)}
+                      />
+                      Emergency contact
+                    </label>
+                    <label className="flex items-center gap-2.5 text-sm text-ink-700">
+                      <input
+                        type="checkbox"
+                        className="size-4 rounded border-ink-300 text-brand-600"
+                        {...register(`guardians.${index}.canPickup`)}
+                      />
+                      May collect the child
+                    </label>
+                  </div>
                 </div>
               ))}
             </CardBody>

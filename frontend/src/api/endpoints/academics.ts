@@ -1,5 +1,7 @@
 import { apiClient } from '../client'
 import type {
+  PromotionRequest,
+  PromotionResult,
   ClassRequest,
   ClassSubjectRequest,
   ClassSubjectResponse,
@@ -170,5 +172,11 @@ export async function fetchSectionAssignments(
   const { data } = await apiClient.get<TeacherAssignmentResponse[]>(
     `/teacher-assignments/sections/${sectionId}`,
   )
+  return data
+}
+
+/** Moves the chosen students of a section into next session's section. */
+export async function promoteStudents(payload: PromotionRequest): Promise<PromotionResult> {
+  const { data } = await apiClient.post<PromotionResult>('/enrollments/promote', payload)
   return data
 }

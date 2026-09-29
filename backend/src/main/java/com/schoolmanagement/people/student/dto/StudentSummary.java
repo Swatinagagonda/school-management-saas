@@ -25,6 +25,11 @@ public record StudentSummary(
         StudentStatus status,
         String campusName,
         String primaryGuardianName,
-        String primaryGuardianPhone
+        String primaryGuardianPhone,
+        /** Current-session class and section; null when not enrolled. */
+        String className,
+        String sectionName,
+        /** API path of the photo, or null. */
+        String photoUrl
 ) {
 }

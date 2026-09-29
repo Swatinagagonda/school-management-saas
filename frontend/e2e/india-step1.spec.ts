@@ -23,7 +23,7 @@ async function signIn(page: Page) {
   await expect(page).not.toHaveURL(/\/login/)
 }
 
-async function admit(page: Page, first: string, guardian: 'new' | 'link') {
+async function admit(page: Page, first: string, guardian: 'new' | 'link', placeIn?: { className: string; section: string }) {
   await page.goto('/students/new')
   await page.getByLabel(/^First name/).first().fill(first)
   await page.getByLabel(/^Last name/).first().fill('Rao')
@@ -32,6 +32,12 @@ async function admit(page: Page, first: string, guardian: 'new' | 'link') {
   await page.getByLabel(/^Admission date/).fill('2026-04-01')
   await page.getByLabel('Nationality').fill('Indian')
   await page.getByLabel('Religion').fill('Hindu')
+  await page.getByLabel('Previous school').fill('Little Flower Nursery')
+  if (placeIn) {
+    // STEP 2B: admitted and placed in one step.
+    await page.locator('#classId').selectOption({ label: placeIn.className })
+    await page.locator('#sectionId').selectOption({ label: placeIn.section })
+  }
 
   await page.getByRole('button', { name: 'Add guardian' }).click()
   const guardianCard = page.locator('div.rounded-md.border').filter({ hasText: 'Guardian 1' })
@@ -121,7 +127,18 @@ test('a new school sets up fees, admits siblings and collects its first payment'
   })
 
   await test.step('admit two siblings, linking the second to the parent on file', async () => {
-    await admit(page, 'Asha', 'new')
+    await admit(page, 'Asha', 'new', { className: 'Class 5', section: 'A' })
+    // A doubled phone is refused before it reaches the server.
+    await page.goto('/students/new')
+    await page.getByRole('button', { name: 'Add guardian' }).click()
+    await page.locator('div.rounded-md.border').filter({ hasText: 'Guardian 1' })
+      .getByLabel(/^Phone/).fill('+91 98450 12345+91 98450 12345')
+    await page.getByRole('button', { name: 'Admit student' }).click()
+    await expect(page.getByText('Enter a valid phone number (7 to 15 digits)').first()).toBeVisible()
+    await page.goBack()
+    await page.goto('/students')
+    await page.getByRole('link', { name: 'Asha Rao' }).first().click()
+    await expect(page.getByText('Little Flower Nursery')).toBeVisible()
     await expect(page.getByText('Nationality')).toBeVisible()
     await expect(page.getByText('ID number')).toHaveCount(0)
     await admit(page, 'Diya', 'link')
@@ -138,15 +155,59 @@ test('a new school sets up fees, admits siblings and collects its first payment'
     await expect(page.getByText('Indian', { exact: true })).toBeVisible()
   })
 
-  await test.step('enrol both into Class 5 A', async () => {
+  await test.step('enrol Diya from the roster (Asha was placed on admission)', async () => {
     await page.goto('/academics/classes')
     await page.getByRole('link', { name: 'Roster' }).click()
-    for (const name of ['Asha Rao', 'Diya Rao']) {
+    await expect(page.getByText('Asha Rao').first()).toBeVisible()
+    for (const name of ['Diya Rao']) {
       const option = page.locator('#student option', { hasText: name })
       await page.locator('#student').selectOption(await option.getAttribute('value') ?? '')
       await page.getByRole('button', { name: 'Enrol', exact: true }).click()
       await expect(page.getByText(name).first()).toBeVisible()
     }
+  })
+
+  await test.step('STEP 2B: photo, and promotion into next session', async () => {
+    // A photo on Asha's profile.
+    await page.goto('/students')
+    await page.getByRole('link', { name: 'Asha Rao' }).first().click()
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      'base64',
+    )
+    await page.locator('#student-photo-file').setInputFiles({ name: 'asha.png', mimeType: 'image/png', buffer: png })
+    await expect(page.getByText('Photo updated.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Replace photo' })).toBeVisible()
+
+    // Next year's session and class, then promote 5 A.
+    await page.goto('/settings/sessions')
+    await page.getByRole('button', { name: /Add session|New session/ }).first().click()
+    const form = page.locator('form')
+    await form.getByLabel(/^Name/).fill('2027-2028')
+    await form.getByLabel(/^Start date/).fill('2027-04-01')
+    await form.getByLabel(/^End date/).fill('2028-03-31')
+    await form.getByRole('button', { name: /Save|Add|Create/ }).last().click()
+    await expect(page.getByText('2027-2028')).toBeVisible()
+
+    await page.goto('/academics/classes')
+    await page.getByRole('button', { name: 'Add class' }).first().click()
+    await page.locator('form').getByLabel(/^Name/).fill('Class 6')
+    await page.locator('form').getByLabel(/^Level/).fill('6')
+    await page.locator('form').getByRole('button', { name: 'Add class' }).click()
+    await expect(page.getByText('Class 6').first()).toBeVisible()
+    await page.getByRole('button', { name: 'Add section' }).last().click()
+    await page.locator('form').getByLabel(/^Name/).fill('A')
+    await page.locator('form').getByRole('button', { name: 'Add section' }).click()
+
+    await page.getByRole('link', { name: 'Roster' }).first().click()
+    await page.getByRole('button', { name: 'Promote to next session' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByLabel('Into session')).toHaveValue(/.+/)
+    await expect(dialog.getByLabel('Class')).toHaveValue(/.+/)
+    await dialog.getByRole('checkbox', { name: /Diya Rao/ }).uncheck()
+    await dialog.getByRole('button', { name: 'Promote 1 student' }).click()
+    await expect(dialog.getByText(/1 promoted to Class 6 - A, 2027-2028/)).toBeVisible()
+    await dialog.getByRole('button', { name: 'Done' }).click()
   })
 
   await test.step('generate this month\'s invoices', async () => {

@@ -178,7 +178,7 @@ evidenced elsewhere by the vendor · **B** = strongly implied · **C** = our inf
 | 37 | Notices / announcements | V | 21:53 | ✅ Audiences and validity windows. Pictures on notices are missing. |
 | 38 | Auth, users, roles, permissions | V | 0:34, 22:08 | ◐ Roles, permissions, lockout, password reset. No screen to add further administrators. |
 | 39 | Audit trail | C | — | ❌ Payments record who received them; there is no general audit log. |
-| 40 | Student promotion (year rollover) | V | 4:26 | ❌ |
+| 40 | Student promotion (year rollover) | V | 4:26 | ✅ STEP 2B: from a section's roster into next session's class and section; untick anyone held back; skips are listed with the reason. |
 
 ### 4.2 Additional capabilities the video shows
 
@@ -572,7 +572,7 @@ STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
 | Data | Where it lives | What's missing |
 |---|---|---|
 | Guardian alternate phone, address, emergency-contact flag | `guardians` / `student_guardian`; accepted by the guardian API | ✅ STEP 1: alternate phone and address on Add guardian and on the student profile; parents on file are found by phone. Emergency-contact flag still not on the admit form. The guardian national ID was **removed** (owner decision; V17 drops the column). |
-| Student nationality, religion and photo | `students` | ✅ STEP 1: nationality and religion in the form and profile; an edit no longer erases the photo. A photo upload is still to come. |
+| Student nationality, religion and photo | `students` | ✅ STEP 1: nationality and religion in the form and profile. STEP 2B: photo upload on the profile, shown in the student list; not yet in the parent portal. |
 | Staff photo | `staff` | ◐ STEP 1: an edit no longer erases it; no upload or display yet |
 | School logo | `schools.logo_url` | ✅ STEP 1: upload, preview and remove on School profile (PNG/JPEG/WebP, 2 MB, served only to signed-in users of the school). Not yet on printouts. |
 | Late fee on an invoice | `invoices.fine_amount` | ◐ STEP 1: shown on the invoice list and the parent portal when non-zero. The rule that sets it is STEP 2C. |
@@ -589,8 +589,8 @@ STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
 |---|---|---|---|
 | 1 | Top bar and shell (§0, 0:00) | ◐ | STEP 2A added student search, a campus selector (schools with more than one campus) and the current session (switchable by academics managers). Still missing: language selector, request/message/leave badges, school logo in the shell. |
 | 2 | Standard list page (§0) | ◐ | STEP 2A: rows per page (10/25/50/100) and CSV, Excel and Print/PDF on Students, Staff, Invoices, Receipts and Defaulters. Per-row action buttons and the remaining lists are still to come. |
-| 3 | Standard filter bar (§0) | ❌ | One Campus → Class → Section → Filter pattern. No list filters by campus today. |
-| 4 | Running-session selector (§0) | ◐ | Switching the working year, or viewing a past one. We have one school-wide current session. |
+| 3 | Standard filter bar (§0) | ✅ | STEP 2A: Campus → Class → Section on Students, Invoices, Receipts and Defaulters (campus on Staff). |
+| 4 | Running-session selector (§0) | ◐ | STEP 2A: the current session in the header, switchable by academics managers. Viewing a past session per user is not built. |
 | 5 | Admin dashboard (§1, 2:06) | ◐ | Detail in 12.5.1 |
 | 6 | Teacher dashboard (§1, 0:53) | ◐ | Class counts with gender split, latest admissions, present/absent chart, links to study material, diary, online classes, video tutorials and support chat |
 | 7 | Accountant dashboard (§1, 6:32) | ◐ | Figures per accountant, today's income and expense, charts. Our figures are school-wide. |
@@ -601,7 +601,7 @@ STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
 | 12 | Admission inquiries (§3) | ❌ | Saved enquiries, converted to an admission in one step, SMS to enquirers |
 | 13 | Print admission forms (§3) | ❌ | Bulk print by campus, class, section and range |
 | 14 | Student information (§4, 3:57) | ◐ | Detail in 12.5.3 |
-| 15 | Student promotion (§4, 4:26) | ❌ | Campus; promote from class + section to class + section; list and confirm |
+| 15 | Student promotion (§4, 4:26) | ✅ | STEP 2B: class + section to class + section, list with ticks, confirm, result with skips |
 | 16 | Student birthdays (§4, 4:35) | ❌ | Today's birthdays with photo, parent, class and section; wish by SMS; print a card |
 | 17 | Student transfer between campuses (§4, 4:44) | ❌ | We transfer between sections only |
 | 18 | Manage parent accounts (§5, 4:53) | ❌ | A list of every parent (ID, name, email, phone, profile, options) and Add New Parent. Parents are reachable only through each student today. We will not show a national ID column (owner decision). |

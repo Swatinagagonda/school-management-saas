@@ -46,10 +46,6 @@ public record SchoolResponse(
      * so a cached old logo is never shown after a new one.
      */
     private static String logoPath(String storageKey) {
-        if (storageKey == null) {
-            return null;
-        }
-        String version = storageKey.substring(storageKey.lastIndexOf('/') + 1, storageKey.lastIndexOf('.'));
-        return "/settings/school/logo?v=" + version;
+        return com.schoolmanagement.common.storage.ImageUpload.apiPath("/settings/school/logo", storageKey);
     }
 }

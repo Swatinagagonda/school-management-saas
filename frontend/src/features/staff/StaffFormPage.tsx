@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate, useParams } from 'react-router-dom'
 import { z } from 'zod'
+import { isPhoneNumber, PHONE_MESSAGE } from '@/lib/phone'
 import { ApiError } from '@/api/client'
 import { fetchCampuses } from '@/api/endpoints/schoolAdmin'
 import { fetchStaffMember, hireStaff, updateStaff } from '@/api/endpoints/staff'
@@ -30,7 +31,7 @@ const schema = z
     phone: z
       .string()
       .min(1, 'Phone number is required')
-      .regex(/^[+0-9][0-9 ()+-]{6,29}$/, 'Enter a valid phone number'),
+      .refine(isPhoneNumber, PHONE_MESSAGE),
     designation: z.string().min(1, 'Designation is required').max(100),
     staffType: z.string().min(1, 'Staff type is required'),
     joiningDate: z.string().min(1, 'Joining date is required'),

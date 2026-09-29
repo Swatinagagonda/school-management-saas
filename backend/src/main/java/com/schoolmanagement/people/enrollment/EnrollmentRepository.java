@@ -15,6 +15,12 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
     /** The one enrolment a student has for a session, if any. */
     Optional<Enrollment> findByStudentIdAndSessionId(Long studentId, Long sessionId);
 
+    /** Where each of these students sits now: one query for a whole list page. */
+    @Query("SELECT e FROM Enrollment e JOIN FETCH e.schoolClass JOIN FETCH e.section "
+            + "WHERE e.student.id IN :studentIds AND e.session.current = TRUE "
+            + "AND e.status = com.schoolmanagement.people.enrollment.EnrollmentStatus.ENROLLED")
+    List<Enrollment> findCurrentForStudents(@Param("studentIds") List<Long> studentIds);
+
     List<Enrollment> findByStudentIdOrderByEnrolledOnDesc(Long studentId);
 
     /**

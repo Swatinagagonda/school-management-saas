@@ -19,6 +19,7 @@ import { useToast } from '@/components/ui/ToastProvider'
 import { PORTAL_MANAGE_PERMISSION } from '@/features/auth/access'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { PortalAccessPanel } from './PortalAccessPanel'
+import { StudentPhotoCard } from './StudentPhotoCard'
 
 const STATUS_TONES: Record<StudentStatus, BadgeTone> = {
   ACTIVE: 'success',
@@ -182,6 +183,7 @@ export function StudentDetailPage() {
                 <Field label="Blood group" value={data.bloodGroup} />
                 <Field label="Nationality" value={data.nationality} />
                 <Field label="Religion" value={data.religion} />
+                <Field label="Previous school" value={data.previousSchool} />
                 <Field label="Phone" value={data.phone} />
                 <Field label="Email" value={data.email} />
                 <Field label="City" value={data.city} />
@@ -284,6 +286,8 @@ export function StudentDetailPage() {
         </div>
 
         <div className="space-y-6">
+          <StudentPhotoCard student={data} canEdit={can('student:update')} />
+
           {can('student:update') && (
             <Card>
               <CardHeader title="Status" icon={<Activity className="size-[18px]" aria-hidden="true" />} description="Changing this is recorded in the log." />

@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate, useParams } from 'react-router-dom'
 import { z } from 'zod'
+import { isPhoneNumber, PHONE_MESSAGE } from '@/lib/phone'
 import { ApiError } from '@/api/client'
 import { addGuardian } from '@/api/endpoints/students'
 import type { GuardianMatch, Relationship } from '@/api/types'
@@ -26,7 +27,7 @@ const schema = z.object({
   phone: z
     .string()
     .min(1, 'Phone number is required')
-    .regex(/^[+0-9][0-9 ()+-]{6,29}$/, 'Enter a valid phone number'),
+    .refine(isPhoneNumber, PHONE_MESSAGE),
   alternatePhone: z.string().max(30),
   email: z.string().email('Enter a valid email address').or(z.literal('')),
   occupation: z.string().max(100),

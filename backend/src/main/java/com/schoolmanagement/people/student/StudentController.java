@@ -14,6 +14,9 @@ import jakarta.validation.Valid;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -27,6 +30,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
+import java.time.Duration;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
@@ -130,6 +135,35 @@ public class StudentController {
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         studentService.delete(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping(path = "/{id}/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('student:update')")
+    @Operation(summary = "Upload a student's photo (PNG, JPEG or WebP, up to 2 MB)")
+    public ResponseEntity<StudentDetail> uploadPhoto(@PathVariable UUID id,
+                                                     @RequestParam("file") MultipartFile file) throws IOException {
+        return ResponseEntity.ok(studentService.uploadPhoto(id, file.getBytes()));
+    }
+
+    /** Staff only for now; the parent portal will get its own, child-checked route. */
+    @GetMapping("/{id}/photo")
+    @PreAuthorize("hasAuthority('student:read')")
+    @Operation(summary = "A student's photo")
+    public ResponseEntity<byte[]> photo(@PathVariable UUID id) {
+        return studentService.photo(id)
+                .map(photo -> ResponseEntity.ok()
+                        .contentType(MediaType.parseMediaType(photo.contentType()))
+                        .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate())
+                        .header("X-Content-Type-Options", "nosniff")
+                        .body(photo.content()))
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    @DeleteMapping("/{id}/photo")
+    @PreAuthorize("hasAuthority('student:update')")
+    @Operation(summary = "Remove a student's photo")
+    public ResponseEntity<StudentDetail> removePhoto(@PathVariable UUID id) {
+        return ResponseEntity.ok(studentService.removePhoto(id));
     }
 
     @PostMapping("/{id}/guardians")

@@ -490,7 +490,7 @@ class ReportServiceTest {
                 firstName, lastName, LocalDate.of(2015, 5, 20), Gender.FEMALE,
                 LocalDate.of(2026, 4, 1), null,
                 null, null, null, null,
-                "+923001234567", null, null, null, List.of())));
+                "+923001234567", null, null, null, List.of(), null, null)));
     }
 
     private void enrol(StudentDetail student) {
