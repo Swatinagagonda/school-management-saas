@@ -61,7 +61,6 @@ public record StaffRequest(
 
         @Size(max = 500) String address,
         @Size(max = 100) String city,
-        @Size(max = 500) String photoUrl,
         @Size(max = 100) String department,
         @Size(max = 200) String qualification,
 

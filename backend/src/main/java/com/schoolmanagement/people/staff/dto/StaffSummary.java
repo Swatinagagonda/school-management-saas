@@ -26,6 +26,8 @@ public record StaffSummary(
         String phone,
         String email,
         String campusName,
-        boolean hasLogin
+        boolean hasLogin,
+        /** API path of the photo; absent when there is none. */
+        String photoUrl
 ) {
 }

@@ -134,7 +134,7 @@ class AcademicsServiceTest {
         return as(() -> staff.hire(new StaffRequest(
                 first, "Teacher", Gender.FEMALE, "+923001234567", "Teacher", type,
                 LocalDate.of(2020, 4, 1), LocalDate.of(1990, 5, 20),
-                null, null, null, null, null, "Mathematics", "MSc", 8,
+                null, null, null, null, "Mathematics", "MSc", 8,
                 new BigDecimal("75000.00"), null)));
     }
 

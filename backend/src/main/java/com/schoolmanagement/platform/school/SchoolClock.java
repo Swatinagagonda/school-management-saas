@@ -44,6 +44,16 @@ public class SchoolClock {
         return LocalDate.now(clock.withZone(zone));
     }
 
+    /** The current tenant's timezone: for "late after 09:15" and the like. */
+    public ZoneId zone() {
+        return schools.findById(TenantContext.require()).map(SchoolClock::zoneOf).orElse(FALLBACK_ZONE);
+    }
+
+    /** The instant now; with {@link #zone()} it gives the time on the school's clocks. */
+    public java.time.Instant now() {
+        return clock.instant();
+    }
+
     public LocalDate today(School school) {
         return LocalDate.now(clock.withZone(zoneOf(school)));
     }

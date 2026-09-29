@@ -3,7 +3,15 @@ import { Activity, Archive, BriefcaseBusiness, History, KeyRound, Pencil, Phone 
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
-import { archiveStaff, changeStaffStatus, fetchStaffMember, resetStaffPassword } from '@/api/endpoints/staff'
+import {
+  archiveStaff,
+  changeStaffStatus,
+  fetchStaffMember,
+  removeStaffPhoto,
+  resetStaffPassword,
+  uploadStaffPhoto,
+} from '@/api/endpoints/staff'
+import { PhotoCard } from '@/components/data/PhotoCard'
 import type { StaffStatus, StaffType } from '@/api/types'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -14,6 +22,7 @@ import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { TemporaryPasswordDialog } from '@/features/auth/TemporaryPasswordDialog'
+import { CheckinCardPanel } from './CheckinCardPanel'
 
 const STATUS_TONES: Record<StaffStatus, BadgeTone> = {
   ACTIVE: 'success',
@@ -237,6 +246,20 @@ export function StaffDetailPage() {
         </div>
 
         <div className="space-y-6">
+          <PhotoCard
+            name={data.fullName}
+            firstName={data.firstName}
+            photoUrl={data.photoUrl}
+            canEdit={can('staff:update')}
+            inputId="staff-photo-file"
+            upload={(file) => uploadStaffPhoto(data.id, file)}
+            remove={() => removeStaffPhoto(data.id)}
+            invalidate={['staff']}
+            hint="It is shown when their ID card is scanned."
+          />
+
+          {can('staff:update') && <CheckinCardPanel staffId={data.id} firstName={data.firstName} />}
+
           <Card>
             <CardHeader title="System access" icon={<KeyRound className="size-[18px]" aria-hidden="true" />} />
             <CardBody>

@@ -1,5 +1,6 @@
 import { apiClient } from '../client'
 import type {
+  CheckinCard,
   PageResponse,
   StaffDetail,
   StaffFilters,
@@ -59,6 +60,37 @@ export async function archiveStaff(id: string): Promise<void> {
 }
 
 /** A temporary password for a staff member's login, to be replaced at their next sign-in. */
+export async function uploadStaffPhoto(staffId: string, file: File): Promise<StaffDetail> {
+  const form = new FormData()
+  form.append('file', file)
+  // Explicit: the client's JSON default would otherwise serialise the form.
+  const { data } = await apiClient.post<StaffDetail>(`/staff/${staffId}/photo`, form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  return data
+}
+
+export async function removeStaffPhoto(staffId: string): Promise<StaffDetail> {
+  const { data } = await apiClient.delete<StaffDetail>(`/staff/${staffId}/photo`)
+  return data
+}
+
+export async function fetchCheckinCard(staffId: string): Promise<CheckinCard> {
+  const { data } = await apiClient.get<CheckinCard>(`/staff/${staffId}/checkin-card`)
+  return data
+}
+
+/** A replacement card: the old card's QR code stops working at once. */
+export async function reissueCheckinCard(staffId: string): Promise<CheckinCard> {
+  const { data } = await apiClient.post<CheckinCard>(`/staff/${staffId}/checkin-card/reissue`)
+  return data
+}
+
+export async function fetchCheckinCards(): Promise<CheckinCard[]> {
+  const { data } = await apiClient.get<CheckinCard[]>('/staff/checkin-cards')
+  return data
+}
+
 export async function resetStaffPassword(id: string, temporaryPassword: string): Promise<void> {
   await apiClient.post(`/staff/${id}/reset-password`, { temporaryPassword })
 }

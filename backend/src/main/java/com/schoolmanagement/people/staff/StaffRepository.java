@@ -27,6 +27,12 @@ public interface StaffRepository
 
     Optional<Staff> findByUserId(Long userId);
 
+    /** The holder of a check-in card; tenant-filtered, so another school's card is not found. */
+    Optional<Staff> findByCheckinToken(String checkinToken);
+
+    /** Everyone still working here, alphabetically: the staff register. */
+    List<Staff> findAllByStatusAndDeletedAtIsNullOrderByFirstNameAscLastNameAsc(StaffStatus status);
+
     /**
      * Paged search with the campus fetched in the same query.
      *

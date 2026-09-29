@@ -1,5 +1,11 @@
 package com.schoolmanagement.people.staff;
 
+import com.schoolmanagement.people.staff.dto.CheckinCard;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
+import java.io.IOException;
+import java.time.Duration;
 import com.schoolmanagement.common.dto.PageResponse;
 import com.schoolmanagement.iam.password.TemporaryPasswordRequest;
 import com.schoolmanagement.people.staff.dto.StaffDetail;
@@ -86,6 +92,60 @@ public class StaffController {
     @Operation(summary = "Active teaching staff, for class and subject assignment")
     public ResponseEntity<List<StaffSummary>> teachers() {
         return ResponseEntity.ok(staffService.listAvailableTeachers());
+    }
+
+    /** Before "/{id}", so "checkin-cards" is never read as an id. */
+    @GetMapping("/checkin-cards")
+    @PreAuthorize("hasAuthority('staff:update')")
+    @Operation(summary = "ID cards with their QR codes for every active staff member, for printing")
+    public ResponseEntity<List<CheckinCard>> checkinCards() {
+        return ResponseEntity.ok(staffService.activeCards());
+    }
+
+    @GetMapping("/{id}/checkin-card")
+    @PreAuthorize("hasAuthority('staff:update')")
+    @Operation(summary = "One staff member's ID card and its QR code")
+    public ResponseEntity<CheckinCard> checkinCard(@PathVariable UUID id) {
+        return ResponseEntity.ok(staffService.card(id));
+    }
+
+    @PostMapping("/{id}/checkin-card/reissue")
+    @PreAuthorize("hasAuthority('staff:update')")
+    @Operation(summary = "Issue a new ID card; the old card's QR code stops working at once")
+    public ResponseEntity<CheckinCard> reissueCheckinCard(@PathVariable UUID id) {
+        return ResponseEntity.ok(staffService.reissueCard(id));
+    }
+
+    @PostMapping(path = "/{id}/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('staff:update')")
+    @Operation(summary = "Upload a staff member's photo (PNG, JPEG or WebP, up to 2 MB)")
+    public ResponseEntity<StaffDetail> uploadPhoto(@PathVariable UUID id,
+                                                   @RequestParam("file") MultipartFile file) throws IOException {
+        return ResponseEntity.ok(staffService.uploadPhoto(id, file.getBytes()));
+    }
+
+    /**
+     * Readable with staff:read or staff_attendance:mark: the scan screen shows
+     * the photo so the person scanning can see the card is in the right hands.
+     */
+    @GetMapping("/{id}/photo")
+    @PreAuthorize("hasAnyAuthority('staff:read', 'staff_attendance:mark')")
+    @Operation(summary = "A staff member's photo")
+    public ResponseEntity<byte[]> photo(@PathVariable UUID id) {
+        return staffService.photo(id)
+                .map(photo -> ResponseEntity.ok()
+                        .contentType(MediaType.parseMediaType(photo.contentType()))
+                        .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate())
+                        .header("X-Content-Type-Options", "nosniff")
+                        .body(photo.content()))
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    @DeleteMapping("/{id}/photo")
+    @PreAuthorize("hasAuthority('staff:update')")
+    @Operation(summary = "Remove a staff member's photo")
+    public ResponseEntity<StaffDetail> removePhoto(@PathVariable UUID id) {
+        return ResponseEntity.ok(staffService.removePhoto(id));
     }
 
     @GetMapping("/{id}")

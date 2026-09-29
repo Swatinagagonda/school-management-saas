@@ -26,6 +26,13 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.schoolmanagement.common.storage.FileStorage;
+import com.schoolmanagement.common.storage.ImageType;
+import com.schoolmanagement.common.storage.ImageUpload;
+import com.schoolmanagement.people.staff.dto.CheckinCard;
+import com.schoolmanagement.tenant.TenantContext;
+import org.springframework.data.domain.Sort;
+import java.util.Optional;
 
 import java.util.List;
 import java.util.Objects;
@@ -52,6 +59,7 @@ public class StaffService {
     private final NumberSequenceService numberSequenceService;
     private final StaffMapper mapper;
     private final PasswordResetService passwordResetService;
+    private final FileStorage fileStorage;
 
     public StaffService(StaffRepository staffRepository,
                         CampusRepository campusRepository,
@@ -60,8 +68,10 @@ public class StaffService {
                         TokenRevocationService tokenRevocationService,
                         NumberSequenceService numberSequenceService,
                         StaffMapper mapper,
-                        PasswordResetService passwordResetService) {
+                        PasswordResetService passwordResetService,
+                        FileStorage fileStorage) {
         this.passwordResetService = passwordResetService;
+        this.fileStorage = fileStorage;
         this.staffRepository = staffRepository;
         this.campusRepository = campusRepository;
         this.userRepository = userRepository;
@@ -253,6 +263,88 @@ public class StaffService {
     }
 
     // =====================================================================
+    // Photo
+    // =====================================================================
+
+    /** A photo's bytes and the type they were checked to be. */
+    public record Photo(byte[] content, String contentType) {
+    }
+
+    @Transactional
+    public StaffDetail uploadPhoto(UUID id, byte[] content) {
+        ImageType type = ImageUpload.check(content, "photo");
+        Staff staff = find(id);
+        String previous = staff.getPhotoUrl();
+
+        staff.setPhotoUrl(fileStorage.store(TenantContext.require(), "staffphotos", type.extension(), content));
+        Staff saved = staffRepository.save(staff);
+        if (previous != null) {
+            fileStorage.delete(TenantContext.require(), previous);
+        }
+        return toDetail(saved);
+    }
+
+    /** The photo, or empty. Another school's staff member is not found, so neither is their photo. */
+    @Transactional(readOnly = true)
+    public Optional<Photo> photo(UUID id) {
+        Staff staff = find(id);
+        String key = staff.getPhotoUrl();
+        if (key == null) {
+            return Optional.empty();
+        }
+        return fileStorage.read(TenantContext.require(), key)
+                .flatMap(bytes -> ImageType.fromKey(key).map(t -> new Photo(bytes, t.contentType())));
+    }
+
+    @Transactional
+    public StaffDetail removePhoto(UUID id) {
+        Staff staff = find(id);
+        String key = staff.getPhotoUrl();
+        staff.setPhotoUrl(null);
+        Staff saved = staffRepository.save(staff);
+        if (key != null) {
+            fileStorage.delete(TenantContext.require(), key);
+        }
+        return toDetail(saved);
+    }
+
+    // =====================================================================
+    // Check-in card
+    // =====================================================================
+
+    @Transactional(readOnly = true)
+    public CheckinCard card(UUID id) {
+        return toCard(find(id));
+    }
+
+    /**
+     * A replacement card, for one that was lost or lent out. The old card's
+     * QR code stops working the moment this returns.
+     */
+    @Transactional
+    public CheckinCard reissueCard(UUID id) {
+        Staff staff = find(id);
+        staff.reissueCheckinToken();
+        log.info("Issued a new check-in card for staff {}", staff.getId());
+        return toCard(staffRepository.save(staff));
+    }
+
+    /** Cards for everyone still working here, for printing a batch. */
+    @Transactional(readOnly = true)
+    public List<CheckinCard> activeCards() {
+        return staffRepository.findAll(StaffSpecifications.filter(null, null, StaffStatus.ACTIVE, null, null),
+                        Sort.by("firstName", "lastName")).stream()
+                .map(this::toCard)
+                .toList();
+    }
+
+    private CheckinCard toCard(Staff staff) {
+        return new CheckinCard(staff.getUuid(), staff.getEmployeeNumber(), staff.fullName(),
+                staff.getDesignation(), staff.getDepartment(), mapper.photoPath(staff),
+                CheckinToken.qrPayload(staff.getCheckinToken()));
+    }
+
+    // =====================================================================
     // Helpers
     // =====================================================================
 
@@ -274,12 +366,8 @@ public class StaffService {
         staff.setEmail(request.email());
         staff.setAddress(request.address());
         staff.setCity(request.city());
-        // The edit form has no photo field -- photos are uploaded on their own --
-        // so an absent photo means "leave it alone", not "delete it".
-        // Without this, every edit silently removed the photo.
-        if (request.photoUrl() != null) {
-            staff.setPhotoUrl(request.photoUrl());
-        }
+        // No photo here: it is uploaded on its own, so saving the form can
+        // neither erase it nor point it at another file.
         staff.setDepartment(request.department());
         staff.setQualification(request.qualification());
         staff.setExperienceYears(request.experienceYears());
