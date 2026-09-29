@@ -126,6 +126,10 @@ public class Staff extends TenantAware {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    /** What the QR code on this person's ID card carries; see {@link CheckinToken}. */
+    @Column(name = "checkin_token", nullable = false, length = 64)
+    private String checkinToken = CheckinToken.generate();
+
     protected Staff() {
         // Required by JPA.
     }
@@ -260,6 +264,15 @@ public class Staff extends TenantAware {
 
     public void setCity(String city) {
         this.city = city;
+    }
+
+    /** A new card: the old card's QR code stops working at once. */
+    public void reissueCheckinToken() {
+        this.checkinToken = CheckinToken.generate();
+    }
+
+    public String getCheckinToken() {
+        return checkinToken;
     }
 
     public String getPhotoUrl() {

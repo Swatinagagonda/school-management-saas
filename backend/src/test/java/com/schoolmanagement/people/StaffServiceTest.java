@@ -89,7 +89,7 @@ class StaffServiceTest {
     private StaffRequest teacher(String first, String last) {
         return new StaffRequest(first, last, Gender.FEMALE, "+923001234567",
                 "Senior Teacher", StaffType.TEACHING, LocalDate.of(2020, 4, 1),
-                LocalDate.of(1990, 5, 20), null, null, null, null, null,
+                LocalDate.of(1990, 5, 20), null, null, null, null,
                 "Mathematics", "MSc Mathematics", 8, new BigDecimal("75000.00"), null);
     }
 
@@ -101,7 +101,7 @@ class StaffServiceTest {
     private StaffRequest withLogin(String first, String last, String email, String roleCode) {
         return new StaffRequest(first, last, Gender.MALE, "+923009876543",
                 "Accountant", StaffType.ADMIN, LocalDate.of(2021, 1, 15),
-                LocalDate.of(1988, 3, 10), null, null, null, null, null,
+                LocalDate.of(1988, 3, 10), null, null, null, null,
                 "Finance", "MBA", 5, new BigDecimal("60000.00"),
                 new CreateLoginRequest(email, INITIAL_PASSWORD, roleCode));
     }
@@ -154,19 +154,38 @@ class StaffServiceTest {
         assertThat(staff.age()).isNotNull();
     }
 
+    /** A real PNG header: enough for the content check to recognise it. */
+    private static final byte[] PNG = {
+            (byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R'};
+
     @Test
-    @DisplayName("editing keeps the photo when the form does not send one")
-    void editKeepsPhoto() {
-        StaffRequest withPhoto = new StaffRequest("Photo", "Kept", Gender.FEMALE, "+919000000010",
-                "Teacher", StaffType.TEACHING, LocalDate.of(2020, 4, 1),
-                LocalDate.of(1990, 5, 20), null, null, null, null, "https://files.example/s.jpg",
-                null, null, null, null, null);
-        StaffDetail staff = as(() -> staffService.hire(withPhoto));
+    @DisplayName("an uploaded photo is served from the API, and editing the form keeps it")
+    void photoUploadAndEditKeepsIt() {
+        StaffDetail staff = as(() -> staffService.hire(teacher("Photo", "Kept")));
+
+        StaffDetail withPhoto = as(() -> staffService.uploadPhoto(staff.id(), PNG));
+        assertThat(withPhoto.photoUrl()).startsWith("/staff/" + staff.id() + "/photo?v=");
+        assertThat(as(() -> staffService.photo(staff.id())).orElseThrow().content()).isEqualTo(PNG);
 
         StaffDetail updated = as(() -> staffService.update(staff.id(), teacher("Photo", "Kept")));
+        assertThat(updated.photoUrl()).isEqualTo(withPhoto.photoUrl());
 
-        assertThat(updated.photoUrl()).isEqualTo("https://files.example/s.jpg");
-        assertThat(updated.department()).isEqualTo("Mathematics");
+        StaffDetail removed = as(() -> staffService.removePhoto(staff.id()));
+        assertThat(removed.photoUrl()).isNull();
+        assertThat(as(() -> staffService.photo(staff.id()))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a new check-in card replaces the old QR code, which stops matching")
+    void reissueCard() {
+        StaffDetail staff = as(() -> staffService.hire(teacher("Card", "Holder")));
+
+        var first = as(() -> staffService.card(staff.id()));
+        assertThat(first.qrPayload()).matches("SMSTAFF1:[0-9a-f]{32}");
+
+        var second = as(() -> staffService.reissueCard(staff.id()));
+        assertThat(second.qrPayload()).isNotEqualTo(first.qrPayload()).matches("SMSTAFF1:[0-9a-f]{32}");
+        assertThat(as(() -> staffService.card(staff.id())).qrPayload()).isEqualTo(second.qrPayload());
     }
 
     @Test
@@ -174,7 +193,7 @@ class StaffServiceTest {
     void rejectsJoiningBeforeBirth() {
         StaffRequest invalid = new StaffRequest("Time", "Traveller", Gender.OTHER, "+923001111111",
                 "Teacher", StaffType.TEACHING, LocalDate.of(1985, 1, 1),
-                LocalDate.of(1990, 1, 1), null, null, null, null, null,
+                LocalDate.of(1990, 1, 1), null, null, null, null,
                 null, null, null, null, null);
 
         assertThatThrownBy(() -> as(() -> staffService.hire(invalid)))

@@ -142,7 +142,7 @@ evidenced elsewhere by the vendor · **B** = strongly implied · **C** = our inf
 | 1 | Admission management | V | 3:09–3:52 | ◐ Direct admission and enrolment. The enquiry and request pipeline is missing (rows 43–46). |
 | 2 | Student information / profiles | V | 3:52–4:26 | ✅ Profiles, search and filters, edit, status, archive. The edit defect that erased nationality, religion and photo is fixed (STEP 1). |
 | 3 | Student attendance | V | 7:18–8:30 | ◐ Manual daily register with section-level authorisation. Barcode and webcam capture of the ID card are missing. The reference sends an absence SMS to the child's guardian; we send an in-app alert to that child's guardians with portal accounts. |
-| 4 | Staff attendance (biometric + geo-location) | V | 8:30 | ❌ No staff attendance of any kind. Geo-location is not shown in this video. |
+| 4 | Staff attendance (biometric + geo-location) | V | 8:30 | ✅ STEP 2E-a: QR check-in from the staff ID card on an administrator's phone (Present, or Late after the school's cutoff), with a network or GPS check against proxy scans, and a register by hand as the fallback. No biometric device. |
 | 5 | Fee structure & auto-generation | V | 9:18–9:44 | ✅ Per-class structures, monthly/quarterly/annual items, duplicate-safe runs. The reference stores a monthly fee on each student's admission form instead. |
 | 6 | Fee vouchers & receipts | V | 11:17–12:07 | ✅ STEP 2C: printable receipt (parent and school copy, amount in words) and fee voucher (parent, bank and school copy, with bank details, UPI ID and the amount after the due date). No barcode, by decision. Three students to a page is not done. |
 | 7 | Fee collection (counter) | V | 12:07–13:14 | ✅ Full and partial payments, oldest-invoice-first allocation, reversal by counter-entry. |
@@ -159,7 +159,7 @@ evidenced elsewhere by the vendor · **B** = strongly implied · **C** = our inf
 | 18 | Marks entry & marksheets | V | 18:45–19:13 | ◐ On-screen results with grade and rank. Grading defects are under Phase 1. The printable marksheet is roadmap Phase 4. |
 | 19 | Timetable (class + exam) | V | 8:58, 18:29 | ◐ Class timetable with database-enforced clash prevention. Exam papers carry dates and times, but there is no exam-timetable view and nothing prints. |
 | 20 | Certificates | V | 19:51 | ❌ |
-| 21 | Student & staff ID cards | V | 5:47–6:23 | ❌ Roadmap Phase 3. |
+| 21 | Student & staff ID cards | V | 5:47–6:23 | ◐ STEP 2E-a: staff ID cards (photo, name, designation, employee number, check-in QR code), one or all active staff, ten to an A4 sheet. Student cards and card artwork are not done. |
 | 22 | Shop / stock / inventory (point of sale) | V | 18:00 | ❌ |
 | 23 | WhatsApp alerts | A | — | ❌ Not in this video (it uses SMS). A WhatsApp channel slot exists; roadmap Phase 11. |
 | 24 | WhatsApp virtual assistant | A | — | ⛔ Deferred until WhatsApp itself is mature. |
@@ -573,7 +573,7 @@ STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
 |---|---|---|
 | Guardian alternate phone, address, emergency-contact flag | `guardians` / `student_guardian`; accepted by the guardian API | ✅ STEP 1: alternate phone and address on Add guardian and on the student profile; parents on file are found by phone. Emergency-contact flag still not on the admit form. The guardian national ID was **removed** (owner decision; V17 drops the column). |
 | Student nationality, religion and photo | `students` | ✅ STEP 1: nationality and religion in the form and profile. STEP 2B: photo upload on the profile, shown in the student list; not yet in the parent portal. |
-| Staff photo | `staff` | ◐ STEP 1: an edit no longer erases it; no upload or display yet |
+| Staff photo | `staff` | ✅ STEP 2E-a: upload, replace and remove on the staff profile; shown on the ID card and on every scan. `photoUrl` is no longer accepted in the staff form request |
 | School logo | `schools.logo_url` | ✅ STEP 1: upload, preview and remove on School profile (PNG/JPEG/WebP, 2 MB, served only to signed-in users of the school). Not yet on printouts. |
 | Late fee on an invoice | `invoices.fine_amount` | ✅ STEP 2C: set by the school's late-fee rule (fixed or per day, grace days, cap), nightly and when the rule is saved; waivable per invoice with a reason. |
 | Teacher remarks per mark | `exam_results.remarks` | ✅ STEP 1: a remark per student on marks entry; returned with results and shown in the parent/student portal |
@@ -611,8 +611,8 @@ STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
 | 22 | ID card printing (§6, 5:47) | ❌ | Roadmap Phase 3. Front: logo, school name, photo, name, roll-ID barcode. Back: campus, class, student ID, father's name, emergency contact, school address/phone/email. A whole class at once, 4 cards per A4 page. |
 | 23 | ID card settings (§6) | ❌ | Background artwork, separately for student and staff cards |
 | 24 | Manual student attendance (§7, 7:18) | ◐ | A manual/digital type choice, and an automatic SMS to the absent child's parent. We send an in-app alert to guardians with portal accounts, when enabled. |
-| 25 | Digital (barcode) attendance (§7, 8:14) | ❌ | Webcam or USB scanner reading the ID-card barcode, camera selector, flash toggle, close and save |
-| 26 | Staff attendance (§7, 8:39) | ❌ | Campus, staff category, biometric/manual, date; mark all present/absent/holiday/Sunday; columns ID, name, father or husband, designation, status, late arrival; notify late and absent staff; entry time |
+| 25 | Digital (barcode) attendance (§7, 8:14) | ◐ | STEP 2E-a, staff only: a phone camera reads the QR code on the ID card, continuously, with no save button. No USB scanner. Students stay manual (owner decision) |
+| 26 | Staff attendance (§7, 8:39) | ◐ | STEP 2E-a: date; status per person (present, late, half day, absent, on leave); entry time and whether it was scanned; mark everyone not marked as absent. Campus and category filters and notifying late staff are not done |
 | 27 | Online class management (§8, 8:49) | ❌ | Topic, start time, password, class, section, date, timing, created by, join, approve, delete, add |
 | 28 | Timetable management (§8, 9:07) | ◐ | Printing. Section grid, teacher view and bell schedule exist, with clash prevention. |
 | 29 | Fee types (fee heads) (§9) | ❌ 🗄 | The screen itself. The API exists (12.2). |
@@ -836,7 +836,7 @@ Ours also has E for excused.
 | 3 | One filter-bar pattern | ✅ STEP 2A: Campus → Class → Section on Students, Invoices, Receipts and Defaulters (campus only on Staff); class and section mean the current enrolment everywhere |
 | 4 | Monthly fee stored on the student | ⛔ By design we use class structures plus concessions (section 9); both now have a screen (STEP 1) |
 | 5 | Guardian ID as the family key | ✅ STEP 1, adapted: the family key is the parent's mobile number (last ten digits, however typed), and the clerk confirms the link. No ID number is kept (owner decision). |
-| 6 | Barcodes on ID cards and vouchers | ⛔ Not building (owner decision, 2026-09-28): attendance stays manual; ID cards without barcodes |
+| 6 | Barcodes on ID cards and vouchers | ◐ Owner decision changed 2026-09-29: staff ID cards carry a QR code for check-in (STEP 2E-a). Student attendance stays manual; vouchers carry no barcode |
 | 7 | Event SMS templates and per-action notify toggles | ❌ The channel port exists |
 | 8 | Per-accountant figures and a daily cash sheet | ◐ STEP 2C: daily collection sheet per collector and method, printable. Expenses and cash in hand are still to come |
 | 9 | Attendance drives salary; loans deducted automatically | ❌ Needs staff attendance first |

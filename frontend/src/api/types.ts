@@ -395,6 +395,8 @@ export interface StaffSummary {
   email?: string
   campusName?: string
   hasLogin: boolean
+  /** API path of the photo; absent when there is none. */
+  photoUrl?: string
 }
 
 export interface StaffDetail {
@@ -444,7 +446,6 @@ export interface StaffRequest {
   email?: string
   address?: string
   city?: string
-  photoUrl?: string
   department?: string
   qualification?: string
   experienceYears?: number
@@ -968,6 +969,87 @@ export interface PaymentResponse {
   receivedByName: string | null
   allocations: PaymentAllocationResponse[]
 }
+
+/* ------------------------------------------------------ staff check-in */
+
+/**
+ * A staff ID card. The QR payload is a credential -- whoever holds the card
+ * checks in as this person -- so it is only ever fetched by staff:update.
+ */
+export interface CheckinCard {
+  staffId: string
+  employeeNumber: string
+  fullName: string
+  designation: string
+  department?: string | null
+  photoUrl?: string | null
+  qrPayload: string
+}
+
+export type StaffAttendanceStatus = 'PRESENT' | 'LATE' | 'HALF_DAY' | 'ABSENT' | 'LEAVE'
+
+export type ScanOutcome = 'MARKED' | 'ALREADY_MARKED' | 'UNKNOWN_CARD' | 'NOT_ACTIVE' | 'BLOCKED'
+
+export interface ScanRequest {
+  code: string
+  latitude?: number
+  longitude?: number
+  accuracyMeters?: number
+}
+
+export interface ScanResult {
+  outcome: ScanOutcome
+  status?: StaffAttendanceStatus | null
+  staffId?: string | null
+  name?: string | null
+  designation?: string | null
+  photoUrl?: string | null
+  checkInAt?: string | null
+  /** Staff marked at school today: the running count. */
+  atSchoolToday: number
+  message: string
+}
+
+export interface StaffDayEntry {
+  staffId: string
+  employeeNumber: string
+  name: string
+  designation: string
+  photoUrl?: string | null
+  /** Absent when nobody has marked this person for the day. */
+  status?: StaffAttendanceStatus | null
+  checkInAt?: string | null
+  source?: 'QR' | 'MANUAL' | null
+  remarks?: string | null
+}
+
+export interface StaffDayBoard {
+  date: string
+  /** "09:15:00" */
+  lateAfter: string
+  atSchool: number
+  notMarked: number
+  staff: StaffDayEntry[]
+}
+
+export interface MarkStaffDayRequest {
+  date: string
+  entries: { staffId: string; status: StaffAttendanceStatus; remarks?: string }[]
+}
+
+export interface CheckinSettings {
+  lateAfter: string
+  requireLocation: boolean
+  latitude?: number | null
+  longitude?: number | null
+  radiusMeters: number
+  requireNetwork: boolean
+  allowedNetworks?: string | null
+  /** The address this request came from, to add with one tap. */
+  yourAddress?: string | null
+}
+
+export type CheckinSettingsRequest = Omit<CheckinSettings, 'yourAddress'>
 
 /* ------------------------------------------------ late fees and printouts */
 

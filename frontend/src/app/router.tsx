@@ -63,6 +63,9 @@ const InvoicesPage = page(() => import('@/features/finance/InvoicesPage'), 'Invo
 const ReceiptsPage = page(() => import('@/features/finance/ReceiptsPage'), 'ReceiptsPage')
 const FeeSetupPage = page(() => import('@/features/finance/FeeSetupPage'), 'FeeSetupPage')
 const DefaultersPage = page(() => import('@/features/finance/DefaultersPage'), 'DefaultersPage')
+const StaffAttendancePage = page(() => import('@/features/staffAttendance/StaffAttendancePage'), 'StaffAttendancePage')
+const ScanAttendancePage = page(() => import('@/features/staffAttendance/ScanAttendancePage'), 'ScanAttendancePage')
+const StaffCardsPrintPage = page(() => import('@/features/staff/print/StaffCardsPrintPage'), 'StaffCardsPrintPage')
 const DailyCollectionsPage = page(() => import('@/features/finance/DailyCollectionsPage'), 'DailyCollectionsPage')
 const ReceiptPrintPage = page(() => import('@/features/finance/print/ReceiptPrintPage'), 'ReceiptPrintPage')
 const VoucherPrintPage = page(() => import('@/features/finance/print/VoucherPrintPage'), 'VoucherPrintPage')
@@ -160,7 +163,22 @@ export const router = createBrowserRouter([
       { path: 'voucher/:id', element: <VoucherPrintPage /> },
       { path: 'vouchers', element: <VoucherPrintPage /> },
       { path: 'daily', element: <DailySheetPrintPage /> },
+      { path: 'staff-card/:id', element: <StaffCardsPrintPage /> },
+      { path: 'staff-cards', element: <StaffCardsPrintPage /> },
     ],
+  },
+
+  {
+    // Staff check-in: full screen and straight to the camera, outside the
+    // shell so nothing sits between the person scanning and the next card.
+    path: '/scan',
+    element: (
+      <ProtectedRoute staffArea requirePermission="staff_attendance:mark">
+        <Suspense fallback={<PageSkeleton />}>
+          <ScanAttendancePage />
+        </Suspense>
+      </ProtectedRoute>
+    ),
   },
 
   {
@@ -186,6 +204,7 @@ export const router = createBrowserRouter([
       // Teachers and staff.
       { path: 'staff', element: <StaffListPage /> },
       { path: 'staff/new', element: <StaffFormPage /> },
+      { path: 'staff/attendance', element: <StaffAttendancePage /> },
       { path: 'staff/:id', element: <StaffDetailPage /> },
       { path: 'staff/:id/edit', element: <StaffFormPage /> },
 

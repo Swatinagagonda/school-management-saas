@@ -210,7 +210,7 @@ class RolePermissionGuardTest {
         return new StaffRequest(
                 "Probe", "Teacher", Gender.FEMALE, "+923001234567", "Teacher",
                 StaffType.TEACHING, LocalDate.of(2020, 4, 1), LocalDate.of(1990, 5, 20),
-                null, null, null, null, null, "Mathematics", "MSc", 8,
+                null, null, null, null, "Mathematics", "MSc", 8,
                 new BigDecimal("75000.00"),
                 new CreateLoginRequest(email, "ProbePass12345", roleCode));
     }

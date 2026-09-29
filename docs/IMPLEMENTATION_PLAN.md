@@ -1,8 +1,8 @@
 # Implementation Plan
 
 **Status:** Phases 1–15 complete, plus the parent/student portal and password reset.
-Now working through the India reference-parity steps (section 23): STEP 1, 2A, 2B and 2C
-complete. Next: QR staff check-in (STEP 2E-a, approved 2026-09-29).
+Now working through the India reference-parity steps (section 23): STEP 1, 2A, 2B, 2C and
+2E-a (QR staff check-in) complete. The next part needs its own plan and approval.
 **Last updated:** 2026-09-29
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
@@ -1457,12 +1457,39 @@ the balance); `FeeStatusNeverBlocksTest` proves it with a fined, overdue child.
 Not done: online payment (UPI/Razorpay), SMS receipts, a discount typed at the counter,
 three vouchers to a page, and expenses / cash in hand on the daily sheet.
 
+### STEP 2E-a — QR staff check-in — **COMPLETE**
+
+Owner decision, 2026-09-29: staff check in by showing their ID card to an administrator's
+phone, with as few taps as possible. Students stay on the manual register.
+
+| Piece | What was built |
+|---|---|
+| Card token | `staff.checkin_token` (V20): 128 random bits, never an id; the QR code carries `SMSTAFF1:` + token. "Issue new card" replaces it and the old card stops working at once. Only `staff:update` can see it; the staff list and profile never carry it |
+| Scan screen | `/scan`, one tap from the menu (`staff_attendance:mark`), full screen, camera on at once and never off. A card is marked with no button: Present, or Late after the school's "late after" time. Name, photo and designation flash for 0.9 s (green in, amber "already marked" with a double beep, red refused), then the screen is ready again. A running "N marked present today". The same card held up is sent once (4 s guard); the next card goes straight through |
+| Proxy check | Settings: the school's internet addresses (single or CIDR, IPv4/IPv6) and/or its GPS position and radius. Either passing is enough; with none switched on, scans are accepted. GPS error is allowed for up to 100 m. A refused scan names nobody. It stops a photo of a card being scanned elsewhere, not a colleague carrying someone's card -- the photo is for that |
+| Register by hand | `/staff/attendance`: every active staff member with their status, check-in time and "Scanned"; mark by hand, "mark everyone not marked as absent", no future dates. Someone marked absent who then scans in is checked in. A hand correction keeps the scanned time |
+| Photos and ID cards | Staff photo upload (the student photo card is now a shared `PhotoCard`). `/print/staff-card/:id` and `/print/staff-cards`: bank-card size, ten to an A4 sheet, with photo and QR code |
+| Permissions | `staff_attendance:read` and `staff_attendance:mark`, given to SCHOOL_ADMIN; settings need `school:configure` |
+| Tests | Backend: on time and late, the school's cutoff, duplicate, twenty in a row, not-a-card, replaced card, inactive staff, absent then arrives, location and network checks, bad settings, register, schools kept apart, permissions, token never on the profile; `SiteCheckTest` for addresses and distances. Frontend: scan logic, the scan screen with a stand-in camera, the register, the card panel. Browser: `e2e/staff-checkin.spec.ts` feeds Chromium a camera video of 20 real ID cards with a GPS position at school -- **all 20 marked in 23.7 s** with nothing touched, and the loop shows "Already marked" |
+
+Found and fixed on the way: a stopped scanner switches off the stream on its video 300 ms
+later, so a scanner restarted on the same element lost its camera; each scanner now gets a
+`<video>` of its own.
+
+Deployment notes: the camera and GPS need **https** on a real phone (localhost is fine for
+development). The network check compares the address the server sees; behind a reverse
+proxy, only that proxy may be trusted to pass the real address on. Sound starts after the
+first tap on the screen (a browser rule); the coloured flash works from the first scan.
+
+Not done: student ID cards, notifying late or absent staff, a staff attendance report,
+campus and category filters on the register, biometric devices.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.**
 - **C. Fees:** done (STEP 2C); UPI/Razorpay later.
 - **D. Dashboards and reports.**
-- **E. Staff attendance, salary and loans.**
+- **E. Staff attendance, salary and loans.** QR check-in done (STEP 2E-a); reports, salary and loans remain.
 - **F. Exams:** timetable, admit cards, printable marksheet, combined results, position
   holders, certificates (Transfer Certificate, leaving, bonafide).
 - **G. Learning and communication.**
