@@ -74,6 +74,9 @@ public class Student extends TenantAware {
     @Column(name = "religion", length = 60)
     private String religion;
 
+    @Column(name = "previous_school", length = 200)
+    private String previousSchool;
+
     @Column(name = "photo_url", length = 500)
     private String photoUrl;
 
@@ -232,6 +235,14 @@ public class Student extends TenantAware {
 
     public void setReligion(String religion) {
         this.religion = religion;
+    }
+
+    public String getPreviousSchool() {
+        return previousSchool;
+    }
+
+    public void setPreviousSchool(String previousSchool) {
+        this.previousSchool = previousSchool;
     }
 
     public String getPhotoUrl() {

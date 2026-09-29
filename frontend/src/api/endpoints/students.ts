@@ -83,3 +83,18 @@ export async function findGuardianMatches(phone: string): Promise<GuardianMatch[
   const { data } = await apiClient.get<GuardianMatch[]>('/students/guardian-matches', { params: { phone } })
   return data
 }
+
+export async function uploadStudentPhoto(studentId: string, file: File): Promise<StudentDetail> {
+  const form = new FormData()
+  form.append('file', file)
+  // Explicit: the client's JSON default would otherwise serialise the form.
+  const { data } = await apiClient.post<StudentDetail>(`/students/${studentId}/photo`, form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  return data
+}
+
+export async function removeStudentPhoto(studentId: string): Promise<StudentDetail> {
+  const { data } = await apiClient.delete<StudentDetail>(`/students/${studentId}/photo`)
+  return data
+}

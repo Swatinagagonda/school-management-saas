@@ -126,7 +126,9 @@ class PortalSecurityMatrixTest {
                 "/api/v1/portal-accounts/students/" + ayesha,
                 // STEP 1 additions: parent lookup and grading presets are staff tools.
                 "/api/v1/students/guardian-matches?phone=9876543210",
-                "/api/v1/exams/grade-bands/presets", "/api/v1/fees/structures");
+                "/api/v1/exams/grade-bands/presets", "/api/v1/fees/structures",
+                // STEP 2B: a student's photo is staff-only until the portal gets its own route.
+                "/api/v1/students/" + ayesha + "/photo");
     }
 
     // =====================================================================

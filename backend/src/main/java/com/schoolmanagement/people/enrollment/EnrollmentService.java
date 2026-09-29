@@ -1,5 +1,8 @@
 package com.schoolmanagement.people.enrollment;
 
+import com.schoolmanagement.platform.session.AcademicSessionRepository;
+import com.schoolmanagement.people.enrollment.dto.PromotionResult;
+import com.schoolmanagement.people.enrollment.dto.PromotionRequest;
 import com.schoolmanagement.academics.AcademicStructureService;
 import com.schoolmanagement.academics.section.Section;
 import com.schoolmanagement.common.error.BusinessRuleException;
@@ -47,13 +50,89 @@ public class EnrollmentService {
     private final EnrollmentRepository enrollmentRepository;
     private final StudentRepository studentRepository;
     private final AcademicStructureService academics;
+    private final AcademicSessionRepository sessionRepository;
 
     public EnrollmentService(EnrollmentRepository enrollmentRepository,
                              StudentRepository studentRepository,
-                             AcademicStructureService academics) {
+                             AcademicStructureService academics,
+                             AcademicSessionRepository sessionRepository) {
         this.enrollmentRepository = enrollmentRepository;
         this.studentRepository = studentRepository;
         this.academics = academics;
+        this.sessionRepository = sessionRepository;
+    }
+
+    /**
+     * Places the chosen students of one section into a section of next
+     * year's session.
+     *
+     * <p>This year's enrolments are left exactly as they are: the current
+     * register, attendance and fees carry on until the school switches
+     * session. Next year's enrolment is dated the first day of that session.
+     *
+     * <p>Each student is handled on their own and the reason for any skip is
+     * reported: already placed next year, not in this section any more, or
+     * no longer attending. Capacity is checked for the whole group first, so
+     * a promotion never half-fills a section and stops.
+     */
+    @Transactional
+    public PromotionResult promote(PromotionRequest request) {
+        AcademicSession current = academics.requireCurrentSession();
+        AcademicSession target = sessionRepository.findByUuid(request.toSessionId())
+                .orElseThrow(() -> ResourceNotFoundException.of("Academic session", request.toSessionId()));
+        if (!target.getStartDate().isAfter(current.getStartDate())) {
+            throw new BusinessRuleException(
+                    "Students can only be promoted into a later session than %s".formatted(current.getName()));
+        }
+
+        Section from = academics.findSection(request.fromSectionId());
+        Section to = academics.findSection(request.toSectionId());
+
+        java.util.Map<UUID, Enrollment> inSection = new java.util.HashMap<>();
+        for (Enrollment e : enrollmentRepository.findEnrolledInSection(from.getId(), current.getId())) {
+            inSection.put(e.getStudent().getUuid(), e);
+        }
+
+        List<PromotionResult.Skipped> skipped = new java.util.ArrayList<>();
+        List<Student> promote = new java.util.ArrayList<>();
+        for (UUID studentId : new java.util.LinkedHashSet<>(request.studentIds())) {
+            Enrollment now = inSection.get(studentId);
+            if (now == null) {
+                skipped.add(new PromotionResult.Skipped(studentId, null,
+                        "Not enrolled in %s this session".formatted(from.displayName())));
+                continue;
+            }
+            Student student = now.getStudent();
+            if (!student.getStatus().isCurrentlyEnrolled()) {
+                skipped.add(new PromotionResult.Skipped(studentId, student.fullName(),
+                        "Marked %s".formatted(student.getStatus().name().toLowerCase())));
+                continue;
+            }
+            var already = enrollmentRepository.findByStudentIdAndSessionId(student.getId(), target.getId());
+            if (already.isPresent()) {
+                skipped.add(new PromotionResult.Skipped(studentId, student.fullName(),
+                        "Already placed in %s for %s".formatted(
+                                already.get().getSection().displayName(), target.getName())));
+                continue;
+            }
+            promote.add(student);
+        }
+
+        long occupied = enrollmentRepository.countOccupiedSeats(to.getId(), target.getId());
+        if (to.getCapacity() != null && occupied + promote.size() > to.getCapacity()) {
+            throw new BusinessRuleException(
+                    "%s has room for %d more in %s, and %d students were chosen. Increase its capacity or promote fewer."
+                            .formatted(to.displayName(), Math.max(to.getCapacity() - occupied, 0),
+                                    target.getName(), promote.size()));
+        }
+
+        for (Student student : promote) {
+            save(new Enrollment(student, target, to, target.getStartDate()));
+        }
+        log.info("Promoted {} students from section {} to section {} for session {}",
+                promote.size(), from.getId(), to.getId(), target.getId());
+
+        return new PromotionResult(target.getName(), to.displayName(), promote.size(), skipped);
     }
 
     /**

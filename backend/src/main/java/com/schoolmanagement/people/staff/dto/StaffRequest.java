@@ -1,5 +1,6 @@
 package com.schoolmanagement.people.staff.dto;
 
+import com.schoolmanagement.common.validation.PhoneNumber;
 import com.schoolmanagement.people.staff.StaffType;
 import com.schoolmanagement.people.student.Gender;
 import jakarta.validation.Valid;
@@ -37,7 +38,8 @@ public record StaffRequest(
         @NotNull(message = "Gender is required") Gender gender,
 
         @NotBlank(message = "Phone number is required")
-        @Pattern(regexp = "^[+0-9][0-9 ()+-]{6,29}$", message = "Enter a valid phone number")
+        @PhoneNumber
+        @Size(max = 30)
         String phone,
 
         @NotBlank(message = "Designation is required")

@@ -32,7 +32,11 @@ public interface StudentMapper {
     @Mapping(target = "campusName", source = "student.campus.name")
     @Mapping(target = "primaryGuardianName", source = "primaryGuardianName")
     @Mapping(target = "primaryGuardianPhone", source = "primaryGuardianPhone")
-    StudentSummary toSummary(Student student, String primaryGuardianName, String primaryGuardianPhone);
+    @Mapping(target = "className", source = "className")
+    @Mapping(target = "sectionName", source = "sectionName")
+    @Mapping(target = "photoUrl", expression = "java(photoPath(student))")
+    StudentSummary toSummary(Student student, String primaryGuardianName, String primaryGuardianPhone,
+                             String className, String sectionName);
 
     @Mapping(target = "id", source = "student.uuid")
     @Mapping(target = "fullName", expression = "java(student.fullName())")
@@ -40,6 +44,7 @@ public interface StudentMapper {
     @Mapping(target = "campusId", source = "student.campus.uuid")
     @Mapping(target = "campusName", source = "student.campus.name")
     @Mapping(target = "guardians", source = "guardians")
+    @Mapping(target = "photoUrl", expression = "java(photoPath(student))")
     @Mapping(target = "createdAt", source = "student.createdAt")
     @Mapping(target = "updatedAt", source = "student.updatedAt")
     StudentDetail toDetail(Student student, List<GuardianResponse> guardians);
@@ -67,6 +72,12 @@ public interface StudentMapper {
      * <p>Used by the list, which shows one contact per row rather than all of
      * them.
      */
+    /** Where the client fetches this student's photo; see ImageUpload#apiPath. */
+    default String photoPath(Student student) {
+        return com.schoolmanagement.common.storage.ImageUpload.apiPath(
+                "/students/" + student.getUuid() + "/photo", student.getPhotoUrl());
+    }
+
     @Named("primaryGuardianName")
     default String primaryGuardianName(List<StudentGuardian> links) {
         return links.stream()

@@ -1,5 +1,6 @@
 package com.schoolmanagement.people.student.dto;
 
+import com.schoolmanagement.common.validation.PhoneNumber;
 import com.schoolmanagement.people.guardian.dto.GuardianRequest;
 import com.schoolmanagement.people.student.Gender;
 import jakarta.validation.Valid;
@@ -47,8 +48,11 @@ public record StudentRequest(
         @Size(max = 5) String bloodGroup,
         @Size(max = 60) String nationality,
         @Size(max = 60) String religion,
-        @Size(max = 500) String photoUrl,
 
+        /** The school the student came from; asked on admission, printed on a TC. */
+        @Size(max = 200) String previousSchool,
+
+        @PhoneNumber
         @Size(max = 30) String phone,
 
         @Email(message = "Enter a valid email address")
@@ -63,6 +67,16 @@ public record StudentRequest(
          * <p>{@code @Valid} cascades validation into each element; without it
          * the nested rules are silently skipped.
          */
-        @Valid List<GuardianRequest> guardians
+        @Valid List<GuardianRequest> guardians,
+
+        /**
+         * Admission only: the section to enrol into, in the current session, in
+         * the same transaction. Ignored on edit -- moving a student between
+         * sections is a transfer, done from the roster.
+         */
+        UUID sectionId,
+
+        @Size(max = 20, message = "Roll number cannot exceed 20 characters")
+        String rollNumber
 ) {
 }

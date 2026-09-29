@@ -28,18 +28,6 @@ export async function updateSchool(payload: UpdateSchoolRequest): Promise<School
   return data
 }
 
-/**
- * The logo as a blob. Fetched through the API client, not an <img src>,
- * because the access token lives in memory and an image request cannot
- * carry it.
- *
- * @param path the `logoUrl` the school profile returned
- */
-export async function fetchSchoolLogo(path: string): Promise<Blob> {
-  const { data } = await apiClient.get<Blob>(path, { responseType: 'blob' })
-  return data
-}
-
 export async function uploadSchoolLogo(file: File): Promise<School> {
   const form = new FormData()
   form.append('file', file)

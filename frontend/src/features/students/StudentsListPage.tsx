@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import { fetchStudents } from '@/api/endpoints/students'
 import type { Gender, StudentStatus } from '@/api/types'
-import { Avatar } from '@/components/ui/Avatar'
+import { PersonPhoto } from '@/components/ui/PersonPhoto'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody } from '@/components/ui/Card'
@@ -42,7 +42,7 @@ const COLUMNS: DataColumn<StudentSummary>[] = [
     value: (s) => s.fullName,
     cell: (s) => (
       <div className="flex items-center gap-3">
-        <Avatar name={s.fullName} size="sm" />
+        <PersonPhoto name={s.fullName} photoUrl={s.photoUrl} size="sm" />
         <div className="min-w-0">
           <Link to={`/students/${s.id}`} className="font-medium text-ink-900 hover:text-brand-700">
             {s.fullName}
@@ -58,6 +58,18 @@ const COLUMNS: DataColumn<StudentSummary>[] = [
     value: (s) => s.admissionNumber,
     cell: (s) => <span className="font-mono text-xs text-ink-600">{s.admissionNumber}</span>,
   },
+  {
+    key: 'class',
+    header: 'Class',
+    value: (s) => s.className,
+    cell: (s) =>
+      s.className ? (
+        <span className="text-ink-800">{s.className} {s.sectionName}</span>
+      ) : (
+        <span className="text-xs text-ink-400">Not placed</span>
+      ),
+  },
+  { key: 'section', header: 'Section', exportOnly: true, value: (s) => s.sectionName },
   { key: 'gender', header: 'Gender', exportOnly: true, value: (s) => statusLabel(s.gender) },
   { key: 'dob', header: 'Date of birth', exportOnly: true, value: (s) => s.dateOfBirth },
   { key: 'age', header: 'Age', kind: 'number', value: (s) => s.age },
@@ -272,7 +284,10 @@ export function StudentsListPage() {
                     <p className="font-medium text-ink-900">{student.fullName}</p>
                     <Badge tone={STATUS_TONES[student.status]}>{statusLabel(student.status)}</Badge>
                   </div>
-                  <p className="mt-0.5 font-mono text-xs text-ink-500">{student.admissionNumber}</p>
+                  <p className="mt-0.5 text-xs text-ink-500">
+                    <span className="font-mono">{student.admissionNumber}</span>
+                    {student.className && ` · ${student.className} ${student.sectionName ?? ''}`}
+                  </p>
                   {student.primaryGuardianName && (
                     <p className="mt-1 text-xs text-ink-500">
                       {student.primaryGuardianName} · {student.primaryGuardianPhone}

@@ -1,8 +1,8 @@
 # Implementation Plan
 
 **Status:** Phases 1–15 complete, plus the parent/student portal and password reset.
-Now working through the India reference-parity steps (section 23): STEP 1 and 2A complete —
-STEP 2B needs its own plan and approval.
+Now working through the India reference-parity steps (section 23): STEP 1, 2A and 2B complete —
+STEP 2C needs its own plan and approval.
 **Last updated:** 2026-09-29
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
@@ -1417,6 +1417,22 @@ omits null fields; and "today" computed in UTC, which in India is yesterday unti
 (receipts, invoices, attendance and exams all defaulted to the wrong day then).
 
 Not done: per-user browsing of past sessions; exporting lists beyond these five.
+
+### STEP 2B — Admissions and students — **COMPLETE**
+
+| Piece | What was built |
+|---|---|
+| Photo | Upload, replace and remove on the student profile (PNG/JPEG/WebP by content, 2 MB, `FileStorage`); shown in the student list. `photoUrl` is no longer accepted in the student form request -- only the upload sets it. Staff-only for now (`student:read`); the parent portal shows none yet |
+| Admit into a section | Class, section and roll number on the admission form; the enrolment happens in the same transaction, so a full section refuses the admission rather than leaving the child unplaced |
+| Class in the list | Class and section columns (current session) on the student list and its export, loaded in one query per page |
+| Admission details | Previous school (V18), and emergency-contact and may-collect flags per guardian |
+| Promotion | `POST /enrollments/promote` and a dialog on the section roster: later sessions only, next class and same section suggested, untick students held back, capacity checked for the whole group, skips reported with reasons. This session's enrolments are left untouched |
+| Phone numbers | `@PhoneNumber` (7-15 digits, one leading +) on student, guardian and staff phones, mirrored in the forms. The old pattern let a doubled number through |
+
+Dev data: the doubled "RaviRavi RaoRao" guardian (and its portal login) in *Demo Public
+School* was corrected to "Ravi Rao", +91 98450 12345.
+
+Not done: a portal route for the child's photo; photos for staff.
 
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 

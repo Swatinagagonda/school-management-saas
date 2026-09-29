@@ -127,7 +127,7 @@ class AcademicsServiceTest {
         return as(() -> students.admit(new StudentRequest(
                 first, "Pupil", LocalDate.of(2015, 1, 1), Gender.OTHER,
                 LocalDate.of(2024, 4, 1), null, null, null, null, null,
-                null, null, null, null, List.of())));
+                null, null, null, null, List.of(), null, null)));
     }
 
     private StaffDetail teacher(String first, StaffType type) {

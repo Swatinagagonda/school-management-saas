@@ -164,7 +164,7 @@ class FeeServiceTest {
         StudentDetail admitted = as(() -> students.admit(new StudentRequest(
                 first, "Pupil", LocalDate.of(2015, 1, 1), Gender.OTHER,
                 LocalDate.of(2024, 4, 1), null, null, null, null, null,
-                null, null, null, null, List.of())));
+                null, null, null, null, List.of(), null, null)));
 
         as(() -> enrollments.enrol(new EnrollmentRequest(admitted.id(), section.id(), null, null)));
         return admitted;
@@ -424,7 +424,7 @@ class FeeServiceTest {
             inB = as(() -> students.admit(new StudentRequest(
                     "Bala", "Pupil", LocalDate.of(2015, 1, 1), Gender.OTHER,
                     LocalDate.of(2024, 4, 1), null, null, null, null, null,
-                    null, null, null, null, List.of())));
+                    null, null, null, null, List.of(), null, null)));
             as(() -> enrollments.enrol(new EnrollmentRequest(inB.id(), sectionB.id(), null, null)));
             generate(APRIL);
         }

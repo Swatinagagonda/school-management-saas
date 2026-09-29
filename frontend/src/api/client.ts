@@ -197,3 +197,29 @@ function toApiError(error: AxiosError): ApiError {
 
   return new ApiError(0, 'INTERNAL_ERROR', message)
 }
+
+/**
+ * An image the API serves only to signed-in users (a logo, a photo).
+ * Fetched through this client because an <img src> cannot carry the
+ * in-memory access token.
+ *
+ * @param path an API path the server returned, e.g. "/students/…/photo?v=…"
+ */
+export async function fetchImage(path: string): Promise<Blob> {
+  const { data } = await apiClient.get<Blob>(path, { responseType: 'blob' })
+  return data
+}
+
+/**
+ * The same image as a data: URL, ready for an <img>. Nothing to revoke, so
+ * it can live in the query cache and be shown without an effect.
+ */
+export async function fetchImageDataUrl(path: string): Promise<string> {
+  const blob = await fetchImage(path)
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error ?? new Error('Could not read the image'))
+    reader.readAsDataURL(blob)
+  })
+}

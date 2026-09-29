@@ -238,7 +238,9 @@ public class PortalService {
         Optional<Enrollment> enrollment = enrollmentOf(student, session);
         return new PortalProfile(student.getUuid(), student.getAdmissionNumber(),
                 student.getFirstName(), student.getLastName(), student.fullName(),
-                student.getDateOfBirth(), student.getGender(), student.getStatus(), student.getPhotoUrl(),
+                student.getDateOfBirth(), student.getGender(), student.getStatus(),
+                // Not the storage key: the portal photo route comes later.
+                null,
                 session.map(AcademicSession::getName).orElse(null),
                 enrollment.map(e -> e.getSchoolClass().getName()).orElse(null),
                 enrollment.map(e -> e.getSection().getName()).orElse(null),

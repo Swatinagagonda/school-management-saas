@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, UserPlus, Users } from 'lucide-react'
+import { AlertCircle, ArrowUpRight, UserPlus, Users } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
@@ -22,6 +22,7 @@ import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { PromoteDialog } from './PromoteDialog'
 
 /**
  * The register for one section: who is in it, and the actions on that list.
@@ -43,6 +44,7 @@ export function SectionRosterPage() {
   const [rollNumber, setRollNumber] = useState('')
   const [transferring, setTransferring] = useState<EnrollmentResponse | null>(null)
   const [transferTarget, setTransferTarget] = useState('')
+  const [promoting, setPromoting] = useState(false)
 
   const rosterQuery = useQuery({
     queryKey: ['academics', 'roster', sectionId],
@@ -156,7 +158,24 @@ export function SectionRosterPage() {
                 }`
             : undefined
         }
+        action={
+          canPlace && section && (rosterQuery.data?.length ?? 0) > 0 ? (
+            <Button variant="secondary" onClick={() => setPromoting(true)}
+              leftIcon={<ArrowUpRight className="size-4" aria-hidden="true" />}>
+              Promote to next session
+            </Button>
+          ) : undefined
+        }
       />
+
+      {section && rosterQuery.data && (
+        <PromoteDialog
+          open={promoting}
+          onClose={() => setPromoting(false)}
+          section={section}
+          roster={rosterQuery.data}
+        />
+      )}
 
       {error && (
         <div

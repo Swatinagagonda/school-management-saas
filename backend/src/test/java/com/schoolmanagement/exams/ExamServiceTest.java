@@ -201,7 +201,7 @@ class ExamServiceTest {
         StudentDetail admitted = as(() -> students.admit(new StudentRequest(
                 first, "Pupil", LocalDate.of(2015, 1, 1), Gender.OTHER,
                 LocalDate.of(2024, 4, 1), null, null, null, null, null,
-                null, null, null, null, List.of())));
+                null, null, null, null, List.of(), null, null)));
 
         as(() -> enrollments.enrol(new EnrollmentRequest(admitted.id(), section.id(), null, null)));
         return admitted;
@@ -457,7 +457,7 @@ class ExamServiceTest {
             StudentDetail outsider = as(() -> students.admit(new StudentRequest(
                     "Outsider", "Pupil", LocalDate.of(2015, 1, 1), Gender.OTHER,
                     LocalDate.of(2024, 4, 1), null, null, null, null, null,
-                    null, null, null, null, List.of())));
+                    null, null, null, null, List.of(), null, null)));
 
             assertThatThrownBy(() -> saveMarks(mathsPaper,
                     mark(enrolled, "50.00"), mark(outsider, "60.00")))

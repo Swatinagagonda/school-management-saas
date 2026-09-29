@@ -288,6 +288,10 @@ export interface StudentSummary {
   campusName?: string
   primaryGuardianName?: string
   primaryGuardianPhone?: string
+  /** Current-session placement, when enrolled. */
+  className?: string
+  sectionName?: string
+  photoUrl?: string
 }
 
 export interface StudentDetail {
@@ -302,6 +306,8 @@ export interface StudentDetail {
   bloodGroup?: string
   nationality?: string
   religion?: string
+  previousSchool?: string
+  /** API path of the photo; fetch it with the signed-in client. */
   photoUrl?: string
   phone?: string
   email?: string
@@ -327,12 +333,15 @@ export interface StudentRequest {
   bloodGroup?: string
   nationality?: string
   religion?: string
-  photoUrl?: string
+  previousSchool?: string
   phone?: string
   email?: string
   address?: string
   city?: string
   guardians?: GuardianRequest[]
+  /** Admission only: enrol into this section now. */
+  sectionId?: string
+  rollNumber?: string
 }
 
 export interface StudentFilters {
@@ -1580,4 +1589,22 @@ export interface CreateParentAccountRequest {
 export interface CreateStudentAccountRequest {
   email: string
   initialPassword: string
+}
+
+/* -------------------------------------------------------------------------- */
+/* Promotion                                                                  */
+/* -------------------------------------------------------------------------- */
+
+export interface PromotionRequest {
+  fromSectionId: string
+  toSessionId: string
+  toSectionId: string
+  studentIds: string[]
+}
+
+export interface PromotionResult {
+  toSessionName: string
+  toSectionName: string
+  promoted: number
+  skipped: { studentId: string; studentName: string | null; reason: string }[]
 }

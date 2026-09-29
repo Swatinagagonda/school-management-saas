@@ -22,6 +22,8 @@ public record StudentDetail(
         String bloodGroup,
         String nationality,
         String religion,
+        String previousSchool,
+        /** API path of the photo (never the storage key), or null. */
         String photoUrl,
         String phone,
         String email,

@@ -1,9 +1,9 @@
 package com.schoolmanagement.platform.school;
 
-import com.schoolmanagement.common.error.BusinessRuleException;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
 import com.schoolmanagement.common.storage.FileStorage;
 import com.schoolmanagement.common.storage.ImageType;
+import com.schoolmanagement.common.storage.ImageUpload;
 import com.schoolmanagement.platform.school.dto.SchoolResponse;
 import com.schoolmanagement.platform.school.dto.UpdateSchoolRequest;
 import com.schoolmanagement.tenant.TenantContext;
@@ -31,9 +31,6 @@ public class SchoolAdminService {
 
     private static final Logger log = LoggerFactory.getLogger(SchoolAdminService.class);
 
-    /** Big enough for a crisp logo on a printed page; small enough to load instantly. */
-    static final int MAX_LOGO_BYTES = 2 * 1024 * 1024;
-
     private final SchoolRepository schoolRepository;
     private final FileStorage fileStorage;
 
@@ -54,14 +51,7 @@ public class SchoolAdminService {
      */
     @Transactional
     public SchoolResponse uploadLogo(byte[] content) {
-        if (content == null || content.length == 0) {
-            throw new BusinessRuleException("Choose an image to upload");
-        }
-        if (content.length > MAX_LOGO_BYTES) {
-            throw new BusinessRuleException("The logo must be 2 MB or smaller");
-        }
-        ImageType type = ImageType.detect(content)
-                .orElseThrow(() -> new BusinessRuleException("The logo must be a PNG, JPEG or WebP image"));
+        ImageType type = ImageUpload.check(content, "logo");
 
         School school = loadCurrentSchool();
         String previous = school.getLogoUrl();

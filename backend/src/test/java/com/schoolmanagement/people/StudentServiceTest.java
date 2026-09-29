@@ -78,13 +78,13 @@ class StudentServiceTest {
     private StudentRequest request(String first, String last) {
         return new StudentRequest(first, last, LocalDate.of(2015, 6, 15), Gender.FEMALE,
                 LocalDate.of(2024, 4, 1), null, null, null, null, null,
-                null, null, null, null, null);
+                null, null, null, null, null, null, null);
     }
 
     private StudentRequest withGuardians(String first, String last, GuardianRequest... guardians) {
         return new StudentRequest(first, last, LocalDate.of(2015, 6, 15), Gender.MALE,
                 LocalDate.of(2024, 4, 1), null, null, null, null, null,
-                null, null, null, null, List.of(guardians));
+                null, null, null, null, List.of(guardians), null, null);
     }
 
     private GuardianRequest guardian(String first, String phone, boolean primary) {
@@ -98,11 +98,15 @@ class StudentServiceTest {
                 Relationship.FATHER, true, false, true, guardianId);
     }
 
-    private StudentRequest withDetails(String first, String nationality, String religion, String photoUrl) {
+    private StudentRequest withDetails(String first, String nationality, String religion, String previousSchool) {
         return new StudentRequest(first, "Details", LocalDate.of(2015, 6, 15), Gender.FEMALE,
-                LocalDate.of(2024, 4, 1), null, "B+", nationality, religion, photoUrl,
-                null, null, null, null, null);
+                LocalDate.of(2024, 4, 1), null, "B+", nationality, religion, previousSchool,
+                null, null, null, null, null, null, null);
     }
+
+    /** A real PNG header: enough for the content check to recognise it. */
+    private static final byte[] PNG = {
+            (byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R'};
 
     // =====================================================================
     // Admission
@@ -144,7 +148,7 @@ class StudentServiceTest {
     void rejectsAdmissionBeforeBirth() {
         StudentRequest invalid = new StudentRequest("Time", "Traveller",
                 LocalDate.of(2020, 1, 1), Gender.OTHER, LocalDate.of(2019, 1, 1),
-                null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null);
 
         assertThatThrownBy(() -> as(() -> studentService.admit(invalid)))
                 .isInstanceOf(BusinessRuleException.class);
@@ -155,7 +159,7 @@ class StudentServiceTest {
     void derivesAge() {
         LocalDate tenYearsAgo = LocalDate.now().minusYears(10);
         StudentRequest req = new StudentRequest("Age", "Check", tenYearsAgo, Gender.MALE,
-                LocalDate.now(), null, null, null, null, null, null, null, null, null, null);
+                LocalDate.now(), null, null, null, null, null, null, null, null, null, null, null, null);
 
         assertThat(as(() -> studentService.admit(req)).age()).isEqualTo(10);
     }
@@ -389,16 +393,58 @@ class StudentServiceTest {
     @DisplayName("editing keeps the photo, and saves nationality and religion")
     void editKeepsPhotoAndSavesDetails() {
         StudentDetail student = as(() -> studentService.admit(
-                withDetails("Photo", "Indian", "Hindu", "https://files.example/p.jpg")));
+                withDetails("Photo", "Indian", "Hindu", "Little Flower School")));
+        String photo = as(() -> studentService.uploadPhoto(student.id(), PNG)).photoUrl();
 
-        // The edit form sends no photo: that must not delete it.
+        // The edit form has no photo field: saving it must not touch the photo.
         StudentDetail updated = as(() -> studentService.update(student.id(),
-                withDetails("Photo", "Indian", "Jain", null)));
+                withDetails("Photo", "Indian", "Jain", "Little Flower School, Mysuru")));
 
-        assertThat(updated.photoUrl()).isEqualTo("https://files.example/p.jpg");
+        assertThat(updated.photoUrl()).isEqualTo(photo);
         assertThat(updated.nationality()).isEqualTo("Indian");
         assertThat(updated.religion()).isEqualTo("Jain");
         assertThat(updated.bloodGroup()).isEqualTo("B+");
+        assertThat(updated.previousSchool()).isEqualTo("Little Flower School, Mysuru");
+    }
+
+    @Test
+    @DisplayName("a photo is served as an API path with its real type, and can be removed")
+    void photoUploadServeRemove() {
+        StudentDetail student = as(() -> studentService.admit(request("Photo", "Pupil")));
+
+        StudentDetail withPhoto = as(() -> studentService.uploadPhoto(student.id(), PNG));
+        assertThat(withPhoto.photoUrl()).startsWith("/students/" + student.id() + "/photo?v=");
+        var photo = as(() -> studentService.photo(student.id())).orElseThrow();
+        assertThat(photo.contentType()).isEqualTo("image/png");
+        assertThat(photo.content()).isEqualTo(PNG);
+
+        assertThat(as(() -> studentService.removePhoto(student.id())).photoUrl()).isNull();
+        assertThat(as(() -> studentService.photo(student.id()))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a photo that is not a PNG, JPEG or WebP is refused")
+    void photoMustBeAnImage() {
+        StudentDetail student = as(() -> studentService.admit(request("Svg", "Pupil")));
+        assertThatThrownBy(() -> as(() -> studentService.uploadPhoto(student.id(), "<svg/>".repeat(4).getBytes())))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("photo must be a PNG, JPEG or WebP");
+    }
+
+    @Test
+    @DisplayName("another school cannot read, replace or remove a student's photo")
+    void photoIsIsolated() {
+        StudentDetail student = as(() -> studentService.admit(request("Mine", "Pupil")));
+        as(() -> studentService.uploadPhoto(student.id(), PNG));
+
+        createSchool();   // schoolId is now a different school
+
+        assertThatThrownBy(() -> as(() -> studentService.photo(student.id())))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> as(() -> studentService.uploadPhoto(student.id(), PNG)))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> as(() -> studentService.removePhoto(student.id())))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test

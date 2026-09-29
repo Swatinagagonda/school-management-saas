@@ -1,5 +1,12 @@
 package com.schoolmanagement.people.student;
 
+import com.schoolmanagement.people.enrollment.dto.EnrollmentRequest;
+import com.schoolmanagement.people.enrollment.EnrollmentService;
+import com.schoolmanagement.people.enrollment.EnrollmentRepository;
+import com.schoolmanagement.people.enrollment.Enrollment;
+import com.schoolmanagement.common.storage.ImageUpload;
+import com.schoolmanagement.common.storage.ImageType;
+import com.schoolmanagement.common.storage.FileStorage;
 import com.schoolmanagement.common.dto.PageResponse;
 import com.schoolmanagement.common.error.ApiException;
 import com.schoolmanagement.common.error.BusinessRuleException;
@@ -58,6 +65,9 @@ public class StudentService {
     private final SchoolRepository schoolRepository;
     private final NumberSequenceService numberSequenceService;
     private final StudentMapper mapper;
+    private final EnrollmentService enrollmentService;
+    private final EnrollmentRepository enrollmentRepository;
+    private final FileStorage fileStorage;
 
     public StudentService(StudentRepository studentRepository,
                           GuardianRepository guardianRepository,
@@ -65,7 +75,10 @@ public class StudentService {
                           CampusRepository campusRepository,
                           SchoolRepository schoolRepository,
                           NumberSequenceService numberSequenceService,
-                          StudentMapper mapper) {
+                          StudentMapper mapper,
+                          EnrollmentService enrollmentService,
+                          EnrollmentRepository enrollmentRepository,
+                          FileStorage fileStorage) {
         this.studentRepository = studentRepository;
         this.guardianRepository = guardianRepository;
         this.studentGuardianRepository = studentGuardianRepository;
@@ -73,6 +86,9 @@ public class StudentService {
         this.schoolRepository = schoolRepository;
         this.numberSequenceService = numberSequenceService;
         this.mapper = mapper;
+        this.enrollmentService = enrollmentService;
+        this.enrollmentRepository = enrollmentRepository;
+        this.fileStorage = fileStorage;
     }
 
     // =====================================================================
@@ -103,13 +119,21 @@ public class StudentService {
         // screen in the product.
         List<Long> studentIds = page.getContent().stream().map(Student::getId).toList();
         var guardiansByStudent = loadGuardiansFor(studentIds);
+        // Class and section the same way: one query for the page, not one per row.
+        Map<Long, Enrollment> placement = studentIds.isEmpty() ? Map.of()
+                : enrollmentRepository.findCurrentForStudents(studentIds).stream()
+                        .collect(java.util.stream.Collectors.toMap(
+                                e -> e.getStudent().getId(), e -> e, (a, b) -> a));
 
         return PageResponse.from(page, student -> {
             List<StudentGuardian> links =
                     guardiansByStudent.getOrDefault(student.getId(), List.of());
+            Enrollment now = placement.get(student.getId());
             return mapper.toSummary(student,
                     mapper.primaryGuardianName(links),
-                    mapper.primaryGuardianPhone(links));
+                    mapper.primaryGuardianPhone(links),
+                    now == null ? null : now.getSchoolClass().getName(),
+                    now == null ? null : now.getSection().getName());
         });
     }
 
@@ -144,8 +168,64 @@ public class StudentService {
 
         List<StudentGuardian> links = attachGuardians(saved, request.guardians());
 
+        // Admit and place in one step. Same transaction: if the section is
+        // full, the admission is refused too, rather than leaving a student
+        // admitted but in no class.
+        if (request.sectionId() != null) {
+            enrollmentService.enrol(new EnrollmentRequest(
+                    saved.getUuid(), request.sectionId(), request.rollNumber(), null));
+        }
+
         log.info("Admitted student {} ({})", saved.getId(), admissionNumber);
         return mapper.toDetail(saved, mapper.toGuardianResponses(links));
+    }
+
+    // =====================================================================
+    // Photo
+    // =====================================================================
+
+    /** A photo's bytes and the type they were checked to be. */
+    public record Photo(byte[] content, String contentType) {
+    }
+
+    @Transactional
+    public StudentDetail uploadPhoto(UUID id, byte[] content) {
+        ImageType type = ImageUpload.check(content, "photo");
+        Student student = find(id);
+        String previous = student.getPhotoUrl();
+
+        student.setPhotoUrl(fileStorage.store(TenantContext.require(), "photos", type.extension(), content));
+        Student saved = studentRepository.save(student);
+        if (previous != null) {
+            fileStorage.delete(TenantContext.require(), previous);
+        }
+        return mapper.toDetail(saved, mapper.toGuardianResponses(
+                studentGuardianRepository.findByStudentId(saved.getId())));
+    }
+
+    /** The photo, or empty. Another school's student is not found, so neither is their photo. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<Photo> photo(UUID id) {
+        Student student = find(id);
+        String key = student.getPhotoUrl();
+        if (key == null) {
+            return java.util.Optional.empty();
+        }
+        return fileStorage.read(TenantContext.require(), key)
+                .flatMap(bytes -> ImageType.fromKey(key).map(t -> new Photo(bytes, t.contentType())));
+    }
+
+    @Transactional
+    public StudentDetail removePhoto(UUID id) {
+        Student student = find(id);
+        String key = student.getPhotoUrl();
+        student.setPhotoUrl(null);
+        Student saved = studentRepository.save(student);
+        if (key != null) {
+            fileStorage.delete(TenantContext.require(), key);
+        }
+        return mapper.toDetail(saved, mapper.toGuardianResponses(
+                studentGuardianRepository.findByStudentId(saved.getId())));
     }
 
     @Transactional
@@ -308,12 +388,9 @@ public class StudentService {
         student.setBloodGroup(request.bloodGroup());
         student.setNationality(request.nationality());
         student.setReligion(request.religion());
-        // The edit form has no photo field -- photos are uploaded on their own --
-        // so an absent photo means "leave it alone", not "delete it".
-        // Without this, every edit silently removed the photo.
-        if (request.photoUrl() != null) {
-            student.setPhotoUrl(request.photoUrl());
-        }
+        student.setPreviousSchool(request.previousSchool());
+        // No photo here: it is uploaded on its own, so saving the form can
+        // never change or remove it.
         student.setPhone(request.phone());
         student.setEmail(request.email());
         student.setAddress(request.address());
