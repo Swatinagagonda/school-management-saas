@@ -2,6 +2,11 @@ import { apiClient } from '../client'
 import type {
   CollectionSummary,
   ConcessionRequest,
+  DailyCollectionSheet,
+  FeeSettings,
+  FeeSettingsRequest,
+  ReceiptPrint,
+  VoucherSheet,
   ConcessionResponse,
   DefaulterReport,
   ExpenseRequest,
@@ -146,6 +151,41 @@ export async function voidInvoice(id: string, reason: string): Promise<InvoiceRe
   return data
 }
 
+export async function waiveFine(id: string, reason: string): Promise<InvoiceResponse> {
+  const { data } = await apiClient.post<InvoiceResponse>(`/fees/invoices/${id}/waive-fine`, { reason })
+  return data
+}
+
+/** Applies the late-fee rule and marks past-due invoices overdue; returns how many turned overdue. */
+export async function refreshOverdue(): Promise<number> {
+  const { data } = await apiClient.post<number>('/fees/invoices/refresh-overdue')
+  return data
+}
+
+export async function fetchVoucher(invoiceId: string): Promise<VoucherSheet> {
+  const { data } = await apiClient.get<VoucherSheet>(`/fees/invoices/${invoiceId}/voucher`)
+  return data
+}
+
+export async function fetchVouchers(billingPeriod: string, scope: ScopeFilter = {}): Promise<VoucherSheet> {
+  const { data } = await apiClient.get<VoucherSheet>('/fees/vouchers', {
+    params: { ...scopeParams(scope), billingPeriod },
+  })
+  return data
+}
+
+/* ------------------------------------------------------------- fee settings */
+
+export async function fetchFeeSettings(): Promise<FeeSettings> {
+  const { data } = await apiClient.get<FeeSettings>('/fees/settings')
+  return data
+}
+
+export async function updateFeeSettings(payload: FeeSettingsRequest): Promise<FeeSettings> {
+  const { data } = await apiClient.put<FeeSettings>('/fees/settings', payload)
+  return data
+}
+
 /* ----------------------------------------------------------------- payments */
 
 export async function recordPayment(
@@ -183,6 +223,18 @@ export async function fetchStudentPayments(studentId: string): Promise<PaymentRe
   const { data } = await apiClient.get<PaymentResponse[]>(
     `/finance/payments/students/${studentId}`,
   )
+  return data
+}
+
+export async function fetchReceiptPrint(paymentId: string): Promise<ReceiptPrint> {
+  const { data } = await apiClient.get<ReceiptPrint>(`/finance/payments/${paymentId}/receipt`)
+  return data
+}
+
+export async function fetchDailyCollections(date?: string, scope: ScopeFilter = {}): Promise<DailyCollectionSheet> {
+  const params: Record<string, string> = scopeParams(scope)
+  if (date) params.date = date
+  const { data } = await apiClient.get<DailyCollectionSheet>('/finance/collections/daily', { params })
   return data
 }
 

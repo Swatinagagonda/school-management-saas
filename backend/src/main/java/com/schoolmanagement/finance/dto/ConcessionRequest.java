@@ -33,6 +33,9 @@ public record ConcessionRequest(
 
         @NotNull(message = "Start date is required") LocalDate validFrom,
 
-        LocalDate validTo
+        LocalDate validTo,
+
+        /** While active, the late-fee rule skips this student. Null means no. */
+        Boolean exemptLateFee
 ) {
 }

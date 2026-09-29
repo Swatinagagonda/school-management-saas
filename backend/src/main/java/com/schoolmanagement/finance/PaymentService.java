@@ -4,6 +4,7 @@ import com.schoolmanagement.common.dto.PageResponse;
 import com.schoolmanagement.common.error.BusinessRuleException;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
 import com.schoolmanagement.common.numbering.NumberSequenceService;
+import com.schoolmanagement.finance.dto.DailyCollectionSheet;
 import com.schoolmanagement.finance.dto.PaymentAllocationRequest;
 import com.schoolmanagement.finance.dto.PaymentAllocationResponse;
 import com.schoolmanagement.finance.dto.PaymentResponse;
@@ -13,6 +14,7 @@ import com.schoolmanagement.iam.user.User;
 import com.schoolmanagement.iam.user.UserRepository;
 import com.schoolmanagement.people.student.Student;
 import com.schoolmanagement.people.student.StudentRepository;
+import com.schoolmanagement.platform.school.SchoolClock;
 import com.schoolmanagement.security.CurrentUser;
 import com.schoolmanagement.people.enrollment.ClassScope;
 import org.springframework.data.domain.PageRequest;
@@ -69,19 +71,22 @@ public class PaymentService {
     private final NumberSequenceService numbering;
     private final CurrentUser currentUser;
     private final UserRepository userRepository;
+    private final SchoolClock clock;
 
     public PaymentService(PaymentRepository paymentRepository,
                           InvoiceRepository invoiceRepository,
                           StudentRepository studentRepository,
                           NumberSequenceService numbering,
                           CurrentUser currentUser,
-                          UserRepository userRepository) {
+                          UserRepository userRepository,
+                          SchoolClock clock) {
         this.paymentRepository = paymentRepository;
         this.invoiceRepository = invoiceRepository;
         this.studentRepository = studentRepository;
         this.numbering = numbering;
         this.currentUser = currentUser;
         this.userRepository = userRepository;
+        this.clock = clock;
     }
 
     // =====================================================================
@@ -105,11 +110,12 @@ public class PaymentService {
                             .formatted(request.method().name().toLowerCase().replace('_', ' ')));
         }
 
-        LocalDate paymentDate = request.paymentDate() == null
-                ? LocalDate.now()
-                : request.paymentDate();
+        // Today at the school, not on the server: at 00:30 in India the
+        // server's UTC date is still yesterday.
+        LocalDate today = clock.today();
+        LocalDate paymentDate = request.paymentDate() == null ? today : request.paymentDate();
 
-        if (paymentDate.isAfter(LocalDate.now())) {
+        if (paymentDate.isAfter(today)) {
             throw new BusinessRuleException("A payment cannot be dated in the future");
         }
 
@@ -268,7 +274,7 @@ public class PaymentService {
 
         Payment reversal = original.createReversal(
                 numbering.next(NumberSequenceService.RECEIPT, "RCP"),
-                request.reason(), currentUser.id());
+                request.reason(), currentUser.id(), clock.today());
 
         for (PaymentAllocation allocation : original.getAllocations()) {
             Invoice invoice = allocation.getInvoice();
@@ -348,6 +354,65 @@ public class PaymentService {
         return payments.stream()
                 .map(payment -> build(payment, List.of(), names))
                 .toList();
+    }
+
+    /**
+     * One day's receipts, totalled by collector and by method, for the cash
+     * handover at closing time. Counts the same payments the collection
+     * summary does -- completed ones, and reversals as negatives -- so the two
+     * never disagree about a day.
+     */
+    @Transactional(readOnly = true)
+    public DailyCollectionSheet dailySheet(LocalDate date, ClassScope scope) {
+        LocalDate day = date == null ? clock.today() : date;
+        Specification<Payment> spec = (root, query, cb) -> {
+            var student = root.get("student");
+            return cb.and(java.util.stream.Stream.of(
+                            cb.equal(root.get("paymentDate"), day),
+                            root.get("status").in(PaymentStatus.COMPLETED, PaymentStatus.REVERSED),
+                            scope.onCampus(student, cb),
+                            scope.enrolledIn(student, query, cb))
+                    .filter(Objects::nonNull)
+                    .toArray(jakarta.persistence.criteria.Predicate[]::new));
+        };
+        List<Payment> payments = paymentRepository.findAll(spec, Sort.by("id"));
+        Map<Long, String> names = receiverNames(payments);
+
+        BigDecimal total = BigDecimal.ZERO;
+        Map<PaymentMethod, BigDecimal> byMethod = new java.util.EnumMap<>(PaymentMethod.class);
+        // Keyed by user id; null groups payments with no recorded collector.
+        Map<Long, List<Payment>> byCollector = new java.util.LinkedHashMap<>();
+        for (Payment payment : payments) {
+            total = total.add(payment.getAmount());
+            byMethod.merge(payment.getMethod(), payment.getAmount(), BigDecimal::add);
+            byCollector.computeIfAbsent(payment.getReceivedBy(), k -> new ArrayList<>()).add(payment);
+        }
+
+        List<DailyCollectionSheet.CollectorTotal> collectors = new ArrayList<>();
+        byCollector.forEach((userId, taken) -> {
+            BigDecimal sum = BigDecimal.ZERO;
+            Map<PaymentMethod, BigDecimal> methods = new java.util.EnumMap<>(PaymentMethod.class);
+            for (Payment payment : taken) {
+                sum = sum.add(payment.getAmount());
+                methods.merge(payment.getMethod(), payment.getAmount(), BigDecimal::add);
+            }
+            collectors.add(new DailyCollectionSheet.CollectorTotal(
+                    userId == null ? null : names.get(userId), taken.size(),
+                    Money.format(sum), formatByMethod(methods)));
+        });
+        collectors.sort(java.util.Comparator.comparing(
+                DailyCollectionSheet.CollectorTotal::name,
+                java.util.Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));
+
+        return new DailyCollectionSheet(day, payments.size(), Money.format(total),
+                formatByMethod(byMethod), collectors,
+                payments.stream().map(payment -> build(payment, List.of(), names)).toList());
+    }
+
+    private static Map<String, String> formatByMethod(Map<PaymentMethod, BigDecimal> totals) {
+        Map<String, String> formatted = new java.util.LinkedHashMap<>();
+        totals.forEach((method, amount) -> formatted.put(method.name(), Money.format(amount)));
+        return formatted;
     }
 
     private Student findStudent(UUID id) {

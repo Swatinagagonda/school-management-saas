@@ -1,8 +1,8 @@
 # Implementation Plan
 
 **Status:** Phases 1–15 complete, plus the parent/student portal and password reset.
-Now working through the India reference-parity steps (section 23): STEP 1, 2A and 2B complete —
-STEP 2C needs its own plan and approval.
+Now working through the India reference-parity steps (section 23): STEP 1, 2A, 2B and 2C
+complete. Next: QR staff check-in (STEP 2E-a, approved 2026-09-29).
 **Last updated:** 2026-09-29
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
@@ -1350,7 +1350,8 @@ owner's "ok", tests (backend, frontend and a browser journey), then a commit.
 
 **Not building (owner decision):** barcode or webcam attendance, barcode scanners,
 barcodes on ID cards or vouchers, the transport module, a website builder. Attendance
-stays manual. Our own design and wording throughout — nothing copied from the reference.
+stays manual. *Changed 2026-09-29:* QR check-in for **staff** is approved (STEP 2E-a,
+built after STEP 2C); student attendance stays manual and vouchers carry no barcode. Our own design and wording throughout — nothing copied from the reference.
 
 ### STEP 0 — **COMPLETE**
 
@@ -1434,10 +1435,32 @@ School* was corrected to "Ravi Rao", +91 98450 12345.
 
 Not done: a portal route for the child's photo; photos for staff.
 
+### STEP 2C — Fees — **COMPLETE**
+
+| Piece | What was built |
+|---|---|
+| Late-fee rule | Fee setup → *Late fee and bank*: none, a fixed amount once, or an amount per day; grace days; a cap per invoice. Stored in `fee_settings` (V19, NUMERIC money, RLS) |
+| Applying it | The fine is **recomputed, never added to**, so running twice charges nothing extra. Runs when the rule is saved, from the existing "refresh overdue" endpoint, and nightly per school in the school's own timezone (`LateFeeJob`, hourly wake-up, once per school day). A fully paid invoice is never touched again; a fine is never lowered below what has been paid towards it |
+| Exemption | A concession can be ticked **"also exempt from late fee"** (`student_concessions.exempt_late_fee`). While it is active the student is fined nothing; granting or removing it corrects their unpaid invoices at once. A 0 concession is an exemption with no discount |
+| Waiver | "Waive late fee" on an invoice (`fee:waive`), with a required reason kept on the invoice. A waived fine stays at zero; refused once any of the fine has been paid |
+| Receipt | `/print/receipt/:id`: parent and school copy on A4, letterhead with logo, class, section and roll, invoices paid, amount in figures and in Indian words (lakh, crore), method, reference, received by, signature line. Linked after saving, on recent receipts and on the Receipts list |
+| Voucher | `/print/voucher/:id` and `/print/vouchers?period=…` (every unpaid voucher for a month, by campus, class or section, in class and roll order): three copies on landscape A4 with the bank details, UPI ID, the amount from the first late day and the rule in words. No barcode |
+| Payment date | "Date received" on the collection form; a reversal is dated the school's today |
+| Section | Section choice when generating invoices |
+| Daily collection | `/fees/daily`: one day's receipts by collector and by method, reversals as negatives, with a printable sheet carrying signature lines |
+| School's today | `SchoolClock`: payment dates, overdue, late fees and defaulters use the school's timezone, not the server's UTC |
+
+**Firm rule, now tested:** an overdue or unpaid fee never blocks attendance, marks, results or
+portal sign-in. Nothing outside the finance screens reads fee status (the portal only shows
+the balance); `FeeStatusNeverBlocksTest` proves it with a fined, overdue child.
+
+Not done: online payment (UPI/Razorpay), SMS receipts, a discount typed at the counter,
+three vouchers to a page, and expenses / cash in hand on the daily sheet.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.**
-- **C. Fees:** late-fee rule, printable receipt, UPI/Razorpay later.
+- **C. Fees:** done (STEP 2C); UPI/Razorpay later.
 - **D. Dashboards and reports.**
 - **E. Staff attendance, salary and loans.**
 - **F. Exams:** timetable, admit cards, printable marksheet, combined results, position

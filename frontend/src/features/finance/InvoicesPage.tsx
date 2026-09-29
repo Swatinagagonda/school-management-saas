@@ -19,6 +19,8 @@ import { ExportMenu } from '@/components/data/ExportMenu'
 import { FilterBar } from '@/components/data/FilterBar'
 import { useCampusScope } from '@/features/scope/useCampusScope'
 import { formatMoney, isPositive } from './money'
+import { PrintLink } from './print/PrintLink'
+import { WaiveFineDialog } from './WaiveFineDialog'
 import { localToday, localMonth } from '@/lib/dates'
 
 const STATUS_TONES: Record<InvoiceStatus, BadgeTone> = {
@@ -64,6 +66,36 @@ const COLUMNS: DataColumn<InvoiceSummary>[] = [
   },
 ]
 
+/** A late fee that an accountant may still clear. */
+function canWaive(invoice: InvoiceSummary): boolean {
+  return isPositive(invoice.fineAmount) && !invoice.fineWaived && invoice.status !== 'PAID' && invoice.status !== 'VOID'
+}
+
+/** The row actions: print the voucher, and waive the late fee where allowed. */
+function InvoiceActions({ invoice, onWaive }: { invoice: InvoiceSummary; onWaive?: (i: InvoiceSummary) => void }) {
+  return (
+    <div className="flex items-center justify-end gap-1">
+      {onWaive && canWaive(invoice) && (
+        <Button variant="ghost" size="sm" onClick={() => onWaive(invoice)}>
+          Waive late fee
+        </Button>
+      )}
+      {invoice.status !== 'VOID' && (
+        <PrintLink to={`/print/voucher/${invoice.id}`} label={`Print voucher ${invoice.invoiceNumber}`} compact />
+      )}
+    </div>
+  )
+}
+
+/** The print link's query: the month plus whatever campus, class and section are chosen. */
+function voucherQuery(period: string, campusId: string, filter: ClassFilter): string {
+  const params = new URLSearchParams({ period })
+  if (campusId) params.set('campusId', campusId)
+  if (filter.classId) params.set('classId', filter.classId)
+  if (filter.sectionId) params.set('sectionId', filter.sectionId)
+  return params.toString()
+}
+
 function currentPeriod(): string {
   return localMonth()
 }
@@ -84,10 +116,25 @@ export function InvoicesPage() {
   const queryClient = useQueryClient()
   const { can } = useAuth()
   const canGenerate = can('fee:generate')
+  const [waiving, setWaiving] = useState<InvoiceSummary | null>(null)
+  const onWaive = can('fee:waive') ? (invoice: InvoiceSummary) => setWaiving(invoice) : undefined
+  const columns: DataColumn<InvoiceSummary>[] = [
+    ...COLUMNS,
+    {
+      key: 'actions',
+      header: 'Actions',
+      screenOnly: true,
+      align: 'right',
+      value: () => '',
+      cell: (i) => <InvoiceActions invoice={i} onWaive={onWaive} />,
+    },
+  ]
 
   const [period, setPeriod] = useState(currentPeriod())
   const [issueDate, setIssueDate] = useState(today())
   const [classId, setClassId] = useState('')
+  const [sectionId, setSectionId] = useState('')
+  const [voucherPeriod, setVoucherPeriod] = useState(currentPeriod())
   const [pageSize, setPageSize] = usePageSize('invoices')
   const [classFilter, setClassFilter] = useState<ClassFilter>(NO_CLASS_FILTER)
   const [statusFilter, setStatusFilter] = useState<InvoiceStatus | ''>('')
@@ -139,6 +186,7 @@ export function InvoicesPage() {
         billingPeriod: period,
         issueDate,
         classId: classId || undefined,
+        sectionId: sectionId || undefined,
       }),
     onSuccess: (response) => {
       void queryClient.invalidateQueries({ queryKey: ['finance'] })
@@ -166,6 +214,8 @@ export function InvoicesPage() {
         description="Generate a billing period and review what was issued."
       />
 
+      <WaiveFineDialog invoice={waiving} onClose={() => setWaiving(null)} />
+
       {error && (
         <div
           role="alert"
@@ -183,7 +233,7 @@ export function InvoicesPage() {
             description="Re-running the same period is safe: nobody is billed twice."
           />
           <CardBody>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-1.5">
                 <label htmlFor="period" className="block text-sm font-medium text-ink-700">
                   Billing period
@@ -218,7 +268,10 @@ export function InvoicesPage() {
                   id="class"
                   className={fieldStyles}
                   value={classId}
-                  onChange={(e) => setClassId(e.target.value)}
+                  onChange={(e) => {
+                    setClassId(e.target.value)
+                    setSectionId('')
+                  }}
                 >
                   <option value="">All classes</option>
                   {classesQuery.data?.map((schoolClass) => (
@@ -226,6 +279,28 @@ export function InvoicesPage() {
                       {schoolClass.name}
                     </option>
                   ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="section" className="block text-sm font-medium text-ink-700">
+                  Section
+                </label>
+                <select
+                  id="section"
+                  className={fieldStyles}
+                  value={sectionId}
+                  onChange={(e) => setSectionId(e.target.value)}
+                  disabled={!classId}
+                >
+                  <option value="">{classId ? 'All sections' : 'Choose a class first'}</option>
+                  {classesQuery.data
+                    ?.find((schoolClass) => schoolClass.id === classId)
+                    ?.sections.map((section) => (
+                      <option key={section.id} value={section.id}>
+                        {section.name}
+                      </option>
+                    ))}
                 </select>
               </div>
             </div>
@@ -283,7 +358,26 @@ export function InvoicesPage() {
             ))}
           </select>
         </div>
-        <div className="ml-auto">
+        <div className="flex flex-wrap items-end gap-2 sm:ml-auto">
+          <div className="min-w-36">
+            <label htmlFor="voucher-month" className="mb-1 block text-xs font-medium text-ink-600">
+              Vouchers for
+            </label>
+            <input
+              id="voucher-month"
+              type="month"
+              className={fieldStyles}
+              value={voucherPeriod}
+              onChange={(e) => setVoucherPeriod(e.target.value)}
+            />
+          </div>
+          {voucherPeriod && (
+            <PrintLink
+              to={`/print/vouchers?${voucherQuery(voucherPeriod, campusId, classFilter)}`}
+              label="Print unpaid vouchers"
+              className="border border-ink-200"
+            />
+          )}
           <ExportMenu build={buildExport} disabled={!invoices || invoices.totalElements === 0} />
         </div>
       </FilterBar>
@@ -329,7 +423,7 @@ export function InvoicesPage() {
 
           {invoices && invoices.content.length > 0 && (
             <DataTable
-              columns={COLUMNS}
+              columns={columns}
               page={invoices}
               rowKey={(i) => i.id}
               caption="Invoices"
@@ -354,6 +448,9 @@ export function InvoicesPage() {
                     <p className="text-sm font-medium text-ink-900">{formatMoney(invoice.balanceAmount)}</p>
                     <p className="text-xs text-ink-500">of {formatMoney(invoice.netAmount)}</p>
                   </div>
+                  <div className="w-full">
+                    <InvoiceActions invoice={invoice} onWaive={onWaive} />
+                  </div>
                 </div>
               )}
             />
@@ -373,6 +470,7 @@ function InvoiceBreakdown({ invoice }: { invoice: InvoiceSummary }) {
     isPositive(invoice.paidAmount) && `paid ${formatMoney(invoice.paidAmount)}`,
     isPositive(invoice.discountAmount) && `discount ${formatMoney(invoice.discountAmount)}`,
     isPositive(invoice.fineAmount) && `late fee ${formatMoney(invoice.fineAmount)}`,
+    invoice.fineWaived && 'late fee waived',
   ].filter(Boolean)
   if (parts.length === 0) return null
   return <p className="mt-0.5 text-xs text-ink-500">{parts.join(' · ')}</p>

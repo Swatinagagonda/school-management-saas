@@ -9,6 +9,7 @@ import com.schoolmanagement.people.student.StudentRepository;
 import com.schoolmanagement.people.student.StudentSpecifications;
 import com.schoolmanagement.people.guardian.StudentGuardianRepository;
 import com.schoolmanagement.people.student.Student;
+import com.schoolmanagement.platform.school.SchoolClock;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,17 +38,20 @@ public class FinanceReportService {
     private final ExpenseRepository expenseRepository;
     private final StudentGuardianRepository guardianRepository;
     private final StudentRepository studentRepository;
+    private final SchoolClock clock;
 
     public FinanceReportService(InvoiceRepository invoiceRepository,
                                 PaymentRepository paymentRepository,
                                 ExpenseRepository expenseRepository,
                                 StudentGuardianRepository guardianRepository,
-                                StudentRepository studentRepository) {
+                                StudentRepository studentRepository,
+                                SchoolClock clock) {
         this.invoiceRepository = invoiceRepository;
         this.paymentRepository = paymentRepository;
         this.expenseRepository = expenseRepository;
         this.guardianRepository = guardianRepository;
         this.studentRepository = studentRepository;
+        this.clock = clock;
     }
 
     /**
@@ -68,7 +72,7 @@ public class FinanceReportService {
     /** As above, for one campus, class or section (current enrolment). */
     @Transactional(readOnly = true)
     public DefaulterReport defaulters(LocalDate asOf, ClassScope scope) {
-        LocalDate cutoff = asOf == null ? LocalDate.now() : asOf;
+        LocalDate cutoff = asOf == null ? clock.today() : asOf;
         List<Invoice> overdue = invoiceRepository.findOverdueAsOf(cutoff);
 
         if (scope.campusId() != null || scope.narrowsByEnrollment()) {

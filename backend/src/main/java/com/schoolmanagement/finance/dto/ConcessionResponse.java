@@ -16,6 +16,7 @@ public record ConcessionResponse(
         String value,
         String reason,
         LocalDate validFrom,
-        LocalDate validTo
+        LocalDate validTo,
+        boolean exemptLateFee
 ) {
 }

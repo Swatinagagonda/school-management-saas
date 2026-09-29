@@ -227,7 +227,7 @@ class FeeServiceTest {
 
             assertThatThrownBy(() -> as(() -> setup.grantConcession(new ConcessionRequest(
                     ayesha.id(), null, ConcessionType.PERCENTAGE, new BigDecimal("150"),
-                    "Too generous", SESSION_START, null))))
+                    "Too generous", SESSION_START, null, null))))
                     .isInstanceOf(BusinessRuleException.class)
                     .hasMessageContaining("100");
         }
@@ -239,7 +239,7 @@ class FeeServiceTest {
 
             var granted = as(() -> setup.grantConcession(new ConcessionRequest(
                     ayesha.id(), null, ConcessionType.PERCENTAGE, new BigDecimal("50"),
-                    "Staff child", SESSION_START, null)));
+                    "Staff child", SESSION_START, null, null)));
 
             // An unexplained discount is how fee fraud happens.
             assertThat(granted.reason()).isEqualTo("Staff child");
@@ -343,7 +343,7 @@ class FeeServiceTest {
 
             as(() -> setup.grantConcession(new ConcessionRequest(
                     ayesha.id(), null, ConcessionType.PERCENTAGE, new BigDecimal("20"),
-                    "Sibling discount", SESSION_START, null)));
+                    "Sibling discount", SESSION_START, null, null)));
 
             generate(APRIL);
             InvoiceResponse invoice = as(() -> invoices.get(onlyInvoiceFor(ayesha).id()));
@@ -362,7 +362,7 @@ class FeeServiceTest {
 
             as(() -> setup.grantConcession(new ConcessionRequest(
                     ayesha.id(), null, ConcessionType.FIXED, new BigDecimal("9999.00"),
-                    "Full scholarship", SESSION_START, null)));
+                    "Full scholarship", SESSION_START, null, null)));
 
             generate(APRIL);
             InvoiceResponse invoice = as(() -> invoices.get(onlyInvoiceFor(ayesha).id()));
@@ -383,7 +383,7 @@ class FeeServiceTest {
 
             as(() -> setup.grantConcession(new ConcessionRequest(
                     ayesha.id(), null, ConcessionType.PERCENTAGE, new BigDecimal("50"),
-                    "Expired bursary", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 3, 31))));
+                    "Expired bursary", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 3, 31), null)));
 
             generate(APRIL);
 

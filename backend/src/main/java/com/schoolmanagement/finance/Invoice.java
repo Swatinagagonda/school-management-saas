@@ -101,6 +101,19 @@ public class Invoice extends TenantAware {
     @Column(name = "void_reason", length = 255)
     private String voidReason;
 
+    /** Set by an accountant; the late-fee run leaves a waived fine at zero. */
+    @Column(name = "fine_waived", nullable = false)
+    private boolean fineWaived;
+
+    @Column(name = "fine_waive_reason", length = 255)
+    private String fineWaiveReason;
+
+    @Column(name = "fine_waived_by")
+    private Long fineWaivedBy;
+
+    @Column(name = "fine_waived_at")
+    private Instant fineWaivedAt;
+
     @OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true,
             fetch = FetchType.LAZY)
     @OrderBy("id ASC")
@@ -193,6 +206,43 @@ public class Invoice extends TenantAware {
             return true;
         }
         return false;
+    }
+
+    /**
+     * Sets the late fee this invoice carries, as the late-fee run computed it.
+     *
+     * <p>Never below what has already been paid towards the fine: lowering it
+     * further would leave the invoice owing a negative balance, which the
+     * CHECK constraint refuses. Returns whether anything changed.
+     */
+    public boolean applyFine(BigDecimal fine) {
+        BigDecimal floor = paidAmount.subtract(grossAmount.subtract(discountAmount)).max(BigDecimal.ZERO);
+        BigDecimal target = fineWaived ? BigDecimal.ZERO : fine.max(floor);
+        if (target.compareTo(fineAmount) == 0) {
+            return false;
+        }
+        this.fineAmount = target;
+        retotalKeepingOverdue();
+        return true;
+    }
+
+    /** Clears the fine for good; the reason is kept for the audit trail. */
+    public void waiveFine(String reason, Long userId) {
+        this.fineWaived = true;
+        this.fineWaiveReason = reason;
+        this.fineWaivedBy = userId;
+        this.fineWaivedAt = Instant.now();
+        this.fineAmount = BigDecimal.ZERO;
+        retotalKeepingOverdue();
+    }
+
+    /** A fine changes the amounts, not the fact that the invoice is late. */
+    private void retotalKeepingOverdue() {
+        boolean wasOverdue = status == InvoiceStatus.OVERDUE;
+        recalculateTotals();
+        if (wasOverdue && status == InvoiceStatus.ISSUED) {
+            this.status = InvoiceStatus.OVERDUE;
+        }
     }
 
     public void voidInvoice(String reason) {
@@ -292,6 +342,14 @@ public class Invoice extends TenantAware {
 
     public String getVoidReason() {
         return voidReason;
+    }
+
+    public boolean isFineWaived() {
+        return fineWaived;
+    }
+
+    public String getFineWaiveReason() {
+        return fineWaiveReason;
     }
 
     public List<InvoiceItem> getItems() {

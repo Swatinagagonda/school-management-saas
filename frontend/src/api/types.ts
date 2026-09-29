@@ -846,6 +846,8 @@ export interface ConcessionResponse {
   reason: string
   validFrom: string
   validTo: string | null
+  /** While active, no late fee is charged to this student. */
+  exemptLateFee: boolean
 }
 
 export interface ConcessionRequest {
@@ -856,6 +858,7 @@ export interface ConcessionRequest {
   reason: string
   validFrom: string
   validTo?: string
+  exemptLateFee?: boolean
 }
 
 export interface GenerateInvoicesRequest {
@@ -900,6 +903,8 @@ export interface InvoiceResponse {
   balanceAmount: string
   status: InvoiceStatus
   voidReason: string | null
+  fineWaived: boolean
+  fineWaiveReason?: string | null
   items: InvoiceItemResponse[]
 }
 
@@ -918,6 +923,8 @@ export interface InvoiceSummary {
   paidAmount: string
   balanceAmount: string
   status: InvoiceStatus
+  /** An accountant cleared the late fee; it stays at zero. */
+  fineWaived: boolean
 }
 
 export interface PaymentAllocationRequest {
@@ -960,6 +967,102 @@ export interface PaymentResponse {
   /** Who took the money; null when no user was recorded. */
   receivedByName: string | null
   allocations: PaymentAllocationResponse[]
+}
+
+/* ------------------------------------------------ late fees and printouts */
+
+export type LateFeeMode = 'NONE' | 'FIXED' | 'PER_DAY'
+
+export interface FeeSettings {
+  lateFeeMode: LateFeeMode
+  lateFeeAmount: string
+  lateFeeGraceDays: number
+  /** Absent when the fine has no cap. */
+  lateFeeMax?: string | null
+  bankName?: string | null
+  bankAccountName?: string | null
+  bankAccountNumber?: string | null
+  bankIfsc?: string | null
+  bankBranch?: string | null
+  upiId?: string | null
+  voucherNote?: string | null
+}
+
+export interface FeeSettingsRequest {
+  lateFeeMode: LateFeeMode
+  lateFeeAmount: string
+  lateFeeGraceDays: number
+  lateFeeMax?: string
+  bankName?: string
+  bankAccountName?: string
+  bankAccountNumber?: string
+  bankIfsc?: string
+  bankBranch?: string
+  upiId?: string
+  voucherNote?: string
+}
+
+/** The school's name and contact lines for the top of a printout. */
+export interface Letterhead {
+  name: string
+  address?: string | null
+  city?: string | null
+  phone?: string | null
+  email?: string | null
+  hasLogo: boolean
+  currency: string
+}
+
+export interface ReceiptPrint {
+  school: Letterhead
+  payment: PaymentResponse
+  className?: string | null
+  sectionName?: string | null
+  rollNumber?: string | null
+  /** Absent when the school does not bill in rupees. */
+  amountInWords?: string | null
+}
+
+export interface Voucher {
+  invoice: InvoiceResponse
+  sectionName?: string | null
+  rollNumber?: string | null
+  amountInWords?: string | null
+  /** First day a late fee is charged; absent when none will be. */
+  lateFrom?: string | null
+  amountAfterDue?: string | null
+}
+
+export interface VoucherSheet {
+  school: Letterhead
+  bank: {
+    bankName?: string | null
+    accountName?: string | null
+    accountNumber?: string | null
+    ifsc?: string | null
+    branch?: string | null
+    upiId?: string | null
+  }
+  lateFee: { mode: LateFeeMode; amount: string; graceDays: number; max?: string | null }
+  voucherNote?: string | null
+  vouchers: Voucher[]
+}
+
+export interface CollectorTotal {
+  /** Absent for payments with no recorded collector. */
+  name?: string | null
+  receiptCount: number
+  total: string
+  byMethod: Record<string, string>
+}
+
+export interface DailyCollectionSheet {
+  date: string
+  receiptCount: number
+  total: string
+  byMethod: Record<string, string>
+  collectors: CollectorTotal[]
+  receipts: PaymentResponse[]
 }
 
 export interface ExpenseRequest {

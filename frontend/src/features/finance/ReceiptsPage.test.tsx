@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as financeApi from '@/api/endpoints/finance'
 import type { PageResponse, PaymentResponse } from '@/api/types'
@@ -35,7 +36,9 @@ function renderPage() {
   render(
     <QueryClientProvider client={client}>
       <ToastProvider>
-        <ReceiptsPage />
+        <MemoryRouter>
+          <ReceiptsPage />
+        </MemoryRouter>
       </ToastProvider>
     </QueryClientProvider>,
   )
@@ -58,6 +61,10 @@ describe('ReceiptsPage', () => {
     expect(screen.getAllByText('-₹50,000.00').length).toBeGreaterThan(0)
     const today = localToday()
     expect(api.fetchPayments).toHaveBeenCalledWith(0, 25, expect.objectContaining({ from: today, to: today }))
+    // Every receipt can be reprinted, in a new tab.
+    const print = screen.getAllByRole('link', { name: 'Print receipt RCP-2026-000001' })[0]
+    expect(print).toHaveAttribute('href', '/print/receipt/p1')
+    expect(print).toHaveAttribute('target', '_blank')
   })
 
   it('asks for sensible dates instead of calling the server with a backwards range', async () => {

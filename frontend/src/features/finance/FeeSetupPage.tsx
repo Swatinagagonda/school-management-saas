@@ -5,13 +5,15 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { ConcessionsSection } from './setup/ConcessionsSection'
 import { FeeHeadsSection } from './setup/FeeHeadsSection'
 import { FeeStructuresSection } from './setup/FeeStructuresSection'
+import { LateFeeSection } from './setup/LateFeeSection'
 
-type Tab = 'structures' | 'heads' | 'concessions'
+type Tab = 'structures' | 'heads' | 'concessions' | 'late'
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'structures', label: 'Class fees' },
   { id: 'heads', label: 'Fee heads' },
   { id: 'concessions', label: 'Concessions' },
+  { id: 'late', label: 'Late fee and bank' },
 ]
 
 /**
@@ -30,7 +32,7 @@ export function FeeSetupPage() {
     <PageContainer>
       <PageHeader
         title="Fee setup"
-        description="Fee heads, what each class pays, and concessions for individual students."
+        description="Fee heads, what each class pays, concessions, the late fee and the bank details on vouchers."
       />
 
       <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Fee setup sections">
@@ -51,6 +53,7 @@ export function FeeSetupPage() {
       {tab === 'structures' && <FeeStructuresSection onNeedHeads={() => setTab('heads')} />}
       {tab === 'heads' && <FeeHeadsSection />}
       {tab === 'concessions' && <ConcessionsSection />}
+      {tab === 'late' && <LateFeeSection />}
     </PageContainer>
   )
 }
