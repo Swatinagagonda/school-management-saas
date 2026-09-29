@@ -17,6 +17,7 @@ import { useCampusScope } from '@/features/scope/useCampusScope'
 import { cn } from '@/lib/cn'
 import { compareMoney, formatMoney } from './money'
 import { localToday } from '@/lib/dates'
+import { PrintLink } from './print/PrintLink'
 
 function methodLabel(method: string): string {
   const lower = method.replace('_', ' ').toLowerCase()
@@ -82,6 +83,14 @@ const COLUMNS: DataColumn<PaymentResponse>[] = [
         {formatMoney(p.amount)}
       </span>
     ),
+  },
+  {
+    key: 'print',
+    header: 'Print',
+    screenOnly: true,
+    align: 'right',
+    value: () => '',
+    cell: (p) => <PrintLink to={`/print/receipt/${p.id}`} label={`Print receipt ${p.receiptNumber}`} compact />,
   },
 ]
 
@@ -199,9 +208,12 @@ export function ReceiptsPage() {
                     </p>
                     {p.receivedByName && <p className="text-xs text-ink-500">Received by {p.receivedByName}</p>}
                   </div>
-                  <p className={cn('shrink-0 font-semibold', compareMoney(p.amount, '0') < 0 ? 'text-danger-700' : 'text-ink-900')}>
-                    {formatMoney(p.amount)}
-                  </p>
+                  <div className="flex shrink-0 flex-col items-end">
+                    <p className={cn('font-semibold', compareMoney(p.amount, '0') < 0 ? 'text-danger-700' : 'text-ink-900')}>
+                      {formatMoney(p.amount)}
+                    </p>
+                    <PrintLink to={`/print/receipt/${p.id}`} label={`Print receipt ${p.receiptNumber}`} compact />
+                  </div>
                 </div>
               )}
             />

@@ -1,0 +1,136 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as financeApi from '@/api/endpoints/finance'
+import type { InvoiceResponse, Letterhead, PaymentResponse, VoucherSheet } from '@/api/types'
+import { DailySheetPrintPage } from './DailySheetPrintPage'
+import { ReceiptPrintPage } from './ReceiptPrintPage'
+import { VoucherPrintPage } from './VoucherPrintPage'
+
+vi.mock('@/api/endpoints/finance', () => ({
+  fetchReceiptPrint: vi.fn(),
+  fetchVoucher: vi.fn(),
+  fetchVouchers: vi.fn(),
+  fetchDailyCollections: vi.fn(),
+}))
+vi.mock('@/api/client', async (original) => ({
+  ...(await original<typeof import('@/api/client')>()),
+  fetchImageDataUrl: vi.fn(),
+}))
+
+const api = vi.mocked(financeApi)
+
+const SCHOOL: Letterhead = {
+  name: 'Green Valley School', address: '12 MG Road', city: 'Mysuru', phone: '0821 2345678',
+  email: null, hasLogo: false, currency: 'INR',
+}
+
+const PAYMENT: PaymentResponse = {
+  id: 'p1', receiptNumber: 'RCP-2026-000042', studentId: 's1', studentName: 'Asha Rao', admissionNumber: 'ADM-0007',
+  amount: '12500.00', method: 'CASH', referenceNumber: null, paymentDate: '2026-09-29', status: 'COMPLETED',
+  reversal: false, reversalOfReceipt: null, notes: null, receivedByName: 'Lakshmi Iyer',
+  allocations: [{ invoiceId: 'i1', invoiceNumber: 'INV-2026-000010', allocatedAmount: '12500.00', invoiceBalanceAfter: '0.00' }],
+}
+
+const INVOICE: InvoiceResponse = {
+  id: 'i1', invoiceNumber: 'INV-2026-000010', studentId: 's1', studentName: 'Asha Rao', admissionNumber: 'ADM-0007',
+  className: 'Class 5', billingPeriod: '2026-10', issueDate: '2026-10-01', dueDate: '2026-10-10',
+  grossAmount: '5000.00', discountAmount: '500.00', fineAmount: '0.00', netAmount: '4500.00', paidAmount: '0.00',
+  balanceAmount: '4500.00', status: 'ISSUED', voidReason: null, fineWaived: false,
+  items: [{ id: 'l1', description: 'Tuition', amount: '5000.00', discountAmount: '500.00', netAmount: '4500.00' }],
+}
+
+function renderAt(path: string, route: string, element: ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path={route} element={element} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+describe('printouts', () => {
+  beforeEach(() => vi.resetAllMocks())
+
+  it('prints a receipt twice, parent and school copy, with the amount in words', async () => {
+    api.fetchReceiptPrint.mockResolvedValue({
+      school: SCHOOL, payment: PAYMENT, className: 'Class 5', sectionName: 'A', rollNumber: '12',
+      amountInWords: 'Rupees Twelve Thousand Five Hundred Only',
+    })
+    renderAt('/print/receipt/p1', '/print/receipt/:id', <ReceiptPrintPage />)
+
+    const parent = await screen.findByRole('region', { name: 'Parent copy' })
+    const school = screen.getByRole('region', { name: 'School copy' })
+    for (const copy of [parent, school]) {
+      expect(within(copy).getByText('RCP-2026-000042')).toBeInTheDocument()
+      expect(within(copy).getByText('Green Valley School')).toBeInTheDocument()
+      expect(within(copy).getByText('Rupees Twelve Thousand Five Hundred Only')).toBeInTheDocument()
+      expect(within(copy).getByText('Class 5, Section A')).toBeInTheDocument()
+      expect(within(copy).getByText('Lakshmi Iyer')).toBeInTheDocument()
+    }
+    expect(screen.getByRole('button', { name: 'Print' })).toBeEnabled()
+    expect(api.fetchReceiptPrint).toHaveBeenCalledWith('p1')
+  })
+
+  it('prints a voucher in three copies with bank details and the amount after the due date', async () => {
+    const sheet: VoucherSheet = {
+      school: SCHOOL,
+      bank: { bankName: 'Canara Bank', accountName: 'Green Valley School', accountNumber: '0123456789', ifsc: 'CNRB0000123', upiId: 'gvs@okicici' },
+      lateFee: { mode: 'FIXED', amount: '150.00', graceDays: 5 },
+      voucherNote: 'Fees once paid are not refunded.',
+      vouchers: [{
+        invoice: INVOICE, sectionName: 'A', rollNumber: '12', amountInWords: 'Rupees Four Thousand Five Hundred Only',
+        lateFrom: '2026-10-16', amountAfterDue: '4650.00',
+      }],
+    }
+    api.fetchVoucher.mockResolvedValue(sheet)
+    renderAt('/print/voucher/i1', '/print/voucher/:id', <VoucherPrintPage />)
+
+    const copies = ['Parent copy', 'Bank copy', 'School copy']
+    for (const name of copies) {
+      const copy = await screen.findByRole('region', { name })
+      expect(within(copy).getByText('Fee voucher · October 2026')).toBeInTheDocument()
+      expect(within(copy).getByText('Payable by 10/10/2026')).toBeInTheDocument()
+      expect(within(copy).getByText('₹4,500.00', { selector: 'dd' })).toBeInTheDocument()
+      expect(within(copy).getByText(/From 16\/10\/2026: ₹4,650.00/)).toBeInTheDocument()
+      expect(within(copy).getByText(/pay by 15\/10\/2026 to avoid the late fee/)).toBeInTheDocument()
+      expect(within(copy).getByText('CNRB0000123')).toBeInTheDocument()
+      expect(within(copy).getByText('gvs@okicici')).toBeInTheDocument()
+      expect(within(copy).getByText('Concession')).toBeInTheDocument()
+    }
+  })
+
+  it('prints a month of vouchers for the chosen section, and says so when there are none', async () => {
+    api.fetchVouchers.mockResolvedValue({
+      school: SCHOOL, bank: {}, lateFee: { mode: 'NONE', amount: '0.00', graceDays: 0 }, vouchers: [],
+    })
+    renderAt('/print/vouchers?period=2026-10&classId=c5&sectionId=s5a', '/print/vouchers', <VoucherPrintPage />)
+
+    expect(await screen.findByText('No unpaid invoices for October 2026 in this selection.')).toBeInTheDocument()
+    expect(api.fetchVouchers).toHaveBeenCalledWith('2026-10', { campusId: undefined, classId: 'c5', sectionId: 's5a' })
+  })
+
+  it('prints the daily sheet with a line and a signature space for each collector', async () => {
+    api.fetchDailyCollections.mockResolvedValue({
+      date: '2026-09-29', receiptCount: 2, total: '15000.00', byMethod: { CASH: '12500.00', CHEQUE: '2500.00' },
+      collectors: [
+        { name: 'Lakshmi Iyer', receiptCount: 1, total: '12500.00', byMethod: { CASH: '12500.00' } },
+        { name: 'Vikram Shetty', receiptCount: 1, total: '2500.00', byMethod: { CHEQUE: '2500.00' } },
+      ],
+      receipts: [PAYMENT, { ...PAYMENT, id: 'p2', receiptNumber: 'RCP-2026-000043', amount: '2500.00', method: 'CHEQUE', referenceNumber: 'CHQ 118', receivedByName: 'Vikram Shetty' }],
+    })
+    renderAt('/print/daily?date=2026-09-29', '/print/daily', <DailySheetPrintPage />)
+
+    expect(await screen.findByText('29/09/2026')).toBeInTheDocument()
+    const rows = screen.getAllByRole('row')
+    expect(rows.some((row) => within(row).queryByText('Lakshmi Iyer') && within(row).queryAllByText('₹12,500.00').length === 2)).toBe(true)
+    expect(screen.getByText('Signature')).toBeInTheDocument()
+    expect(api.fetchDailyCollections).toHaveBeenCalledWith('2026-09-29', { campusId: undefined })
+  })
+})

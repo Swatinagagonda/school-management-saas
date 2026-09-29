@@ -58,6 +58,8 @@ async function admit(page: Page, first: string, guardian: 'new' | 'link', placeI
 }
 
 test('a new school sets up fees, admits siblings and collects its first payment', async ({ page }) => {
+  // The whole school year in one journey: generous, because each step is a real round trip.
+  test.setTimeout(300_000)
   await test.step('register the school and sign in', async () => {
     await page.goto('/register')
     await page.getByLabel(/^School name/).fill(`Sunrise Public School ${run}`)
@@ -259,5 +261,93 @@ test('a new school sets up fees, admits siblings and collects its first payment'
     // The invoice table has a Paid column now; Asha's row shows the part payment.
     const ashaRow = page.getByRole('row').filter({ hasText: 'Asha Rao' })
     await expect(ashaRow.getByRole('cell', { name: '₹50,000.00' })).toBeVisible()
+  })
+
+  await test.step('STEP 2C: late fee, exemption, back-dated payment, receipt, voucher and daily sheet', async () => {
+    // Last month's invoices for section A only, so they are already past due.
+    await page.goto('/fees/invoices')
+    await page.locator('#period').fill('2026-08')
+    await page.locator('#issueDate').fill('2026-08-01')
+    await page.locator('#class').selectOption({ label: 'Class 5' })
+    await page.locator('#section').selectOption({ label: 'A' })
+    await page.getByRole('button', { name: 'Generate' }).click()
+    await expect(page.getByText(/2 invoice\(s\) generated for 2026-08/)).toBeVisible()
+
+    // Diya's family is exempt from late fees, through a concession with no discount.
+    await page.goto('/fees/setup')
+    await page.getByRole('tab', { name: 'Concessions' }).click()
+    await page.getByRole('textbox', { name: /Find a student/ }).fill('Diya')
+    await page.getByRole('button', { name: /Diya Rao/ }).click()
+    await page.getByRole('button', { name: 'Add concession' }).click()
+    await page.getByLabel('Kind').selectOption('FIXED')
+    await page.getByRole('textbox', { name: /^Amount/ }).fill('0')
+    await page.getByRole('textbox', { name: /^Reason/ }).fill('Staff child: no late fees')
+    await page.getByRole('checkbox', { name: /Also exempt from late fee/ }).check()
+    await page.getByRole('button', { name: 'Save concession' }).click()
+    await expect(page.getByText('No late fee')).toBeVisible()
+
+    // The rule, and the bank details for vouchers. Saving applies it at once.
+    await page.getByRole('tab', { name: 'Late fee and bank' }).click()
+    await page.getByLabel('How it works').selectOption('FIXED')
+    await page.getByRole('textbox', { name: /^Amount/ }).fill('500')
+    await page.getByRole('textbox', { name: /^Bank name/ }).fill('Canara Bank')
+    await page.getByRole('textbox', { name: /^Account number/ }).fill('0123456789')
+    await page.getByRole('textbox', { name: /^IFSC/ }).fill('cnrb0000123')
+    await page.getByRole('textbox', { name: /^UPI ID/ }).fill('greenvalley@okicici')
+    await expect(page.getByText('A late fee of ₹500.00 is added if paid after the due date.')).toBeVisible()
+    await page.getByRole('button', { name: 'Save fee settings' }).click()
+    await expect(page.getByText(/Fee settings saved/)).toBeVisible()
+
+    // Asha's August invoice now carries the fine; Diya's does not.
+    await page.goto('/fees/invoices')
+    const ashaAugust = page.getByRole('row').filter({ hasText: 'Asha Rao' }).filter({ hasText: '2026-08' })
+    const diyaAugust = page.getByRole('row').filter({ hasText: 'Diya Rao' }).filter({ hasText: '2026-08' })
+    await expect(ashaAugust.getByRole('cell', { name: '₹500.00' })).toBeVisible()
+    await expect(diyaAugust.getByRole('cell', { name: '₹500.00' })).toHaveCount(0)
+
+    // The voucher prints three copies with the bank details, in a new tab.
+    const [voucher] = await Promise.all([
+      page.waitForEvent('popup'),
+      ashaAugust.getByRole('link', { name: /Print voucher/ }).click(),
+    ])
+    await expect(voucher.getByRole('region', { name: 'Bank copy' })).toBeVisible()
+    await expect(voucher.getByText('CNRB0000123').first()).toBeVisible()
+    await expect(voucher.getByText('Late fee').first()).toBeVisible()
+    await voucher.close()
+
+    // A payment received yesterday, entered today.
+    const yesterday = new Date(Date.now() - 86_400_000)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const dayBefore = `${yesterday.getFullYear()}-${pad(yesterday.getMonth() + 1)}-${pad(yesterday.getDate())}`
+    await page.goto('/fees')
+    await page.locator('#search').fill('Diya')
+    await page.getByRole('button', { name: /Diya Rao/ }).click()
+    await page.locator('#amount').fill('1000')
+    await page.locator('#paymentDate').fill(dayBefore)
+    await page.getByRole('button', { name: 'Record payment' }).click()
+    const [receipt] = await Promise.all([
+      page.waitForEvent('popup'),
+      page.getByRole('status').getByRole('link', { name: 'Print receipt' }).click(),
+    ])
+    const parentCopy = receipt.getByRole('region', { name: 'Parent copy' })
+    await expect(parentCopy.getByText('Rupees One Thousand Only')).toBeVisible()
+    await expect(parentCopy.getByText(dayBefore.split('-').reverse().join('/'))).toBeVisible()
+    await expect(receipt.getByRole('region', { name: 'School copy' })).toBeVisible()
+    await receipt.close()
+
+    // Today's sheet: Lakshmi took Asha's ₹50,000; the back-dated ₹1,000 belongs to yesterday.
+    await page.goto('/fees/daily')
+    const lakshmi = page.getByRole('row', { name: /Lakshmi Iyer/ })
+    await expect(lakshmi.getByRole('cell').last()).toHaveText('₹50,000.00')
+    await page.getByLabel('Date').fill(dayBefore)
+    await expect(page.getByRole('row', { name: /Lakshmi Iyer/ }).getByRole('cell').last()).toHaveText('₹1,000.00')
+
+    // A one-off waiver clears Asha's fine, with a reason.
+    await page.goto('/fees/invoices')
+    await ashaAugust.getByRole('button', { name: 'Waive late fee' }).click()
+    await page.getByRole('dialog').getByLabel('Reason').fill('Family emergency in August')
+    await page.getByRole('dialog').getByRole('button', { name: 'Waive late fee' }).click()
+    await expect(ashaAugust.getByRole('button', { name: 'Waive late fee' })).toHaveCount(0)
+    await expect(ashaAugust.getByRole('cell', { name: '₹500.00' })).toHaveCount(0)
   })
 })

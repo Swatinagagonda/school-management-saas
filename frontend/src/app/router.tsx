@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ComponentType } from 'react'
-import { createBrowserRouter } from 'react-router-dom'
+import { createBrowserRouter, Outlet } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
 import { NotFoundPage } from '@/components/layout/NotFoundPage'
 import { LoginPage } from '@/features/auth/LoginPage'
@@ -63,6 +63,10 @@ const InvoicesPage = page(() => import('@/features/finance/InvoicesPage'), 'Invo
 const ReceiptsPage = page(() => import('@/features/finance/ReceiptsPage'), 'ReceiptsPage')
 const FeeSetupPage = page(() => import('@/features/finance/FeeSetupPage'), 'FeeSetupPage')
 const DefaultersPage = page(() => import('@/features/finance/DefaultersPage'), 'DefaultersPage')
+const DailyCollectionsPage = page(() => import('@/features/finance/DailyCollectionsPage'), 'DailyCollectionsPage')
+const ReceiptPrintPage = page(() => import('@/features/finance/print/ReceiptPrintPage'), 'ReceiptPrintPage')
+const VoucherPrintPage = page(() => import('@/features/finance/print/VoucherPrintPage'), 'VoucherPrintPage')
+const DailySheetPrintPage = page(() => import('@/features/finance/print/DailySheetPrintPage'), 'DailySheetPrintPage')
 const FinanceOverviewPage = page(() => import('@/features/finance/FinanceOverviewPage'), 'FinanceOverviewPage')
 
 const ExamsPage = page(() => import('@/features/exams/ExamsPage'), 'ExamsPage')
@@ -141,6 +145,25 @@ export const router = createBrowserRouter([
   portalRoute,
 
   {
+    // Printouts: staff only, and outside the shell so the paper carries no
+    // menu. Each opens in its own tab from the screen that offers it.
+    path: '/print',
+    element: (
+      <ProtectedRoute staffArea>
+        <Suspense fallback={<PageSkeleton />}>
+          <Outlet />
+        </Suspense>
+      </ProtectedRoute>
+    ),
+    children: [
+      { path: 'receipt/:id', element: <ReceiptPrintPage /> },
+      { path: 'voucher/:id', element: <VoucherPrintPage /> },
+      { path: 'vouchers', element: <VoucherPrintPage /> },
+      { path: 'daily', element: <DailySheetPrintPage /> },
+    ],
+  },
+
+  {
     path: '/',
     // staffArea: a parent or student signing in lands in the portal, not on
     // an empty staff menu. Staff, including teacher-parents, are unaffected.
@@ -185,6 +208,7 @@ export const router = createBrowserRouter([
       { path: 'fees/invoices', element: <InvoicesPage /> },
       { path: 'fees/setup', element: <FeeSetupPage /> },
       { path: 'fees/receipts', element: <ReceiptsPage /> },
+      { path: 'fees/daily', element: <DailyCollectionsPage /> },
       { path: 'fees/defaulters', element: <DefaultersPage /> },
       { path: 'finance', element: <FinanceOverviewPage /> },
 

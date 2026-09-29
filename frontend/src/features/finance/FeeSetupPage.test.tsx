@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as academicsApi from '@/api/endpoints/academics'
 import * as financeApi from '@/api/endpoints/finance'
 import * as schoolApi from '@/api/endpoints/schoolAdmin'
-import type { FeeHeadResponse, FeeStructureResponse } from '@/api/types'
+import * as studentsApi from '@/api/endpoints/students'
+import type { FeeHeadResponse, FeeSettings, FeeStructureResponse, StudentSummary } from '@/api/types'
 import { ConfirmProvider } from '@/components/ui/ConfirmProvider'
 import { ToastProvider } from '@/components/ui/ToastProvider'
 import { FeeSetupPage } from './FeeSetupPage'
@@ -31,6 +32,8 @@ vi.mock('@/api/endpoints/finance', () => ({
   fetchConcessions: vi.fn(),
   grantConcession: vi.fn(),
   revokeConcession: vi.fn(),
+  fetchFeeSettings: vi.fn(),
+  updateFeeSettings: vi.fn(),
 }))
 vi.mock('@/api/endpoints/academics', () => ({ fetchClasses: vi.fn() }))
 vi.mock('@/api/endpoints/schoolAdmin', () => ({ fetchCampuses: vi.fn() }))
@@ -140,4 +143,65 @@ describe('FeeSetupPage', () => {
     expect(await screen.findByText(/Enter every amount as a number/)).toBeInTheDocument()
     expect(finance.createFeeStructure).not.toHaveBeenCalled()
   })
+
+  it('grants a concession that also exempts the student from the late fee', async () => {
+    auth.permissions = ['invoice:read', 'fee:waive']
+    finance.fetchFeeHeads.mockResolvedValue([TUITION])
+    finance.fetchFeeStructures.mockResolvedValue([])
+    finance.fetchConcessions.mockResolvedValue([])
+    vi.mocked(studentsApi.fetchStudents).mockResolvedValue({
+      content: [{ id: 's-1', fullName: 'Asha Rao', admissionNumber: 'ADM-0007' } as StudentSummary],
+      page: 0, size: 8, totalElements: 1, totalPages: 1, first: true, last: true,
+    })
+    finance.grantConcession.mockResolvedValue({
+      id: 'k-1', studentId: 's-1', studentName: 'Asha Rao', feeHeadId: null, feeHeadName: null,
+      concessionType: 'FIXED', value: '0.00', reason: 'Single parent', validFrom: '2026-04-01', validTo: null,
+      exemptLateFee: true,
+    })
+
+    renderPage()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Concessions' }))
+    await userEvent.type(screen.getByRole('textbox', { name: /Find a student/ }), 'Asha')
+    await userEvent.click(await screen.findByRole('button', { name: /Asha Rao/ }, { timeout: 5000 }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add concession' }))
+    await userEvent.selectOptions(screen.getByLabelText('Kind'), 'FIXED')
+    await userEvent.type(screen.getByRole('textbox', { name: /^Amount/ }), '0')
+    await userEvent.type(screen.getByRole('textbox', { name: /^Reason/ }), 'Single parent')
+    await userEvent.click(screen.getByRole('checkbox', { name: /Also exempt from late fee/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save concession' }))
+
+    await waitFor(() => expect(finance.grantConcession).toHaveBeenCalled())
+    expect(finance.grantConcession.mock.calls[0]![0]).toEqual(
+      expect.objectContaining({ studentId: 's-1', concessionType: 'FIXED', value: '0', exemptLateFee: true }),
+    )
+  }, 20_000)
+
+  it('saves a per-day late fee with a cap and shows it in words first', async () => {
+    auth.permissions = ['invoice:read', 'fee:manage']
+    finance.fetchFeeHeads.mockResolvedValue([])
+    finance.fetchFeeStructures.mockResolvedValue([])
+    const none: FeeSettings = { lateFeeMode: 'NONE', lateFeeAmount: '0.00', lateFeeGraceDays: 0 }
+    finance.fetchFeeSettings.mockResolvedValue(none)
+    finance.updateFeeSettings.mockResolvedValue({ ...none, lateFeeMode: 'PER_DAY', lateFeeAmount: '10.00' })
+
+    renderPage()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Late fee and bank' }))
+    await userEvent.selectOptions(await screen.findByLabelText('How it works'), 'PER_DAY')
+    await userEvent.type(screen.getByRole('textbox', { name: /^Amount per day/ }), '10')
+    const grace = screen.getByRole('textbox', { name: /^Grace days/ })
+    await userEvent.clear(grace)
+    await userEvent.type(grace, '5')
+    await userEvent.type(screen.getByRole('textbox', { name: /^Maximum per invoice/ }), '500')
+    await userEvent.type(screen.getByRole('textbox', { name: /^IFSC/ }), 'sbin0001234')
+
+    expect(screen.getByText(
+      'A late fee of ₹10.00 a day is added for each day after the first 5 days past the due date, up to ₹500.00 in all.',
+    )).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Save fee settings' }))
+
+    await waitFor(() => expect(finance.updateFeeSettings).toHaveBeenCalled())
+    expect(finance.updateFeeSettings.mock.calls[0]![0]).toEqual(expect.objectContaining({
+      lateFeeMode: 'PER_DAY', lateFeeAmount: '10', lateFeeGraceDays: 5, lateFeeMax: '500', bankIfsc: 'SBIN0001234',
+    }))
+  }, 20_000)
 })

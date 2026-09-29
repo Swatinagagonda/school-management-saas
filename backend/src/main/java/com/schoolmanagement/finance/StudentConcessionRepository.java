@@ -28,4 +28,13 @@ public interface StudentConcessionRepository extends JpaRepository<StudentConces
             + "WHERE c.student.id IN :studentIds AND c.session.id = :sessionId")
     List<StudentConcession> findForStudents(@Param("studentIds") Collection<Long> studentIds,
                                             @Param("sessionId") Long sessionId);
+
+    /**
+     * Students the late-fee rule must skip on a date: those holding an active
+     * concession marked "also exempt from late fee".
+     */
+    @Query("SELECT DISTINCT c.student.id FROM StudentConcession c "
+            + "WHERE c.exemptLateFee = true AND c.validFrom <= :on "
+            + "AND (c.validTo IS NULL OR c.validTo >= :on)")
+    List<Long> findLateFeeExemptStudentIds(@Param("on") java.time.LocalDate on);
 }

@@ -91,10 +91,13 @@ public class Payment extends TenantAware {
         this.paymentDate = paymentDate;
     }
 
-    /** Builds the compensating entry that undoes this payment (FEE-12). */
-    public Payment createReversal(String newReceiptNumber, String reason, Long userId) {
+    /**
+     * Builds the compensating entry that undoes this payment (FEE-12), dated
+     * {@code on} -- the school's today, so it lands on the right cash sheet.
+     */
+    public Payment createReversal(String newReceiptNumber, String reason, Long userId, LocalDate on) {
         Payment reversal = new Payment(student, newReceiptNumber, amount.negate(),
-                method, LocalDate.now());
+                method, on);
         reversal.reversalOf = this;
         reversal.status = PaymentStatus.COMPLETED;
         reversal.notes = reason;

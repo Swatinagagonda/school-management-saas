@@ -308,7 +308,7 @@ describe('Fees (portal:fees)', () => {
       {
         id: 'inv-1', invoiceNumber: 'INV-2026-000001', studentId: CHILD, studentName: 'Ayesha Khan',
         admissionNumber: 'ADM-001', billingPeriod: '2026-09', dueDate: '2026-09-10', discountAmount: '0.00', fineAmount: '0.00', netAmount: '5000.00',
-        paidAmount: '2000.00', balanceAmount: '3000.00', status: 'PARTIALLY_PAID',
+        paidAmount: '2000.00', balanceAmount: '3000.00', status: 'PARTIALLY_PAID', fineWaived: false,
       },
     ])
     api.fetchChildPayments.mockResolvedValue([

@@ -65,6 +65,10 @@ public class StudentConcession extends TenantAware {
     @Column(name = "valid_to")
     private LocalDate validTo;
 
+    /** While this concession is active, no late fee is charged to the student. */
+    @Column(name = "exempt_late_fee", nullable = false)
+    private boolean exemptLateFee;
+
     protected StudentConcession() {
         // Required by JPA.
     }
@@ -147,5 +151,13 @@ public class StudentConcession extends TenantAware {
 
     public void setValidTo(LocalDate validTo) {
         this.validTo = validTo;
+    }
+
+    public boolean isExemptLateFee() {
+        return exemptLateFee;
+    }
+
+    public void setExemptLateFee(boolean exemptLateFee) {
+        this.exemptLateFee = exemptLateFee;
     }
 }

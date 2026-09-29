@@ -4,6 +4,10 @@ import com.schoolmanagement.common.dto.PageResponse;
 import com.schoolmanagement.finance.dto.ConcessionRequest;
 import com.schoolmanagement.finance.dto.ConcessionResponse;
 import com.schoolmanagement.finance.dto.FeeHeadRequest;
+import com.schoolmanagement.finance.dto.FeeSettingsRequest;
+import com.schoolmanagement.finance.dto.FeeSettingsResponse;
+import com.schoolmanagement.finance.dto.VoucherSheet;
+import com.schoolmanagement.finance.dto.WaiveFineRequest;
 import com.schoolmanagement.finance.dto.FeeHeadResponse;
 import com.schoolmanagement.finance.dto.FeeStructureRequest;
 import com.schoolmanagement.finance.dto.FeeStructureResponse;
@@ -57,10 +61,32 @@ public class FeeController {
 
     private final FeeSetupService setupService;
     private final InvoiceService invoiceService;
+    private final LateFeeService lateFeeService;
+    private final FeePrintService printService;
 
-    public FeeController(FeeSetupService setupService, InvoiceService invoiceService) {
+    public FeeController(FeeSetupService setupService, InvoiceService invoiceService,
+                         LateFeeService lateFeeService, FeePrintService printService) {
         this.setupService = setupService;
         this.invoiceService = invoiceService;
+        this.lateFeeService = lateFeeService;
+        this.printService = printService;
+    }
+
+    // --------------------------------------------------------------- settings
+
+    @GetMapping("/settings")
+    @PreAuthorize("hasAuthority('invoice:read')")
+    @Operation(summary = "The late-fee rule and the bank details printed on vouchers")
+    public ResponseEntity<FeeSettingsResponse> settings() {
+        return ResponseEntity.ok(lateFeeService.settings());
+    }
+
+    @PutMapping("/settings")
+    @PreAuthorize("hasAuthority('fee:manage')")
+    @Operation(summary = "Save the fee settings; unpaid late invoices are re-fined at once")
+    public ResponseEntity<FeeSettingsResponse> updateSettings(
+            @Valid @RequestBody FeeSettingsRequest request) {
+        return ResponseEntity.ok(lateFeeService.updateSettings(request));
     }
 
     // ------------------------------------------------------------- fee heads
@@ -205,9 +231,36 @@ public class FeeController {
         return ResponseEntity.ok(invoiceService.voidInvoice(id, request));
     }
 
+    @PostMapping("/invoices/{id}/waive-fine")
+    @PreAuthorize("hasAuthority('fee:waive')")
+    @Operation(summary = "Clear one invoice's late fee for good; a reason is required and recorded")
+    public ResponseEntity<InvoiceResponse> waiveFine(
+            @PathVariable UUID id, @Valid @RequestBody WaiveFineRequest request) {
+        return ResponseEntity.ok(lateFeeService.waive(id, request));
+    }
+
+    @GetMapping("/invoices/{id}/voucher")
+    @PreAuthorize("hasAuthority('invoice:read')")
+    @Operation(summary = "One invoice laid out for printing as a fee voucher")
+    public ResponseEntity<VoucherSheet> voucher(@PathVariable UUID id) {
+        return ResponseEntity.ok(printService.voucher(id));
+    }
+
+    @GetMapping("/vouchers")
+    @PreAuthorize("hasAuthority('invoice:read')")
+    @Operation(summary = "Unpaid vouchers for one billing period, for printing in bulk")
+    public ResponseEntity<VoucherSheet> vouchers(
+            @RequestParam String billingPeriod,
+            @RequestParam(required = false) UUID campusId,
+            @RequestParam(required = false) UUID classId,
+            @RequestParam(required = false) UUID sectionId) {
+        return ResponseEntity.ok(printService.vouchers(
+                billingPeriod, new ClassScope(campusId, classId, sectionId)));
+    }
+
     @PostMapping("/invoices/refresh-overdue")
     @PreAuthorize("hasAuthority('fee:manage')")
-    @Operation(summary = "Move past-due invoices to OVERDUE")
+    @Operation(summary = "Apply the late-fee rule and move past-due invoices to OVERDUE")
     public ResponseEntity<Integer> refreshOverdue() {
         return ResponseEntity.ok(invoiceService.refreshOverdueStatuses());
     }

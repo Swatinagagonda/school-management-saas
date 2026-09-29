@@ -43,6 +43,10 @@ logging:
     org.flywaydb: WARN
 
 app:
+  # No background jobs in tests: a job firing mid-test would change the very
+  # invoices a test is checking. Tests call the job's method directly.
+  scheduling:
+    enabled: false
   # Throwaway folder, so tests never write into a developer's real uploads.
   storage:
     local-dir: ${java.io.tmpdir}/school-management-test-files

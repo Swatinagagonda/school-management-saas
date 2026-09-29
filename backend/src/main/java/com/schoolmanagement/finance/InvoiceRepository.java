@@ -71,4 +71,20 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
             + "com.schoolmanagement.finance.InvoiceStatus.PARTIALLY_PAID, "
             + "com.schoolmanagement.finance.InvoiceStatus.OVERDUE)")
     BigDecimal sumOutstanding();
+
+    /**
+     * Unpaid invoices already carrying a fine, whatever their due date: the
+     * late-fee run re-checks these too, so a fine never outlives the rule
+     * that produced it.
+     */
+    @Query("SELECT i FROM Invoice i JOIN FETCH i.student "
+            + "WHERE i.status IN (com.schoolmanagement.finance.InvoiceStatus.ISSUED, "
+            + "com.schoolmanagement.finance.InvoiceStatus.PARTIALLY_PAID, "
+            + "com.schoolmanagement.finance.InvoiceStatus.OVERDUE) "
+            + "AND i.balanceAmount > 0 AND i.fineAmount > 0")
+    List<Invoice> findUnpaidWithFine();
+
+    /** Invoices with their lines, for printing a batch of vouchers in two queries. */
+    @Query("SELECT DISTINCT i FROM Invoice i LEFT JOIN FETCH i.items WHERE i.id IN :ids")
+    List<Invoice> findWithItemsByIdIn(@Param("ids") java.util.Collection<Long> ids);
 }

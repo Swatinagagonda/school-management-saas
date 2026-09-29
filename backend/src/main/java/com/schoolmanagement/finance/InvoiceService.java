@@ -17,6 +17,7 @@ import com.schoolmanagement.people.enrollment.Enrollment;
 import com.schoolmanagement.people.enrollment.EnrollmentRepository;
 import com.schoolmanagement.people.student.Student;
 import com.schoolmanagement.people.student.StudentRepository;
+import com.schoolmanagement.platform.school.SchoolClock;
 import com.schoolmanagement.platform.session.AcademicSession;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -74,6 +75,8 @@ public class InvoiceService {
     private final StudentRepository studentRepository;
     private final AcademicStructureService academics;
     private final NumberSequenceService numbering;
+    private final LateFeeService lateFees;
+    private final SchoolClock clock;
 
     /** NOT-4. Announces a completed run; knows nothing about who is told. */
     private final ApplicationEventPublisher events;
@@ -85,6 +88,8 @@ public class InvoiceService {
                           StudentRepository studentRepository,
                           AcademicStructureService academics,
                           NumberSequenceService numbering,
+                          LateFeeService lateFees,
+                          SchoolClock clock,
                           ApplicationEventPublisher events) {
         this.invoiceRepository = invoiceRepository;
         this.structureRepository = structureRepository;
@@ -93,6 +98,8 @@ public class InvoiceService {
         this.studentRepository = studentRepository;
         this.academics = academics;
         this.numbering = numbering;
+        this.lateFees = lateFees;
+        this.clock = clock;
         this.events = events;
     }
 
@@ -466,15 +473,21 @@ public class InvoiceService {
     }
 
     /**
-     * Moves past-due invoices to OVERDUE.
+     * Applies the late-fee rule, then moves past-due invoices to OVERDUE, as
+     * of today at the school.
      *
-     * <p>Called on demand rather than by a scheduler: this product has no job
-     * runner yet, and inventing one for a status flag that the defaulters
-     * report derives from dates anyway would be premature.
+     * <p>Run nightly by {@link LateFeeJob} and on demand from the invoices
+     * screen. Both steps are idempotent, so running it twice changes nothing.
      */
     @Transactional
     public int refreshOverdueStatuses() {
-        LocalDate today = LocalDate.now();
+        return refreshOverdueStatuses(clock.today());
+    }
+
+    /** The same, as of a given date: the job's and the tests' entry point. */
+    @Transactional
+    public int refreshOverdueStatuses(LocalDate today) {
+        lateFees.apply(today);
         List<Invoice> stale = invoiceRepository.findOverdueAsOf(today);
 
         int updated = 0;
@@ -502,7 +515,7 @@ public class InvoiceService {
                 Money.format(invoice.getNetAmount()),
                 Money.format(invoice.getPaidAmount()),
                 Money.format(invoice.getBalanceAmount()),
-                invoice.getStatus());
+                invoice.getStatus(), invoice.isFineWaived());
     }
 
     static InvoiceResponse toResponse(Invoice invoice) {
@@ -526,6 +539,7 @@ public class InvoiceService {
                 Money.format(invoice.getNetAmount()),
                 Money.format(invoice.getPaidAmount()),
                 Money.format(invoice.getBalanceAmount()),
-                invoice.getStatus(), invoice.getVoidReason(), items);
+                invoice.getStatus(), invoice.getVoidReason(),
+                invoice.isFineWaived(), invoice.getFineWaiveReason(), items);
     }
 }

@@ -8,7 +8,7 @@ import {
   fetchStudentPayments,
   recordPayment,
 } from '@/api/endpoints/finance'
-import type { InvoiceStatus, PaymentMethod } from '@/api/types'
+import type { InvoiceStatus, PaymentMethod, PaymentResponse } from '@/api/types'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
@@ -16,7 +16,9 @@ import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useDebounced } from '@/hooks/useDebounced'
+import { localToday } from '@/lib/dates'
 import { compareMoney, formatMoney, isPositive } from './money'
+import { PrintLink } from './print/PrintLink'
 
 const STATUS_TONES: Record<InvoiceStatus, BadgeTone> = {
   DRAFT: 'neutral',
@@ -32,6 +34,7 @@ const METHODS: { value: PaymentMethod; label: string }[] = [
   { value: 'CHEQUE', label: 'Cheque' },
   { value: 'BANK_TRANSFER', label: 'Bank transfer' },
   { value: 'CARD', label: 'Card' },
+  { value: 'ONLINE', label: 'Online / UPI' },
 ]
 
 /** Methods the server refuses without a reference number. */
@@ -56,8 +59,11 @@ export function FeeCollectionPage() {
   const [amount, setAmount] = useState('')
   const [method, setMethod] = useState<PaymentMethod>('CASH')
   const [reference, setReference] = useState('')
+  // Today by default; an earlier day when a payment is entered late (a
+  // cheque counted yesterday, a bank slip that arrived this morning).
+  const [paymentDate, setPaymentDate] = useState(localToday())
   const [error, setError] = useState<string | null>(null)
-  const [receipt, setReceipt] = useState<string | null>(null)
+  const [receipt, setReceipt] = useState<PaymentResponse | null>(null)
 
   const studentsQuery = useQuery({
     queryKey: ['students', 'fee-search', debouncedSearch],
@@ -104,15 +110,17 @@ export function FeeCollectionPage() {
         amount,
         method,
         referenceNumber: reference || undefined,
+        paymentDate: paymentDate || undefined,
         // Empty: let the server settle oldest invoices first, which is what
         // a clerk taking a round sum means.
         allocations: [],
       }),
     onSuccess: (payment) => {
       void queryClient.invalidateQueries({ queryKey: ['finance'] })
-      setReceipt(payment.receiptNumber)
+      setReceipt(payment)
       setAmount('')
       setReference('')
+      setPaymentDate(localToday())
     },
   })
 
@@ -193,10 +201,11 @@ export function FeeCollectionPage() {
       {receipt && (
         <div
           role="status"
-          className="mb-4 flex items-start gap-2 rounded-lg border border-success-100 bg-success-50/70 px-3 py-2.5 text-sm text-success-700"
+          className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-success-100 bg-success-50/70 px-3 py-2 text-sm text-success-700"
         >
-          <Receipt className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span>Payment recorded. Receipt {receipt}.</span>
+          <Receipt className="size-4 shrink-0" aria-hidden="true" />
+          <span className="flex-1">Payment recorded. Receipt {receipt.receiptNumber}.</span>
+          <PrintLink to={`/print/receipt/${receipt.id}`} label="Print receipt" />
         </div>
       )}
 
@@ -264,6 +273,8 @@ export function FeeCollectionPage() {
                           </div>
                           <p className="mt-0.5 text-xs text-ink-500">
                             {invoice.billingPeriod} · due {invoice.dueDate}
+                            {isPositive(invoice.fineAmount) ? ` · late fee ${formatMoney(invoice.fineAmount)}` : ''}
+                            {invoice.fineWaived ? ' · late fee waived' : ''}
                           </p>
                         </div>
                         <div className="text-right">
@@ -305,6 +316,11 @@ export function FeeCollectionPage() {
                         >
                           {formatMoney(payment.amount)}
                         </span>
+                        <PrintLink
+                          to={`/print/receipt/${payment.id}`}
+                          label={`Print receipt ${payment.receiptNumber}`}
+                          compact
+                        />
                       </li>
                     ))}
                   </ul>
@@ -356,6 +372,20 @@ export function FeeCollectionPage() {
                       </option>
                     ))}
                   </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="paymentDate" className="block text-sm font-medium text-ink-700">
+                    Date received
+                  </label>
+                  <input
+                    id="paymentDate"
+                    type="date"
+                    className={fieldStyles}
+                    value={paymentDate}
+                    max={localToday()}
+                    onChange={(e) => setPaymentDate(e.target.value)}
+                  />
                 </div>
 
                 {NEEDS_REFERENCE.includes(method) && (

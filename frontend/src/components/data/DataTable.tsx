@@ -76,8 +76,8 @@ export function DataTable<T>({
         ))}
       </ul>
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-ink-100 pl-5">
-        <label className="flex items-center gap-2 text-sm text-ink-500">
+      <div className="flex flex-wrap items-center gap-x-3 border-t border-ink-100 pl-5">
+        <label className="flex items-center gap-2 pt-3 text-sm text-ink-500 sm:pt-0">
           Rows per page
           <select
             className={cn(fieldStyles, 'w-20 py-1.5')}
@@ -89,7 +89,9 @@ export function DataTable<T>({
             ))}
           </select>
         </label>
-        <div className="min-w-0 flex-1 [&>div]:border-t-0">
+        {/* Its own line on a phone: squeezed beside the page-size picker, the
+            Next button ran off the screen. */}
+        <div className="w-full min-w-0 -ml-5 sm:ml-0 sm:w-auto sm:flex-1 [&>div]:border-t-0">
           <Pagination
             page={page.page}
             totalPages={page.totalPages}

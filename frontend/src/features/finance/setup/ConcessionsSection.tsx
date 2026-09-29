@@ -6,6 +6,7 @@ import { fetchConcessions, fetchFeeHeads, grantConcession, revokeConcession } fr
 import { fetchStudents } from '@/api/endpoints/students'
 import type { ConcessionResponse, ConcessionType, StudentSummary } from '@/api/types'
 import { Alert } from '@/components/ui/Alert'
+import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
@@ -30,6 +31,7 @@ interface GrantForm {
   reason: string
   validFrom: string
   validTo: string
+  exemptLateFee: boolean
 }
 
 function describe(concession: ConcessionResponse): string {
@@ -82,10 +84,21 @@ export function ConcessionsSection() {
         reason: values.reason.trim(),
         validFrom: values.validFrom,
         validTo: values.validTo || undefined,
+        exemptLateFee: values.exemptLateFee,
       }),
-    onSuccess: invalidate,
+    // Granting or removing an exemption changes fines at once.
+    onSuccess: () => {
+      invalidate()
+      void queryClient.invalidateQueries({ queryKey: ['finance'] })
+    },
   })
-  const revoke = useMutation({ mutationFn: revokeConcession, onSuccess: invalidate })
+  const revoke = useMutation({
+    mutationFn: revokeConcession,
+    onSuccess: () => {
+      invalidate()
+      void queryClient.invalidateQueries({ queryKey: ['finance'] })
+    },
+  })
 
   function choose(picked: StudentSummary) {
     setStudent(picked)
@@ -188,7 +201,7 @@ export function ConcessionsSection() {
                       setFormError(null)
                       setForm({
                         feeHeadId: '', concessionType: 'PERCENTAGE', value: '', reason: '',
-                        validFrom: today(), validTo: '',
+                        validFrom: today(), validTo: '', exemptLateFee: false,
                       })
                     }}
                     leftIcon={<Plus className="size-4" aria-hidden="true" />}
@@ -246,6 +259,21 @@ export function ConcessionsSection() {
                   <Input label="Until" type="date" hint="Leave blank to keep it until removed" value={form.validTo}
                     onChange={(e) => setForm({ ...form, validTo: e.target.value })} />
                 </div>
+                <label className="flex items-start gap-2.5 text-sm text-ink-700">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 size-4 rounded border-ink-300 text-brand-600"
+                    checked={form.exemptLateFee}
+                    onChange={(e) => setForm({ ...form, exemptLateFee: e.target.checked })}
+                  />
+                  <span>
+                    Also exempt from late fee
+                    <span className="block text-xs text-ink-500">
+                      While this concession is active, no late fee is charged to this student. Enter 0 above for an
+                      exemption with no discount.
+                    </span>
+                  </span>
+                </label>
                 <div className="flex gap-2">
                   <Button isLoading={grant.isPending} onClick={() => void onGrant()}>Save concession</Button>
                   <Button variant="secondary" onClick={() => setForm(null)}>Cancel</Button>
@@ -265,7 +293,10 @@ export function ConcessionsSection() {
                 {concessions.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-ink-900">{describe(c)}</p>
+                      <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink-900">
+                        {describe(c)}
+                        {c.exemptLateFee && <Badge tone="info">No late fee</Badge>}
+                      </p>
                       <p className="mt-0.5 text-xs text-ink-500">
                         {c.reason} · from {c.validFrom}{c.validTo ? ` until ${c.validTo}` : ''}
                       </p>

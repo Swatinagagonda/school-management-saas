@@ -2,6 +2,8 @@ package com.schoolmanagement.finance;
 
 import com.schoolmanagement.common.dto.PageResponse;
 import com.schoolmanagement.finance.dto.CollectionSummary;
+import com.schoolmanagement.finance.dto.DailyCollectionSheet;
+import com.schoolmanagement.finance.dto.ReceiptPrint;
 import com.schoolmanagement.finance.dto.DefaulterReport;
 import com.schoolmanagement.finance.dto.ExpenseRequest;
 import com.schoolmanagement.finance.dto.ExpenseResponse;
@@ -51,13 +53,16 @@ public class PaymentController {
     private final PaymentService paymentService;
     private final ExpenseService expenseService;
     private final FinanceReportService reportService;
+    private final FeePrintService printService;
 
     public PaymentController(PaymentService paymentService,
                              ExpenseService expenseService,
-                             FinanceReportService reportService) {
+                             FinanceReportService reportService,
+                             FeePrintService printService) {
         this.paymentService = paymentService;
         this.expenseService = expenseService;
         this.reportService = reportService;
+        this.printService = printService;
     }
 
     // -------------------------------------------------------------- payments
@@ -101,6 +106,25 @@ public class PaymentController {
     @Operation(summary = "One receipt with its allocation breakdown")
     public ResponseEntity<PaymentResponse> getPayment(@PathVariable UUID id) {
         return ResponseEntity.ok(paymentService.get(id));
+    }
+
+    @GetMapping("/payments/{id}/receipt")
+    @PreAuthorize("hasAuthority('invoice:read')")
+    @Operation(summary = "One receipt laid out for printing, with the amount in words")
+    public ResponseEntity<ReceiptPrint> receipt(@PathVariable UUID id) {
+        return ResponseEntity.ok(printService.receipt(id));
+    }
+
+    @GetMapping("/collections/daily")
+    @PreAuthorize("hasAuthority('invoice:read')")
+    @Operation(summary = "One day's receipts totalled by collector and by method; defaults to today")
+    public ResponseEntity<DailyCollectionSheet> dailyCollections(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) UUID campusId,
+            @RequestParam(required = false) UUID classId,
+            @RequestParam(required = false) UUID sectionId) {
+        return ResponseEntity.ok(paymentService.dailySheet(
+                date, new ClassScope(campusId, classId, sectionId)));
     }
 
     @GetMapping("/payments/students/{studentId}")

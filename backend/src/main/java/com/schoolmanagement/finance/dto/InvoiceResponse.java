@@ -31,6 +31,9 @@ public record InvoiceResponse(
         String balanceAmount,
         InvoiceStatus status,
         String voidReason,
+        boolean fineWaived,
+        /** Why the late fee was waived; null unless it was. */
+        String fineWaiveReason,
         List<InvoiceItemResponse> items
 ) {
 }

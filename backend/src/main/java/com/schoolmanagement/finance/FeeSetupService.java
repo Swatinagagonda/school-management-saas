@@ -51,6 +51,7 @@ public class FeeSetupService {
     private final CampusRepository campusRepository;
     private final AcademicStructureService academics;
     private final CurrentUser currentUser;
+    private final LateFeeService lateFees;
 
     public FeeSetupService(FeeHeadRepository headRepository,
                            FeeStructureRepository structureRepository,
@@ -58,7 +59,8 @@ public class FeeSetupService {
                            StudentRepository studentRepository,
                            CampusRepository campusRepository,
                            AcademicStructureService academics,
-                           CurrentUser currentUser) {
+                           CurrentUser currentUser,
+                           LateFeeService lateFees) {
         this.headRepository = headRepository;
         this.structureRepository = structureRepository;
         this.concessionRepository = concessionRepository;
@@ -66,6 +68,7 @@ public class FeeSetupService {
         this.campusRepository = campusRepository;
         this.academics = academics;
         this.currentUser = currentUser;
+        this.lateFees = lateFees;
     }
 
     // =====================================================================
@@ -241,11 +244,17 @@ public class FeeSetupService {
             concession.setFeeHead(findHead(request.feeHeadId()));
         }
         concession.setValidTo(request.validTo());
+        concession.setExemptLateFee(Boolean.TRUE.equals(request.exemptLateFee()));
         // Who approved it. A discount with no accountable person is the gap
         // that makes a fee ledger unauditable.
         concession.setApprovedBy(currentUser.id());
 
         StudentConcession saved = concessionRepository.save(concession);
+        if (saved.isExemptLateFee()) {
+            // Clears fines already on the student's unpaid invoices now,
+            // rather than leaving them until the nightly run.
+            lateFees.applyForStudent(student.getId());
+        }
         log.info("Granted {} concession to student {} ({})",
                 request.concessionType(), student.getId(), request.reason());
 
@@ -260,7 +269,14 @@ public class FeeSetupService {
         // Hard delete is correct here: a concession is configuration, not a
         // financial record. Invoices already issued keep the discount they
         // were calculated with, because the amount is stored on the line.
+        boolean wasExempt = concession.isExemptLateFee();
+        Long studentId = concession.getStudent().getId();
         concessionRepository.delete(concession);
+        if (wasExempt) {
+            // The exemption has ended, so the rule applies again from today.
+            concessionRepository.flush();
+            lateFees.applyForStudent(studentId);
+        }
     }
 
     // =====================================================================
@@ -331,6 +347,7 @@ public class FeeSetupService {
                 Money.format(concession.getValue()),
                 concession.getReason(),
                 concession.getValidFrom(),
-                concession.getValidTo());
+                concession.getValidTo(),
+                concession.isExemptLateFee());
     }
 }

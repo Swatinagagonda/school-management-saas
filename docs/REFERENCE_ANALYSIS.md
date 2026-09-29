@@ -144,13 +144,13 @@ evidenced elsewhere by the vendor · **B** = strongly implied · **C** = our inf
 | 3 | Student attendance | V | 7:18–8:30 | ◐ Manual daily register with section-level authorisation. Barcode and webcam capture of the ID card are missing. The reference sends an absence SMS to the child's guardian; we send an in-app alert to that child's guardians with portal accounts. |
 | 4 | Staff attendance (biometric + geo-location) | V | 8:30 | ❌ No staff attendance of any kind. Geo-location is not shown in this video. |
 | 5 | Fee structure & auto-generation | V | 9:18–9:44 | ✅ Per-class structures, monthly/quarterly/annual items, duplicate-safe runs. The reference stores a monthly fee on each student's admission form instead. |
-| 6 | Fee vouchers & receipts | V | 11:17–12:07 | ◐ Receipts are numbered per school. Nothing is printable yet. |
+| 6 | Fee vouchers & receipts | V | 11:17–12:07 | ✅ STEP 2C: printable receipt (parent and school copy, amount in words) and fee voucher (parent, bank and school copy, with bank details, UPI ID and the amount after the due date). No barcode, by decision. Three students to a page is not done. |
 | 7 | Fee collection (counter) | V | 12:07–13:14 | ✅ Full and partial payments, oldest-invoice-first allocation, reversal by counter-entry. |
 | 8 | Online fee payment | A | — | ❌ Not shown in this video. Roadmap Phase 10 (UPI). |
 | 9 | Parent wallet / family credit | V | 9:44–10:22 | ❌ The `WALLET` payment method is reserved; the feature is deferred. |
-| 10 | Concessions, discounts, arrears | V | 11:46, 13:03 | ◐ Per-student concessions and arrears via invoices and defaulters. A discount given at the counter while taking payment is missing. |
+| 10 | Concessions, discounts, arrears | V | 11:46, 13:03 | ◐ Per-student concessions and arrears via invoices and defaulters. A discount given at the counter while taking payment is missing. STEP 2C: a late-fee rule, a one-off waiver per invoice, and concessions that exempt a student from late fees. |
 | 11 | Accounting: income, expenses | V | 13:45–14:18, 15:53–16:14 | ◐ Simple ledger: expenses plus a billed/collected/outstanding summary for any date range. No day-by-day or month-by-month profit-and-loss view. |
-| 12 | Settlement: day-end cash balance per accountant | V | 16:59–17:51 | ❌ The reference prints a daily cash-in-hand sheet per accountant for handover. Period carry-forward is not shown in this video. |
+| 12 | Settlement: day-end cash balance per accountant | V | 16:59–17:51 | ◐ STEP 2C: a daily collection sheet by collector and by method, printable with a signature line for each. Expenses and cash in hand are not on it yet. |
 | 13 | Staff / HR records | V | 5:37 | ✅ |
 | 14 | Payroll: salary from attendance | V | 14:18–15:05 | ❌ Only a `basic_salary` field exists. |
 | 15 | Staff loans with instalments | V | 15:05–15:53 | ❌ |
@@ -575,13 +575,13 @@ STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
 | Student nationality, religion and photo | `students` | ✅ STEP 1: nationality and religion in the form and profile. STEP 2B: photo upload on the profile, shown in the student list; not yet in the parent portal. |
 | Staff photo | `staff` | ◐ STEP 1: an edit no longer erases it; no upload or display yet |
 | School logo | `schools.logo_url` | ✅ STEP 1: upload, preview and remove on School profile (PNG/JPEG/WebP, 2 MB, served only to signed-in users of the school). Not yet on printouts. |
-| Late fee on an invoice | `invoices.fine_amount` | ◐ STEP 1: shown on the invoice list and the parent portal when non-zero. The rule that sets it is STEP 2C. |
+| Late fee on an invoice | `invoices.fine_amount` | ✅ STEP 2C: set by the school's late-fee rule (fixed or per day, grace days, cap), nightly and when the rule is saved; waivable per invoice with a reason. |
 | Teacher remarks per mark | `exam_results.remarks` | ✅ STEP 1: a remark per student on marks entry; returned with results and shown in the parent/student portal |
-| Who received each payment | `payments.received_by` | ◐ STEP 1: "received by" on receipts at the fee counter. A per-accountant report is STEP 2C/2D. |
+| Who received each payment | `payments.received_by` | ✅ STEP 1: "received by" on receipts. STEP 2C: totals per collector on the daily collection sheet. |
 | Expense vendor and reference number | `expenses` | The expense form doesn't ask for them |
 | Invoice discount and paid amount | `invoices` | ✅ STEP 1: paid, discount and late fee on the invoice list when non-zero |
-| Payment date | Accepted by the payment API | The collection form always records today |
-| Section, when generating invoices | Accepted by the generation API | The form offers class only |
+| Payment date | `payments.payment_date` | ✅ STEP 2C: "Date received" on the collection form, today by default, never in the future |
+| Section, when generating invoices | Generation API | ✅ STEP 2C: section choice on the form |
 
 ### 12.4 Every reference screen, and what is missing
 
@@ -623,11 +623,11 @@ STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
 | 34 | Family fee calculator (§9, 10:39) | ❌ | Find every sibling's unpaid invoices by the guardian's ID, then pay or print them together |
 | 35 | Direct payment (§9) | ❌ | We refuse a payment when there is no open invoice |
 | 36 | SMS to fee defaulters (§9) | ❌ | A whole class at once |
-| 37 | Daily balance sheet (§9, 17:16) | ❌ | Tabs per day; date, campus and accountant; payments and expenses tables; cash in hand; signature lines |
+| 37 | Daily balance sheet (§9, 17:16) | ◐ | STEP 2C: date and campus; payments by collector and method; signature lines. No expenses table or cash in hand yet |
 | 38 | Deleted fees (§9) | ◐ | Invoices are voided with a reason and never deleted, but no page lists them as an audit |
 | 39 | Fee increment / decrement (§9) | ❌ | Bulk change by percentage or amount |
 | 40 | Discounted students (§9) | ❌ 🗄 | Concessions exist in the API; no screen |
-| 41 | Print fee vouchers (§9, 11:27) | ❌ | Voucher fields in 12.5.5 |
+| 41 | Print fee vouchers (§9, 11:27) | ✅ | STEP 2C: one voucher, or every unpaid voucher for a month by campus, class or section |
 | 42 | Fee payment (§9, 12:15) | ◐ | Detail in 12.5.5 |
 | 43 | Expense management (§10, 13:54) | ✅ | Vendor and reference number are stored but not in the form |
 | 44 | Staff salary management (§10, 14:27) | ❌ | Generate by month; slip ID, photo, name, month, present, absent, late, basic, generated, paid, loan repayment, status; issue with bonus and deductions; print slip; notify the employee |
@@ -735,7 +735,7 @@ Ours also shows age and status.
 | Section | ◐ The API accepts it; the form offers class only |
 | Fee month and year | ✅ Billing period |
 | Due date | ◐ Taken from the structure's due day, not entered |
-| Late fee | ❌ 🗄 |
+| Late fee | ✅ STEP 2C: the school's rule, in Fee setup |
 | Warning when already generated | ✅ |
 
 Ours also asks for the issue date and reports how many invoices were generated, how many
@@ -751,27 +751,26 @@ students were already invoiced, and how many had no fee structure.
 | Invoice column: student | ◐ The selected student, in the header |
 | Invoice column: fee title | ◐ Billing period and invoice number |
 | Invoice column: total | ✅ |
-| Invoice columns: discount, late fee, paid | ❌ 🗄 We show the balance only |
+| Invoice columns: discount, late fee, paid | ◐ Late fee (or "waived") on each invoice at the counter (STEP 2C); discount and paid on the invoice list |
 | Invoice columns: due, status | ✅ |
-| Row button: Print Receipt | ❌ |
+| Row button: Print Receipt | ✅ STEP 2C: after saving, on recent receipts, and on the Receipts list |
 | Row button: Take Payment | ◐ One payment form per student, allocated oldest invoice first |
 | Payments history | ✅ The six most recent receipts, with reversals marked |
-| Take payment: total due, partial payment, method | ✅ Cash, cheque, bank transfer, card |
-| Take payment: late fee, discount | ❌ |
-| Take payment: date | ❌ 🗄 Always today |
+| Take payment: total due, partial payment, method | ✅ Cash, cheque, bank transfer, card, online/UPI (recorded, not taken online) |
+| Take payment: late fee, discount | ◐ The late fee comes from the rule, not typed at the counter; a counter discount is not done |
+| Take payment: date | ✅ STEP 2C |
 | Take payment: SMS yes/no | ❌ |
 | Reference number | ✅ Ours only |
 | Message to the parent after saving | ❌ |
 | Dashboard updates after saving | ✅ |
 
-**The printed voucher.** None of it is printable yet. For each field:
-- **Have the data:** voucher number (our invoice number), the month's fee, total, due date,
-  and roll, class, name and campus.
-- **Only partly:** arrears. Older unpaid months are separate invoices.
-- **Stored, never shown:** the late fee.
-- **Missing:** the three copy labels (parent, school, bank), logo and school name, barcode,
-  bank block (we store no bank details), subtotal, the amount payable after the due date,
-  "valid till", signature and stamp footer, and the three-students-per-page mode.
+**The printed voucher (STEP 2C).** Printed: parent, bank and school copies; logo, school
+name and address; voucher number, month, issue and due dates; student, admission number,
+class, section and roll; each fee line, subtotal, concession, late fee and amount already
+paid; the balance in figures and in words; the amount payable from the first late day; the
+late-fee rule in words; bank name, branch, account, IFSC and UPI ID; the school's own note;
+depositor and stamp lines. Still missing: arrears on one voucher (older months stay separate
+invoices), "valid till", and three students to a page. No barcode, by decision.
 
 #### 12.5.6 Reports hub (§11)
 
@@ -839,7 +838,7 @@ Ours also has E for excused.
 | 5 | Guardian ID as the family key | ✅ STEP 1, adapted: the family key is the parent's mobile number (last ten digits, however typed), and the clerk confirms the link. No ID number is kept (owner decision). |
 | 6 | Barcodes on ID cards and vouchers | ⛔ Not building (owner decision, 2026-09-28): attendance stays manual; ID cards without barcodes |
 | 7 | Event SMS templates and per-action notify toggles | ❌ The channel port exists |
-| 8 | Per-accountant figures and a daily cash sheet | ◐ Receipts show who received them (STEP 1); the per-accountant report and cash sheet are STEP 2C/2D |
+| 8 | Per-accountant figures and a daily cash sheet | ◐ STEP 2C: daily collection sheet per collector and method, printable. Expenses and cash in hand are still to come |
 | 9 | Attendance drives salary; loans deducted automatically | ❌ Needs staff attendance first |
 | 10 | Audit-style pages ("Deleted Fees") | ◐ Voids keep a reason and reversals are counter-entries; there's no audit page or log |
 

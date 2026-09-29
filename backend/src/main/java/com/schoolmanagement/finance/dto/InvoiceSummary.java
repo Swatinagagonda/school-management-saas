@@ -20,6 +20,8 @@ public record InvoiceSummary(
         String netAmount,
         String paidAmount,
         String balanceAmount,
-        InvoiceStatus status
+        InvoiceStatus status,
+        /** An accountant cleared the late fee; the late-fee run leaves it at zero. */
+        boolean fineWaived
 ) {
 }
