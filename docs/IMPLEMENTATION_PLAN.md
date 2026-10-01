@@ -2,8 +2,8 @@
 
 **Status:** Phases 1–15 complete, plus the parent/student portal and password reset.
 Now working through the India reference-parity steps (section 23): STEP 1, 2A, 2B, 2C,
-2E-a (QR staff check-in), 2E-b (staff salary) and 2E-c (staff loans) complete. The next part
-needs its own plan and approval.
+2E-a (QR staff check-in), 2E-b (staff salary), 2E-c (staff loans) and 2E-d (staff attendance
+report) complete. Next: the Phase 16 security review, then 2D onward.
 **Last updated:** 2026-10-01
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
@@ -1289,6 +1289,31 @@ with either a control or a stated accepted risk; security headers and CSP; CORS 
 environment; refresh tokens moved to `httpOnly` cookies; audit log completed
 (`V12__audit.sql`); dependency scanning; secret scanning; Swagger disabled in production.
 
+### Review pass 1 (2026-10-01): the STEP 2C–2E code
+
+Scope: tenant isolation of every table added since STEP 2C, server-side permissions on every
+endpoint, file uploads, and the QR check-in and its location and network checks. Findings are
+**open** until the owner chooses which to fix.
+
+| # | Severity | Finding | Fix proposed |
+|---|---|---|---|
+| 1 | **Medium-high** | A payroll user can act on their **own** pay: add a bonus to their own slip, issue it and mark it paid; record a "repayment by hand" on their own loan and close it with no money paid. No check compares the slip's or loan's staff member with the signed-in user (`PayrollService.addLine/issue/pay`, `LoanService.repay`, `cancel`) | Refuse those actions on your own slip or loan, for every role; someone else must do them. A school admin approving their own loan is refused the same way |
+| 2 | **Medium** | Behind a reverse proxy the network check can be switched off by accident: no forwarded-address setting is configured, so every request appears to come from the proxy, and "Add this connection" on the settings card would add the proxy's address -- after which every scan passes from anywhere | Production profile sets `server.forward-headers-strategy: native` with the proxy as the only trusted source; the settings card refuses a private or loopback address as "this connection" |
+| 3 | **Medium** (by design) | The location check trusts the coordinates the phone reports; a scanning phone can fake its position. Nothing records where a scan came from, so it cannot be checked afterwards | Store the address, coordinates and accuracy with each scanned attendance (visible on the register); recommend the network check where the school has fixed internet |
+| 4 | **Medium** (privacy) | Photos are stored byte for byte, so camera metadata (GPS position, device, time) stays in students' and staff photos and is served to everyone who may see them | Re-encode on upload (JPEG and PNG via the image library; WebP converted or refused), which strips metadata and also bounds the image size (finding 8) |
+| 5 | Low | Replacing a photo or logo deletes the old file before the change is committed; a failed save leaves the record pointing at a file that is gone, and a failed upload leaves an orphan file | Delete the old file after commit; remove a new file on rollback |
+| 6 | Low | Bonus and deduction totals can exceed the `NUMERIC(12,2)` columns, giving a server error instead of a clear message | A cap per line and on the slip total, checked before saving |
+| 7 | Low | No rate limit on the scan endpoint. It needs `staff_attendance:mark`, and 128-bit card codes cannot be guessed, so the risk is small | Optional: a per-user limit (e.g. 5 scans a second) |
+| 8 | Info | Images are never decoded on the server, so a tiny file with huge dimensions could freeze the browser of whoever views it | Covered by finding 4's re-encode with a size limit |
+| 9 | Info | Check-in card codes are stored in plain text; a database leak would let someone print copies of cards (attendance only) | Optional: store a hash of the code |
+
+Checked and sound:
+- **Tenant isolation.** Every table from V19 to V23 has `school_id`, row-level security enabled and forced, and the `tenant_isolation` policy. The app connects as `school_app` -- not a superuser, cannot bypass row-level security, owns no table. `users`/`roles` deliberately have no row-level security (login must find an account before the school is known; V5). Cross-object ids are checked (a loan on another person's slip is refused). The late-fee job switches school for each school.
+- **Permissions.** All 221 endpoints listed against their checks: every new endpoint has one, and they match the decisions -- `loan:approve` for school admins only; card codes need `staff:update` and never appear on a profile or list; reports check the permission each report declares; roles cannot be edited by a school, so no one can grant themselves `loan:approve`.
+- **Uploads.** Type decided by the file's own bytes (PNG, JPEG, WebP; never SVG); 2 MB per image, 3 MB per request; storage keys cannot leave the school's folder; served only through checked endpoints with `nosniff` and private caching.
+- **QR check-in.** 128-bit random codes from `SecureRandom`; the location/network check runs before the card is looked up, so a refused scan reveals nothing; another school's card is unknown here; a replaced card stops working; a repeat scan is harmless on the server, not only in the browser.
+- **CSV export** neutralises cells that a spreadsheet would run as a formula.
+
 ---
 
 ## 20. Phase 17 — Production preparation
@@ -1526,12 +1551,31 @@ Not done: staff asking for a loan themselves in the portal, interest, a printed 
 agreement. A repayment by hand is kept on the loan but is not in the cash book (there is no
 other-income ledger yet).
 
+### STEP 2E-d — Staff attendance reports — **COMPLETE**
+
+Two reports in the report hub, under a new "Staff" group, each with CSV export:
+
+| Report | What it shows |
+|---|---|
+| Staff attendance summary | Per active staff member for a range: working days, present, late, half day, absent, leave, not marked, attendance %, average entry time, days scanned |
+| Staff attendance, day by day | One row per person per working day: date, day, status ("Not marked" where there is none), entry time, scan or by hand |
+
+Working days follow salary's rule: the school's week, less school-wide holidays and the
+person's campus holidays, and nothing after today; marks on a Sunday or a holiday are left out.
+The percentage is over the days marked with leave set aside, a half day counting half, and a
+dash rather than 0 when nothing was marked. At most 93 days at a time. Needs
+`staff_attendance:read` (school admins); the hub and its menu item now open for that permission
+too. The Staff attendance page links to Reports.
+
+Tests: `StaffAttendanceReportTest` (5: the summary, day by day, the range limit, schools kept
+apart, permissions); the hub groups them under Staff.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.**
 - **C. Fees:** done (STEP 2C); UPI/Razorpay later.
 - **D. Dashboards and reports.**
-- **E. Staff attendance, salary and loans.** QR check-in (STEP 2E-a), salary (STEP 2E-b) and loans (STEP 2E-c) done; a staff attendance report remains.
+- **E. Staff attendance, salary and loans.** Done: QR check-in (2E-a), salary (2E-b), loans (2E-c), reports (2E-d).
 - **F. Exams:** timetable, admit cards, printable marksheet, combined results, position
   holders, certificates (Transfer Certificate, leaving, bonafide).
 - **G. Learning and communication.**

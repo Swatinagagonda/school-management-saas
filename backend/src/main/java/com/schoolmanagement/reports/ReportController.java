@@ -46,7 +46,7 @@ public class ReportController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('report:academic', 'report:financial')")
+    @PreAuthorize("hasAnyAuthority('report:academic', 'report:financial', 'staff_attendance:read')")
     @Operation(summary = "Reports this user may run, with the parameters each one takes")
     public ResponseEntity<List<ReportDefinition>> catalogue() {
         return ResponseEntity.ok(reports.catalogue());

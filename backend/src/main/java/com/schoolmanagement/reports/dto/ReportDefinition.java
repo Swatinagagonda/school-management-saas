@@ -29,6 +29,7 @@ public record ReportDefinition(
 
     public enum Category {
         ACADEMIC,
-        FINANCIAL
+        FINANCIAL,
+        STAFF
     }
 }

@@ -127,7 +127,8 @@ class ReportServiceTest {
 
             assertThat(catalogue).extracting(ReportDefinition::id)
                     .containsExactlyInAnyOrder("students", "attendance-summary",
-                            "fee-collection", "defaulters", "result-summary");
+                            "fee-collection", "defaulters", "result-summary",
+                            "staff-attendance-summary", "staff-attendance-daily");
         }
 
         @Test
