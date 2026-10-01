@@ -2,8 +2,8 @@
 
 **Status:** Phases 1–15 complete, plus the parent/student portal and password reset.
 Now working through the India reference-parity steps (section 23): STEP 1, 2A, 2B, 2C,
-2E-a (QR staff check-in) and 2E-b (staff salary) complete. The next part needs its own plan
-and approval.
+2E-a (QR staff check-in), 2E-b (staff salary) and 2E-c (staff loans) complete. The next part
+needs its own plan and approval.
 **Last updated:** 2026-10-01
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
@@ -1499,15 +1499,39 @@ A salary slip for each staff member each month, worked out from the staff regist
 | Permissions | `payroll:read` and `payroll:manage`, for SCHOOL_ADMIN and ACCOUNTANT. Teachers and other staff see nobody's pay. `payroll:read` may load a staff photo, for the slip |
 | Tests | Backend: `SalaryCalculatorTest` (10: full month, absent, half day, leave and late, offs paid, unmarked paid, joining mid-month on both bases, the late rule, rounding, never below zero); `PayrollTest` (17: from the register, skipped, leaver, refresh keeps bonuses, issued locked, holiday, the school's rule, no future month, lines, issue and pay with the expense, pay rules, issue all, cancel and generate again, delete draft, printout, schools kept apart, permissions). Frontend: generate, bonus and issue, pay, read-only, the printout. Browser: `e2e/staff-salary.spec.ts` |
 
-Not done: staff loans and their automatic deduction (the next part), staff seeing their own
-slips in the portal, telling staff by SMS, tax, PF and ESI, a salary report with export.
+Not done: staff seeing their own slips in the portal, telling staff by SMS, tax, PF and ESI,
+a salary report with export. (Loans: STEP 2E-c.)
+
+### STEP 2E-c — Staff loans — **COMPLETE**
+
+Interest-free advances to staff, repaid from salary.
+
+| Piece | What was built |
+|---|---|
+| A loan | `staff_loans` (V22): number `LN-<year>-<n>`, amount, monthly instalment (given, or the amount over a number of months rounded up to the rupee), first month to deduct, reason. Requested → Approved → Closed, or Rejected / Withdrawn with the reason. Only staff on the payroll can borrow |
+| Approval | `loan:approve`, for SCHOOL_ADMIN only (owner decision, 2026-10-01): an accountant records requests and repayments with `payroll:manage` but cannot approve. Approving records how the money was handed over (date, method, reference for anything but cash) as an expense under "Staff loans" |
+| From salary | Generating a month adds "Loan repayment LN-…" to each draft slip (`salary_slip_lines.loan_id`), oldest loan first: the instalment, never more than is left (counting what other drafts have set aside, so two drafts never take the same money), never more than the pay left, so net pay stays at zero or above and the loan runs longer. A repayment line is not removed by hand: "Skip this month" (`staff_loan_skips`) takes it off and generating again keeps it off; "Deduct it after all" brings it back. The slip and its printout show what is left on the loan after the month |
+| The balance | Never stored: counted from issued and paid slips plus repayments by hand (`LoanLedger`). It closes itself at zero, and a cancelled slip gives its instalment back and reopens a loan it had closed. Repaying by hand (`staff_loan_repayments`) settles early; a draft that would then take more than is left cannot be issued until the month is generated again |
+| Screens | `/payroll/loans` (Finance → Staff loans): filter by waiting, being repaid, repaid; New loan; a loan's dialog with amount, instalment, repaid, left, every deduction month by month with the balance after (drafts shown as such), months skipped, and approve / reject / withdraw / repay by hand by permission |
+| Repayment receipts | Each repayment by hand gets a receipt number `LR-<year>-<n>` from the school's counter (V23 numbered the ones already recorded). Straight after recording, the dialog shows "Repayment recorded. Receipt LR-…" with **Print receipt**, as fee collection does; each repayment in the history can be reprinted. `/print/loan-receipt/:id` reuses the fee receipt's paper and letterhead: staff copy and school copy with a cut line, receipt number, date, staff name and employee number, loan number, amount in figures and in words, how paid and the reference, who received it, what is left on the loan after it, and an authorised signature line. A salary deduction has no separate receipt: the salary slip is its record |
+| Tests | Backend: `LoanTest` (17: receipt numbers in order and in the history; the receipt's contents, including amount in words, who received it and what is left after a salary deduction and this repayment; another school and a teacher cannot print it; instalment from months, bad requests, approve with the expense, not approved is never deducted, month by month to closed with the history, drafts share, capped by pay, skip and take back, not removed by hand, cancel reopens, settle by hand and the draft that cannot then be issued, repayment rules, schools kept apart, accountant cannot approve). Frontend: approve, accountant cannot, history and repay by hand with the Print receipt bar and reprint links, the receipt printout, new loan, skip on the slip. Browser: `e2e/staff-loans.spec.ts`, which repays ₹1,000 by hand and checks the printed receipt |
+
+Found and fixed on the way: a slip's "left on the loan after this month" first counted
+repayments by hand by the date paid, so an August slip generated in October ignored ₹1,000
+repaid in September and showed ₹1,000 too much owed. It now counts everything recorded by the
+time the slip is issued (by now, for a draft), and the loan's history lists entries in the
+order they were recorded, so the slip, the receipt and the history agree.
+
+Not done: staff asking for a loan themselves in the portal, interest, a printed loan
+agreement. A repayment by hand is kept on the loan but is not in the cash book (there is no
+other-income ledger yet).
 
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.**
 - **C. Fees:** done (STEP 2C); UPI/Razorpay later.
 - **D. Dashboards and reports.**
-- **E. Staff attendance, salary and loans.** QR check-in (STEP 2E-a) and salary (STEP 2E-b) done; loans and a staff attendance report remain.
+- **E. Staff attendance, salary and loans.** QR check-in (STEP 2E-a), salary (STEP 2E-b) and loans (STEP 2E-c) done; a staff attendance report remains.
 - **F. Exams:** timetable, admit cards, printable marksheet, combined results, position
   holders, certificates (Transfer Certificate, leaving, bonafide).
 - **G. Learning and communication.**

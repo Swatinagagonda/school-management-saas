@@ -60,6 +60,10 @@ import java.util.stream.Stream;
  * the month again works it out afresh from the latest attendance, keeping
  * the bonuses and deductions added to it. Once issued its figures are fixed.
  * Paying records an expense, so the accounts show salaries going out.
+ *
+ * <p>Generating also deducts each approved staff loan's instalment, capped so
+ * net pay never goes below zero, unless the month is skipped for that loan.
+ * The loan's balance moves when the slip is issued (see {@link LoanLedger}).
  */
 @Service
 public class PayrollService {
@@ -80,6 +84,9 @@ public class PayrollService {
     private final SchoolRepository schools;
     private final CurrentUser currentUser;
     private final SchoolClock clock;
+    private final StaffLoanRepository loans;
+    private final StaffLoanSkipRepository skips;
+    private final LoanLedger ledger;
 
     public PayrollService(SalarySlipRepository slips,
                           PayrollSettingsRepository settingsRepository,
@@ -91,7 +98,10 @@ public class PayrollService {
                           NumberSequenceService numbering,
                           SchoolRepository schools,
                           CurrentUser currentUser,
-                          SchoolClock clock) {
+                          SchoolClock clock,
+                          StaffLoanRepository loans,
+                          StaffLoanSkipRepository skips,
+                          LoanLedger ledger) {
         this.slips = slips;
         this.settingsRepository = settingsRepository;
         this.staffRepository = staffRepository;
@@ -103,6 +113,9 @@ public class PayrollService {
         this.schools = schools;
         this.currentUser = currentUser;
         this.clock = clock;
+        this.loans = loans;
+        this.skips = skips;
+        this.ledger = ledger;
     }
 
     // =====================================================================
@@ -239,6 +252,29 @@ public class PayrollService {
                 staff.getBasicSalary(), month, rule.getDayBasis(), rule.getLatesPerDayCut(), isOffDay,
                 staff.getJoiningDate(), context.register().getOrDefault(staff.getId(), Map.of()));
         slip.apply(figures, staff.getBasicSalary(), rule.getDayBasis(), rule.getLatesPerDayCut(), clock.now());
+        deductLoans(slip, staff);
+    }
+
+    /**
+     * Each approved loan's instalment, oldest loan first, worked out afresh:
+     * never more than is left to repay (counting what other slips have set
+     * aside), never more than the pay left on the slip, and not at all in a
+     * month skipped for it.
+     */
+    private void deductLoans(SalarySlip slip, Staff staff) {
+        slip.removeLoanRepayments();
+        for (StaffLoan loan : loans.findBeingRepaid(staff.getId())) {
+            if (!loan.deductsIn(slip.getPayPeriod())
+                    || skips.existsByLoanIdAndPayPeriod(loan.getId(), slip.getPayPeriod())) {
+                continue;
+            }
+            BigDecimal amount = loan.getInstalment()
+                    .min(ledger.availableTo(loan, slip.getId()))
+                    .min(slip.getNetPay());
+            if (amount.signum() > 0) {
+                slip.addLoanRepayment(loan, amount);
+            }
+        }
     }
 
     private List<Staff> onPayroll(YearMonth month) {
@@ -293,10 +329,45 @@ public class PayrollService {
     @Transactional
     public SalarySlipResponse removeLine(UUID slipId, UUID lineId) {
         SalarySlip slip = draft(slipId, "changed");
+        if (slip.getLines().stream().anyMatch(line -> line.getUuid().equals(lineId) && line.getLoan() != null)) {
+            throw new BusinessRuleException("A loan repayment is not removed by hand. Skip this month for the loan instead.");
+        }
         if (!slip.removeLine(lineId)) {
             throw ResourceNotFoundException.of("Salary slip line", lineId);
         }
         return toResponse(slips.save(slip));
+    }
+
+    /** Not this month: the loan is not deducted from this slip, and generating again keeps it that way. */
+    @Transactional
+    public SalarySlipResponse skipLoan(UUID slipId, UUID loanId) {
+        SalarySlip slip = draft(slipId, "changed");
+        StaffLoan loan = loanOnSlip(slip, loanId);
+        if (!skips.existsByLoanIdAndPayPeriod(loan.getId(), slip.getPayPeriod())) {
+            skips.save(new StaffLoanSkip(loan, slip.getPayPeriod()));
+        }
+        slip.removeLoanRepayment(loan.getId());
+        return toResponse(slips.save(slip));
+    }
+
+    /** Takes back a skip: the loan is deducted from this slip after all. */
+    @Transactional
+    public SalarySlipResponse unskipLoan(UUID slipId, UUID loanId) {
+        SalarySlip slip = draft(slipId, "changed");
+        StaffLoan loan = loanOnSlip(slip, loanId);
+        skips.findByLoanIdAndPayPeriod(loan.getId(), slip.getPayPeriod()).ifPresent(skips::delete);
+        skips.flush();
+        deductLoans(slip, slip.getStaff());
+        return toResponse(slips.save(slip));
+    }
+
+    private StaffLoan loanOnSlip(SalarySlip slip, UUID loanId) {
+        StaffLoan loan = loans.findByUuid(loanId)
+                .orElseThrow(() -> ResourceNotFoundException.of("Staff loan", loanId));
+        if (!loan.getStaff().getId().equals(slip.getStaff().getId())) {
+            throw ResourceNotFoundException.of("Staff loan", loanId);
+        }
+        return loan;
     }
 
     // =====================================================================
@@ -307,18 +378,56 @@ public class PayrollService {
     public SalarySlipResponse issue(UUID slipId) {
         SalarySlip slip = draft(slipId, "issued");
         requireNotNegative(slip);
+        String overdrawn = overdrawnLoan(slip);
+        if (overdrawn != null) {
+            throw new BusinessRuleException(overdrawn);
+        }
         slip.issue(currentUser.id(), clock.now());
-        return toResponse(slips.save(slip));
+        SalarySlip saved = slips.save(slip);
+        refreshLoans(saved);
+        return toResponse(saved);
     }
 
-    /** Issues every draft for a month that can be issued; one with deductions larger than the pay stays a draft. */
+    /**
+     * Why a draft's loan repayment would take more than is left on the loan
+     * -- a repayment by hand since the month was generated -- or null.
+     */
+    private String overdrawnLoan(SalarySlip slip) {
+        for (SalarySlipLine line : slip.getLines()) {
+            if (line.getLoan() == null) {
+                continue;
+            }
+            BigDecimal left = ledger.leftBesides(line.getLoan(), slip.getId());
+            if (line.getAmount().compareTo(left) > 0) {
+                return "Loan %s has only %s left to repay, less than this slip deducts. Generate the month again."
+                        .formatted(line.getLoan().getLoanNumber(), Money.format(left.max(BigDecimal.ZERO)));
+            }
+        }
+        return null;
+    }
+
+    private void refreshLoans(SalarySlip slip) {
+        slip.getLines().stream()
+                .map(SalarySlipLine::getLoan)
+                .filter(Objects::nonNull)
+                .distinct()
+                .forEach(ledger::refresh);
+    }
+
+    /**
+     * Issues every draft for a month that can be issued. One with deductions
+     * larger than the pay, or a loan repayment larger than the loan has left,
+     * stays a draft.
+     */
     @Transactional
     public SalaryMonth issueAll(String period) {
         parseMonth(period);
         Long by = currentUser.id();
         for (SalarySlip slip : slips.findForPeriod(period)) {
-            if (slip.isDraft() && slip.getNetPay().signum() >= 0) {
+            if (slip.isDraft() && slip.getNetPay().signum() >= 0 && overdrawnLoan(slip) == null) {
                 slip.issue(by, clock.now());
+                slips.saveAndFlush(slip);
+                refreshLoans(slip);
             }
         }
         return month(period);
@@ -384,7 +493,10 @@ public class PayrollService {
             }
         }
         slip.cancel(reason.trim(), currentUser.id(), clock.now());
-        return toResponse(slips.save(slip));
+        SalarySlip saved = slips.saveAndFlush(slip);
+        // The instalments on it are owed again: a loan it closed reopens.
+        refreshLoans(saved);
+        return toResponse(saved);
     }
 
     /** A draft can go: nothing has been promised yet. */
@@ -512,6 +624,15 @@ public class PayrollService {
         return value.length() <= max ? value : value.substring(0, max);
     }
 
+    private SalarySlipResponse.Line toLine(SalarySlip slip, SalarySlipLine line) {
+        StaffLoan loan = line.getLoan();
+        return new SalarySlipResponse.Line(line.getUuid(), line.getKind(), line.getLabel(),
+                Money.format(line.getAmount()),
+                loan == null ? null : loan.getUuid(),
+                loan == null || slip.getStatus() == SalarySlipStatus.CANCELLED
+                        ? null : Money.format(ledger.balanceAfter(loan, slip).max(BigDecimal.ZERO)));
+    }
+
     private SalarySlipResponse toResponse(SalarySlip slip) {
         Staff staff = slip.getStaff();
         return new SalarySlipResponse(
@@ -529,9 +650,10 @@ public class PayrollService {
                 Money.format(slip.getNetPay()),
                 Money.format(slip.getBasicSalary().add(slip.getBonusTotal())),
                 Money.format(slip.getAttendanceCut().add(slip.getDeductionTotal())),
-                slip.getLines().stream()
-                        .map(line -> new SalarySlipResponse.Line(line.getUuid(), line.getKind(), line.getLabel(),
-                                Money.format(line.getAmount())))
+                slip.getLines().stream().map(line -> toLine(slip, line)).toList(),
+                skips.findForStaffAndPeriod(staff.getId(), slip.getPayPeriod()).stream()
+                        .map(skip -> new SalarySlipResponse.SkippedLoan(skip.getLoan().getUuid(),
+                                skip.getLoan().getLoanNumber()))
                         .toList(),
                 slip.getGeneratedAt(), slip.getIssuedAt(), slip.getPaidOn(), slip.getPaymentMethod(),
                 slip.getPaymentReference(), slip.getCancelledAt(), slip.getCancelReason());

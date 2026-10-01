@@ -176,10 +176,29 @@ public class SalarySlip extends TenantAware {
     }
 
     SalarySlipLine addLine(SlipLineKind kind, String label, BigDecimal amount) {
-        SalarySlipLine line = new SalarySlipLine(this, kind, label, amount);
+        SalarySlipLine line = new SalarySlipLine(this, kind, label, amount, null);
         lines.add(line);
         retotal();
         return line;
+    }
+
+    /** A loan repayment, added by generating the month. */
+    void addLoanRepayment(StaffLoan loan, BigDecimal amount) {
+        lines.add(new SalarySlipLine(this, SlipLineKind.DEDUCTION,
+                "Loan repayment " + loan.getLoanNumber(), amount, loan));
+        retotal();
+    }
+
+    /** Takes off every loan repayment, before they are worked out again. */
+    void removeLoanRepayments() {
+        lines.removeIf(line -> line.getLoan() != null);
+        retotal();
+    }
+
+    /** Takes off one loan's repayment: the month is skipped for it. */
+    void removeLoanRepayment(Long loanId) {
+        lines.removeIf(line -> line.getLoan() != null && line.getLoan().getId().equals(loanId));
+        retotal();
     }
 
     boolean removeLine(UUID lineId) {
