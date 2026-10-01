@@ -64,6 +64,8 @@ const ReceiptsPage = page(() => import('@/features/finance/ReceiptsPage'), 'Rece
 const FeeSetupPage = page(() => import('@/features/finance/FeeSetupPage'), 'FeeSetupPage')
 const DefaultersPage = page(() => import('@/features/finance/DefaultersPage'), 'DefaultersPage')
 const StaffAttendancePage = page(() => import('@/features/staffAttendance/StaffAttendancePage'), 'StaffAttendancePage')
+const SalaryPage = page(() => import('@/features/payroll/SalaryPage'), 'SalaryPage')
+const SalarySlipPrintPage = page(() => import('@/features/payroll/print/SalarySlipPrintPage'), 'SalarySlipPrintPage')
 const ScanAttendancePage = page(() => import('@/features/staffAttendance/ScanAttendancePage'), 'ScanAttendancePage')
 const StaffCardsPrintPage = page(() => import('@/features/staff/print/StaffCardsPrintPage'), 'StaffCardsPrintPage')
 const DailyCollectionsPage = page(() => import('@/features/finance/DailyCollectionsPage'), 'DailyCollectionsPage')
@@ -165,6 +167,8 @@ export const router = createBrowserRouter([
       { path: 'daily', element: <DailySheetPrintPage /> },
       { path: 'staff-card/:id', element: <StaffCardsPrintPage /> },
       { path: 'staff-cards', element: <StaffCardsPrintPage /> },
+      { path: 'salary-slip/:id', element: <SalarySlipPrintPage /> },
+      { path: 'salary-slips/:period', element: <SalarySlipPrintPage /> },
     ],
   },
 
@@ -228,6 +232,7 @@ export const router = createBrowserRouter([
       { path: 'fees/setup', element: <FeeSetupPage /> },
       { path: 'fees/receipts', element: <ReceiptsPage /> },
       { path: 'fees/daily', element: <DailyCollectionsPage /> },
+      { path: 'payroll', element: <SalaryPage /> },
       { path: 'fees/defaulters', element: <DefaultersPage /> },
       { path: 'finance', element: <FinanceOverviewPage /> },
 

@@ -14,6 +14,10 @@ public interface StaffAttendanceRepository extends JpaRepository<StaffAttendance
 
     List<StaffAttendance> findByAttendanceDate(LocalDate date);
 
+    /** A month of the register at once, for working out salaries. */
+    @Query("SELECT a FROM StaffAttendance a WHERE a.attendanceDate BETWEEN :from AND :to")
+    List<StaffAttendance> findBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
     /** How many were at school on a day: the scan screen's running count. */
     @Query("SELECT COUNT(a) FROM StaffAttendance a WHERE a.attendanceDate = :date "
             + "AND a.status IN (com.schoolmanagement.attendance.staff.StaffAttendanceStatus.PRESENT, "

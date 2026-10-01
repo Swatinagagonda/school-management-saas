@@ -1793,3 +1793,111 @@ export interface PromotionResult {
   promoted: number
   skipped: { studentId: string; studentName: string | null; reason: string }[]
 }
+
+// ---------------------------------------------------------------------------
+// Payroll (STEP 2E-b)
+// ---------------------------------------------------------------------------
+
+/** What one day's pay is: basic / days in the month, or basic / working days. */
+export type DayBasis = 'CALENDAR_DAYS' | 'WORKING_DAYS'
+export type SalarySlipStatus = 'DRAFT' | 'ISSUED' | 'PAID' | 'CANCELLED'
+export type SlipLineKind = 'BONUS' | 'DEDUCTION'
+
+export interface PayrollSettings {
+  dayBasis: DayBasis
+  /** Every this many late arrivals in a month cost a day's pay; 0 is off. */
+  latesPerDayCut: number
+}
+
+export interface SalarySlipLine {
+  id: string
+  kind: SlipLineKind
+  label: string
+  amount: string
+}
+
+/** Day counts are working days, except offDays (weekly offs and holidays) and notEmployedDays. */
+export interface SalarySlip {
+  id: string
+  slipNumber: string
+  period: string
+  status: SalarySlipStatus
+  staffId: string
+  employeeNumber: string
+  staffName: string
+  designation?: string | null
+  department?: string | null
+  photoUrl?: string | null
+  dayBasis: DayBasis
+  latesPerDayCut: number
+  basisDays: number
+  presentDays: number
+  lateDays: number
+  halfDays: number
+  absentDays: number
+  leaveDays: number
+  offDays: number
+  unmarkedDays: number
+  notEmployedDays: number
+  cutDays: string
+  /** Basis days less the days cut. */
+  paidDays: string
+  basicSalary: string
+  attendanceCut: string
+  bonusTotal: string
+  deductionTotal: string
+  netPay: string
+  /** Basic plus bonuses. */
+  grossPay: string
+  /** The attendance cut plus deductions. */
+  totalDeduction: string
+  lines: SalarySlipLine[]
+  generatedAt: string
+  issuedAt?: string | null
+  paidOn?: string | null
+  paymentMethod?: PaymentMethod | null
+  paymentReference?: string | null
+  cancelledAt?: string | null
+  cancelReason?: string | null
+}
+
+export interface SalaryMonth {
+  period: string
+  monthOver: boolean
+  eligible: number
+  totals: {
+    slips: number
+    drafts: number
+    issued: number
+    paid: number
+    netTotal: string
+    paidTotal: string
+    unpaidTotal: string
+  }
+  slips: SalarySlip[]
+}
+
+export interface GenerateSalaryResult {
+  period: string
+  created: number
+  refreshed: number
+  locked: number
+  skipped: { staffId: string; name: string; reason: string }[]
+}
+
+export interface SlipLineRequest {
+  kind: SlipLineKind
+  label: string
+  amount: string
+}
+
+export interface PaySlipRequest {
+  paidOn: string
+  method: PaymentMethod
+  reference?: string
+}
+
+export interface SalarySlipSheet {
+  school: Letterhead
+  slips: { slip: SalarySlip; netInWords?: string | null }[]
+}

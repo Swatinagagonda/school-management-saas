@@ -127,9 +127,10 @@ public class StaffController {
     /**
      * Readable with staff:read or staff_attendance:mark: the scan screen shows
      * the photo so the person scanning can see the card is in the right hands.
+     * And with payroll:read, for the photo on a salary slip.
      */
     @GetMapping("/{id}/photo")
-    @PreAuthorize("hasAnyAuthority('staff:read', 'staff_attendance:mark')")
+    @PreAuthorize("hasAnyAuthority('staff:read', 'staff_attendance:mark', 'payroll:read')")
     @Operation(summary = "A staff member's photo")
     public ResponseEntity<byte[]> photo(@PathVariable UUID id) {
         return staffService.photo(id)

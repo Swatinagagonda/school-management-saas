@@ -219,7 +219,7 @@ public class FeePrintService {
                 .orElseThrow(() -> ResourceNotFoundException.of("School", schoolId));
     }
 
-    static Letterhead letterhead(School school) {
+    public static Letterhead letterhead(School school) {
         return new Letterhead(school.getName(), school.getAddress(), school.getCity(),
                 school.getPhone(), school.getEmail(), school.getLogoUrl() != null,
                 school.getCurrency());

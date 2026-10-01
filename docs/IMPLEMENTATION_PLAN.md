@@ -1,9 +1,10 @@
 # Implementation Plan
 
 **Status:** Phases 1–15 complete, plus the parent/student portal and password reset.
-Now working through the India reference-parity steps (section 23): STEP 1, 2A, 2B, 2C and
-2E-a (QR staff check-in) complete. The next part needs its own plan and approval.
-**Last updated:** 2026-09-29
+Now working through the India reference-parity steps (section 23): STEP 1, 2A, 2B, 2C,
+2E-a (QR staff check-in) and 2E-b (staff salary) complete. The next part needs its own plan
+and approval.
+**Last updated:** 2026-10-01
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
 draft; the phase numbers here are the ones that count, so "START PHASE 1" means
@@ -1484,12 +1485,29 @@ first tap on the screen (a browser rule); the coloured flash works from the firs
 Not done: student ID cards, notifying late or absent staff, a staff attendance report,
 campus and category filters on the register, biometric devices.
 
+### STEP 2E-b — Staff salary — **COMPLETE**
+
+A salary slip for each staff member each month, worked out from the staff register.
+
+| Piece | What was built |
+|---|---|
+| The rule | `payroll_settings` (V21): a day's pay is basic ÷ days in the month (default) or ÷ the school's working days; optionally every N late arrivals cost a day (off by default). Weekly offs, holidays (school-wide or the person's campus) and leave are paid. Absent costs a day, a half day half. A working day nobody marked is paid and counted, so the register can be put right first. Days before the joining date are not paid. The cut is worked out once and rounded once to the paisa, and never exceeds the basic. All in `SalaryCalculator`, pure arithmetic |
+| Generate | `Generate salary for <month>` makes a draft for everyone active or on leave who had joined by the month's end. Generating again works drafts out afresh and keeps their bonuses; issued and paid slips are never touched. No basic salary: skipped, with the reason. No month that has not begun. One person's slip on its own, for someone who left during the month |
+| The slip | `salary_slips`: number `SAL-<year>-<n>`, the counts and the rule copied onto it, so an old slip shows what was paid. `salary_slip_lines`: bonuses and deductions with the clerk's own label. A deduction larger than the pay left is refused; the database also holds net = basic − cut + bonuses − deductions |
+| Issue, pay, cancel | Draft → Issued (locked) → Paid. "Issue all" for the month. Paying needs a date not in the future, and a reference for anything but cash, and records an expense under "Staff salaries". An issued slip can be cancelled with a reason and the month generated again; a paid one cannot (put right next month). A draft can be deleted |
+| Screens | `/payroll` (Finance → Staff salary): month picker, totals (net, paid, still to pay, slips of staff on the payroll), the slips, and a dialog with the attendance, the pay worked out line by line, bonuses and deductions, issue, pay, cancel. Settings card at the foot. `/print/salary-slip/:id` and `/print/salary-slips/:month`: A4, one to a page, letterhead, photo, attendance, earnings and deductions, net pay in figures and in rupees in words, signature lines; a draft prints marked "not final" |
+| Permissions | `payroll:read` and `payroll:manage`, for SCHOOL_ADMIN and ACCOUNTANT. Teachers and other staff see nobody's pay. `payroll:read` may load a staff photo, for the slip |
+| Tests | Backend: `SalaryCalculatorTest` (10: full month, absent, half day, leave and late, offs paid, unmarked paid, joining mid-month on both bases, the late rule, rounding, never below zero); `PayrollTest` (17: from the register, skipped, leaver, refresh keeps bonuses, issued locked, holiday, the school's rule, no future month, lines, issue and pay with the expense, pay rules, issue all, cancel and generate again, delete draft, printout, schools kept apart, permissions). Frontend: generate, bonus and issue, pay, read-only, the printout. Browser: `e2e/staff-salary.spec.ts` |
+
+Not done: staff loans and their automatic deduction (the next part), staff seeing their own
+slips in the portal, telling staff by SMS, tax, PF and ESI, a salary report with export.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.**
 - **C. Fees:** done (STEP 2C); UPI/Razorpay later.
 - **D. Dashboards and reports.**
-- **E. Staff attendance, salary and loans.** QR check-in done (STEP 2E-a); reports, salary and loans remain.
+- **E. Staff attendance, salary and loans.** QR check-in (STEP 2E-a) and salary (STEP 2E-b) done; loans and a staff attendance report remain.
 - **F. Exams:** timetable, admit cards, printable marksheet, combined results, position
   holders, certificates (Transfer Certificate, leaving, bonafide).
 - **G. Learning and communication.**

@@ -1,5 +1,6 @@
 import {
   Award,
+  Banknote,
   BookOpen,
   Building2,
   CalendarCheck2,
@@ -105,6 +106,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'Invoices', to: '/fees/invoices', icon: FileText, permission: 'invoice:read' },
       { label: 'Receipts', to: '/fees/receipts', icon: ReceiptText, permission: 'invoice:read' },
       { label: 'Daily collection', to: '/fees/daily', icon: CalendarCheck2, permission: 'invoice:read' },
+      { label: 'Staff salary', to: '/payroll', icon: Banknote, permission: 'payroll:read' },
       { label: 'Fee setup', to: '/fees/setup', icon: SlidersHorizontal, permission: 'invoice:read' },
       { label: 'Defaulters', to: '/fees/defaulters', icon: TriangleAlert, permission: 'report:financial' },
       { label: 'Finance overview', to: '/finance', icon: Wallet, permission: 'report:financial' },
