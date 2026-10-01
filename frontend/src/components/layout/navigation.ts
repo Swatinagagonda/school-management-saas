@@ -121,7 +121,7 @@ export const NAV_GROUPS: NavGroup[] = [
         label: 'Report hub',
         to: '/reports',
         icon: FileBarChart,
-        anyPermission: ['report:academic', 'report:financial'],
+        anyPermission: ['report:academic', 'report:financial', 'staff_attendance:read'],
       },
     ],
   },

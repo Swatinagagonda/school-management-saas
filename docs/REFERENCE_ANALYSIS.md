@@ -636,7 +636,7 @@ STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
 | 47 | Reports hub (§11, 15:53) | ◐ | Detail in 12.5.6 |
 | 48 | Accounts summary, day by day or month by month (§11) | ◐ | We total a date range; no rows per day or month and no profit/loss |
 | 49 | Student attendance sheet (§11) | ◐ | Detail in 12.5.7 |
-| 50 | Staff attendance report with entry time (§11) | ❌ | Needs staff attendance first |
+| 50 | Staff attendance report with entry time (§11) | ✅ | STEP 2E-d: in the report hub, a summary per person (present, late, half day, absent, leave, not marked, %, average entry time, scanned) and a day-by-day list with entry times; CSV export |
 | 51 | Exam term list (§12) | ✅ | |
 | 52 | Assign exam grades (§12) | ❌ 🗄 | The API exists; no screen (Phase 1) |
 | 53 | Marks entry (§12) | ✅ | Teacher remarks |
@@ -786,7 +786,7 @@ invoices), "valid till", and three students to a page. No barcode, by decision.
 | Admission date | ◐ An "Admitted on" column in the student list report |
 | Student information | ✅ Student list: admission no, name, class, section, roll no, gender, status, phone, admitted on |
 | Attendance (students) | ✅ Attendance summary: present, absent, late, half day, excused, days counted, % |
-| Attendance (staff) | ❌ |
+| Attendance (staff) | ✅ Staff attendance summary, and day by day with entry time (STEP 2E-d) |
 | Balance sheet per account | ❌ |
 | Formats: Excel, CSV, PDF, Print | ◐ CSV only |
 

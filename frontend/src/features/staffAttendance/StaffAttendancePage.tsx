@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { QrCode, UserCheck } from 'lucide-react'
+import { FileBarChart, QrCode, UserCheck } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '@/api/client'
@@ -72,6 +72,13 @@ export function StaffAttendancePage() {
         description="Who came in today, and when. Scan ID cards, or mark anyone by hand."
         action={
           <div className="flex flex-wrap gap-2">
+            <Link
+              to="/reports"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-ink-200 px-3 text-sm font-medium text-brand-700 hover:bg-brand-50"
+            >
+              <FileBarChart className="size-4" aria-hidden="true" />
+              Reports
+            </Link>
             {can('staff:update') && <PrintLink to="/print/staff-cards" label="Print ID cards" className="border border-ink-200" />}
             {canMark && (
               <Link

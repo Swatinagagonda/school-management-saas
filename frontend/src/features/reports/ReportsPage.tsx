@@ -75,6 +75,7 @@ export function ReportsPage() {
 
   const academic = catalogue.filter((report) => report.category === 'ACADEMIC')
   const financial = catalogue.filter((report) => report.category === 'FINANCIAL')
+  const staff = catalogue.filter((report) => report.category === 'STAFF')
 
   return (
     <PageContainer width="wide">
@@ -120,6 +121,7 @@ export function ReportsPage() {
             {[
               { heading: 'Academic', reports: academic },
               { heading: 'Financial', reports: financial },
+              { heading: 'Staff', reports: staff },
             ]
               .filter((group) => group.reports.length > 0)
               .map((group) => (

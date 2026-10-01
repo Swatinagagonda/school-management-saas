@@ -1580,7 +1580,7 @@ export type ReportParameterKind =
   | 'EXAM'
   | 'STUDENT_STATUS'
 
-export type ReportCategory = 'ACADEMIC' | 'FINANCIAL'
+export type ReportCategory = 'ACADEMIC' | 'FINANCIAL' | 'STAFF'
 
 export interface ReportParameterSpec {
   name: string
