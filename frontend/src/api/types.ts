@@ -1814,6 +1814,10 @@ export interface SalarySlipLine {
   kind: SlipLineKind
   label: string
   amount: string
+  /** Set on a loan repayment, which generating the month adds. */
+  loanId?: string | null
+  /** What is left on that loan after this month. */
+  balanceAfter?: string | null
 }
 
 /** Day counts are working days, except offDays (weekly offs and holidays) and notEmployedDays. */
@@ -1852,6 +1856,8 @@ export interface SalarySlip {
   /** The attendance cut plus deductions. */
   totalDeduction: string
   lines: SalarySlipLine[]
+  /** Loans not deducted this month. */
+  skippedLoans: { loanId: string; loanNumber: string }[]
   generatedAt: string
   issuedAt?: string | null
   paidOn?: string | null
@@ -1900,4 +1906,106 @@ export interface PaySlipRequest {
 export interface SalarySlipSheet {
   school: Letterhead
   slips: { slip: SalarySlip; netInWords?: string | null }[]
+}
+
+// ---------------------------------------------------------------------------
+// Staff loans (STEP 2E-c)
+// ---------------------------------------------------------------------------
+
+export type StaffLoanStatus = 'REQUESTED' | 'APPROVED' | 'CLOSED' | 'REJECTED' | 'CANCELLED'
+
+export interface StaffLoan {
+  id: string
+  loanNumber: string
+  status: StaffLoanStatus
+  staffId: string
+  staffName: string
+  employeeNumber: string
+  designation?: string | null
+  photoUrl?: string | null
+  amount: string
+  instalment: string
+  /** The first month whose salary repays it, "2026-10". */
+  startPeriod: string
+  reason: string
+  /** From issued and paid slips, and by hand. */
+  repaid: string
+  remaining: string
+  requestedAt: string
+  approvedAt?: string | null
+  disbursedOn?: string | null
+  disbursementMethod?: PaymentMethod | null
+  disbursementReference?: string | null
+  /** Why it was rejected, or why the request was withdrawn. */
+  decisionNote?: string | null
+  closedAt?: string | null
+}
+
+export interface StaffLoanEntry {
+  source: 'SALARY' | 'CASH'
+  period?: string | null
+  date: string
+  slipId?: string | null
+  slipNumber?: string | null
+  slipStatus?: SalarySlipStatus | null
+  reference?: string | null
+  /** A repayment by hand, whose receipt can be printed. */
+  repaymentId?: string | null
+  receiptNumber?: string | null
+  amount: string
+  balanceAfter: string
+}
+
+export interface StaffLoanDetail {
+  loan: StaffLoan
+  history: StaffLoanEntry[]
+  skippedPeriods: string[]
+}
+
+/** Give either instalment or months. */
+export interface CreateLoanRequest {
+  staffId: string
+  amount: string
+  instalment?: string
+  months?: number
+  startPeriod: string
+  reason: string
+}
+
+export interface ApproveLoanRequest {
+  disbursedOn: string
+  method: PaymentMethod
+  reference?: string
+}
+
+/** A repayment just recorded, with its receipt to print. */
+export interface LoanRepaymentResponse {
+  id: string
+  receiptNumber: string
+  loan: StaffLoan
+}
+
+/** What a printed loan repayment receipt shows. */
+export interface LoanReceiptPrint {
+  school: Letterhead
+  receiptNumber: string
+  paidOn: string
+  staffName: string
+  employeeNumber: string
+  designation?: string | null
+  loanNumber: string
+  loanAmount: string
+  amount: string
+  amountInWords?: string | null
+  method: PaymentMethod
+  reference?: string | null
+  receivedByName?: string | null
+  leftAfter: string
+}
+
+export interface LoanRepaymentRequest {
+  amount: string
+  paidOn: string
+  method: PaymentMethod
+  reference?: string
 }

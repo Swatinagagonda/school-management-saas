@@ -153,7 +153,7 @@ evidenced elsewhere by the vendor · **B** = strongly implied · **C** = our inf
 | 12 | Settlement: day-end cash balance per accountant | V | 16:59–17:51 | ◐ STEP 2C: a daily collection sheet by collector and by method, printable with a signature line for each. Expenses and cash in hand are not on it yet. |
 | 13 | Staff / HR records | V | 5:37 | ✅ |
 | 14 | Payroll: salary from attendance | V | 14:18–15:05 | ✅ STEP 2E-b: a slip per person per month from the staff register, with bonuses and deductions, issue, pay (recorded as an expense) and a printable slip. |
-| 15 | Staff loans with instalments | V | 15:05–15:53 | ❌ |
+| 15 | Staff loans with instalments | V | 15:05–15:53 | ✅ STEP 2E-c: requested, approved by a school admin, deducted from salary each month, settled by hand. |
 | 16 | Exam management & scheduling | V | 18:09–19:51 | ✅ Exams, papers, marks entry, publication gate. |
 | 17 | Test management | V | 19:31–19:41 | ✅ Exam types include test and quiz. Combining several tests is row 60. |
 | 18 | Marks entry & marksheets | V | 18:45–19:13 | ◐ On-screen results with grade and rank. Grading defects are under Phase 1. The printable marksheet is roadmap Phase 4. |
@@ -630,9 +630,9 @@ STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
 | 41 | Print fee vouchers (§9, 11:27) | ✅ | STEP 2C: one voucher, or every unpaid voucher for a month by campus, class or section |
 | 42 | Fee payment (§9, 12:15) | ◐ | Detail in 12.5.5 |
 | 43 | Expense management (§10, 13:54) | ✅ | Vendor and reference number are stored but not in the form |
-| 44 | Staff salary management (§10, 14:27) | ◐ | STEP 2E-b: generate by month; slip number, photo, name, month, present, absent, late, half day, leave, basic, net, status; bonuses and deductions; issue, pay, cancel; print one or the month. No loan repayment yet (loans are the next part) and no notice to the employee |
+| 44 | Staff salary management (§10, 14:27) | ◐ | STEP 2E-b: generate by month; slip number, photo, name, month, present, absent, late, half day, leave, basic, net, status; bonuses and deductions; issue, pay, cancel; print one or the month. Loan repayments deducted automatically (STEP 2E-c). No notice to the employee |
 | 45 | Salary generation settings (§10) | ✅ | STEP 2E-b: a day's pay is basic ÷ days in the month or ÷ working days; optionally every N late arrivals cost a day |
-| 46 | Teacher loan management (§10, 15:14) | ❌ | Requested, approved, instalments, repaid, remaining, status; automatic deduction from salary |
+| 46 | Teacher loan management (§10, 15:14) | ✅ | STEP 2E-c: requested, approved (school admins only), instalment, repaid, remaining, status, every deduction month by month; automatic deduction from salary, skip a month, repay by hand with a printed receipt. No staff self-service request |
 | 47 | Reports hub (§11, 15:53) | ◐ | Detail in 12.5.6 |
 | 48 | Accounts summary, day by day or month by month (§11) | ◐ | We total a date range; no rows per day or month and no profit/loss |
 | 49 | Student attendance sheet (§11) | ◐ | Detail in 12.5.7 |
@@ -839,7 +839,7 @@ Ours also has E for excused.
 | 6 | Barcodes on ID cards and vouchers | ◐ Owner decision changed 2026-09-29: staff ID cards carry a QR code for check-in (STEP 2E-a). Student attendance stays manual; vouchers carry no barcode |
 | 7 | Event SMS templates and per-action notify toggles | ❌ The channel port exists |
 | 8 | Per-accountant figures and a daily cash sheet | ◐ STEP 2C: daily collection sheet per collector and method, printable. Expenses and cash in hand are still to come |
-| 9 | Attendance drives salary; loans deducted automatically | ◐ Attendance drives salary (STEP 2E-b); loans not yet |
+| 9 | Attendance drives salary; loans deducted automatically | ✅ Attendance drives salary (STEP 2E-b); loan instalments come off each slip (STEP 2E-c) |
 | 10 | Audit-style pages ("Deleted Fees") | ◐ Voids keep a reason and reversals are counter-entries; there's no audit page or log |
 
 ### 12.7 The report's India changes (§15): where we stand

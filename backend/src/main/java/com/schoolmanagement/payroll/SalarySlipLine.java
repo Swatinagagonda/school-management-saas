@@ -13,7 +13,10 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-/** A bonus or a deduction on a salary slip, with the clerk's own label. */
+/**
+ * A bonus or a deduction on a salary slip, with the clerk's own label -- or,
+ * when {@link #getLoan()} is set, a loan repayment added by generating the month.
+ */
 @Entity
 @Table(name = "salary_slip_lines")
 public class SalarySlipLine extends TenantAware {
@@ -35,15 +38,21 @@ public class SalarySlipLine extends TenantAware {
     @Column(name = "amount", nullable = false, precision = 12, scale = 2, updatable = false)
     private BigDecimal amount;
 
+    /** The loan this deduction repays; null for a line added by hand. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "loan_id", updatable = false)
+    private StaffLoan loan;
+
     protected SalarySlipLine() {
         // Required by JPA.
     }
 
-    SalarySlipLine(SalarySlip slip, SlipLineKind kind, String label, BigDecimal amount) {
+    SalarySlipLine(SalarySlip slip, SlipLineKind kind, String label, BigDecimal amount, StaffLoan loan) {
         this.slip = slip;
         this.kind = kind;
         this.label = label;
         this.amount = amount;
+        this.loan = loan;
     }
 
     public UUID getUuid() {
@@ -60,5 +69,13 @@ public class SalarySlipLine extends TenantAware {
 
     public BigDecimal getAmount() {
         return amount;
+    }
+
+    public StaffLoan getLoan() {
+        return loan;
+    }
+
+    public SalarySlip getSlip() {
+        return slip;
     }
 }

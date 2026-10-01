@@ -115,6 +115,20 @@ public class PayrollController {
         return ResponseEntity.ok(service.removeLine(id, lineId));
     }
 
+    @PostMapping("/slips/{id}/loans/{loanId}/skip")
+    @PreAuthorize("hasAuthority('payroll:manage')")
+    @Operation(summary = "Do not deduct a loan from this draft slip; generating again keeps it skipped")
+    public ResponseEntity<SalarySlipResponse> skipLoan(@PathVariable UUID id, @PathVariable UUID loanId) {
+        return ResponseEntity.ok(service.skipLoan(id, loanId));
+    }
+
+    @DeleteMapping("/slips/{id}/loans/{loanId}/skip")
+    @PreAuthorize("hasAuthority('payroll:manage')")
+    @Operation(summary = "Deduct a skipped loan from this draft slip after all")
+    public ResponseEntity<SalarySlipResponse> unskipLoan(@PathVariable UUID id, @PathVariable UUID loanId) {
+        return ResponseEntity.ok(service.unskipLoan(id, loanId));
+    }
+
     @PostMapping("/slips/{id}/issue")
     @PreAuthorize("hasAuthority('payroll:manage')")
     @Operation(summary = "Lock a draft slip's figures")
