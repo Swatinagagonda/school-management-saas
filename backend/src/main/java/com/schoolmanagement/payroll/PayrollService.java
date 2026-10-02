@@ -87,6 +87,7 @@ public class PayrollService {
     private final StaffLoanRepository loans;
     private final StaffLoanSkipRepository skips;
     private final LoanLedger ledger;
+    private final OwnRecord own;
 
     public PayrollService(SalarySlipRepository slips,
                           PayrollSettingsRepository settingsRepository,
@@ -101,7 +102,8 @@ public class PayrollService {
                           SchoolClock clock,
                           StaffLoanRepository loans,
                           StaffLoanSkipRepository skips,
-                          LoanLedger ledger) {
+                          LoanLedger ledger,
+                          OwnRecord own) {
         this.slips = slips;
         this.settingsRepository = settingsRepository;
         this.staffRepository = staffRepository;
@@ -116,6 +118,7 @@ public class PayrollService {
         this.loans = loans;
         this.skips = skips;
         this.ledger = ledger;
+        this.own = own;
     }
 
     // =====================================================================
@@ -318,6 +321,7 @@ public class PayrollService {
     @Transactional
     public SalarySlipResponse addLine(UUID slipId, SlipLineRequest request) {
         SalarySlip slip = draft(slipId, "added to");
+        own.refuseOwnSlip(slip, "change");
         if (request.kind() == SlipLineKind.DEDUCTION && slip.netWithDeduction(request.amount()).signum() < 0) {
             throw new BusinessRuleException("That deduction is more than the %s left to pay on this slip"
                     .formatted(Money.format(slip.getNetPay())));
@@ -329,6 +333,7 @@ public class PayrollService {
     @Transactional
     public SalarySlipResponse removeLine(UUID slipId, UUID lineId) {
         SalarySlip slip = draft(slipId, "changed");
+        own.refuseOwnSlip(slip, "change");
         if (slip.getLines().stream().anyMatch(line -> line.getUuid().equals(lineId) && line.getLoan() != null)) {
             throw new BusinessRuleException("A loan repayment is not removed by hand. Skip this month for the loan instead.");
         }
@@ -342,6 +347,7 @@ public class PayrollService {
     @Transactional
     public SalarySlipResponse skipLoan(UUID slipId, UUID loanId) {
         SalarySlip slip = draft(slipId, "changed");
+        own.refuseOwnSlip(slip, "change");
         StaffLoan loan = loanOnSlip(slip, loanId);
         if (!skips.existsByLoanIdAndPayPeriod(loan.getId(), slip.getPayPeriod())) {
             skips.save(new StaffLoanSkip(loan, slip.getPayPeriod()));
@@ -354,6 +360,7 @@ public class PayrollService {
     @Transactional
     public SalarySlipResponse unskipLoan(UUID slipId, UUID loanId) {
         SalarySlip slip = draft(slipId, "changed");
+        own.refuseOwnSlip(slip, "change");
         StaffLoan loan = loanOnSlip(slip, loanId);
         skips.findByLoanIdAndPayPeriod(loan.getId(), slip.getPayPeriod()).ifPresent(skips::delete);
         skips.flush();
@@ -377,6 +384,7 @@ public class PayrollService {
     @Transactional
     public SalarySlipResponse issue(UUID slipId) {
         SalarySlip slip = draft(slipId, "issued");
+        own.refuseOwnSlip(slip, "issue");
         requireNotNegative(slip);
         String overdrawn = overdrawnLoan(slip);
         if (overdrawn != null) {
@@ -417,14 +425,15 @@ public class PayrollService {
     /**
      * Issues every draft for a month that can be issued. One with deductions
      * larger than the pay, or a loan repayment larger than the loan has left,
-     * stays a draft.
+     * stays a draft -- and so does the caller's own slip, for someone else.
      */
     @Transactional
     public SalaryMonth issueAll(String period) {
         parseMonth(period);
         Long by = currentUser.id();
         for (SalarySlip slip : slips.findForPeriod(period)) {
-            if (slip.isDraft() && slip.getNetPay().signum() >= 0 && overdrawnLoan(slip) == null) {
+            if (slip.isDraft() && slip.getNetPay().signum() >= 0 && overdrawnLoan(slip) == null
+                    && !own.isMine(slip.getStaff())) {
                 slip.issue(by, clock.now());
                 slips.saveAndFlush(slip);
                 refreshLoans(slip);
@@ -440,6 +449,7 @@ public class PayrollService {
     @Transactional
     public SalarySlipResponse pay(UUID slipId, PaySlipRequest request) {
         SalarySlip slip = find(slipId);
+        own.refuseOwnSlip(slip, "record the payment of");
         if (slip.getStatus() != SalarySlipStatus.ISSUED) {
             throw new BusinessRuleException(switch (slip.getStatus()) {
                 case DRAFT -> "Issue the slip before marking it paid";
@@ -484,6 +494,7 @@ public class PayrollService {
     @Transactional
     public SalarySlipResponse cancel(UUID slipId, String reason) {
         SalarySlip slip = find(slipId);
+        own.refuseOwnSlip(slip, "cancel");
         switch (slip.getStatus()) {
             case DRAFT -> throw new BusinessRuleException("A draft is not cancelled; delete it instead");
             case PAID -> throw new BusinessRuleException(
@@ -503,6 +514,7 @@ public class PayrollService {
     @Transactional
     public void deleteDraft(UUID slipId) {
         SalarySlip slip = draft(slipId, "deleted");
+        own.refuseOwnSlip(slip, "delete");
         slips.delete(slip);
     }
 
@@ -656,6 +668,7 @@ public class PayrollService {
                                 skip.getLoan().getLoanNumber()))
                         .toList(),
                 slip.getGeneratedAt(), slip.getIssuedAt(), slip.getPaidOn(), slip.getPaymentMethod(),
-                slip.getPaymentReference(), slip.getCancelledAt(), slip.getCancelReason());
+                slip.getPaymentReference(), slip.getCancelledAt(), slip.getCancelReason(),
+                own.isMine(staff));
     }
 }

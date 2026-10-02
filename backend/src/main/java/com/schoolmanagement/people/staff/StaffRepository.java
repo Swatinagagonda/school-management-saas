@@ -55,4 +55,7 @@ public interface StaffRepository
     long countByStatusAndDeletedAtIsNull(StaffStatus status);
 
     long countByStaffTypeAndStatusAndDeletedAtIsNull(StaffType staffType, StaffStatus status);
+
+    /** Everyone with a stored photo, for the one-off metadata clean-up. */
+    List<Staff> findAllByPhotoUrlIsNotNull();
 }

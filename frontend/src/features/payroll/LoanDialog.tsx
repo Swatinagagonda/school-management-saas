@@ -28,7 +28,7 @@ type Mode = 'view' | 'approve' | 'reject' | 'cancel' | 'repay'
 export function LoanDialog({
   loanId,
   canManage,
-  canApprove,
+  canApprove: mayApprove,
   onClose,
 }: {
   loanId: string
@@ -88,6 +88,9 @@ export function LoanDialog({
   })
 
   const loan = detail.data?.loan
+  // Nobody approves, rejects or records a repayment on their own loan; the server refuses it too.
+  const canApprove = mayApprove && !loan?.yours
+  const canRepay = canManage && !loan?.yours
   const needsRef = method !== 'CASH' && reference.trim() === ''
   const amountOk = /^\d{1,10}(\.\d{1,2})?$/.test(amount.trim()) && isPositive(amount.trim())
 
@@ -110,7 +113,7 @@ export function LoanDialog({
           {canApprove && <Button onClick={go('approve')}>Approve</Button>}
         </>
       )}
-      {mode === 'view' && loan.status === 'APPROVED' && canManage && (
+      {mode === 'view' && loan.status === 'APPROVED' && canRepay && (
         <Button variant="secondary" onClick={go('repay')}>Record repayment by hand</Button>
       )}
       {mode !== 'view' && <Button variant="secondary" onClick={go('view')}>Back</Button>}
@@ -164,6 +167,12 @@ export function LoanDialog({
             <Figure label="Repaid" value={formatMoney(loan.repaid)} />
             <Figure label="Left to repay" value={formatMoney(loan.remaining)} strong />
           </dl>
+
+          {loan.yours && (loan.status === 'REQUESTED' || loan.status === 'APPROVED') && (
+            <p role="note" className="rounded-lg bg-info-50 px-3 py-2 text-sm text-info-800">
+              This is your own loan. Someone else must approve it or record a repayment.
+            </p>
+          )}
 
           <p className="text-sm text-ink-700">
             Deducted from salary from {monthLabel(loan.startPeriod)}.

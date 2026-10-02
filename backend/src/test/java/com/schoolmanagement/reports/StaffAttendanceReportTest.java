@@ -185,13 +185,15 @@ class StaffAttendanceReportTest {
 
         assertThat(table.rows()).hasSize(10);
         assertThat(table.rows().get(0)).containsExactly(
-                "2026-09-07", "Mon", table.rows().get(0).get(2), "Priya Teacher", "Present", "08:50", "Scan");
+                "2026-09-07", "Mon", table.rows().get(0).get(2), "Priya Teacher", "Present", "08:50", "Scan",
+                "127.0.0.1");
         assertThat(table.rows().get(2)).contains("2026-09-08", "Priya Teacher", "Late", "09:20", "Scan");
         assertThat(table.rows()).noneMatch(row -> row.get(0).equals("2026-09-09") || row.get(0).equals("2026-09-13"));
         assertThat(table.rows()).anyMatch(row -> row.get(0).equals("2026-09-12")
                 && row.get(3).equals("Priya Teacher") && row.get(4).equals("Not marked") && row.get(6).equals("-"));
         assertThat(table.rows()).anyMatch(row -> row.get(0).equals("2026-09-10")
-                && row.get(4).equals("Absent") && row.get(5).equals("-") && row.get(6).equals("By hand"));
+                && row.get(4).equals("Absent") && row.get(5).equals("-") && row.get(6).equals("By hand")
+                && row.get(7).equals("-"));
     }
 
     @Test

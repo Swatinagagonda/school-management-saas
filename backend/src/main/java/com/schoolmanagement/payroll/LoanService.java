@@ -73,6 +73,7 @@ public class LoanService {
     private final SchoolClock clock;
     private final SchoolRepository schools;
     private final UserRepository users;
+    private final OwnRecord own;
 
     public LoanService(StaffLoanRepository loans,
                        StaffLoanRepaymentRepository repayments,
@@ -85,7 +86,8 @@ public class LoanService {
                        CurrentUser currentUser,
                        SchoolClock clock,
                        SchoolRepository schools,
-                       UserRepository users) {
+                       UserRepository users,
+                       OwnRecord own) {
         this.loans = loans;
         this.repayments = repayments;
         this.skips = skips;
@@ -98,6 +100,7 @@ public class LoanService {
         this.clock = clock;
         this.schools = schools;
         this.users = users;
+        this.own = own;
     }
 
     // =====================================================================
@@ -200,6 +203,7 @@ public class LoanService {
     @Transactional
     public LoanResponse approve(UUID id, ApproveLoanRequest request) {
         StaffLoan loan = requested(id);
+        own.refuseOwnLoan(loan, "approve it");
         if (request.disbursedOn().isAfter(clock.today())) {
             throw new BusinessRuleException("The date the money was handed over cannot be in the future");
         }
@@ -225,6 +229,7 @@ public class LoanService {
     @Transactional
     public LoanResponse reject(UUID id, String reason) {
         StaffLoan loan = requested(id);
+        own.refuseOwnLoan(loan, "decide on it");
         loan.decline(StaffLoanStatus.REJECTED, reason.trim(), currentUser.id());
         return toResponse(loans.save(loan));
     }
@@ -250,6 +255,7 @@ public class LoanService {
     @Transactional
     public LoanRepaymentResponse repay(UUID id, LoanRepaymentRequest request) {
         StaffLoan loan = find(id);
+        own.refuseOwnLoan(loan, "record a repayment on it");
         if (loan.getStatus() != StaffLoanStatus.APPROVED) {
             throw new BusinessRuleException(loan.getStatus() == StaffLoanStatus.CLOSED
                     ? "This loan is already repaid"
@@ -337,6 +343,7 @@ public class LoanService {
                 loan.getReason(), Money.format(repaid),
                 Money.format(counting ? loan.getAmount().subtract(repaid).max(BigDecimal.ZERO) : loan.getAmount()),
                 loan.getCreatedAt(), loan.getApprovedAt(), loan.getDisbursedOn(), loan.getDisbursementMethod(),
-                loan.getDisbursementReference(), loan.getDecisionNote(), loan.getClosedAt());
+                loan.getDisbursementReference(), loan.getDecisionNote(), loan.getClosedAt(),
+                own.isMine(staff));
     }
 }

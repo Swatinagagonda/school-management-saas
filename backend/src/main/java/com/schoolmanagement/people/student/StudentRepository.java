@@ -11,6 +11,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -104,4 +105,7 @@ public interface StudentRepository
             + "WHERE s.deletedAt IS NULL "
             + "ORDER BY s.admissionNumber")
     Stream<Object[]> streamForReport(@Param("sessionId") Long sessionId);
+
+    /** Everyone with a stored photo, for the one-off metadata clean-up. */
+    List<Student> findAllByPhotoUrlIsNotNull();
 }

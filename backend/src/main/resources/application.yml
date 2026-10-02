@@ -124,6 +124,10 @@ app:
   # Point FILE_STORAGE_DIR at a backed-up disk in production.
   storage:
     local-dir: ${FILE_STORAGE_DIR:./data/files}
+    # One-off: re-save every photo and logo already stored, dropping camera
+    # metadata (Phase 16 review, finding 4). Runs once at startup when true;
+    # switch it back off afterwards, since each run re-compresses the JPEGs.
+    clean-existing-images: ${CLEAN_EXISTING_IMAGES:false}
 
   jwt:
     # NO DEFAULT on purpose. A missing JWT_SECRET must stop the application,

@@ -44,7 +44,7 @@ const SLIP: SalarySlip = {
   notEmployedDays: 0, cutDays: '2.0', paidDays: '29.0',
   basicSalary: '31000.00', attendanceCut: '2000.00', bonusTotal: '0.00', deductionTotal: '0.00',
   netPay: '29000.00', grossPay: '31000.00', totalDeduction: '2000.00', lines: [], skippedLoans: [],
-  generatedAt: '2026-09-01T04:00:00Z',
+  generatedAt: '2026-09-01T04:00:00Z', yours: false,
 }
 
 function month(slips: SalarySlip[]): SalaryMonth {
@@ -165,6 +165,18 @@ describe('SalaryPage', () => {
 
     await waitFor(() => expect(mocked.skipSlipLoan).toHaveBeenCalledWith('slip-1', 'loan-1'))
     expect(await within(dialog).findByText(/Loan LN-2026-000001 is not deducted this month/)).toBeInTheDocument()
+  }, 20_000)
+
+  it('does not offer to change or issue your own slip', async () => {
+    mocked.fetchSalaryMonth.mockResolvedValue(month([{ ...SLIP, yours: true }]))
+    renderAt('/payroll')
+
+    await userEvent.click(await screen.findByRole('button', { name: /Priya Nair, Draft/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('This is your own salary slip. Someone else must change, issue or pay it.'))
+      .toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Issue slip' })).not.toBeInTheDocument()
+    expect(within(dialog).queryByLabelText('What for')).not.toBeInTheDocument()
   }, 20_000)
 
   it('is read-only with payroll:read alone', async () => {

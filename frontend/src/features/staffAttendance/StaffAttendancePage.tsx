@@ -18,7 +18,7 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { PrintLink } from '@/features/finance/print/PrintLink'
 import { localToday } from '@/lib/dates'
 import { CheckinSettingsCard } from './CheckinSettingsCard'
-import { STATUS_LABELS, STATUS_ORDER, timeOf } from './labels'
+import { STATUS_LABELS, STATUS_ORDER, scanFromLine, timeOf } from './labels'
 
 /**
  * The staff register for a day: who scanned in and when, and the fallback for
@@ -143,6 +143,9 @@ export function StaffAttendancePage() {
                         {entry.designation}
                         {entry.checkInAt ? ` · in at ${timeOf(entry.checkInAt)}` : ''}
                       </p>
+                      {scanFromLine(entry.scanFrom) && (
+                        <p className="text-xs break-words text-ink-400">Scanned {scanFromLine(entry.scanFrom)}</p>
+                      )}
                     </div>
                     {entry.source === 'QR' && <Badge tone="info">Scanned</Badge>}
                     <select

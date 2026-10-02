@@ -449,4 +449,64 @@ class StaffCheckinTest {
             assertThat(list).doesNotContain(secret);
         }
     }
+
+    // =====================================================================
+
+    @Nested
+    @DisplayName("Where a scan came from (Phase 16 review, findings 2 and 3)")
+    class Origin {
+
+        @Test
+        @DisplayName("each scan keeps its address, distance from school, accuracy and the check that let it in")
+        void recorded() {
+            settings(new CheckinSettingsRequest(LocalTime.of(9, 15), true,
+                    new BigDecimal("12.305200"), new BigDecimal("76.655100"), 200, false, null));
+            StaffDetail priya = hire(schoolId, "Priya");
+            StaffDetail ravi = hire(schoolId, "Ravi");
+            scan(card(schoolId, priya), EIGHT_FIFTY, "103.21.4.77", 12.3053, 76.6551);
+            as(() -> checkin.markDay(new MarkStaffDayRequest(DAY, List.of(
+                    new MarkStaffDayRequest.Entry(ravi.id(), StaffAttendanceStatus.PRESENT, null)))));
+
+            StaffDayBoard board = as(() -> checkin.board(DAY));
+
+            StaffDayBoard.ScanFrom from = board.staff().stream()
+                    .filter(e -> e.name().equals("Priya Teacher")).findFirst().orElseThrow().scanFrom();
+            assertThat(from.address()).isEqualTo("103.21.4.77");
+            assertThat(from.distanceMeters()).isBetween(10, 12);
+            assertThat(from.accuracyMeters()).isEqualTo(15);
+            assertThat(from.via()).isEqualTo(SiteCheck.Via.LOCATION);
+            // Marked by hand: nothing to say.
+            assertThat(board.staff().stream().filter(e -> e.name().equals("Ravi Teacher"))
+                    .findFirst().orElseThrow().scanFrom()).isNull();
+        }
+
+        @Test
+        @DisplayName("a repeat scan does not overwrite where the first one came from")
+        void firstScanKept() {
+            StaffDetail priya = hire(schoolId, "Priya");
+            String code = card(schoolId, priya);
+            scan(code, EIGHT_FIFTY, "103.21.4.77", null, null);
+            scan(code, NINE_TWENTY, "49.36.1.1", null, null);
+
+            StaffDayBoard.ScanFrom from = as(() -> checkin.board(DAY)).staff().get(0).scanFrom();
+            assertThat(from.address()).isEqualTo("103.21.4.77");
+            assertThat(from.via()).isEqualTo(SiteCheck.Via.NONE);
+        }
+
+        @Test
+        @DisplayName("a forged X-Forwarded-For header does not get a scan past the network check")
+        void forgedForwardedFor() throws Exception {
+            settings(new CheckinSettingsRequest(LocalTime.of(9, 15), false, null, null, 200, true, "103.21.4.0/24"));
+            StaffDetail priya = hire(schoolId, "Priya");
+            String body = json.writeValueAsString(new ScanRequest(card(schoolId, priya), null, null, null));
+
+            mvc.perform(post("/api/v1/staff-attendance/scan").contentType(MediaType.APPLICATION_JSON).content(body)
+                            .header("X-Forwarded-For", "103.21.4.77")
+                            .header("Forwarded", "for=103.21.4.77")
+                            .header("Authorization", "Bearer " + token(schoolId, "SCHOOL_ADMIN")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.outcome").value("BLOCKED"))
+                    .andExpect(jsonPath("$.name").doesNotExist());
+        }
+    }
 }

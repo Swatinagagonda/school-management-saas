@@ -2,8 +2,9 @@ package com.schoolmanagement.platform.school;
 
 import com.schoolmanagement.common.error.ResourceNotFoundException;
 import com.schoolmanagement.common.storage.FileStorage;
+import com.schoolmanagement.common.storage.ImagePreparer;
+import com.schoolmanagement.common.storage.StoredFiles;
 import com.schoolmanagement.common.storage.ImageType;
-import com.schoolmanagement.common.storage.ImageUpload;
 import com.schoolmanagement.platform.school.dto.SchoolResponse;
 import com.schoolmanagement.platform.school.dto.UpdateSchoolRequest;
 import com.schoolmanagement.tenant.TenantContext;
@@ -33,10 +34,12 @@ public class SchoolAdminService {
 
     private final SchoolRepository schoolRepository;
     private final FileStorage fileStorage;
+    private final StoredFiles storedFiles;
 
-    public SchoolAdminService(SchoolRepository schoolRepository, FileStorage fileStorage) {
+    public SchoolAdminService(SchoolRepository schoolRepository, FileStorage fileStorage, StoredFiles storedFiles) {
         this.schoolRepository = schoolRepository;
         this.fileStorage = fileStorage;
+        this.storedFiles = storedFiles;
     }
 
     /** A logo's bytes and the type they were checked to be. */
@@ -47,21 +50,20 @@ public class SchoolAdminService {
      * Replaces the school's logo.
      *
      * <p>The type is decided from the file's own bytes -- PNG, JPEG or WebP --
-     * never from its name or the type the browser claimed.
+     * never from its name or the type the browser claimed. It is re-saved as a
+     * PNG, which keeps transparency and drops any metadata.
      */
     @Transactional
     public SchoolResponse uploadLogo(byte[] content) {
-        ImageType type = ImageUpload.check(content, "logo");
+        ImagePreparer.Prepared logo = ImagePreparer.prepare(content, ImagePreparer.Use.LOGO, "logo");
 
         School school = loadCurrentSchool();
         String previous = school.getLogoUrl();
 
-        school.setLogoUrl(fileStorage.store(school.getId(), "logo", type.extension(), content));
+        String key = fileStorage.store(school.getId(), "logo", logo.type().extension(), logo.content());
+        school.setLogoUrl(key);
         School saved = schoolRepository.save(school);
-
-        if (previous != null) {
-            fileStorage.delete(school.getId(), previous);
-        }
+        storedFiles.replaced(school.getId(), key, previous);
         log.info("School {} logo replaced", school.getId());
         return SchoolResponse.from(saved);
     }
@@ -83,9 +85,7 @@ public class SchoolAdminService {
         String key = school.getLogoUrl();
         school.setLogoUrl(null);
         School saved = schoolRepository.save(school);
-        if (key != null) {
-            fileStorage.delete(school.getId(), key);
-        }
+        storedFiles.removed(school.getId(), key);
         return SchoolResponse.from(saved);
     }
 

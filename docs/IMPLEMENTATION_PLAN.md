@@ -3,8 +3,9 @@
 **Status:** Phases 1–15 complete, plus the parent/student portal and password reset.
 Now working through the India reference-parity steps (section 23): STEP 1, 2A, 2B, 2C,
 2E-a (QR staff check-in), 2E-b (staff salary), 2E-c (staff loans) and 2E-d (staff attendance
-report) complete. Next: the Phase 16 security review, then 2D onward.
-**Last updated:** 2026-10-01
+report) complete; Phase 16 review pass 1 done and findings 1-5 fixed. Next: 2D onward.
+**Last updated:** 2026-10-02
+
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
 draft; the phase numbers here are the ones that count, so "START PHASE 1" means
@@ -1292,8 +1293,8 @@ environment; refresh tokens moved to `httpOnly` cookies; audit log completed
 ### Review pass 1 (2026-10-01): the STEP 2C–2E code
 
 Scope: tenant isolation of every table added since STEP 2C, server-side permissions on every
-endpoint, file uploads, and the QR check-in and its location and network checks. Findings are
-**open** until the owner chooses which to fix.
+endpoint, file uploads, and the QR check-in and its location and network checks. The owner
+chose to fix 1-5 (2026-10-02); see "Fixes" below. 6-9 stay open, low priority.
 
 | # | Severity | Finding | Fix proposed |
 |---|---|---|---|
@@ -1313,6 +1314,31 @@ Checked and sound:
 - **Uploads.** Type decided by the file's own bytes (PNG, JPEG, WebP; never SVG); 2 MB per image, 3 MB per request; storage keys cannot leave the school's folder; served only through checked endpoints with `nosniff` and private caching.
 - **QR check-in.** 128-bit random codes from `SecureRandom`; the location/network check runs before the card is looked up, so a refused scan reveals nothing; another school's card is unknown here; a replaced card stops working; a repeat scan is harmless on the server, not only in the browser.
 - **CSV export** neutralises cells that a spreadsheet would run as a formula.
+
+#### Fixes (2026-10-02, branch `fix/phase16-pass1`)
+
+| # | What changed |
+|---|---|
+| 1 | `OwnRecord`: on your own salary slip -- the staff record linked to your login -- the server refuses adding or removing a line, skipping a loan, issuing, paying, cancelling and deleting; on your own loan, approving, rejecting and recording a repayment by hand. Every role, school admins included (owner decision: strict). Generating your slip and asking for a loan are still allowed. "Issue all" leaves your own draft. Slips and loans carry `yours`, and the screens say "someone else must…" instead of offering the buttons |
+| 2 | The production profile sets `server.forward-headers-strategy: native` with `server.tomcat.remoteip.internal-proxies: ${TRUSTED_PROXIES:}`: a forwarded address is believed only from a proxy named in `TRUSTED_PROXIES`, and from nobody by default. The settings card no longer offers a private or internal address (10.x, 192.168.x, 127.x, CGNAT, IPv6 local) in one tap and says why. `.env.example` documents `TRUSTED_PROXIES` |
+| 3 | V24 keeps, with each scanned day, the address it arrived from, the position and accuracy the phone gave, its distance from school and which check let it in (`SiteCheck.Via`). The register shows "Scanned from 103.21.4.7 · 40 m from school (±15 m)"; the day-by-day report has a "Scanned From" column. A repeat scan does not overwrite the first |
+| 4 | `ImagePreparer`: every photo and logo is decoded and re-saved -- photos as JPEG (longest side 1200 px), logos as PNG (1000 px, transparency kept) -- which drops all camera metadata. Pixel size is checked from the header before decoding (40 MP at most). The EXIF orientation is applied first (`JpegOrientation`, bounds-checked), so phone photos stay upright. WebP is read with TwelveMonkeys `imageio-webp` 3.15.2 (BSD, read only). Photos already stored are cleaned once by `StoredImageCleanup` when `CLEAN_EXISTING_IMAGES=true`; switch it back off afterwards |
+| 5 | `StoredFiles`: the old file is deleted only after the change commits; a rolled-back upload's new file is removed. Student photos, staff photos and the logo |
+
+Tests: `OwnRecordTest` (4), `ImagePreparerTest` (9, including all eight orientations, a real
+WebP, a header claiming 10,000 x 10,000 pixels), `ProductionProxySettingsTest`, check-in origin
+and forged `X-Forwarded-For` (3), photo metadata and a rolled-back replacement in the staff and
+student tests; frontend: own slip and own loan, the private-address warning, the "scanned from"
+line; browser: the check-in journey uploads a photo carrying a location note and checks the
+stored JPEG no longer has it.
+
+Found on the way: the server writes IPv6 addresses in full (`0:0:0:0:0:0:0:1`, not `::1`), so the
+first private-address check would still have offered loopback in one tap; it now expands IPv6
+before judging it, and the tests use the long forms the server writes.
+
+Deployment: behind a reverse proxy, set `TRUSTED_PROXIES` to the proxy's address (a regular
+expression) or the network check sees only the proxy. Run once with `CLEAN_EXISTING_IMAGES=true`
+to clean photos uploaded before this fix.
 
 ---
 
