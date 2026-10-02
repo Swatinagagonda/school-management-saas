@@ -1674,6 +1674,9 @@ export type ReportParameterKind =
   | 'SECTION'
   | 'EXAM'
   | 'STUDENT_STATUS'
+  /** yyyy-MM */
+  | 'MONTH'
+  | 'TEXT'
 
 export type ReportCategory = 'ACADEMIC' | 'FINANCIAL' | 'STAFF'
 
@@ -1703,6 +1706,8 @@ export interface ReportDefinition {
 export interface ReportColumn {
   header: string
   align: 'LEFT' | 'RIGHT'
+  /** An amount to the paisa: a number in Excel, rupees in print. */
+  money: boolean
 }
 
 /** A headline figure shown above the table, never as a row. */

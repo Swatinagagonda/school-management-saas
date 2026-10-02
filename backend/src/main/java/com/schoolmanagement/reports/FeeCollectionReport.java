@@ -41,7 +41,7 @@ class FeeCollectionReport implements Report {
             ReportColumn.text("Method"),
             ReportColumn.text("Reference"),
             ReportColumn.text("Status"),
-            ReportColumn.number("Amount"));
+            ReportColumn.money("Amount"));
 
     private final PaymentRepository payments;
     private final FinanceReportService financeReports;

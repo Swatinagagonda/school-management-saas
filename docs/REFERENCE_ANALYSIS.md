@@ -165,7 +165,7 @@ evidenced elsewhere by the vendor · **B** = strongly implied · **C** = our inf
 | 24 | WhatsApp virtual assistant | A | — | ⛔ Deferred until WhatsApp itself is mature. |
 | 25 | SMS alerts | V | 7:37, 13:30, 20:58–21:35 | ❌ A channel slot exists with no provider. |
 | 26 | Email alerts | V | 21:53 | ◐ Password-reset email only. |
-| 27 | Reports | V | 15:53–16:59 | ◐ Five reports (student list, attendance summary, fee collection, defaulters, result summary) with CSV export. No salary, discount or admission-date reports; no Excel/PDF/print. |
+| 27 | Reports | V | 15:53–16:59 | ◐ Thirteen reports. STEP 2D-b added expenses, paid invoices, discounts, salary, admissions and an accounts summary, and Excel and print beside CSV. No balance sheet per account. |
 | 28 | Multi-campus management | V | 1:47–2:06, 22:02 | ◐ Campuses with plan limits. No campus switcher, no campus-scoped users, no campus transfer. |
 | 29 | Role-based multi-portal | V | 0:34–1:11 | ✅ Admin, teacher, accountant and staff areas, plus the parent and student portal. |
 | 30 | Mobile app for all roles | V | 4:53–5:37, 23:01 | ◐ Responsive PWA. Native apps are ⛔ for now (roadmap Phase 14 is preparation only). |
@@ -192,7 +192,7 @@ None of these was known when the first draft was written.
 | 44 | Admission requests submitted by parents from the app or website | 3:26 | ❌ |
 | 45 | Admission enquiries, converted to admissions in one step | 3:34 | ❌ |
 | 46 | Print blank admission forms per class | 3:44 | ❌ |
-| 47 | Export any list to Excel, CSV or PDF, or print it | 3:57 | ◐ CSV on the reports hub only. |
+| 47 | Export any list to Excel, CSV or PDF, or print it | 3:57 | ◐ CSV, Excel and print on five lists (STEP 2A) and on every report (STEP 2D-b). Other lists not yet. |
 | 48 | Office resets a student's password on request | 4:16 | ✅ Also for guardians and staff, with a forced change at next sign-in. |
 | 49 | Student birthdays: print a card or send a wish | 4:35 | ❌ |
 | 50 | Transfer students between campuses | 4:44 | ❌ Transfers exist between sections only. |
@@ -633,7 +633,7 @@ STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
 | 44 | Staff salary management (§10, 14:27) | ◐ | STEP 2E-b: generate by month; slip number, photo, name, month, present, absent, late, half day, leave, basic, net, status; bonuses and deductions; issue, pay, cancel; print one or the month. Loan repayments deducted automatically (STEP 2E-c). No notice to the employee |
 | 45 | Salary generation settings (§10) | ✅ | STEP 2E-b: a day's pay is basic ÷ days in the month or ÷ working days; optionally every N late arrivals cost a day |
 | 46 | Teacher loan management (§10, 15:14) | ✅ | STEP 2E-c: requested, approved (school admins only), instalment, repaid, remaining, status, every deduction month by month; automatic deduction from salary, skip a month, repay by hand with a printed receipt. No staff self-service request |
-| 47 | Reports hub (§11, 15:53) | ◐ | Detail in 12.5.6 |
+| 47 | Reports hub (§11, 15:53) | ◐ | STEP 2D-b; detail in 12.5.6 |
 | 48 | Accounts summary, day by day or month by month (§11) | ◐ | We total a date range; no rows per day or month and no profit/loss |
 | 49 | Student attendance sheet (§11) | ◐ | Detail in 12.5.7 |
 | 50 | Staff attendance report with entry time (§11) | ✅ | STEP 2E-d: in the report hub, a summary per person (present, late, half day, absent, leave, not marked, %, average entry time, scanned) and a day-by-day list with entry times; CSV export |
@@ -778,17 +778,17 @@ invoices), "valid till", and three students to a page. No barcode, by decision.
 |---|---|
 | Fee defaulter | ✅ Defaulters: admission no, student, class, guardian phone, invoices, total due, 0–30, 31–60, 61–90, over 90 days, oldest (days) |
 | Income / detailed income | ✅ Fee collection: receipt no, date, admission no, student, method, reference, status, amount. Fee income only, and no "received by" column 🗄. |
-| Expense | ◐ Expense list on Finance overview; no report or export |
-| List of paid invoices | ◐ The invoice list; no paid-only report |
-| Discount | ❌ |
-| Accounts summary | ◐ Row 48 in 12.4 |
-| Salary | ◐ The Staff salary page totals a month (net, paid, still to pay); no report or export |
-| Admission date | ◐ An "Admitted on" column in the student list report |
+| Expense | ✅ STEP 2D-b: every expense over a period with who recorded it; by category |
+| List of paid invoices | ✅ STEP 2D-b: with the day each was settled; by class |
+| Discount | ✅ STEP 2D-b: concessions and waived late fees with the reason (amounts kept from V25) |
+| Accounts summary | ✅ STEP 2D-b: fees, loan repayments, expenses and net, month by month |
+| Salary | ✅ STEP 2D-b: a month's slips with attendance and pay |
+| Admission date | ✅ STEP 2D-b: admitted between two dates, with class and a parent's phone |
 | Student information | ✅ Student list: admission no, name, class, section, roll no, gender, status, phone, admitted on |
 | Attendance (students) | ✅ Attendance summary: present, absent, late, half day, excused, days counted, % |
 | Attendance (staff) | ✅ Staff attendance summary, and day by day with entry time (STEP 2E-d) |
 | Balance sheet per account | ❌ |
-| Formats: Excel, CSV, PDF, Print | ◐ CSV only |
+| Formats: Excel, CSV, PDF, Print | ✅ STEP 2D-b: CSV (every row), Excel and print or PDF (the rows on screen) |
 
 Ours also has a result summary report: rank, marks, out of, %, grade, passed, failed,
 absent, result.

@@ -115,6 +115,28 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
             + "AND i.balanceAmount > 0 AND i.fineAmount > 0")
     List<Invoice> findUnpaidWithFine();
 
+    /**
+     * Paid invoices and the day each was fully paid: the latest completed
+     * payment towards it. Reversed payments do not count, and an invoice that
+     * a reversal reopened is not PAID, so it is not here.
+     */
+    @Query("SELECT i.id, MAX(p.paymentDate) FROM PaymentAllocation a JOIN a.invoice i JOIN a.payment p "
+            + "WHERE i.status = com.schoolmanagement.finance.InvoiceStatus.PAID "
+            + "AND p.status = com.schoolmanagement.finance.PaymentStatus.COMPLETED "
+            + "GROUP BY i.id HAVING MAX(p.paymentDate) BETWEEN :from AND :to")
+    List<Object[]> findPaidBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /** Invoices with their student and class, for a report. */
+    @EntityGraph(attributePaths = {"student", "schoolClass"})
+    List<Invoice> findAllByIdIn(java.util.Collection<Long> ids);
+
+    /** The discounts report: a concession or a waived late fee, issued in a range. */
+    @Query("SELECT i FROM Invoice i JOIN FETCH i.student LEFT JOIN FETCH i.schoolClass "
+            + "WHERE i.status <> com.schoolmanagement.finance.InvoiceStatus.VOID "
+            + "AND (i.discountAmount > 0 OR i.fineWaived = true) "
+            + "AND i.issueDate BETWEEN :from AND :to ORDER BY i.issueDate, i.invoiceNumber")
+    List<Invoice> findDiscountedBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
     /** Invoices with their lines, for printing a batch of vouchers in two queries. */
     @Query("SELECT DISTINCT i FROM Invoice i LEFT JOIN FETCH i.items WHERE i.id IN :ids")
     List<Invoice> findWithItemsByIdIn(@Param("ids") java.util.Collection<Long> ids);

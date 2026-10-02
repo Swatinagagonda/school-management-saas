@@ -83,7 +83,21 @@ export function ReportParameterForm({
               {parameter.required && <span className="sr-only"> (required)</span>}
             </label>
 
-            {parameter.kind === 'DATE' ? (
+            {parameter.kind === 'MONTH' || parameter.kind === 'TEXT' ? (
+              <input
+                id={id}
+                type={parameter.kind === 'MONTH' ? 'month' : 'text'}
+                value={value}
+                required={parameter.required}
+                maxLength={parameter.kind === 'TEXT' ? 100 : undefined}
+                // Browsers without a month picker show a text box: say the form.
+                placeholder={parameter.kind === 'MONTH' ? 'YYYY-MM' : undefined}
+                pattern={parameter.kind === 'MONTH' ? '[0-9]{4}-[0-9]{2}' : undefined}
+                onChange={(event) => onChange(parameter.name, event.target.value)}
+                className={fieldStyles}
+                aria-describedby={parameter.help ? `${id}-help` : undefined}
+              />
+            ) : parameter.kind === 'DATE' ? (
               <input
                 id={id}
                 type="date"

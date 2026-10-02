@@ -19,6 +19,8 @@ export interface ExportRequest<T> {
   subtitle?: string
   columns: ExportColumn<T>[]
   rows: T[]
+  /** Headline figures, printed above the table and listed under it in Excel. */
+  summary?: { label: string; value: string }[]
 }
 
 function plain<T>(column: ExportColumn<T>, row: T): string {
@@ -80,7 +82,12 @@ export async function downloadExcel<T>(request: ExportRequest<T>) {
       return { value: String(value), type: String }
     }),
   )
-  const blob = await writeXlsxFile([header, ...body], {
+  const summary = (request.summary ?? []).map((item) => [
+    { value: item.label, fontWeight: 'bold' as const },
+    { value: item.value, type: String },
+  ])
+  const sheet = summary.length > 0 ? [header, ...body, [null], ...summary] : [header, ...body]
+  const blob = await writeXlsxFile(sheet as never, {
     columns: request.columns.map((c) => ({ width: Math.min(Math.max(c.header.length + 4, 12), 40) })),
   }).toBlob()
   download(blob, `${request.fileName}.xlsx`)
@@ -109,10 +116,15 @@ export function printableHtml<T>(request: ExportRequest<T>): string {
   table { width: 100%; border-collapse: collapse; }
   th, td { border-bottom: 1px solid #ddd; padding: 4px 6px; text-align: left; vertical-align: top; }
   th { background: #f3f4f6; font-weight: 600; } .num { text-align: right; white-space: nowrap; }
+  .summary { color: #111; }
   thead { display: table-header-group; } tr { page-break-inside: avoid; }
   footer { margin-top: 8px; color: #777; }
 </style></head><body>
-<h1>${escapeHtml(request.title)}</h1>${request.subtitle ? `<p>${escapeHtml(request.subtitle)}</p>` : ''}
+<h1>${escapeHtml(request.title)}</h1>${request.subtitle ? `<p>${escapeHtml(request.subtitle)}</p>` : ''}${
+  request.summary?.length
+    ? `<p class="summary">${request.summary.map((s) => `<b>${escapeHtml(s.label)}:</b> ${escapeHtml(s.value)}`).join(' &middot; ')}</p>`
+    : ''
+}
 <table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
 <footer>${request.rows.length} rows · printed ${escapeHtml(new Date().toLocaleString())}</footer>
 </body></html>`

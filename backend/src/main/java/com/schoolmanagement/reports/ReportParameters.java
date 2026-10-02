@@ -3,6 +3,7 @@ package com.schoolmanagement.reports;
 import com.schoolmanagement.common.error.BusinessRuleException;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -112,6 +113,34 @@ public final class ReportParameters {
             throw new BusinessRuleException(
                     "%s must be one of: %s".formatted(name, allowed));
         }
+    }
+
+    public YearMonth requiredMonth(String name) {
+        String text = trimmed(name);
+        if (text == null) {
+            throw new BusinessRuleException("%s is required".formatted(name));
+        }
+        try {
+            YearMonth value = YearMonth.parse(text);
+            applied.put(name, value.toString());
+            return value;
+        } catch (DateTimeParseException e) {
+            throw new BusinessRuleException(
+                    "%s must be a month in YYYY-MM form, not '%s'".formatted(name, text));
+        }
+    }
+
+    /** Optional free text, trimmed; at most 100 characters. */
+    public String optionalText(String name) {
+        String text = trimmed(name);
+        if (text == null) {
+            return null;
+        }
+        if (text.length() > 100) {
+            throw new BusinessRuleException("%s must be at most 100 characters".formatted(name));
+        }
+        applied.put(name, text);
+        return text;
     }
 
     /**

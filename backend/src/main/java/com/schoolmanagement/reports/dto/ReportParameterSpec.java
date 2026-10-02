@@ -36,7 +36,11 @@ public record ReportParameterSpec(
         CLASS,
         SECTION,
         EXAM,
-        STUDENT_STATUS
+        STUDENT_STATUS,
+        /** A calendar month, yyyy-MM. */
+        MONTH,
+        /** Free text, such as an expense category. */
+        TEXT
     }
 
     public static ReportParameterSpec required(String name, String label, Kind kind, String help) {

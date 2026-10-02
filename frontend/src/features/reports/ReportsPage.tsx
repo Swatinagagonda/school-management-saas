@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Download, FileBarChart, Play } from 'lucide-react'
+import { Download, FileBarChart, FileSpreadsheet, Play, Printer } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ApiError } from '@/api/client'
 import {
@@ -12,7 +12,11 @@ import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody } from '@/components/ui/Card'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { useToast } from '@/components/ui/ToastProvider'
+import { useAuth } from '@/features/auth/AuthProvider'
+import { downloadExcel, printTable } from '@/lib/tableExport'
 import { ReportParameterForm } from './ReportParameterForm'
+import { reportExport } from './reportExport'
 import { ReportResultTable } from './ReportResultTable'
 
 /**
@@ -29,6 +33,8 @@ export function ReportsPage() {
   const [selectedId, setSelectedId] = useState<string>('')
   const [values, setValues] = useState<Record<string, string>>({})
   const [result, setResult] = useState<ReportTable | null>(null)
+  const { user } = useAuth()
+  const toast = useToast()
 
   const catalogueQuery = useQuery({
     queryKey: ['reports', 'catalogue'],
@@ -81,7 +87,7 @@ export function ReportsPage() {
     <PageContainer width="wide">
       <PageHeader
         title="Reports"
-        description="Run a report, review it on screen, and export it to CSV."
+        description="Run a report, review it on screen, and export it to CSV or Excel, or print it."
       />
 
       {catalogueQuery.isPending && (
@@ -241,6 +247,32 @@ export function ReportsPage() {
                 {result && !runMutation.isPending && (
                   <Card>
                     <CardBody>
+                      {result.rows.length > 0 && (
+                        <div className="mb-4 flex flex-wrap justify-end gap-2">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            leftIcon={<FileSpreadsheet className="size-4" aria-hidden="true" />}
+                            onClick={() => {
+                              downloadExcel(reportExport(result, user?.schoolName)).catch(() =>
+                                toast.error('The Excel file could not be made. Try again.'),
+                              )
+                            }}
+                          >
+                            Excel
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            leftIcon={<Printer className="size-4" aria-hidden="true" />}
+                            onClick={() => printTable(reportExport(result, user?.schoolName))}
+                          >
+                            Print or save as PDF
+                          </Button>
+                        </div>
+                      )}
                       <ReportResultTable table={result} />
                     </CardBody>
                   </Card>
