@@ -34,11 +34,11 @@ class DefaultersReport implements Report {
             ReportColumn.text("Class"),
             ReportColumn.text("Guardian Phone"),
             ReportColumn.number("Invoices"),
-            ReportColumn.number("Total Due"),
-            ReportColumn.number("0-30 Days"),
-            ReportColumn.number("31-60 Days"),
-            ReportColumn.number("61-90 Days"),
-            ReportColumn.number("Over 90 Days"),
+            ReportColumn.money("Total Due"),
+            ReportColumn.money("0-30 Days"),
+            ReportColumn.money("31-60 Days"),
+            ReportColumn.money("61-90 Days"),
+            ReportColumn.money("Over 90 Days"),
             ReportColumn.number("Oldest (Days)"));
 
     private final FinanceReportService financeReports;

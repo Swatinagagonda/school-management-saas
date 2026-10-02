@@ -12,6 +12,11 @@ import java.util.UUID;
 
 public interface StaffLoanRepaymentRepository extends JpaRepository<StaffLoanRepayment, Long> {
 
+    /** Repayments by hand per calendar month: year, month, amount. Money in that is not fees. */
+    @Query("SELECT year(r.paidOn), month(r.paidOn), COALESCE(SUM(r.amount), 0) FROM StaffLoanRepayment r "
+            + "WHERE r.paidOn BETWEEN :from AND :to GROUP BY year(r.paidOn), month(r.paidOn)")
+    List<Object[]> sumByMonth(@Param("from") java.time.LocalDate from, @Param("to") java.time.LocalDate to);
+
     @Query("SELECT COALESCE(SUM(r.amount), 0) FROM StaffLoanRepayment r WHERE r.loan.id = :loanId")
     BigDecimal totalFor(@Param("loanId") Long loanId);
 

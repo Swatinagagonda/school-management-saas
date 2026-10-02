@@ -46,4 +46,16 @@ describe('printableHtml', () => {
     expect(html).toContain('Receipts &lt;today&gt;')
     expect(html).toContain('1 rows')
   })
+
+  it('prints the headline figures above the table, escaped', () => {
+    const html = printableHtml({
+      fileName: 'x',
+      title: 'Expenses',
+      columns,
+      rows: [],
+      summary: [{ label: 'Total', value: '1500.00' }, { label: '<b>', value: 'x' }],
+    })
+    expect(html).toContain('<b>Total:</b> 1500.00')
+    expect(html).toContain('<b>&lt;b&gt;:</b> x')
+  })
 })

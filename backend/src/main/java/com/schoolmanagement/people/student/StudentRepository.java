@@ -11,6 +11,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -110,6 +111,25 @@ public interface StudentRepository
             + "WHERE s.deletedAt IS NULL "
             + "ORDER BY s.admissionNumber")
     Stream<Object[]> streamForReport(@Param("sessionId") Long sessionId);
+
+    /**
+     * Students admitted in a range, with their class and section this session
+     * and their primary parent's phone: the admissions report. LEFT joins, so
+     * a child not yet placed, or with no parent on file, is still listed.
+     */
+    @Query("SELECT s.admissionNumber, s.firstName, s.lastName, s.gender, s.dateOfBirth, "
+            + "c.name, sec.name, s.admissionDate, s.previousSchool, g.phone "
+            + "FROM Student s "
+            + "LEFT JOIN Enrollment e ON e.student = s AND e.session.id = :sessionId "
+            + "AND e.status = com.schoolmanagement.people.enrollment.EnrollmentStatus.ENROLLED "
+            + "LEFT JOIN e.schoolClass c "
+            + "LEFT JOIN e.section sec "
+            + "LEFT JOIN StudentGuardian sg ON sg.student = s AND sg.primary = true "
+            + "LEFT JOIN sg.guardian g "
+            + "WHERE s.deletedAt IS NULL AND s.admissionDate BETWEEN :from AND :to "
+            + "ORDER BY s.admissionDate, s.admissionNumber")
+    List<Object[]> findAdmittedBetween(@Param("sessionId") Long sessionId,
+                                       @Param("from") LocalDate from, @Param("to") LocalDate to);
 
     /** Everyone with a stored photo, for the one-off metadata clean-up. */
     List<Student> findAllByPhotoUrlIsNotNull();

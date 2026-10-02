@@ -114,6 +114,10 @@ public class Invoice extends TenantAware {
     @Column(name = "fine_waived_at")
     private Instant fineWaivedAt;
 
+    /** The fine given up by the waiver; null for waivers made before V25 kept it. */
+    @Column(name = "fine_waived_amount", precision = 12, scale = 2)
+    private BigDecimal fineWaivedAmount;
+
     @OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true,
             fetch = FetchType.LAZY)
     @OrderBy("id ASC")
@@ -232,6 +236,7 @@ public class Invoice extends TenantAware {
         this.fineWaiveReason = reason;
         this.fineWaivedBy = userId;
         this.fineWaivedAt = Instant.now();
+        this.fineWaivedAmount = fineAmount;
         this.fineAmount = BigDecimal.ZERO;
         retotalKeepingOverdue();
     }
@@ -350,6 +355,10 @@ public class Invoice extends TenantAware {
 
     public String getFineWaiveReason() {
         return fineWaiveReason;
+    }
+
+    public BigDecimal getFineWaivedAmount() {
+        return fineWaivedAmount;
     }
 
     public List<InvoiceItem> getItems() {

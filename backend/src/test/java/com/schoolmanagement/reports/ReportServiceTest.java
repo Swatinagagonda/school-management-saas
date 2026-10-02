@@ -128,17 +128,20 @@ class ReportServiceTest {
             assertThat(catalogue).extracting(ReportDefinition::id)
                     .containsExactlyInAnyOrder("students", "attendance-summary",
                             "fee-collection", "defaulters", "result-summary",
-                            "staff-attendance-summary", "staff-attendance-daily");
+                            "staff-attendance-summary", "staff-attendance-daily",
+                            "expenses", "paid-invoices", "discounts", "salary", "admissions",
+                            "accounts-summary");
         }
 
         @Test
-        @DisplayName("an accountant is offered financial reports only")
+        @DisplayName("an accountant is offered financial reports, and salary from the staff group")
         void accountantSeesFinancialOnly() {
             signInAs("ACCOUNTANT", "money");
 
-            assertThat(as(() -> reports.catalogue()))
-                    .extracting(ReportDefinition::category)
-                    .containsOnly(ReportDefinition.Category.FINANCIAL);
+            List<ReportDefinition> catalogue = as(() -> reports.catalogue());
+            assertThat(catalogue).filteredOn(r -> r.category() != ReportDefinition.Category.FINANCIAL)
+                    .extracting(ReportDefinition::id)
+                    .containsExactly("salary");
         }
 
         @Test

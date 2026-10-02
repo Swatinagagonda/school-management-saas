@@ -4,7 +4,7 @@
 Now working through the India reference-parity steps (section 23): STEP 1, 2A, 2B, 2C,
 2E-a (QR staff check-in), 2E-b (staff salary), 2E-c (staff loans) and 2E-d (staff attendance
 report) complete; Phase 16 review pass 1 done and findings 1-5 fixed; 2D-a (admin dashboard)
-complete. Next: 2D-b (reports and day-end cash).
+and 2D-b (six reports, Excel and print on the hub) complete. Next: 2D-c (day-end cash).
 **Last updated:** 2026-10-02
 
 
@@ -1633,11 +1633,46 @@ Not done: the teacher's and accountant's own dashboards (rows 6 and 7 of REFEREN
 diary and per-accountant figures), the workspace campus choice on the dashboard (it counts the
 whole school), and "expected" on the class table.
 
+### STEP 2D-b — Six reports, and Excel and print on the hub — **COMPLETE**
+
+| Report | Columns | Permission |
+|---|---|---|
+| Expenses | date, category, description, vendor, reference, method, campus, recorded by, amount; a category on its own (any case) | `report:financial` |
+| Paid invoices | invoice, month, student, admission no, class, amount, paid on -- the day of the last payment towards it that still stands; by class | `report:financial` |
+| Discounts | invoice, month, student, admission no, class, concession, late fee waived, waiver reason; by class | `report:financial` |
+| Salary | a month's slips: present, absent, late, half day, leave, basic, attendance cut, bonuses, deductions (loans included), net, status, paid on. Cancelled slips listed, never totalled | `payroll:read` (Staff group) |
+| Admissions | admitted between two dates: admission no, name, gender, date of birth, class and section this session, admitted on, previous school, primary parent's phone; boys and girls | `report:academic` |
+| Accounts summary | month by month, at most 24: fees collected, loan repayments by hand, total in, expenses (salary paid and loans handed over included), net | `report:financial` |
+
+Every report has its totals above the rows and a CSV that streams without a limit, as before.
+
+**The waived amount (owner decision, option a).** V25 adds `invoices.fine_waived_amount`:
+waiving now keeps the fine it clears, so the discounts report totals it. Waivers before V25
+show "Not recorded" and are counted in the summary ("Waivers with no amount recorded"), never
+guessed.
+
+**Excel and print on the hub.** Under a result, *Excel* (a real .xlsx: money as numbers with two
+decimals, counts as numbers, the totals under the rows) and *Print or save as PDF* (the totals
+above, money in rupees). Both reuse the list exports from STEP 2A and hold the rows on screen;
+when the screen was cut short the notice says so and points at CSV. Columns now say whether
+they are money (`ReportColumn.money`). Report forms take a month (`MONTH`) and free text
+(`TEXT`) as well as dates and pickers.
+
+Tests: `MoneyAndAdmissionsReportsTest` (9: each report's rows and totals, a category on its
+own, part-paid invoices left out, a waiver from before V25, bad months and ranges, schools kept
+apart, a teacher runs admissions but no money, an accountant money and salary but not
+admissions); the catalogue tests now include the six. Frontend: month and text inputs, Excel
+and print from a result, the cut-short notice, totals in print. Browser: `e2e/reports.spec.ts`
+runs Expenses, downloads the .xlsx and checks it is a workbook, and reads the print page;
+no sideways scroll at 360 px.
+
+Not done: a balance sheet per account (there are no accounts), the day-end cash sheet (2D-c).
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.**
 - **C. Fees:** done (STEP 2C); UPI/Razorpay later.
-- **D. Dashboards and reports.** Done: admin dashboard (2D-a). Next: reports and day-end cash (2D-b).
+- **D. Dashboards and reports.** Done: admin dashboard (2D-a), six reports with Excel and print (2D-b). Next: day-end cash (2D-c).
 - **E. Staff attendance, salary and loans.** Done: QR check-in (2E-a), salary (2E-b), loans (2E-c), reports (2E-d).
 - **F. Exams:** timetable, admit cards, printable marksheet, combined results, position
   holders, certificates (Transfer Certificate, leaving, bonafide).
