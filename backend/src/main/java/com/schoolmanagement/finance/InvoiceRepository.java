@@ -72,6 +72,37 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
             + "com.schoolmanagement.finance.InvoiceStatus.OVERDUE)")
     BigDecimal sumOutstanding();
 
+    /** How many invoices make up {@link #sumOutstanding}: the dashboard's dues count. */
+    @Query("SELECT COUNT(i) FROM Invoice i WHERE i.status IN (com.schoolmanagement.finance.InvoiceStatus.ISSUED, "
+            + "com.schoolmanagement.finance.InvoiceStatus.PARTIALLY_PAID, "
+            + "com.schoolmanagement.finance.InvoiceStatus.OVERDUE) "
+            + "AND i.balanceAmount > 0")
+    long countOutstanding();
+
+    /**
+     * Billed and still unpaid per billing month (yyyy-MM), for the dashboard's
+     * paid-against-unpaid chart. Grouped by the month the fee is for, not the
+     * day it was issued, so a month's fees stay together however late they
+     * were generated. Void invoices count for nothing.
+     */
+    @Query("SELECT i.billingPeriod, COALESCE(SUM(i.netAmount), 0), COALESCE(SUM(i.balanceAmount), 0) "
+            + "FROM Invoice i WHERE i.status <> com.schoolmanagement.finance.InvoiceStatus.VOID "
+            + "AND i.billingPeriod IN :periods GROUP BY i.billingPeriod")
+    List<Object[]> billedByPeriod(@Param("periods") java.util.Collection<String> periods);
+
+    /**
+     * One billing month's fees per section, by each student's enrolment in the
+     * session (the same "in Class 5 A" as {@code ClassScope}). Students not in
+     * a section this session are not in any row.
+     */
+    @Query("SELECT e.section.id, COALESCE(SUM(i.netAmount), 0), COALESCE(SUM(i.balanceAmount), 0) "
+            + "FROM Invoice i JOIN Enrollment e ON e.student = i.student "
+            + "WHERE e.session.id = :sessionId "
+            + "AND e.status = com.schoolmanagement.people.enrollment.EnrollmentStatus.ENROLLED "
+            + "AND i.status <> com.schoolmanagement.finance.InvoiceStatus.VOID "
+            + "AND i.billingPeriod = :period GROUP BY e.section.id")
+    List<Object[]> billedBySection(@Param("sessionId") Long sessionId, @Param("period") String period);
+
     /**
      * Unpaid invoices already carrying a fine, whatever their due date: the
      * late-fee run re-checks these too, so a fine never outlives the rule

@@ -10,6 +10,18 @@ import java.util.Optional;
 public interface StudentGuardianRepository extends JpaRepository<StudentGuardian, Long> {
 
     /**
+     * Parents of active students, and how many of them can sign in to the
+     * portal: { guardians, with an active login }. A parent of two children
+     * counts once.
+     */
+    @Query("SELECT COUNT(DISTINCT g.id), "
+            + "COUNT(DISTINCT CASE WHEN u.status = com.schoolmanagement.iam.user.UserStatus.ACTIVE THEN g.id END) "
+            + "FROM StudentGuardian sg JOIN sg.guardian g JOIN sg.student s LEFT JOIN g.user u "
+            + "WHERE g.deletedAt IS NULL AND s.deletedAt IS NULL "
+            + "AND s.status = com.schoolmanagement.people.student.StudentStatus.ACTIVE")
+    List<Object[]> countParentsOfActiveStudents();
+
+    /**
      * Guardians of one student, with the guardian fetched in the same query.
      *
      * <p>The join fetch matters: the student detail screen shows every

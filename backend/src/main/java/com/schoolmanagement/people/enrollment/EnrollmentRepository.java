@@ -47,6 +47,12 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
             + "AND e.status = com.schoolmanagement.people.enrollment.EnrollmentStatus.ENROLLED")
     long countOccupiedSeats(@Param("sectionId") Long sectionId, @Param("sessionId") Long sessionId);
 
+    /** {@link #countOccupiedSeats} for every section at once: section id, count. */
+    @Query("SELECT e.section.id, COUNT(e) FROM Enrollment e WHERE e.session.id = :sessionId "
+            + "AND e.status = com.schoolmanagement.people.enrollment.EnrollmentStatus.ENROLLED "
+            + "GROUP BY e.section.id")
+    List<Object[]> countOccupiedSeatsBySection(@Param("sessionId") Long sessionId);
+
     /** Guards deletion: a class or section with history cannot be removed. */
     boolean existsBySchoolClassId(Long classId);
 

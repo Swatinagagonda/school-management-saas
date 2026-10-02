@@ -67,6 +67,14 @@ public interface PaymentRepository extends JpaRepository<Payment, Long>, JpaSpec
             + "GROUP BY p.method")
     List<Object[]> sumByMethodBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
+    /** {@link #sumCollectedBetween} per calendar month: year, month, amount. */
+    @Query("SELECT year(p.paymentDate), month(p.paymentDate), COALESCE(SUM(p.amount), 0) FROM Payment p "
+            + "WHERE p.paymentDate BETWEEN :from AND :to "
+            + "AND p.status IN (com.schoolmanagement.finance.PaymentStatus.COMPLETED, "
+            + "com.schoolmanagement.finance.PaymentStatus.REVERSED) "
+            + "GROUP BY year(p.paymentDate), month(p.paymentDate)")
+    List<Object[]> sumCollectedByMonth(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
     /**
      * The fee collection register (DSH-7), streamed.
      *

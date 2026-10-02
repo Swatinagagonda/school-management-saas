@@ -50,6 +50,11 @@ public interface StudentRepository
     /** Counts towards the plan's student allowance. */
     long countByStatusAndDeletedAtIsNull(StudentStatus status);
 
+    /** Active students per gender, for the dashboard. */
+    @Query("SELECT s.gender, COUNT(s) FROM Student s WHERE s.deletedAt IS NULL "
+            + "AND s.status = com.schoolmanagement.people.student.StudentStatus.ACTIVE GROUP BY s.gender")
+    List<Object[]> countActiveByGender();
+
     /**
      * Whether this account belongs to a student currently at the school.
      *

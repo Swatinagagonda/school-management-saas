@@ -1205,6 +1205,89 @@ export interface DefaulterReport {
   rows: DefaulterRow[]
 }
 
+/* Dashboard figures (STEP 2D-a) ------------------------------------------- */
+
+export interface MoneyPeriod {
+  today: string
+  month: string
+  year: string
+}
+
+export interface MoneyMonth {
+  /** yyyy-MM */
+  month: string
+  income: string
+  expenses: string
+  /** Fees for the month, by billing month. */
+  billed: string
+  paid: string
+  unpaid: string
+}
+
+export interface MoneyFigures {
+  /** The school's today. */
+  today: string
+  /** 1 April of the financial year. */
+  yearStart: string
+  income: MoneyPeriod
+  expenses: MoneyPeriod
+  /** Collected minus spent this month. NOT profit -- there are no accruals here. */
+  netThisMonth: string
+  unpaidInvoices: number
+  outstanding: string
+  /** Twelve months, oldest first. */
+  months: MoneyMonth[]
+}
+
+export interface StudentFigures {
+  total: number
+  boys: number
+  girls: number
+  other: number
+  parents: number
+  parentsWithLogin: number
+}
+
+export interface StaffFigures {
+  total: number
+  male: number
+  female: number
+  other: number
+}
+
+export interface ClassBoardRow {
+  sectionId: string
+  className: string
+  sectionName: string
+  strength: number
+  /** Present, late or half day. */
+  present: number
+  absent: number
+  leave: number
+  notMarked: number
+}
+
+export interface ClassBoard {
+  date: string
+  rows: ClassBoardRow[]
+  totals: Omit<ClassBoardRow, 'sectionId' | 'className' | 'sectionName'>
+}
+
+export interface ClassFeesRow {
+  sectionId?: string | null
+  className?: string | null
+  sectionName?: string | null
+  billed: string
+  paid: string
+  balance: string
+}
+
+export interface ClassFees {
+  month: string
+  rows: ClassFeesRow[]
+  totals: ClassFeesRow
+}
+
 export interface CollectionSummary {
   from: string
   to: string
