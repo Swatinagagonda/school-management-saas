@@ -3,6 +3,8 @@ package com.schoolmanagement.people;
 import com.schoolmanagement.common.error.BusinessRuleException;
 import com.schoolmanagement.common.error.DuplicateResourceException;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
+import com.schoolmanagement.common.storage.ImageType;
+import com.schoolmanagement.common.storage.TestImages;
 import com.schoolmanagement.iam.user.UserRepository;
 import com.schoolmanagement.iam.user.UserStatus;
 import com.schoolmanagement.people.staff.StaffService;
@@ -24,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -32,6 +35,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -60,6 +65,7 @@ class StaffServiceTest {
     @Autowired private UserRepository userRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private TransactionTemplate transactionTemplate;
+    @Value("${app.storage.local-dir}") private String storageDir;
 
     private Long schoolId;
     /** Unique per run: tests must not depend on a clean database. */
@@ -154,18 +160,16 @@ class StaffServiceTest {
         assertThat(staff.age()).isNotNull();
     }
 
-    /** A real PNG header: enough for the content check to recognise it. */
-    private static final byte[] PNG = {
-            (byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R'};
-
     @Test
     @DisplayName("an uploaded photo is served from the API, and editing the form keeps it")
     void photoUploadAndEditKeepsIt() {
         StaffDetail staff = as(() -> staffService.hire(teacher("Photo", "Kept")));
 
-        StaffDetail withPhoto = as(() -> staffService.uploadPhoto(staff.id(), PNG));
+        StaffDetail withPhoto = as(() -> staffService.uploadPhoto(staff.id(), TestImages.png(40, 30)));
         assertThat(withPhoto.photoUrl()).startsWith("/staff/" + staff.id() + "/photo?v=");
-        assertThat(as(() -> staffService.photo(staff.id())).orElseThrow().content()).isEqualTo(PNG);
+        var served = as(() -> staffService.photo(staff.id())).orElseThrow();
+        assertThat(served.contentType()).isEqualTo("image/jpeg");
+        assertThat(ImageType.detect(served.content())).contains(ImageType.JPEG);
 
         StaffDetail updated = as(() -> staffService.update(staff.id(), teacher("Photo", "Kept")));
         assertThat(updated.photoUrl()).isEqualTo(withPhoto.photoUrl());
@@ -173,6 +177,49 @@ class StaffServiceTest {
         StaffDetail removed = as(() -> staffService.removePhoto(staff.id()));
         assertThat(removed.photoUrl()).isNull();
         assertThat(as(() -> staffService.photo(staff.id()))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a staff photo is stored without its camera data")
+    void photoLosesMetadata() {
+        StaffDetail staff = as(() -> staffService.hire(teacher("Gps", "Stripped")));
+
+        as(() -> staffService.uploadPhoto(staff.id(), TestImages.jpegWithExif(60, 40, 1)));
+
+        byte[] stored = as(() -> staffService.photo(staff.id())).orElseThrow().content();
+        assertThat(TestImages.contains(stored, "Exif")).isFalse();
+        assertThat(TestImages.contains(stored, TestImages.EXIF_MARKER)).isFalse();
+    }
+
+    @Test
+    @DisplayName("a replacement that fails to save keeps the old photo, and leaves no stray file")
+    void failedReplacementKeepsOldPhoto() throws Exception {
+        StaffDetail staff = as(() -> staffService.hire(teacher("Keep", "Mine")));
+        as(() -> staffService.uploadPhoto(staff.id(), TestImages.png(40, 30)));
+        byte[] before = as(() -> staffService.photo(staff.id())).orElseThrow().content();
+        Path folder = Path.of(storageDir, "schools", schoolId.toString(), "staffphotos");
+        assertThat(filesIn(folder)).isEqualTo(1);
+
+        // The upload runs, then the change is rolled back -- as a failed save would be.
+        TenantContext.runAs(schoolId, () -> transactionTemplate.execute(status -> {
+            staffService.uploadPhoto(staff.id(), TestImages.jpeg(50, 50));
+            status.setRollbackOnly();
+            return null;
+        }));
+
+        assertThat(as(() -> staffService.photo(staff.id())).orElseThrow().content()).isEqualTo(before);
+        assertThat(filesIn(folder)).isEqualTo(1);
+
+        // A replacement that is saved removes the old file once committed.
+        as(() -> staffService.uploadPhoto(staff.id(), TestImages.jpeg(50, 50)));
+        assertThat(filesIn(folder)).isEqualTo(1);
+        assertThat(as(() -> staffService.photo(staff.id())).orElseThrow().content()).isNotEqualTo(before);
+    }
+
+    private static long filesIn(Path folder) throws java.io.IOException {
+        try (var files = Files.list(folder)) {
+            return files.count();
+        }
     }
 
     @Test

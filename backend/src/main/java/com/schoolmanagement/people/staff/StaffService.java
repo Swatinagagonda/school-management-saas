@@ -27,8 +27,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.schoolmanagement.common.storage.FileStorage;
+import com.schoolmanagement.common.storage.ImagePreparer;
+import com.schoolmanagement.common.storage.StoredFiles;
 import com.schoolmanagement.common.storage.ImageType;
-import com.schoolmanagement.common.storage.ImageUpload;
 import com.schoolmanagement.people.staff.dto.CheckinCard;
 import com.schoolmanagement.tenant.TenantContext;
 import org.springframework.data.domain.Sort;
@@ -60,6 +61,7 @@ public class StaffService {
     private final StaffMapper mapper;
     private final PasswordResetService passwordResetService;
     private final FileStorage fileStorage;
+    private final StoredFiles storedFiles;
 
     public StaffService(StaffRepository staffRepository,
                         CampusRepository campusRepository,
@@ -69,9 +71,11 @@ public class StaffService {
                         NumberSequenceService numberSequenceService,
                         StaffMapper mapper,
                         PasswordResetService passwordResetService,
-                        FileStorage fileStorage) {
+                        FileStorage fileStorage,
+                        StoredFiles storedFiles) {
         this.passwordResetService = passwordResetService;
         this.fileStorage = fileStorage;
+        this.storedFiles = storedFiles;
         this.staffRepository = staffRepository;
         this.campusRepository = campusRepository;
         this.userRepository = userRepository;
@@ -272,15 +276,16 @@ public class StaffService {
 
     @Transactional
     public StaffDetail uploadPhoto(UUID id, byte[] content) {
-        ImageType type = ImageUpload.check(content, "photo");
+        // Re-saved, so no camera metadata (a GPS position) is kept.
+        ImagePreparer.Prepared photo = ImagePreparer.prepare(content, ImagePreparer.Use.PHOTO, "photo");
         Staff staff = find(id);
         String previous = staff.getPhotoUrl();
 
-        staff.setPhotoUrl(fileStorage.store(TenantContext.require(), "staffphotos", type.extension(), content));
+        String key = fileStorage.store(TenantContext.require(), "staffphotos", photo.type().extension(),
+                photo.content());
+        staff.setPhotoUrl(key);
         Staff saved = staffRepository.save(staff);
-        if (previous != null) {
-            fileStorage.delete(TenantContext.require(), previous);
-        }
+        storedFiles.replaced(TenantContext.require(), key, previous);
         return toDetail(saved);
     }
 
@@ -302,9 +307,7 @@ public class StaffService {
         String key = staff.getPhotoUrl();
         staff.setPhotoUrl(null);
         Staff saved = staffRepository.save(staff);
-        if (key != null) {
-            fileStorage.delete(TenantContext.require(), key);
-        }
+        storedFiles.removed(TenantContext.require(), key);
         return toDetail(saved);
     }
 

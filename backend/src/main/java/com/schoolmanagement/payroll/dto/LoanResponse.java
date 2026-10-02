@@ -34,6 +34,8 @@ public record LoanResponse(
         PaymentMethod disbursementMethod,
         String disbursementReference,
         String decisionNote,
-        Instant closedAt
+        Instant closedAt,
+        /** The signed-in user's own loan: someone else must approve it or record a repayment. */
+        boolean yours
 ) {
 }

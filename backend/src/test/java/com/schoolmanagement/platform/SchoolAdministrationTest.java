@@ -18,6 +18,8 @@ import com.schoolmanagement.platform.session.AcademicSessionService;
 import com.schoolmanagement.platform.session.dto.AcademicSessionRequest;
 import com.schoolmanagement.platform.session.dto.AcademicSessionResponse;
 import com.schoolmanagement.tenant.TenantContext;
+import com.schoolmanagement.common.storage.ImageType;
+import com.schoolmanagement.common.storage.TestImages;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -103,9 +105,8 @@ class SchoolAdministrationTest {
     // Logo
     // =====================================================================
 
-    /** A real 1x1 PNG: the signature plus enough bytes to be recognised. */
-    private static final byte[] PNG = {
-            (byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R'};
+    /** A real, decodable picture: every upload is re-saved, so a header alone no longer passes. */
+    private static final byte[] PNG = TestImages.png(64, 32);
 
     @Test
     @DisplayName("a logo is stored, served back with its real type, and survives a profile save")
@@ -116,7 +117,7 @@ class SchoolAdministrationTest {
         assertThat(response.logoUrl()).startsWith("/settings/school/logo?v=");
         var logo = as(() -> schoolAdminService.logo()).orElseThrow();
         assertThat(logo.contentType()).isEqualTo("image/png");
-        assertThat(logo.content()).isEqualTo(PNG);
+        assertThat(ImageType.detect(logo.content())).contains(ImageType.PNG);
 
         // Saving the profile form must not clear it.
         as(() -> schoolAdminService.updateCurrentSchool(profile("Renamed", null, null, null)));
@@ -145,12 +146,12 @@ class SchoolAdministrationTest {
     @Test
     @DisplayName("replacing and removing a logo leaves no logo behind")
     void replacesAndRemovesLogo() {
-        byte[] jpeg = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 16, 'J', 'F', 'I', 'F', 0, 1};
         String first = as(() -> schoolAdminService.uploadLogo(PNG)).logoUrl();
-        String second = as(() -> schoolAdminService.uploadLogo(jpeg)).logoUrl();
+        String second = as(() -> schoolAdminService.uploadLogo(TestImages.jpeg(40, 40))).logoUrl();
 
         assertThat(second).isNotEqualTo(first);
-        assertThat(as(() -> schoolAdminService.logo()).orElseThrow().contentType()).isEqualTo("image/jpeg");
+        // A logo is always kept as a PNG, whatever was uploaded.
+        assertThat(as(() -> schoolAdminService.logo()).orElseThrow().contentType()).isEqualTo("image/png");
 
         assertThat(as(() -> schoolAdminService.removeLogo()).logoUrl()).isNull();
         assertThat(as(() -> schoolAdminService.logo())).isEmpty();

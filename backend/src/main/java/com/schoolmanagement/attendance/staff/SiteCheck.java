@@ -40,9 +40,29 @@ public final class SiteCheck {
     private SiteCheck() {
     }
 
-    /** @param reason why a scan was refused; null when allowed */
-    public record Result(boolean allowed, String reason) {
-        static final Result OK = new Result(true, null);
+    /** Which check let a scan through. Mirrored by {@code ck_staff_attendance_scan_check}. */
+    public enum Via {
+        NETWORK,
+        LOCATION,
+        /** The school checks neither. */
+        NONE
+    }
+
+    /**
+     * @param reason         why a scan was refused; null when allowed
+     * @param via            which check let it through; null when refused
+     * @param distanceMeters how far the phone said it was from school, when it
+     *                       gave a position and the school has one set
+     */
+    public record Result(boolean allowed, String reason, Via via, Integer distanceMeters) {
+
+        static Result allowed(Via via, Integer distance) {
+            return new Result(true, null, via, distance);
+        }
+
+        static Result refused(String reason, Integer distance) {
+            return new Result(false, reason, null, distance);
+        }
     }
 
     /** Where the phone says it is, if it said. */
@@ -52,31 +72,36 @@ public final class SiteCheck {
     public static Result check(StaffCheckinSettings settings, String clientAddress, Position position) {
         boolean location = settings.isRequireLocation();
         boolean network = settings.isRequireNetwork();
+        // Worked out whenever it can be, so it is on record even when no check needed it.
+        Double distance = position == null || settings.getLatitude() == null || settings.getLongitude() == null
+                ? null
+                : distanceMeters(settings.getLatitude().doubleValue(), settings.getLongitude().doubleValue(),
+                        position.latitude(), position.longitude());
+        Integer metres = distance == null ? null : (int) Math.round(distance);
+
         if (!location && !network) {
-            return Result.OK;
+            return Result.allowed(Via.NONE, metres);
         }
         if (network && onNetwork(settings.getAllowedNetworks(), clientAddress)) {
-            return Result.OK;
+            return Result.allowed(Via.NETWORK, metres);
         }
         if (location) {
-            if (position == null) {
-                return new Result(false, network
+            if (distance == null) {
+                return Result.refused(network
                         ? "This phone is not on the school's network, and its location is not available. "
                                 + "Allow location access, or connect to the school Wi-Fi."
-                        : "This phone's location is not available. Allow location access and try again.");
+                        : "This phone's location is not available. Allow location access and try again.", null);
             }
-            double distance = distanceMeters(settings.getLatitude().doubleValue(),
-                    settings.getLongitude().doubleValue(), position.latitude(), position.longitude());
             double allowance = position.accuracyMeters() == null
                     ? 0
                     : Math.min(Math.max(position.accuracyMeters(), 0), MAX_ACCURACY_ALLOWANCE_M);
             if (distance - allowance <= settings.getRadiusMeters()) {
-                return Result.OK;
+                return Result.allowed(Via.LOCATION, metres);
             }
-            return new Result(false, "This phone is about %d m from school. Scans only count at school."
-                    .formatted(Math.round(distance)));
+            return Result.refused("This phone is about %d m from school. Scans only count at school."
+                    .formatted(metres), metres);
         }
-        return new Result(false, "This phone is not on the school's network. Connect to the school Wi-Fi.");
+        return Result.refused("This phone is not on the school's network. Connect to the school Wi-Fi.", metres);
     }
 
     /** Great-circle distance, in metres. */

@@ -4,9 +4,10 @@ import com.schoolmanagement.people.enrollment.dto.EnrollmentRequest;
 import com.schoolmanagement.people.enrollment.EnrollmentService;
 import com.schoolmanagement.people.enrollment.EnrollmentRepository;
 import com.schoolmanagement.people.enrollment.Enrollment;
-import com.schoolmanagement.common.storage.ImageUpload;
 import com.schoolmanagement.common.storage.ImageType;
 import com.schoolmanagement.common.storage.FileStorage;
+import com.schoolmanagement.common.storage.ImagePreparer;
+import com.schoolmanagement.common.storage.StoredFiles;
 import com.schoolmanagement.common.dto.PageResponse;
 import com.schoolmanagement.common.error.ApiException;
 import com.schoolmanagement.common.error.BusinessRuleException;
@@ -68,6 +69,7 @@ public class StudentService {
     private final EnrollmentService enrollmentService;
     private final EnrollmentRepository enrollmentRepository;
     private final FileStorage fileStorage;
+    private final StoredFiles storedFiles;
 
     public StudentService(StudentRepository studentRepository,
                           GuardianRepository guardianRepository,
@@ -78,7 +80,8 @@ public class StudentService {
                           StudentMapper mapper,
                           EnrollmentService enrollmentService,
                           EnrollmentRepository enrollmentRepository,
-                          FileStorage fileStorage) {
+                          FileStorage fileStorage,
+                          StoredFiles storedFiles) {
         this.studentRepository = studentRepository;
         this.guardianRepository = guardianRepository;
         this.studentGuardianRepository = studentGuardianRepository;
@@ -89,6 +92,7 @@ public class StudentService {
         this.enrollmentService = enrollmentService;
         this.enrollmentRepository = enrollmentRepository;
         this.fileStorage = fileStorage;
+        this.storedFiles = storedFiles;
     }
 
     // =====================================================================
@@ -190,15 +194,16 @@ public class StudentService {
 
     @Transactional
     public StudentDetail uploadPhoto(UUID id, byte[] content) {
-        ImageType type = ImageUpload.check(content, "photo");
+        // Re-saved, so no camera metadata (a GPS position) is kept: a child's
+        // photo taken at home must not say where the child lives.
+        ImagePreparer.Prepared photo = ImagePreparer.prepare(content, ImagePreparer.Use.PHOTO, "photo");
         Student student = find(id);
         String previous = student.getPhotoUrl();
 
-        student.setPhotoUrl(fileStorage.store(TenantContext.require(), "photos", type.extension(), content));
+        String key = fileStorage.store(TenantContext.require(), "photos", photo.type().extension(), photo.content());
+        student.setPhotoUrl(key);
         Student saved = studentRepository.save(student);
-        if (previous != null) {
-            fileStorage.delete(TenantContext.require(), previous);
-        }
+        storedFiles.replaced(TenantContext.require(), key, previous);
         return mapper.toDetail(saved, mapper.toGuardianResponses(
                 studentGuardianRepository.findByStudentId(saved.getId())));
     }
@@ -221,9 +226,7 @@ public class StudentService {
         String key = student.getPhotoUrl();
         student.setPhotoUrl(null);
         Student saved = studentRepository.save(student);
-        if (key != null) {
-            fileStorage.delete(TenantContext.require(), key);
-        }
+        storedFiles.removed(TenantContext.require(), key);
         return mapper.toDetail(saved, mapper.toGuardianResponses(
                 studentGuardianRepository.findByStudentId(saved.getId())));
     }

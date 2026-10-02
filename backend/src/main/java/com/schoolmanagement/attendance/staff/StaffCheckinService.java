@@ -135,7 +135,9 @@ public class StaffCheckinService {
             day = new StaffAttendance(staff, today, arrival, AttendanceSource.QR, currentUser.id());
         }
         // Someone marked absent or on leave who then arrives is at school after all.
-        day.checkIn(arrival, now, currentUser.id());
+        day.checkIn(arrival, now, currentUser.id(), new ScanOrigin(clientAddress,
+                position == null ? null : position.latitude(), position == null ? null : position.longitude(),
+                position == null ? null : position.accuracyMeters(), site.distanceMeters(), site.via()));
         attendanceRepository.saveAndFlush(day);
 
         return result(ScanOutcome.MARKED, staff, arrival, now, today,
@@ -190,7 +192,10 @@ public class StaffCheckinService {
                             a == null ? null : a.getStatus(),
                             a == null ? null : a.getCheckInAt(),
                             a == null ? null : a.getSource(),
-                            a == null ? null : a.getRemarks());
+                            a == null ? null : a.getRemarks(),
+                            a == null || a.getSource() != AttendanceSource.QR ? null : new StaffDayBoard.ScanFrom(
+                                    a.getScanAddress(), a.getScanDistanceMeters(), a.getScanAccuracyMeters(),
+                                    a.getScanCheck()));
                 })
                 .toList();
 

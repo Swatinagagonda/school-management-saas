@@ -33,7 +33,7 @@ const REQUESTED: StaffLoan = {
   id: 'loan-1', loanNumber: 'LN-2026-000001', status: 'REQUESTED', staffId: 's1', staffName: 'Priya Nair',
   employeeNumber: 'EMP-1', designation: 'Teacher', photoUrl: null, amount: '20000.00', instalment: '2000.00',
   startPeriod: '2026-10', reason: 'Medical expenses', repaid: '0.00', remaining: '20000.00',
-  requestedAt: '2026-10-01T05:00:00Z',
+  requestedAt: '2026-10-01T05:00:00Z', yours: false,
 }
 
 const APPROVED: StaffLoan = {
@@ -81,6 +81,21 @@ describe('LoansPage', () => {
     await waitFor(() => expect(mocked.approveLoan).toHaveBeenCalledWith('loan-1', {
       disbursedOn: expect.any(String), method: 'CASH', reference: undefined,
     }))
+  }, 20_000)
+
+  it('does not let even a school admin approve their own loan', async () => {
+    auth.permissions = ['payroll:read', 'payroll:manage', 'loan:approve']
+    const mine = { ...REQUESTED, yours: true }
+    mocked.fetchLoans.mockResolvedValue([mine])
+    mocked.fetchLoan.mockResolvedValue(detail(mine))
+    renderPage()
+
+    await userEvent.click(await screen.findByRole('button', { name: /Priya Nair/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText('This is your own loan. Someone else must approve it or record a repayment.'))
+      .toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument()
   }, 20_000)
 
   it('does not let an accountant approve, but lets them withdraw a request', async () => {

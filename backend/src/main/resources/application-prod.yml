@@ -26,3 +26,17 @@ logging:
   level:
     root: WARN
     com.schoolmanagement: INFO
+
+# Phase 16 review, finding 2. Behind a reverse proxy every request arrives
+# from the proxy, and the client's own address travels in X-Forwarded-For.
+# Only the proxies matched by TRUSTED_PROXIES (a regular expression, such as
+# 10\.0\.0\.5) may set it. With none set, the header is ignored entirely, so
+# nobody can forge an address -- but then every request appears to come from
+# the proxy, and the staff check-in network check cannot tell phones apart.
+server:
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      internal-proxies: ${TRUSTED_PROXIES:}
+      remote-ip-header: x-forwarded-for
+      protocol-header: x-forwarded-proto

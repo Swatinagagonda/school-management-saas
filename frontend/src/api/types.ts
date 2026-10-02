@@ -1021,6 +1021,18 @@ export interface StaffDayEntry {
   checkInAt?: string | null
   source?: 'QR' | 'MANUAL' | null
   remarks?: string | null
+  /** Where a scan came from; absent for a day marked by hand. */
+  scanFrom?: ScanFrom | null
+}
+
+/** What a scan presented: kept so an odd pattern can be seen afterwards. */
+export interface ScanFrom {
+  address?: string | null
+  /** How far the phone said it was from school; absent without a position. */
+  distanceMeters?: number | null
+  accuracyMeters?: number | null
+  /** Which check let it through. */
+  via?: 'NETWORK' | 'LOCATION' | 'NONE' | null
 }
 
 export interface StaffDayBoard {
@@ -1865,6 +1877,8 @@ export interface SalarySlip {
   paymentReference?: string | null
   cancelledAt?: string | null
   cancelReason?: string | null
+  /** The signed-in user's own slip: someone else must change, issue or pay it. */
+  yours: boolean
 }
 
 export interface SalaryMonth {
@@ -1939,6 +1953,8 @@ export interface StaffLoan {
   /** Why it was rejected, or why the request was withdrawn. */
   decisionNote?: string | null
   closedAt?: string | null
+  /** The signed-in user's own loan: someone else must approve it or record a repayment. */
+  yours: boolean
 }
 
 export interface StaffLoanEntry {

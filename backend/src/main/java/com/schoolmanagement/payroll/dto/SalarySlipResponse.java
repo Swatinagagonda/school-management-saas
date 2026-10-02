@@ -64,7 +64,9 @@ public record SalarySlipResponse(
         PaymentMethod paymentMethod,
         String paymentReference,
         Instant cancelledAt,
-        String cancelReason
+        String cancelReason,
+        /** The signed-in user's own slip: someone else must change, issue or pay it. */
+        boolean yours
 ) {
 
     /**

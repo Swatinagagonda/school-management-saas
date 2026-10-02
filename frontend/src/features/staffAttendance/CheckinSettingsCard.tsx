@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/Input'
 import { ErrorState, TableSkeleton } from '@/components/ui/States'
 import { useToast } from '@/components/ui/ToastProvider'
 import { fieldStyles } from '@/components/ui/fieldStyles'
+import { isPrivateAddress } from './network'
 
 interface Form {
   lateAfter: string
@@ -160,11 +161,18 @@ export function CheckinSettingsCard() {
               internet. Some broadband plans change it from time to time; if scans are refused, add the new one.
             </p>
           </div>
-          {yourAddress && !hasYourAddress && (
+          {yourAddress && !hasYourAddress && !isPrivateAddress(yourAddress) && (
             <Button variant="secondary" size="sm"
               onClick={() => set({ allowedNetworks: [f.allowedNetworks.trim(), yourAddress].filter(Boolean).join(', ') })}>
               Add this connection ({yourAddress})
             </Button>
+          )}
+          {yourAddress && isPrivateAddress(yourAddress) && (
+            <p role="note" className="rounded-lg bg-warning-50 px-3 py-2 text-xs text-warning-800">
+              The server sees this connection as {yourAddress}, a private address. That may be a proxy in front of
+              the server or your own router, not the school&apos;s internet connection, and allowing it could let
+              every scan through. Ask whoever set up the server which address to use.
+            </p>
           )}
         </fieldset>
 

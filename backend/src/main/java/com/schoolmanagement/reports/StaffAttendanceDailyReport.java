@@ -30,7 +30,8 @@ class StaffAttendanceDailyReport implements Report {
             ReportColumn.text("Name"),
             ReportColumn.text("Status"),
             ReportColumn.text("Entry Time"),
-            ReportColumn.text("Marked By"));
+            ReportColumn.text("Marked By"),
+            ReportColumn.text("Scanned From"));
 
     private final StaffWorkingDays days;
 
@@ -83,7 +84,21 @@ class StaffAttendanceDailyReport implements Report {
                 staff.fullName(),
                 mark == null ? "Not marked" : label(mark),
                 entry == null ? "-" : entry.toString().substring(0, 5),
-                mark == null ? "-" : mark.getSource() == AttendanceSource.QR ? "Scan" : "By hand");
+                mark == null ? "-" : mark.getSource() == AttendanceSource.QR ? "Scan" : "By hand",
+                scannedFrom(mark));
+    }
+
+    /** "103.21.4.7 · 40 m from school", or a dash for a day marked by hand. */
+    static String scannedFrom(StaffAttendance mark) {
+        if (mark == null || mark.getSource() != AttendanceSource.QR
+                || (mark.getScanAddress() == null && mark.getScanDistanceMeters() == null)) {
+            return "-";
+        }
+        String where = mark.getScanAddress() == null ? "" : mark.getScanAddress();
+        if (mark.getScanDistanceMeters() != null) {
+            where += (where.isEmpty() ? "" : " · ") + mark.getScanDistanceMeters() + " m from school";
+        }
+        return where;
     }
 
     private static String label(StaffAttendance mark) {

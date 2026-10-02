@@ -55,7 +55,9 @@ export function SalaryPage() {
     onSuccess: (next) => {
       queryClient.setQueryData(['payroll', 'month', period], next)
       void queryClient.invalidateQueries({ queryKey: ['payroll', 'loans'] })
-      toast.success(`${next.totals.issued} slip${next.totals.issued === 1 ? '' : 's'} issued for ${monthLabel(period)}.`)
+      const ownLeft = next.slips.some((s) => s.yours && s.status === 'DRAFT')
+      toast.success(`${next.totals.issued} slip${next.totals.issued === 1 ? '' : 's'} issued for ${monthLabel(period)}.`
+        + (ownLeft ? ' Your own slip is left for someone else to issue.' : ''))
     },
     onError: (err) => setError(err instanceof ApiError ? err.message : 'Could not issue the slips.'),
   })

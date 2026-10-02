@@ -16,6 +16,8 @@ import com.schoolmanagement.platform.plan.PlanRepository;
 import com.schoolmanagement.platform.school.School;
 import com.schoolmanagement.platform.school.SchoolRepository;
 import com.schoolmanagement.tenant.TenantContext;
+import com.schoolmanagement.common.storage.ImageType;
+import com.schoolmanagement.common.storage.TestImages;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -104,9 +106,8 @@ class StudentServiceTest {
                 null, null, null, null, null, null, null);
     }
 
-    /** A real PNG header: enough for the content check to recognise it. */
-    private static final byte[] PNG = {
-            (byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R'};
+    /** A real, decodable picture: every upload is re-saved, so a header alone no longer passes. */
+    private static final byte[] PNG = TestImages.png(40, 30);
 
     // =====================================================================
     // Admission
@@ -415,11 +416,24 @@ class StudentServiceTest {
         StudentDetail withPhoto = as(() -> studentService.uploadPhoto(student.id(), PNG));
         assertThat(withPhoto.photoUrl()).startsWith("/students/" + student.id() + "/photo?v=");
         var photo = as(() -> studentService.photo(student.id())).orElseThrow();
-        assertThat(photo.contentType()).isEqualTo("image/png");
-        assertThat(photo.content()).isEqualTo(PNG);
+        // Re-saved as a JPEG, so whatever the camera wrote into it is gone.
+        assertThat(photo.contentType()).isEqualTo("image/jpeg");
+        assertThat(ImageType.detect(photo.content())).contains(ImageType.JPEG);
 
         assertThat(as(() -> studentService.removePhoto(student.id())).photoUrl()).isNull();
         assertThat(as(() -> studentService.photo(student.id()))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a child's photo is stored without its camera data, so it cannot say where they live")
+    void photoLosesGps() {
+        StudentDetail student = as(() -> studentService.admit(request("Home", "Pupil")));
+
+        as(() -> studentService.uploadPhoto(student.id(), TestImages.jpegWithExif(60, 40, 1)));
+
+        byte[] stored = as(() -> studentService.photo(student.id())).orElseThrow().content();
+        assertThat(TestImages.contains(stored, TestImages.EXIF_MARKER)).isFalse();
+        assertThat(TestImages.contains(stored, "Exif")).isFalse();
     }
 
     @Test

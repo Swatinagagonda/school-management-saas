@@ -1,5 +1,6 @@
 import { chromium, expect, test, type APIRequestContext } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
+import { crc32 } from 'node:zlib'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import QRCode from 'qrcode'
@@ -31,6 +32,20 @@ async function call<T>(api: APIRequestContext, method: 'get' | 'post' | 'put', p
   expect(response.ok(), `${method.toUpperCase()} ${path}: ${await response.text()}`).toBe(true)
   const text = await response.text()
   return (text ? JSON.parse(text) : null) as T
+}
+
+/** A PNG with a text note inserted after its header, the way metadata rides along in a file. */
+function withTextChunk(png: Buffer, text: string): Buffer {
+  const data = Buffer.concat([Buffer.from('Comment\0', 'latin1'), Buffer.from(text, 'latin1')])
+  const type = Buffer.from('tEXt', 'latin1')
+  const length = Buffer.alloc(4)
+  length.writeUInt32BE(data.length)
+  const crc = Buffer.alloc(4)
+  crc.writeUInt32BE(crc32(Buffer.concat([type, data])))
+  const afterHeader = 8 + 25   // signature, then the IHDR chunk
+  const marked = Buffer.concat([png.subarray(0, afterHeader), length, type, data, crc, png.subarray(afterHeader)])
+  expect(marked.includes(Buffer.from('76.6551E'))).toBe(true)
+  return marked
 }
 
 /**
@@ -80,12 +95,26 @@ test('an administrator marks twenty staff present in well under a minute, withou
   })
   const { accessToken: token } = await call<{ accessToken: string }>(request, 'post', '/auth/login', undefined, admin)
 
+  const hired: { id: string }[] = []
   for (let i = 1; i <= STAFF; i++) {
-    await call(request, 'post', '/staff', token, {
+    hired.push(await call<{ id: string }>(request, 'post', '/staff', token, {
       firstName: `Staff${String(i).padStart(2, '0')}`, lastName: 'Kumar', gender: 'FEMALE', phone: `+9190000000${String(i).padStart(2, '0')}`,
       designation: 'Teacher', staffType: 'TEACHING', joiningDate: '2024-06-01',
-    })
+    }))
   }
+
+  // A photo carrying a location note, as a phone's picture would: it is
+  // stored re-saved as a JPEG, with the note gone (Phase 16 review, finding 4).
+  const photo = await QRCode.toBuffer('Staff01 photo', { type: 'png', width: 120 })
+  const upload = await request.post(`${API}/staff/${hired[0]!.id}/photo`, {
+    headers: { Authorization: `Bearer ${token}` },
+    multipart: { file: { name: 'staff01.png', mimeType: 'image/png', buffer: withTextChunk(photo, 'GPS 12.3052N 76.6551E home') } },
+  })
+  expect(upload.ok(), await upload.text()).toBe(true)
+  const stored = await request.get(`${API}/staff/${hired[0]!.id}/photo`, { headers: { Authorization: `Bearer ${token}` } })
+  const storedBytes = await stored.body()
+  expect(stored.headers()['content-type']).toBe('image/jpeg')
+  expect(storedBytes.includes(Buffer.from('76.6551E'))).toBe(false)
   // Late only at the end of the day, so every scan in this run is on time.
   await call(request, 'put', '/staff-attendance/settings', token, {
     lateAfter: '23:59', requireLocation: true, latitude: SCHOOL.latitude, longitude: SCHOOL.longitude,

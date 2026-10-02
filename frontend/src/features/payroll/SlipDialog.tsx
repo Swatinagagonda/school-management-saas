@@ -37,7 +37,7 @@ type Mode = 'view' | 'pay' | 'cancel'
  */
 export function SlipDialog({
   slip,
-  canManage,
+  canManage: mayManage,
   onClose,
 }: {
   slip: SalarySlip | null
@@ -145,6 +145,8 @@ export function SlipDialog({
 
   if (!slip) return <Modal open={false} onClose={close} title="Salary slip" />
 
+  // Nobody changes, issues or pays their own slip; the server refuses it too.
+  const canManage = mayManage && !slip.yours
   const draft = slip.status === 'DRAFT'
   const negative = slip.netPay.startsWith('-')
   const amountValid = /^\d{1,10}(\.\d{1,2})?$/.test(amount.trim()) && isPositive(amount.trim())
@@ -220,6 +222,9 @@ export function SlipDialog({
       footer={footer}
     >
       <div className="space-y-5">
+        {slip.yours && slip.status !== 'PAID' && slip.status !== 'CANCELLED' && (
+          <Alert tone="info">This is your own salary slip. Someone else must change, issue or pay it.</Alert>
+        )}
         <div className="flex items-center gap-3">
           <PersonPhoto name={slip.staffName} photoUrl={slip.photoUrl} size="lg" />
           <div className="min-w-0 flex-1 text-sm">
