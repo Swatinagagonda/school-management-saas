@@ -10,7 +10,7 @@ import {
 import { setSessionExpiredHandler } from '@/api/client'
 import * as authApi from '@/api/endpoints/auth'
 import { tokenStore } from '@/api/tokenStore'
-import type { AuthenticatedUser } from '@/api/types'
+import type { AuthenticatedUser, LoginResponse } from '@/api/types'
 import { setMoneyCurrency } from '@/features/finance/money'
 
 interface AuthContextValue {
@@ -26,6 +26,24 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
+
+/**
+ * The page-load refresh, shared by every run of the restore effect.
+ *
+ * Refresh tokens rotate: exchanging one retires it. React runs effects twice
+ * in development, so two restores used to send the same token at once; when
+ * the second reached the server after the first had rotated it, it was
+ * refused and the person was signed out of a perfectly good session. Both
+ * runs now wait on the one exchange.
+ */
+let restoreInFlight: { refreshToken: string; session: Promise<LoginResponse> } | null = null
+
+function restoreSession(refreshToken: string): Promise<LoginResponse> {
+  if (restoreInFlight?.refreshToken !== refreshToken) {
+    restoreInFlight = { refreshToken, session: authApi.refresh(refreshToken) }
+  }
+  return restoreInFlight.session
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthenticatedUser | null>(null)
@@ -50,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       try {
-        const session = await authApi.refresh(refreshToken)
+        const session = await restoreSession(refreshToken)
         tokenStore.set(session.accessToken, session.refreshToken)
         if (!cancelled) setUser(session.user)
       } catch {

@@ -6,6 +6,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
 import java.util.Optional;
@@ -53,6 +54,11 @@ public interface StaffRepository
             StaffType staffType, StaffStatus status);
 
     long countByStatusAndDeletedAtIsNull(StaffStatus status);
+
+    /** Active staff per gender, for the dashboard. */
+    @Query("SELECT s.gender, COUNT(s) FROM Staff s WHERE s.deletedAt IS NULL "
+            + "AND s.status = com.schoolmanagement.people.staff.StaffStatus.ACTIVE GROUP BY s.gender")
+    List<Object[]> countActiveByGender();
 
     long countByStaffTypeAndStatusAndDeletedAtIsNull(StaffType staffType, StaffStatus status);
 

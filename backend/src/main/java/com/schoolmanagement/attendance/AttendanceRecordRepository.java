@@ -73,6 +73,11 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
             + "WHERE a.attendanceDate = :date GROUP BY a.section.id")
     List<Object[]> countBySectionOn(@Param("date") LocalDate date);
 
+    /** As {@link #countBySectionOn}, split by status: section id, status, count. */
+    @Query("SELECT a.section.id, a.status, COUNT(a) FROM AttendanceRecord a "
+            + "WHERE a.attendanceDate = :date GROUP BY a.section.id, a.status")
+    List<Object[]> countBySectionAndStatusOn(@Param("date") LocalDate date);
+
     /**
      * Attendance tallied per student and status over a range: the summary
      * report's one aggregate query (DSH-7).

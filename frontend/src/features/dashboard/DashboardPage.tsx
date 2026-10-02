@@ -7,12 +7,16 @@ import {
   CheckCircle2,
   ClipboardCheck,
   GraduationCap,
+  HeartHandshake,
+  LayoutList,
   Megaphone,
   PenLine,
   Pin,
   Receipt,
   Send,
   Sparkles,
+  TrendingUp,
+  UserCheck,
   UserPlus,
   Users,
   Wallet,
@@ -20,23 +24,30 @@ import {
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '@/api/client'
-import { fetchSectionStatus } from '@/api/endpoints/attendance'
+import {
+  fetchClassBoard,
+  fetchClassFees,
+  fetchMoneyFigures,
+  fetchStaffFigures,
+  fetchStudentFigures,
+} from '@/api/endpoints/dashboard'
 import { fetchCollectionSummary, fetchPayments } from '@/api/endpoints/finance'
 import { fetchNoticeBoard } from '@/api/endpoints/notices'
 import { fetchDashboard } from '@/api/endpoints/schoolAdmin'
-import { fetchStaff } from '@/api/endpoints/staff'
-import { fetchStudents } from '@/api/endpoints/students'
-import type { Dashboard, SetupTask } from '@/api/types'
+import { fetchStaffDay } from '@/api/endpoints/staffAttendance'
+import type { Dashboard, MoneyFigures, SetupTask, StaffDayBoard } from '@/api/types'
 import { PageContainer } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/Alert'
-import { Badge } from '@/components/ui/Badge'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Progress } from '@/components/ui/Progress'
 import { StatCard } from '@/components/ui/StatCard'
+import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { compareMoney, formatMoney } from '@/features/finance/money'
 import { cn } from '@/lib/cn'
+import { MonthBars, Ring } from './charts'
+import { ClassTable } from './ClassTable'
 
 /** Today in the browser's own calendar, as the API's yyyy-MM-dd. */
 function localDate(date = new Date()): string {
@@ -85,37 +96,40 @@ export function DashboardPage() {
   const canFinance = can('report:financial')
   const canPayments = can('invoice:read')
   const canNotices = can('notice:read')
+  const canStaffAttendance = can('staff_attendance:read')
 
+  // The figures are fetched afresh on every visit (staleTime 0): a payment,
+  // an expense or a register taken on another screen or another phone shows
+  // the moment someone comes back here.
+  const live = { staleTime: 0 } as const
   const admin = useQuery({ queryKey: ['dashboard', 'admin'], queryFn: fetchDashboard, enabled: isAdmin })
-  const students = useQuery({
-    queryKey: ['dashboard', 'students'],
-    queryFn: () => fetchStudents({ status: 'ACTIVE', size: 1, page: 0 }),
-    enabled: canStudents,
-  })
-  const staff = useQuery({
-    queryKey: ['dashboard', 'staff'],
-    queryFn: () => fetchStaff({ size: 1, page: 0 }),
-    enabled: canStaff,
-  })
-  const attendance = useQuery({
-    queryKey: ['dashboard', 'attendance', today],
-    queryFn: () => fetchSectionStatus(today),
-    enabled: canAttendance,
+  const students = useQuery({ queryKey: ['dashboard', 'students'], queryFn: fetchStudentFigures, enabled: canStudents, ...live })
+  const staff = useQuery({ queryKey: ['dashboard', 'staff'], queryFn: fetchStaffFigures, enabled: canStaff, ...live })
+  const board = useQuery({ queryKey: ['dashboard', 'classes'], queryFn: () => fetchClassBoard(), enabled: canAttendance, ...live })
+  const classFees = useQuery({ queryKey: ['dashboard', 'class-fees'], queryFn: () => fetchClassFees(), enabled: canFinance, ...live })
+  const money = useQuery({ queryKey: ['dashboard', 'money'], queryFn: fetchMoneyFigures, enabled: canFinance, ...live })
+  const staffToday = useQuery({
+    queryKey: ['dashboard', 'staff-attendance'],
+    queryFn: () => fetchStaffDay(),
+    enabled: canStaffAttendance,
+    ...live,
   })
   const finance = useQuery({
     queryKey: ['dashboard', 'finance', monthStart, today],
     queryFn: () => fetchCollectionSummary(monthStart, today),
     enabled: canFinance,
+    ...live,
   })
   const payments = useQuery({
     queryKey: ['dashboard', 'payments'],
     queryFn: () => fetchPayments(0, 5),
     enabled: canPayments,
+    ...live,
   })
   const notices = useQuery({ queryKey: ['dashboard', 'notices'], queryFn: fetchNoticeBoard, enabled: canNotices })
 
-  const sections = attendance.data ?? []
-  const marked = sections.filter((s) => s.marked).length
+  const totals = board.data?.totals
+  const notTaken = board.data?.rows.filter((r) => r.strength > 0 && r.notMarked === r.strength).length ?? 0
   const monthName = new Date().toLocaleDateString(undefined, { month: 'long' })
 
   const actions = [
@@ -196,39 +210,59 @@ export function DashboardPage() {
           <StatCard
             label="Active students"
             icon={<GraduationCap className="size-[18px]" aria-hidden="true" />}
-            value={students.data?.totalElements ?? 0}
+            value={students.data?.total ?? 0}
             isLoading={students.isPending}
-            detail="Enrolled and current"
+            detail={students.data ? splitLine([
+              [students.data.boys, 'boy', 'boys'], [students.data.girls, 'girl', 'girls'], [students.data.other, 'other', 'other'],
+            ]) : null}
             to="/students"
+          />
+        )}
+        {canStudents && !students.isError && (
+          <StatCard
+            label="Parents"
+            icon={<HeartHandshake className="size-[18px]" aria-hidden="true" />}
+            value={students.data?.parents ?? 0}
+            isLoading={students.isPending}
+            detail={students.data ? `${students.data.parentsWithLogin} with a portal login` : null}
+            tone="neutral"
           />
         )}
         {canStaff && !staff.isError && (
           <StatCard
             label="Teachers & staff"
             icon={<Users className="size-[18px]" aria-hidden="true" />}
-            value={staff.data?.totalElements ?? 0}
+            value={staff.data?.total ?? 0}
             isLoading={staff.isPending}
-            detail="On the staff register"
+            detail={staff.data ? splitLine([
+              [staff.data.male, 'male', 'male'], [staff.data.female, 'female', 'female'], [staff.data.other, 'other', 'other'],
+            ]) : null}
             tone="info"
             to="/staff"
           />
         )}
-        {canAttendance && !attendance.isError && (
+        {canAttendance && !board.isError && (
           <StatCard
-            label="Attendance today"
+            label="Present today"
             icon={<CalendarCheck2 className="size-[18px]" aria-hidden="true" />}
-            value={sections.length ? `${marked} / ${sections.length}` : '—'}
-            isLoading={attendance.isPending}
-            detail={sections.length ? 'Sections with the register taken' : 'No sections to mark today'}
-            tone={sections.length && marked === sections.length ? 'success' : 'warning'}
+            value={totals?.strength ? `${totals.present} / ${totals.strength}` : '—'}
+            isLoading={board.isPending}
+            detail={
+              !totals?.strength
+                ? 'No students in a section yet'
+                : `${percent(totals.present, totals.strength)}% · ${
+                    notTaken === 0 ? 'every register taken' : `${notTaken} ${notTaken === 1 ? 'class' : 'classes'} not taken`
+                  }`
+            }
+            tone={totals?.strength && notTaken === 0 ? 'success' : 'warning'}
             to="/attendance"
           >
-            {sections.length > 0 && (
+            {totals != null && totals.strength > 0 && (
               <Progress
-                value={marked}
-                max={sections.length}
-                tone={marked === sections.length ? 'success' : 'brand'}
-                label="Sections marked today"
+                value={totals.present}
+                max={totals.strength}
+                tone={notTaken === 0 ? 'success' : 'brand'}
+                label="Students present today"
                 size="sm"
               />
             )}
@@ -266,80 +300,53 @@ export function DashboardPage() {
         )}
       </div>
 
+      {/* ------------------------------------------------ class by class */}
+      {(canAttendance || canFinance) && (
+        <Card className="mt-6">
+          <CardHeader
+            icon={<LayoutList className="size-[18px]" aria-hidden="true" />}
+            title="Class by class"
+            description={[canAttendance && "Today's register", canFinance && `${monthName} fees`].filter(Boolean).join(' and ')}
+            action={
+              canAttendance ? (
+                <Link to="/attendance" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800">
+                  Registers
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </Link>
+              ) : undefined
+            }
+          />
+          {(canAttendance && board.isPending) || (canFinance && classFees.isPending) ? (
+            <PanelSkeleton rows={3} />
+          ) : board.isError || classFees.isError ? (
+            <ErrorState
+              message={errorMessage(board.error ?? classFees.error)}
+              onRetry={() => {
+                if (board.isError) void board.refetch()
+                if (classFees.isError) void classFees.refetch()
+              }}
+            />
+          ) : (board.data?.rows.length ?? classFees.data?.rows.length ?? 0) === 0 ? (
+            <EmptyState
+              icon={<LayoutList className="size-6" aria-hidden="true" />}
+              title="No sections yet"
+              description="Classes appear here once sections are set up for the current session."
+            />
+          ) : (
+            <ClassTable board={board.data} fees={classFees.data} />
+          )}
+        </Card>
+      )}
+
       {/* ---------------------------------------------------------- panels */}
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
-          {canAttendance && (
-            <Card>
-              <CardHeader
-                icon={<ClipboardCheck className="size-[18px]" aria-hidden="true" />}
-                title="Today's registers"
-                description={sections.length ? `${marked} of ${sections.length} sections marked` : 'Attendance by section'}
-                action={
-                  <Link to="/attendance" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800">
-                    View all
-                    <ArrowRight className="size-3.5" aria-hidden="true" />
-                  </Link>
-                }
-              />
-              {attendance.isPending ? (
-                <PanelSkeleton rows={3} />
-              ) : attendance.isError ? (
-                <ErrorState message={errorMessage(attendance.error)} onRetry={() => void attendance.refetch()} />
-              ) : sections.length === 0 ? (
-                <EmptyState
-                  icon={<ClipboardCheck className="size-6" aria-hidden="true" />}
-                  title="No sections to mark"
-                  description="Registers appear here once sections have enrolled students."
-                />
-              ) : (
-                <ul className="divide-y divide-ink-100">
-                  {sections.slice(0, 6).map((section) => (
-                    <li key={section.sectionId} className="flex items-center gap-4 px-5 py-3">
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-ink-900">{section.sectionName}</p>
-                        <p className="truncate text-xs text-ink-500">
-                          {section.classTeacherName ?? 'No class teacher'} · {section.enrolledStudents} students
-                        </p>
-                      </div>
-                      <div className="hidden w-32 sm:block">
-                        <Progress
-                          value={section.markedCount}
-                          max={Math.max(section.enrolledStudents, 1)}
-                          tone={section.marked ? 'success' : 'neutral'}
-                          label={`${section.sectionName} students marked`}
-                          size="sm"
-                        />
-                      </div>
-                      {section.marked ? (
-                        <Badge tone="success" withDot>
-                          Marked
-                        </Badge>
-                      ) : can('attendance:mark') ? (
-                        <Link
-                          to="/attendance/mark"
-                          className="rounded-lg px-2.5 py-1 text-xs font-semibold text-brand-700 ring-1 ring-brand-200 transition-colors hover:bg-brand-50"
-                        >
-                          Mark now
-                        </Link>
-                      ) : (
-                        <Badge tone="warning" withDot>
-                          Pending
-                        </Badge>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-          )}
-
           {canFinance && (
             <Card>
               <CardHeader
                 icon={<Banknote className="size-[18px]" aria-hidden="true" />}
-                title={`Finance in ${monthName}`}
-                description="Billed, collected and spent since the 1st"
+                title="Income and expenses"
+                description={money.data ? `Today, ${monthName} and the year from 1 April` : 'Fees collected and money spent'}
                 action={
                   <Link to="/finance" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800">
                     Overview
@@ -347,17 +354,33 @@ export function DashboardPage() {
                   </Link>
                 }
               />
-              {finance.isPending ? (
+              {finance.isPending || money.isPending ? (
                 <PanelSkeleton rows={2} />
-              ) : finance.isError ? (
-                <ErrorState message={errorMessage(finance.error)} onRetry={() => void finance.refetch()} />
+              ) : finance.isError || money.isError ? (
+                <ErrorState
+                  message={errorMessage(finance.error ?? money.error)}
+                  onRetry={() => {
+                    if (finance.isError) void finance.refetch()
+                    if (money.isError) void money.refetch()
+                  }}
+                />
               ) : (
                 <CardBody>
-                  <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                    <Figure label="Billed" value={formatMoney(finance.data.billed)} />
-                    <Figure label="Collected" value={formatMoney(finance.data.collected)} tone="success" />
-                    <Figure label="Outstanding" value={formatMoney(finance.data.outstanding)} tone="warning" />
-                    <Figure label="Expenses" value={formatMoney(finance.data.expenses)} />
+                  <MoneyTable money={money.data} />
+                  <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <Figure
+                      label={`Net in ${monthName}`}
+                      value={formatMoney(money.data.netThisMonth)}
+                      tone={money.data.netThisMonth.startsWith('-') ? 'warning' : 'success'}
+                      note="Collected minus spent"
+                    />
+                    <Figure
+                      label="Dues"
+                      value={formatMoney(money.data.outstanding)}
+                      tone="warning"
+                      note={`${money.data.unpaidInvoices} unpaid ${money.data.unpaidInvoices === 1 ? 'invoice' : 'invoices'}`}
+                    />
+                    <Figure label={`Billed in ${monthName}`} value={formatMoney(finance.data.billed)} />
                   </dl>
                   {Object.keys(finance.data.collectedByMethod).length > 0 && (
                     <div className="mt-5 border-t border-ink-100 pt-4">
@@ -382,6 +405,41 @@ export function DashboardPage() {
                   )}
                 </CardBody>
               )}
+            </Card>
+          )}
+
+          {canFinance && money.data && (
+            <Card>
+              <CardHeader
+                icon={<TrendingUp className="size-[18px]" aria-hidden="true" />}
+                title="Twelve months"
+                description="Fees collected against money spent, and each month's fees paid and unpaid"
+              />
+              <CardBody className="grid gap-8 lg:grid-cols-2">
+                <div className="min-w-0">
+                  <p className="mb-2 text-sm font-medium text-ink-900">Income and expenses</p>
+                  <MonthBars
+                    title="Income and expenses by month"
+                    groups={money.data.months.map((m) => ({ month: m.month, values: { income: m.income, expenses: m.expenses } }))}
+                    series={[
+                      { key: 'income', label: 'Collected', fill: 'fill-success-500', swatch: 'bg-success-500' },
+                      { key: 'expenses', label: 'Spent', fill: 'fill-danger-500', swatch: 'bg-danger-500' },
+                    ]}
+                  />
+                </div>
+                <div className="min-w-0">
+                  <p className="mb-2 text-sm font-medium text-ink-900">Fees paid and unpaid</p>
+                  <MonthBars
+                    title="Each month's fees, paid and unpaid"
+                    stacked
+                    groups={money.data.months.map((m) => ({ month: m.month, values: { paid: m.paid, unpaid: m.unpaid } }))}
+                    series={[
+                      { key: 'paid', label: 'Paid', fill: 'fill-brand-500', swatch: 'bg-brand-500' },
+                      { key: 'unpaid', label: 'Unpaid', fill: 'fill-warning-500', swatch: 'bg-warning-500' },
+                    ]}
+                  />
+                </div>
+              </CardBody>
             </Card>
           )}
 
@@ -446,6 +504,36 @@ export function DashboardPage() {
           )}
           {isAdmin && admin.data && setupIncomplete && <SetupProgress tasks={setupTasks} />}
 
+          {canStaffAttendance && (
+            <Card>
+              <CardHeader
+                icon={<UserCheck className="size-[18px]" aria-hidden="true" />}
+                title="Staff today"
+                action={
+                  <Link to="/staff/attendance" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800">
+                    Register
+                    <ArrowRight className="size-3.5" aria-hidden="true" />
+                  </Link>
+                }
+              />
+              {staffToday.isPending ? (
+                <PanelSkeleton rows={2} />
+              ) : staffToday.isError ? (
+                <ErrorState message={errorMessage(staffToday.error)} onRetry={() => void staffToday.refetch()} />
+              ) : staffToday.data.staff.length === 0 ? (
+                <EmptyState
+                  icon={<UserCheck className="size-6" aria-hidden="true" />}
+                  title="No staff yet"
+                  description="Staff attendance appears here once staff are added."
+                />
+              ) : (
+                <CardBody>
+                  <StaffRing day={staffToday.data} />
+                </CardBody>
+              )}
+            </Card>
+          )}
+
           {canNotices && (
             <Card>
               <CardHeader
@@ -506,7 +594,7 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {!isAdmin && !canStudents && !canStaff && !canAttendance && !canFinance && !canNotices && (
+      {!isAdmin && !canStudents && !canStaff && !canAttendance && !canFinance && !canNotices && !canStaffAttendance && (
         <Card className="mt-6">
           <EmptyState
             icon={<Sparkles className="size-6" aria-hidden="true" />}
@@ -521,7 +609,20 @@ export function DashboardPage() {
 
 /* -------------------------------------------------------------------------- */
 
-function Figure({ label, value, tone }: { label: string; value: string; tone?: 'success' | 'warning' }) {
+/** "12 boys · 1 girl", leaving out a zero "other". */
+function splitLine(parts: [count: number, one: string, many: string][]): string {
+  return parts
+    .filter(([count, one]) => count > 0 || one !== 'other')
+    .map(([count, one, many]) => `${count} ${count === 1 ? one : many}`)
+    .join(' · ')
+}
+
+/** A whole percentage, for display. */
+function percent(part: number, whole: number): number {
+  return whole === 0 ? 0 : Math.round((part / whole) * 100)
+}
+
+function Figure({ label, value, tone, note }: { label: string; value: string; tone?: 'success' | 'warning'; note?: string }) {
   return (
     <div className="rounded-lg bg-ink-50 px-3 py-2.5 ring-1 ring-ink-100">
       <dt className="text-xs font-medium text-ink-500">{label}</dt>
@@ -533,7 +634,64 @@ function Figure({ label, value, tone }: { label: string; value: string; tone?: '
       >
         {value}
       </dd>
+      {note && <dd className="text-xs text-ink-500">{note}</dd>}
     </div>
+  )
+}
+
+/** Income and expenses for today, this month and this financial year. */
+function MoneyTable({ money }: { money: MoneyFigures }) {
+  const yearFrom = new Date(money.yearStart).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+  const rows = [
+    { label: 'Collected', period: money.income, tone: 'text-success-700' },
+    { label: 'Spent', period: money.expenses, tone: 'text-ink-900' },
+  ]
+  return (
+    <Table containerClassName="-mx-5 sm:mx-0">
+      <THead>
+        <Th className="px-3! sm:px-4!">
+          <span className="sr-only">Money</span>
+        </Th>
+        <Th align="right" className="px-3! sm:px-4!">Today</Th>
+        <Th align="right" className="px-3! sm:px-4!">This month</Th>
+        <Th align="right" className="px-3! sm:px-4!" title={`From ${yearFrom}`}>
+          This year
+        </Th>
+      </THead>
+      <TBody>
+        {rows.map((row) => (
+          <Tr key={row.label}>
+            <Th scope="row" className="px-3! py-2.5 text-left text-sm! font-medium! normal-case! tracking-normal! text-ink-700! sm:px-4!">
+              {row.label}
+            </Th>
+            <Td align="right" className={cn('whitespace-nowrap px-3! py-2.5 font-medium tabular sm:px-4!', row.tone)}>{formatMoney(row.period.today)}</Td>
+            <Td align="right" className={cn('whitespace-nowrap px-3! py-2.5 font-medium tabular sm:px-4!', row.tone)}>{formatMoney(row.period.month)}</Td>
+            <Td align="right" className={cn('whitespace-nowrap px-3! py-2.5 font-medium tabular sm:px-4!', row.tone)}>{formatMoney(row.period.year)}</Td>
+          </Tr>
+        ))}
+      </TBody>
+    </Table>
+  )
+}
+
+/** Today's staff register as a ring: who is in, who is not, and who is not marked yet. */
+function StaffRing({ day }: { day: StaffDayBoard }) {
+  const count = (status: string) => day.staff.filter((s) => s.status === status).length
+  const parts = [
+    { label: 'Present', value: count('PRESENT'), stroke: 'stroke-success-500', swatch: 'bg-success-500' },
+    { label: 'Late', value: count('LATE'), stroke: 'stroke-warning-500', swatch: 'bg-warning-500' },
+    { label: 'Half day', value: count('HALF_DAY'), stroke: 'stroke-info-500', swatch: 'bg-info-500' },
+    { label: 'Absent', value: count('ABSENT'), stroke: 'stroke-danger-500', swatch: 'bg-danger-500' },
+    { label: 'On leave', value: count('LEAVE'), stroke: 'stroke-ink-400', swatch: 'bg-ink-400' },
+    { label: 'Not marked', value: day.staff.filter((s) => !s.status).length, stroke: 'stroke-ink-200', swatch: 'bg-ink-200' },
+  ]
+  return (
+    <Ring
+      title="Staff attendance today"
+      parts={parts}
+      centre={`${day.atSchool}/${day.staff.length}`}
+      centreLabel="at school"
+    />
   )
 }
 

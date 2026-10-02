@@ -1,7 +1,7 @@
 # Reference Analysis
 
 **Status:** Updated with evidence from the demo video's transcript
-**Last updated:** 2026-09-28 (first drafted 2026-09-19 in Phase 0)
+**Last updated:** 2026-10-02 (first drafted 2026-09-19 in Phase 0)
 
 ---
 
@@ -214,7 +214,7 @@ None of these was known when the first draft was written.
 | 66 | Mobile push notifications | 21:35–21:53 | ❌ |
 | 67 | School website management | 22:26 | ⛔ Out of scope. |
 | 68 | Register biometric devices | 22:17 | ❌ Roadmap Phase 9 (design only). |
-| 69 | Dashboard: gender split, class-wise strength and monthly collection per class | 2:06–3:00, 0:00 frame | ◐ Dashboard covers finance, attendance, students, staff, payments and notices; no gender split and no class-wise table. |
+| 69 | Dashboard: gender split, class-wise strength and monthly collection per class | 2:06–3:00, 0:00 frame | ✅ STEP 2D-a: students and staff by gender, parents, a class-by-class table with today's register and the month's fees, twelve-month charts and a staff ring. |
 
 ### 4.3 Deliberately NOT in our current scope
 
@@ -591,7 +591,7 @@ STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
 | 2 | Standard list page (§0) | ◐ | STEP 2A: rows per page (10/25/50/100) and CSV, Excel and Print/PDF on Students, Staff, Invoices, Receipts and Defaulters. Per-row action buttons and the remaining lists are still to come. |
 | 3 | Standard filter bar (§0) | ✅ | STEP 2A: Campus → Class → Section on Students, Invoices, Receipts and Defaulters (campus on Staff). |
 | 4 | Running-session selector (§0) | ◐ | STEP 2A: the current session in the header, switchable by academics managers. Viewing a past session per user is not built. |
-| 5 | Admin dashboard (§1, 2:06) | ◐ | Detail in 12.5.1 |
+| 5 | Admin dashboard (§1, 2:06) | ✅ | STEP 2D-a; detail in 12.5.1 |
 | 6 | Teacher dashboard (§1, 0:53) | ◐ | Class counts with gender split, latest admissions, present/absent chart, links to study material, diary, online classes, video tutorials and support chat |
 | 7 | Accountant dashboard (§1, 6:32) | ◐ | Figures per accountant, today's income and expense, charts. Our figures are school-wide. |
 | 8 | Global student search results (§2, 1:28) | ❌ | The whole screen: roll, photo, name, parent, class, section, campus, parent phone; Generate ID, Dues & Payments, View Profile, Actions |
@@ -671,17 +671,17 @@ STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
 
 | Reference | Ours |
 |---|---|
-| Dues: count and amount | ◐ Outstanding amount; no count of unpaid invoices |
-| Income today / this month / this year | ◐ This month only |
-| Profit this month | ❌ |
-| Expense today / this month / this year | ◐ This month only |
-| Month-wise paid/unpaid chart | ❌ |
-| Total students, with boys/girls | ◐ Active students; no gender split |
-| Parents registered | ❌ |
-| Staff, with male/female | ◐ Total only |
-| Present students today, with % | ✅ |
-| Class-wise table: strength, present, absent, on leave, expected, generated, paid, balance, totals | ❌ We list the sections still to mark today |
-| Month-wise income chart; staff attendance donut | ❌ |
+| Dues: count and amount | ✅ STEP 2D-a |
+| Income today / this month / this year | ✅ STEP 2D-a; the year is the financial year from 1 April |
+| Profit this month | ✅ STEP 2D-a, as "Net": collected minus spent, deliberately not called profit |
+| Expense today / this month / this year | ✅ STEP 2D-a |
+| Month-wise paid/unpaid chart | ✅ STEP 2D-a, twelve billing months |
+| Total students, with boys/girls | ✅ STEP 2D-a |
+| Parents registered | ✅ STEP 2D-a, with how many have a portal login |
+| Staff, with male/female | ✅ STEP 2D-a |
+| Present students today, with % | ✅ STEP 2D-a: students present of the strength, and classes not taken |
+| Class-wise table: strength, present, absent, on leave, expected, generated, paid, balance, totals | ◐ STEP 2D-a: strength, present, absent, leave, not marked, billed, paid, balance, totals. No "expected" |
+| Month-wise income chart; staff attendance donut | ✅ STEP 2D-a (collected against spent; today's staff ring) |
 | Figures update after each payment or expense | ✅ Verified in Phase 1 |
 
 Ours also shows collected against billed, collected by method, recent payments, the notice

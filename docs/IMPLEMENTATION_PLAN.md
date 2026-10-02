@@ -3,7 +3,8 @@
 **Status:** Phases 1–15 complete, plus the parent/student portal and password reset.
 Now working through the India reference-parity steps (section 23): STEP 1, 2A, 2B, 2C,
 2E-a (QR staff check-in), 2E-b (staff salary), 2E-c (staff loans) and 2E-d (staff attendance
-report) complete; Phase 16 review pass 1 done and findings 1-5 fixed. Next: 2D onward.
+report) complete; Phase 16 review pass 1 done and findings 1-5 fixed; 2D-a (admin dashboard)
+complete. Next: 2D-b (reports and day-end cash).
 **Last updated:** 2026-10-02
 
 
@@ -1596,11 +1597,47 @@ too. The Staff attendance page links to Reports.
 Tests: `StaffAttendanceReportTest` (5: the summary, day by day, the range limit, schools kept
 apart, permissions); the hub groups them under Staff.
 
+### STEP 2D-a — Admin dashboard — **COMPLETE**
+
+The dashboard now has the reference's figures. Each block is its own endpoint with its own
+permission, so the page asks only for what the role may see.
+
+| Piece | What was built |
+|---|---|
+| Money | `GET /dashboard/money` (`report:financial`): fees collected and money spent today, this month and this financial year (from 1 April); the month's net (collected minus spent -- not called profit, as in the finance overview); dues as a count of unpaid invoices and the amount. Twelve months for the charts: collected and spent by date, and each billing month's fees paid and unpaid |
+| People | `GET /dashboard/students` (`student:read`): active students as boys, girls and other; parents of active students counted once, and how many have an active portal login. `GET /dashboard/staff` (`staff:read`): active staff by gender |
+| Class by class | `GET /dashboard/classes` (`attendance:read`): every section's strength in the current session and today's present (present, late or half day), absent, leave and not marked, with totals. "Not taken" on a section nobody has marked. `GET /dashboard/class-fees` (`report:financial`): the month's fees per section (by current enrolment) -- billed, paid, balance -- totalled on the server. A teacher sees the register columns, an accountant the fee columns, an administrator both |
+| Charts | Plain SVG, no library: collected against spent for twelve months, fees paid on unpaid for twelve months, and today's staff attendance as a ring (from the existing staff register, `staff_attendance:read`). Each chart carries its figures as a table for screen readers; bar sizes are the only place money becomes a number |
+| Live | The figures are fetched afresh on each visit (stale time 0), so a payment, expense or register recorded elsewhere shows as soon as someone comes back |
+
+"Today" is the school's (`SchoolClock`); nothing is stored and there is no migration. All grouped
+queries (one per figure, none per section), each over the caller's school only.
+
+Tests: `DashboardFiguresTest` (8: money for today, month and year with the net and dues;
+twelve months each in its own month; the financial year; students, parents and logins, staff;
+the class table with totals and no future date; fees per section totalled; another school
+never counted; a teacher gets registers but no money, an accountant money but no registers).
+Frontend: teacher, administrator, accountant, a panel error, and an empty year. Browser:
+`e2e/dashboard.spec.ts` -- a new school with dues and an untaken register; a register, a
+payment and an expense recorded "on another phone"; back through the menu, every figure has
+moved; no sideways scroll at 360 px.
+
+Found and fixed on the way: signed out after a page reload, now and then. Refresh tokens
+rotate, and React runs start-up effects twice in development, so a reload sent the same refresh
+token twice at once; when the second arrived after the first had rotated it, it was refused and
+the session ended. It showed as the first-steps browser journey failing at a random step. Both
+runs now share one refresh (`AuthProvider`, with a test in strict mode). Production runs the
+effect once, but two runs must never cost a session.
+
+Not done: the teacher's and accountant's own dashboards (rows 6 and 7 of REFERENCE_ANALYSIS 12.4: study material,
+diary and per-accountant figures), the workspace campus choice on the dashboard (it counts the
+whole school), and "expected" on the class table.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.**
 - **C. Fees:** done (STEP 2C); UPI/Razorpay later.
-- **D. Dashboards and reports.**
+- **D. Dashboards and reports.** Done: admin dashboard (2D-a). Next: reports and day-end cash (2D-b).
 - **E. Staff attendance, salary and loans.** Done: QR check-in (2E-a), salary (2E-b), loans (2E-c), reports (2E-d).
 - **F. Exams:** timetable, admit cards, printable marksheet, combined results, position
   holders, certificates (Transfer Certificate, leaving, bonafide).
