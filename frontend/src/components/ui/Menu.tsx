@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { cn } from '@/lib/cn'
 
@@ -16,6 +17,15 @@ interface MenuProps {
   header?: ReactNode
   align?: 'left' | 'right'
   triggerClassName?: string
+  /**
+   * Open as a layer on the page itself, beside the trigger, instead of
+   * inside the trigger's box. For a menu inside a container that scrolls or
+   * clips, such as a row of a table: it would otherwise be cut off. Rendered
+   * at the end of the body, because a container-query box (as the tables
+   * are) becomes the frame even for fixed positioning. Opens upwards when
+   * there is no room below.
+   */
+  floating?: boolean
 }
 
 /**
@@ -26,21 +36,24 @@ interface MenuProps {
  * between items, Escape closes and returns focus to the trigger, and a click
  * outside closes it.
  */
-export function Menu({ label, trigger, items, header, align = 'right', triggerClassName }: MenuProps) {
+export function Menu({ label, trigger, items, header, align = 'right', triggerClassName, floating = false }: MenuProps) {
   const [open, setOpen] = useState(false)
+  const [position, setPosition] = useState<CSSProperties | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
   const menuId = useId()
 
   const focusables = () =>
-    Array.from(rootRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
+    Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
 
   useEffect(() => {
     if (!open) return
     focusables()[0]?.focus()
 
     function onPointerDown(event: PointerEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+      const target = event.target as Node
+      if (!rootRef.current?.contains(target) && !menuRef.current?.contains(target)) setOpen(false)
     }
     function onKeyDown(event: KeyboardEvent) {
       const list = focusables()
@@ -67,9 +80,91 @@ export function Menu({ label, trigger, items, header, align = 'right', triggerCl
     }
   }, [open])
 
+  // Placed before paint, so the layer never flashes in the wrong spot.
+  useLayoutEffect(() => {
+    if (!open || !floating || !triggerRef.current) {
+      setPosition(null)
+      return
+    }
+    const trigger = triggerRef.current
+    const height = 16 + items.length * 40
+    // Follows the trigger as the page scrolls (a smooth scroll can still be
+    // moving when the menu opens); closes once the trigger has left the screen.
+    function place() {
+      const rect = trigger.getBoundingClientRect()
+      if (rect.bottom < 0 || rect.top > window.innerHeight) {
+        setOpen(false)
+        return
+      }
+      const below = window.innerHeight - rect.bottom > height + 8
+      setPosition({
+        position: 'fixed',
+        right: Math.max(window.innerWidth - rect.right, 8),
+        ...(below ? { top: rect.bottom + 6 } : { bottom: window.innerHeight - rect.top + 6 }),
+      })
+    }
+    place()
+    window.addEventListener('scroll', place, true)
+    window.addEventListener('resize', place)
+    return () => {
+      window.removeEventListener('scroll', place, true)
+      window.removeEventListener('resize', place)
+    }
+  }, [open, floating, items.length])
+
   const itemClass =
     'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors ' +
     'focus:outline-none focus-visible:outline-none focus:bg-ink-100'
+
+  const menu = (
+    <div
+      ref={menuRef}
+      id={menuId}
+      role="menu"
+      aria-label={label}
+      style={floating ? (position ?? { position: 'fixed', visibility: 'hidden' }) : undefined}
+      className={cn(
+        'z-50 w-64 rounded-xl border border-ink-200/80 bg-white p-1.5 shadow-overlay animate-pop-in',
+        !floating && 'absolute top-full mt-2 origin-top',
+        !floating && (align === 'right' ? 'right-0' : 'left-0'),
+      )}
+    >
+      {header && <div className="border-b border-ink-100 px-2.5 pb-2.5 pt-1.5 mb-1">{header}</div>}
+      {items.map((item, index) =>
+        item.kind === 'separator' ? (
+          <div key={`sep-${index}`} role="separator" className="my-1 h-px bg-ink-100" />
+        ) : item.kind === 'link' ? (
+          <Link
+            key={item.label}
+            to={item.to}
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className={cn(itemClass, 'text-ink-700 hover:bg-ink-100')}
+          >
+            <span className="text-ink-400">{item.icon}</span>
+            {item.label}
+          </Link>
+        ) : (
+          <button
+            key={item.label}
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              item.onSelect()
+            }}
+            className={cn(
+              itemClass,
+              item.tone === 'danger' ? 'text-danger-700 hover:bg-danger-50 focus:bg-danger-50' : 'text-ink-700 hover:bg-ink-100',
+            )}
+          >
+            <span className={item.tone === 'danger' ? 'text-danger-500' : 'text-ink-400'}>{item.icon}</span>
+            {item.label}
+          </button>
+        ),
+      )}
+    </div>
+  )
 
   return (
     <div ref={rootRef} className="relative">
@@ -86,52 +181,7 @@ export function Menu({ label, trigger, items, header, align = 'right', triggerCl
         {trigger}
       </button>
 
-      {open && (
-        <div
-          id={menuId}
-          role="menu"
-          aria-label={label}
-          className={cn(
-            'absolute top-full z-50 mt-2 w-64 origin-top rounded-xl border border-ink-200/80 bg-white p-1.5 shadow-overlay animate-pop-in',
-            align === 'right' ? 'right-0' : 'left-0',
-          )}
-        >
-          {header && <div className="border-b border-ink-100 px-2.5 pb-2.5 pt-1.5 mb-1">{header}</div>}
-          {items.map((item, index) =>
-            item.kind === 'separator' ? (
-              <div key={`sep-${index}`} role="separator" className="my-1 h-px bg-ink-100" />
-            ) : item.kind === 'link' ? (
-              <Link
-                key={item.label}
-                to={item.to}
-                role="menuitem"
-                onClick={() => setOpen(false)}
-                className={cn(itemClass, 'text-ink-700 hover:bg-ink-100')}
-              >
-                <span className="text-ink-400">{item.icon}</span>
-                {item.label}
-              </Link>
-            ) : (
-              <button
-                key={item.label}
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setOpen(false)
-                  item.onSelect()
-                }}
-                className={cn(
-                  itemClass,
-                  item.tone === 'danger' ? 'text-danger-700 hover:bg-danger-50 focus:bg-danger-50' : 'text-ink-700 hover:bg-ink-100',
-                )}
-              >
-                <span className={item.tone === 'danger' ? 'text-danger-500' : 'text-ink-400'}>{item.icon}</span>
-                {item.label}
-              </button>
-            ),
-          )}
-        </div>
-      )}
+      {open && (floating ? createPortal(menu, document.body) : menu)}
     </div>
   )
 }

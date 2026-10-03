@@ -17,11 +17,12 @@ import { useDebounced } from '@/hooks/useDebounced'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import type { StudentSummary } from '@/api/types'
 import { DataTable } from '@/components/data/DataTable'
-import { type ClassFilter, type DataColumn, exportColumns, fetchAllPages, NO_CLASS_FILTER, usePageFor, usePageSize } from '@/components/data/table'
+import { type ClassFilter, type DataColumn, exportColumns, fetchAllPages, NO_CLASS_FILTER, type SortState, usePageFor, usePageSize } from '@/components/data/table'
 import { ExportMenu } from '@/components/data/ExportMenu'
 import { FilterBar } from '@/components/data/FilterBar'
 import { useCampusScope } from '@/features/scope/useCampusScope'
 import { localToday } from '@/lib/dates'
+import { StudentRowActions } from './StudentRowActions'
 
 const STATUS_TONES: Record<StudentStatus, BadgeTone> = {
   ACTIVE: 'success',
@@ -35,19 +36,43 @@ function statusLabel(status: string) {
   return status.charAt(0) + status.slice(1).toLowerCase()
 }
 
+/**
+ * The order the API is asked for. Age is the other way round from date of
+ * birth: youngest first is the latest birthday first.
+ */
+function apiSort(sort: SortState): string {
+  if (sort.key === 'age') return `dateOfBirth,${sort.direction === 'asc' ? 'desc' : 'asc'}`
+  return `${sort.key},${sort.direction}`
+}
+
 const COLUMNS: DataColumn<StudentSummary>[] = [
   {
     key: 'name',
     header: 'Student',
+    sortKey: 'name',
     value: (s) => s.fullName,
     cell: (s) => (
       <div className="flex items-center gap-3">
         <PersonPhoto name={s.fullName} photoUrl={s.photoUrl} size="sm" />
-        <div className="min-w-0">
+        {/* Capped, so a long campus or parent's name truncates instead of
+            widening the column. */}
+        <div className="min-w-0 max-w-52">
           <Link to={`/students/${s.id}`} className="font-medium text-ink-900 hover:text-brand-700">
             {s.fullName}
           </Link>
           {s.campusName && <p className="truncate text-xs text-ink-500">{s.campusName}</p>}
+          {/* When the table is narrow the Guardian and Status columns are left
+              out to keep it on screen; both ride here instead. */}
+          <div className="@4xl:hidden">
+            {s.primaryGuardianName && (
+              <p className="truncate text-xs text-ink-500">
+                {s.primaryGuardianName} · {s.primaryGuardianPhone}
+              </p>
+            )}
+            <Badge tone={STATUS_TONES[s.status]} withDot className="mt-1">
+              {statusLabel(s.status)}
+            </Badge>
+          </div>
         </div>
       </div>
     ),
@@ -55,28 +80,31 @@ const COLUMNS: DataColumn<StudentSummary>[] = [
   {
     key: 'admission',
     header: 'Admission no.',
+    sortKey: 'admissionNumber',
     value: (s) => s.admissionNumber,
     cell: (s) => <span className="font-mono text-xs text-ink-600">{s.admissionNumber}</span>,
   },
   {
     key: 'class',
     header: 'Class',
+    sortKey: 'class',
     value: (s) => s.className,
     cell: (s) =>
       s.className ? (
-        <span className="text-ink-800">{s.className} {s.sectionName}</span>
+        <span className="whitespace-nowrap text-ink-800">{s.className} {s.sectionName}</span>
       ) : (
-        <span className="text-xs text-ink-400">Not placed</span>
+        <span className="whitespace-nowrap text-xs text-ink-400">Not placed</span>
       ),
   },
   { key: 'section', header: 'Section', exportOnly: true, value: (s) => s.sectionName },
   { key: 'gender', header: 'Gender', exportOnly: true, value: (s) => statusLabel(s.gender) },
   { key: 'dob', header: 'Date of birth', exportOnly: true, value: (s) => s.dateOfBirth },
-  { key: 'age', header: 'Age', kind: 'number', value: (s) => s.age },
+  { key: 'age', header: 'Age', kind: 'number', sortKey: 'age', value: (s) => s.age },
   { key: 'campus', header: 'Campus', exportOnly: true, value: (s) => s.campusName },
   {
     key: 'guardian',
     header: 'Primary guardian',
+    hideWhenNarrow: true,
     value: (s) => s.primaryGuardianName,
     cell: (s) =>
       s.primaryGuardianName ? (
@@ -92,12 +120,21 @@ const COLUMNS: DataColumn<StudentSummary>[] = [
   {
     key: 'status',
     header: 'Status',
+    hideWhenNarrow: true,
     value: (s) => statusLabel(s.status),
     cell: (s) => (
       <Badge tone={STATUS_TONES[s.status]} withDot>
         {statusLabel(s.status)}
       </Badge>
     ),
+  },
+  {
+    key: 'actions',
+    header: '',
+    screenOnly: true,
+    align: 'right',
+    value: () => null,
+    cell: (s) => <StudentRowActions student={s} />,
   },
 ]
 
@@ -111,6 +148,7 @@ export function StudentsListPage() {
   const [gender, setGender] = useState<Gender | ''>('')
   const [classFilter, setClassFilter] = useState<ClassFilter>(NO_CLASS_FILTER)
   const [pageSize, setPageSize] = usePageSize('students')
+  const [sort, setSort] = useState<SortState>({ key: 'name', direction: 'asc' })
 
   // Debounced so typing does not fire a request per keystroke.
   const search = useDebounced(searchInput, 300)
@@ -122,6 +160,8 @@ export function StudentsListPage() {
     campusId: campusId || undefined,
     classId: classFilter.classId || undefined,
     sectionId: classFilter.sectionId || undefined,
+    // The export follows the order on screen.
+    sort: apiSort(sort),
   }
 
   const [page, setPage] = usePageFor(JSON.stringify({ filters, pageSize }))
@@ -278,6 +318,8 @@ export function StudentsListPage() {
               pageSize={pageSize}
               onPageSizeChange={setPageSize}
               isFetching={isFetching}
+              sort={sort}
+              onSortChange={setSort}
               mobileRow={(student) => (
                 <Link to={`/students/${student.id}`} className="block px-4 py-3.5 transition-colors active:bg-ink-50">
                   <div className="flex items-center justify-between gap-2">

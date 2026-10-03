@@ -1472,6 +1472,26 @@ omits null fields; and "today" computed in UTC, which in India is yesterday unti
 
 Not done: per-user browsing of past sessions; exporting lists beyond these five.
 
+#### Students list: row menu, sorting, tablet width (2026-10-02)
+
+| Piece | What was built |
+|---|---|
+| Row menu | A quiet "⋯" at the end of each row: View profile, Edit (`student:update`), Reset portal password (`portal:manage`). The reset lists the logins linked to the student -- their own and each parent's -- and uses the profile's temporary-password step; with none, it says so and links to the profile. Phones keep tap-to-open. `Menu` gained `floating`: a layer at the end of the body that follows its button and opens upwards near the bottom, because the table's scroll box (a container-query box) would otherwise clip it |
+| Sorting | Student name (first then last), Admission no., Class and Age, by header; again reverses; `aria-sort` on each. On the server, over every page; the export follows the order. Age is date of birth reversed. Class is the current enrolment in the school's class order, then section, with students not in a section last either way -- ordered by the search itself (`StudentSpecifications.orderedByClass`), since class is not a column. The id breaks ties so paging never repeats a student. `dateOfBirth`, `name` and `class` joined the allow-list; anything else still falls back to the default. The list now opens in name order (it was surname) |
+| Tablet width | The table switches on its own width, not the window's (Tailwind container queries): beside the sidebar a 1280 px window leaves it about 960 px, a 1024 px window about 720. Under 56rem the Status and Primary guardian columns give way and both sit under the name, cells get tighter and long lines truncate. No sideways scroll at 700, 768, 800, 1024 or 1280 px. `DataColumn.hideWhenNarrow` and the tighter cells are in `DataTable`, so other lists can use them |
+
+Tests: `StudentSortingTest` (6: class both ways with unplaced last, paged by class, by class within
+a class filter, name, admission number and age both ways, an unknown field, schools kept apart).
+Frontend: sorting and `aria-sort`, the folded status and guardian, the menu per role, the reset
+dialog and its empty case. Browser: `e2e/students-list.spec.ts` sorts by class and age at 768 px,
+checks nothing scrolls sideways, resets a mother's password from the row (the old one stops
+working, the new one signs in), and opens Edit from the menu.
+
+Found and fixed on the way: a report's applied parameters were copied with `Map.copyOf`, which
+loses their order, so "from" and "to" came out either way round in the Excel file name and the
+print heading (now an ordered copy, with a test); and the report hub's browser test measured the
+page while the sidebar was still sliding away after the window narrowed (now polled).
+
 ### STEP 2B — Admissions and students — **COMPLETE**
 
 | Piece | What was built |

@@ -184,7 +184,9 @@ class MoneyAndAdmissionsReportsTest {
 
         ReportTable utilities = run("expenses", Map.of("from", "2026-06-01", "to", "2026-07-31", "category", " utilities "));
         assertThat(utilities.rows()).hasSize(1);
-        assertThat(utilities.appliedParameters()).containsEntry("category", "utilities");
+        // In the order the report asked for them, which headings and file names use.
+        assertThat(utilities.appliedParameters()).containsExactly(
+                Map.entry("from", "2026-06-01"), Map.entry("to", "2026-07-31"), Map.entry("category", "utilities"));
     }
 
     @Test

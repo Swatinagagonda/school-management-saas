@@ -57,8 +57,14 @@ public class StudentController {
      */
     private static final int MAX_PAGE_SIZE = 100;
 
+    /**
+     * {@code name} is first name then last name; {@code class} is the current
+     * class and section, which is not a column and is ordered by the search
+     * itself.
+     */
     private static final List<String> SORTABLE_FIELDS =
-            List.of("firstName", "lastName", "admissionNumber", "admissionDate", "createdAt");
+            List.of("firstName", "lastName", "admissionNumber", "admissionDate", "createdAt",
+                    "dateOfBirth", "name", "class");
 
     private final StudentService studentService;
 
@@ -80,8 +86,12 @@ public class StudentController {
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "lastName,asc") String sort) {
 
+        String[] parts = sort.split(",", 2);
+        Sort.Direction byClass = !parts[0].trim().equals("class") ? null
+                : parts.length > 1 && parts[1].trim().equalsIgnoreCase("desc") ? Sort.Direction.DESC
+                : Sort.Direction.ASC;
         return ResponseEntity.ok(studentService.searchIn(search, status, gender,
-                new ClassScope(campusId, classId, sectionId), pageable(page, size, sort)));
+                new ClassScope(campusId, classId, sectionId), pageable(page, size, sort), byClass));
     }
 
     /**
@@ -203,6 +213,13 @@ public class StudentController {
                 ? Sort.Direction.DESC
                 : Sort.Direction.ASC;
 
-        return PageRequest.of(safePage, safeSize, Sort.by(direction, field));
+        // The id last: two students with the same name or birthday must not
+        // swap places between pages, or one is shown twice and one never.
+        Sort order = switch (field) {
+            case "name" -> Sort.by(direction, "firstName", "lastName");
+            case "class" -> Sort.unsorted();
+            default -> Sort.by(direction, field);
+        };
+        return PageRequest.of(safePage, safeSize, order.and(Sort.by("id")));
     }
 }

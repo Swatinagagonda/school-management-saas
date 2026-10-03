@@ -81,8 +81,10 @@ test('run the expenses report, then take it to Excel and to print', async ({ pag
   // A phone: the result scrolls inside its card, never the page.
   await page.setViewportSize({ width: 360, height: 780 })
   await expect(page.getByRole('button', { name: 'Excel' })).toBeVisible()
-  const overflow = await page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth')
-  expect(overflow).toBe(0)
+  // Polled: the sidebar slides away after the window narrows, and the page is
+  // only its final width once it has gone.
+  await expect.poll(() => page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth'))
+    .toBe(0)
 
   expect(errors).toEqual([])
 })

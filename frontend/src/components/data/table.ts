@@ -14,6 +14,25 @@ export interface DataColumn<T> extends ExportColumn<T> {
   exportOnly?: boolean
   /** On screen only, e.g. an actions column. */
   screenOnly?: boolean
+  /** Makes the header a sort button; the value is the server's sort field. */
+  sortKey?: string
+  /**
+   * Hidden while the table itself is narrower than 56rem (896 px), where the
+   * row shows it another way. The table's width, not the window's: beside the
+   * sidebar a 1280 px window leaves the table less room than a bare 1024.
+   */
+  hideWhenNarrow?: boolean
+}
+
+/** The order a list is in: a column's sort key and a direction. */
+export interface SortState {
+  key: string
+  direction: 'asc' | 'desc'
+}
+
+/** As the API takes it: "name,asc". */
+export function sortParam(sort: SortState): string {
+  return `${sort.key},${sort.direction}`
 }
 
 export const PAGE_SIZES = [10, 25, 50, 100] as const

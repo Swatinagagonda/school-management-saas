@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { PageResponse } from '@/api/types'
 import { Pagination } from '@/components/ui/Pagination'
@@ -5,7 +6,7 @@ import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { formatMoney } from '@/features/finance/money'
 import { cn } from '@/lib/cn'
-import { PAGE_SIZES, screenColumns, type DataColumn } from './table'
+import { PAGE_SIZES, screenColumns, type DataColumn, type SortState } from './table'
 
 interface DataTableProps<T> {
   columns: DataColumn<T>[]
@@ -20,7 +21,16 @@ interface DataTableProps<T> {
   /** Plural, for the footer: "students". */
   noun: string
   caption: string
+  /** The current order, when the list can be sorted by its headers. */
+  sort?: SortState
+  /** A header was clicked: its column, ascending first, then the other way. */
+  onSortChange?: (sort: SortState) => void
 }
+
+/** See DataColumn.hideWhenNarrow; the container is the table's scroll box. */
+const HIDE_WHEN_NARROW = 'hidden @4xl:table-cell'
+/** Tighter cells while the table is narrow, so it fits beside the sidebar. */
+const NARROW_PADDING = '@max-4xl:px-3!'
 
 /**
  * Every paged list's body: a table from `sm` up, a list on phones, and a
@@ -40,18 +50,52 @@ export function DataTable<T>({
   isFetching,
   noun,
   caption,
+  sort,
+  onSortChange,
 }: DataTableProps<T>) {
   const shown = screenColumns(columns)
+  const alignOf = (c: DataColumn<T>) => c.align ?? (c.kind === 'money' || c.kind === 'number' ? 'right' : 'left')
   return (
     <>
-      <Table containerClassName="hidden sm:block">
+      <Table containerClassName="hidden sm:block @container">
         <caption className="sr-only">{caption}</caption>
         <THead>
-          {shown.map((c) => (
-            <Th key={c.key} align={c.align ?? (c.kind === 'money' || c.kind === 'number' ? 'right' : 'left')}>
-              {c.screenOnly && !c.header ? <span className="sr-only">Actions</span> : c.header}
-            </Th>
-          ))}
+          {shown.map((c) => {
+            const active = sort && c.sortKey === sort.key ? sort.direction : null
+            return (
+              <Th
+                key={c.key}
+                align={alignOf(c)}
+                className={cn(NARROW_PADDING, c.hideWhenNarrow && HIDE_WHEN_NARROW)}
+                aria-sort={c.sortKey && onSortChange ? (active === 'asc' ? 'ascending' : active === 'desc' ? 'descending' : 'none') : undefined}
+              >
+                {c.sortKey && onSortChange ? (
+                  <button
+                    type="button"
+                    onClick={() => onSortChange({ key: c.sortKey!, direction: active === 'asc' ? 'desc' : 'asc' })}
+                    className={cn(
+                      'group inline-flex items-center gap-1 rounded uppercase tracking-wide hover:text-ink-800',
+                      alignOf(c) === 'right' && 'flex-row-reverse',
+                      active && 'text-ink-800',
+                    )}
+                  >
+                    {c.header}
+                    {active === 'asc' ? (
+                      <ArrowUp className="size-3.5" aria-hidden="true" />
+                    ) : active === 'desc' ? (
+                      <ArrowDown className="size-3.5" aria-hidden="true" />
+                    ) : (
+                      <ArrowUpDown className="size-3.5 text-ink-300 group-hover:text-ink-500" aria-hidden="true" />
+                    )}
+                  </button>
+                ) : c.screenOnly && !c.header ? (
+                  <span className="sr-only">Actions</span>
+                ) : (
+                  c.header
+                )}
+              </Th>
+            )
+          })}
         </THead>
         <TBody>
           {page.content.map((row) => (
@@ -59,8 +103,8 @@ export function DataTable<T>({
               {shown.map((c) => (
                 <Td
                   key={c.key}
-                  align={c.align ?? (c.kind === 'money' || c.kind === 'number' ? 'right' : 'left')}
-                  className={cn((c.kind === 'money' || c.kind === 'number') && 'tabular')}
+                  align={alignOf(c)}
+                  className={cn((c.kind === 'money' || c.kind === 'number') && 'tabular', NARROW_PADDING, c.hideWhenNarrow && HIDE_WHEN_NARROW)}
                 >
                   {c.cell ? c.cell(row) : defaultCell(c, row)}
                 </Td>
