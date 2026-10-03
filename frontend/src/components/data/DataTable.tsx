@@ -29,8 +29,11 @@ interface DataTableProps<T> {
 
 /** See DataColumn.hideWhenNarrow; the container is the table's scroll box. */
 const HIDE_WHEN_NARROW = 'hidden @4xl:table-cell'
-/** Tighter cells while the table is narrow, so it fits beside the sidebar. */
-const NARROW_PADDING = '@max-4xl:px-3!'
+/**
+ * Tighter cells until the table is 64rem wide, so it fits beside the sidebar:
+ * a 1280 px window leaves the table about 960 px.
+ */
+const NARROW_PADDING = '@max-5xl:px-3!'
 
 /**
  * Every paged list's body: a table from `sm` up, a list on phones, and a

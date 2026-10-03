@@ -61,17 +61,19 @@ const COLUMNS: DataColumn<StudentSummary>[] = [
             {s.fullName}
           </Link>
           {s.campusName && <p className="truncate text-xs text-ink-500">{s.campusName}</p>}
-          {/* When the table is narrow the Guardian and Status columns are left
-              out to keep it on screen; both ride here instead. */}
-          <div className="@4xl:hidden">
-            {s.primaryGuardianName && (
-              <p className="truncate text-xs text-ink-500">
-                {s.primaryGuardianName} · {s.primaryGuardianPhone}
-              </p>
-            )}
-            <Badge tone={STATUS_TONES[s.status]} withDot className="mt-1">
+          {/* When the table is narrow the Guardian column is left out to keep
+              it on screen, and the parent rides here instead. */}
+          {s.primaryGuardianName && (
+            <p className="truncate text-xs text-ink-500 @4xl:hidden">
+              {s.primaryGuardianName} · {s.primaryGuardianPhone}
+            </p>
+          )}
+          {/* Status and the row's one Actions button, together at every width. */}
+          <div className="mt-1.5 flex items-center gap-2">
+            <Badge tone={STATUS_TONES[s.status]} withDot>
               {statusLabel(s.status)}
             </Badge>
+            <StudentRowActions student={s} />
           </div>
         </div>
       </div>
@@ -117,25 +119,8 @@ const COLUMNS: DataColumn<StudentSummary>[] = [
       ),
   },
   { key: 'phone', header: 'Guardian phone', exportOnly: true, value: (s) => s.primaryGuardianPhone },
-  {
-    key: 'status',
-    header: 'Status',
-    hideWhenNarrow: true,
-    value: (s) => statusLabel(s.status),
-    cell: (s) => (
-      <Badge tone={STATUS_TONES[s.status]} withDot>
-        {statusLabel(s.status)}
-      </Badge>
-    ),
-  },
-  {
-    key: 'actions',
-    header: '',
-    screenOnly: true,
-    align: 'right',
-    value: () => null,
-    cell: (s) => <StudentRowActions student={s} />,
-  },
+  // On screen the status sits under the name, beside the Actions button.
+  { key: 'status', header: 'Status', exportOnly: true, value: (s) => statusLabel(s.status) },
 ]
 
 export function StudentsListPage() {

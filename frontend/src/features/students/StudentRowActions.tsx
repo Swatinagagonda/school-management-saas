@@ -1,20 +1,21 @@
 import { useQuery } from '@tanstack/react-query'
-import { Eye, KeyRound, MoreHorizontal, Pencil } from 'lucide-react'
+import { Eye, KeyRound, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import { fetchPortalAccounts, resetPortalPassword, type PortalOwner } from '@/api/endpoints/portalAccounts'
 import type { PortalAccountView, StudentSummary } from '@/api/types'
+import { RowActions } from '@/components/data/RowActions'
 import { Button } from '@/components/ui/Button'
-import { Menu, type MenuItem } from '@/components/ui/Menu'
+import type { MenuItem } from '@/components/ui/Menu'
 import { Modal } from '@/components/ui/Modal'
 import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { TemporaryPasswordDialog } from '@/features/auth/TemporaryPasswordDialog'
 
 /**
- * The "⋯" at the end of a student's row: view, edit, and reset a portal
- * password. Each item only for a role that may do it; the server checks again.
+ * The "Actions" button at the end of a student's row: view, edit, and reset
+ * a portal password. Each item only for a role that may do it; the server checks again.
  */
 export function StudentRowActions({ student }: { student: StudentSummary }) {
   const { can } = useAuth()
@@ -37,13 +38,7 @@ export function StudentRowActions({ student }: { student: StudentSummary }) {
 
   return (
     <>
-      <Menu
-        label={`Actions for ${student.fullName}`}
-        floating
-        trigger={<MoreHorizontal className="size-4" aria-hidden="true" />}
-        triggerClassName="inline-flex size-8 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-800"
-        items={items}
-      />
+      <RowActions name={student.fullName} items={items} />
       {resetting && <PortalResetDialog student={student} onClose={() => setResetting(false)} />}
     </>
   )
