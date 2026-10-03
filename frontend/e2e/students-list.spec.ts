@@ -82,10 +82,14 @@ test('sort by class and age, reset a parent password from the row, and fit besid
   await expect(page.getByRole('columnheader', { name: /Age/ })).toHaveAttribute('aria-sort', 'ascending')
 
   // ---------------------------------------- beside the sidebar, at 768 px
-  // Status is under the name, and nothing scrolls sideways.
-  await expect(page.getByRole('columnheader', { name: 'Status' })).toBeHidden()
+  // Status and one Actions button sit together under each name (no Status or
+  // Actions column), and nothing scrolls sideways.
+  await expect(page.getByRole('columnheader', { name: 'Status' })).toHaveCount(0)
   const meeraRow = page.getByRole('row', { name: /Meera Rao/ })
-  await expect(meeraRow.getByRole('cell').first().getByText('Active')).toBeVisible()
+  const nameCell = meeraRow.getByRole('cell').first()
+  await expect(nameCell.getByText('Active')).toBeVisible()
+  await expect(nameCell.getByRole('button', { name: 'Actions for Meera Rao' })).toBeVisible()
+  await expect(meeraRow.getByRole('button', { name: /^Actions for / })).toHaveCount(1)
   const overflow = await page.evaluate<{ page: number; table: number }>(`(() => {
     const box = document.querySelector('table').parentElement
     return { page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -93,7 +97,21 @@ test('sort by class and age, reset a parent password from the row, and fit besid
   })()`)
   expect(overflow).toEqual({ page: 0, table: 0 })
 
-  // ------------------------------------------ reset from the "⋯" menu
+  // ---------------------------------------- the row's "Actions" button
+  // The last row's menu opens fully on screen.
+  const lastActions = page.getByRole('button', { name: /^Actions for / }).last()
+  await expect(lastActions).toHaveText('Actions')
+  await lastActions.click()
+  const menu = page.getByRole('menu')
+  await expect(menu).toBeVisible()
+  const box = (await menu.boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(768)
+  expect(box.y + box.height).toBeLessThanOrEqual(1000)
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+
+  // ------------------------------------- reset from the Actions menu
   await page.getByRole('button', { name: 'Actions for Meera Rao' }).click()
   await page.getByRole('menuitem', { name: 'Reset portal password' }).click()
   const dialog = page.getByRole('dialog', { name: 'Reset a portal password' })

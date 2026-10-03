@@ -95,26 +95,33 @@ describe('StudentsListPage', () => {
     expect(screen.queryByRole('button', { name: /^Status/ })).not.toBeInTheDocument()
   })
 
-  it('keeps status and guardian in view when the table is narrow, under the name', async () => {
+  it('shows the status and one Actions button side by side under the name, at every width', async () => {
     renderPage()
     const row = (await screen.findAllByRole('row')).find((r) => within(r).queryByText('Asha Rao'))!
 
-    // The columns give way when the table is under 56rem wide...
-    expect(screen.getByRole('columnheader', { name: 'Status' })).toHaveClass('hidden', '@4xl:table-cell')
+    // No Status or Actions column; the guardian column gives way when the table is narrow...
+    expect(screen.queryByRole('columnheader', { name: 'Status' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('columnheader')).toHaveLength(5)
     expect(screen.getByRole('columnheader', { name: 'Primary guardian' })).toHaveClass('hidden', '@4xl:table-cell')
-    // ...and the same facts sit under the name, shown only then.
-    const badges = within(row).getAllByText('Active')
-    expect(badges).toHaveLength(2)
-    const underName = badges[0]!.closest('div[class~="@4xl:hidden"]')
-    expect(underName).not.toBeNull()
-    expect(underName).toHaveTextContent('Lata Rao · +919845000001')
+    // ...and the parent shows under the name only then.
+    expect(within(row).getByText('Lata Rao · +919845000001')).toHaveClass('@4xl:hidden')
+
+    // One badge and one button per row, badge first, in the same line.
+    const badge = within(row).getByText('Active')
+    const actions = within(row).getByRole('button', { name: 'Actions for Asha Rao' })
+    expect(actions).toHaveTextContent('Actions')
+    const line = badge.closest('span')!.parentElement!
+    expect(line.contains(actions)).toBe(true)
+    expect(badge.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('offers view, edit and reset in the row menu to an administrator', async () => {
     const user = userEvent.setup()
     renderPage()
 
-    await user.click(await screen.findByRole('button', { name: 'Actions for Asha Rao' }))
+    const actions = await screen.findByRole('button', { name: 'Actions for Asha Rao' })
+    expect(actions).toHaveTextContent('Actions')
+    await user.click(actions)
     const menu = screen.getByRole('menu', { name: 'Actions for Asha Rao' })
     expect(within(menu).getByRole('menuitem', { name: /View profile/ })).toHaveAttribute('href', '/students/st-1')
     expect(within(menu).getByRole('menuitem', { name: /Edit/ })).toHaveAttribute('href', '/students/st-1/edit')

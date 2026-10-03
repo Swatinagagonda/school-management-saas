@@ -36,6 +36,9 @@ interface MenuProps {
  * between items, Escape closes and returns focus to the trigger, and a click
  * outside closes it.
  */
+/** The menu's width (w-64), for placing a floating one. */
+const MENU_WIDTH = 256
+
 export function Menu({ label, trigger, items, header, align = 'right', triggerClassName, floating = false }: MenuProps) {
   const [open, setOpen] = useState(false)
   const [position, setPosition] = useState<CSSProperties | null>(null)
@@ -97,9 +100,14 @@ export function Menu({ label, trigger, items, header, align = 'right', triggerCl
         return
       }
       const below = window.innerHeight - rect.bottom > height + 8
+      // Lined up with the trigger's right edge, unless that would run off the
+      // left of the screen (a trigger near the left): then its left edge.
+      const fitsLeftwards = rect.right - MENU_WIDTH >= 8
       setPosition({
         position: 'fixed',
-        right: Math.max(window.innerWidth - rect.right, 8),
+        ...(fitsLeftwards
+          ? { right: Math.max(window.innerWidth - rect.right, 8) }
+          : { left: Math.max(Math.min(rect.left, window.innerWidth - MENU_WIDTH - 8), 8) }),
         ...(below ? { top: rect.bottom + 6 } : { bottom: window.innerHeight - rect.top + 6 }),
       })
     }
