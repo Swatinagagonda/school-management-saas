@@ -31,9 +31,13 @@ public final class ReportParameters {
         this.raw = raw == null ? Map.of() : raw;
     }
 
-    /** What the report actually used, defaults included, in the order it asked. */
+    /**
+     * What the report actually used, defaults included, in the order it asked.
+     * A copy that keeps that order: {@code Map.copyOf} would not, and "from"
+     * and "to" would come out either way round in headings and file names.
+     */
     public Map<String, String> applied() {
-        return Map.copyOf(applied);
+        return java.util.Collections.unmodifiableMap(new LinkedHashMap<>(applied));
     }
 
     public LocalDate requiredDate(String name) {

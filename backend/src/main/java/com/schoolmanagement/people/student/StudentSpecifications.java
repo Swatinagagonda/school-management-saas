@@ -1,10 +1,20 @@
 package com.schoolmanagement.people.student;
 
+import com.schoolmanagement.academics.schoolclass.SchoolClass;
+import com.schoolmanagement.academics.section.Section;
 import com.schoolmanagement.people.enrollment.ClassScope;
+import com.schoolmanagement.people.enrollment.Enrollment;
+import com.schoolmanagement.people.enrollment.EnrollmentStatus;
+import com.schoolmanagement.platform.session.AcademicSession;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Nulls;
+import jakarta.persistence.criteria.Order;
 import com.schoolmanagement.people.guardian.StudentGuardian;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.util.List;
@@ -99,6 +109,49 @@ public final class StudentSpecifications {
                         scope.onCampus(root, cb), scope.enrolledIn(root, query, cb))
                 .filter(java.util.Objects::nonNull)
                 .toArray(Predicate[]::new));
+    }
+
+    /**
+     * Orders by the class and section each student is in this session, in
+     * the school's class order, then by name.
+     *
+     * <p>Class is not a column on the student, so a Spring {@code Sort} cannot
+     * name it: the current enrolment is LEFT-joined here and the order set on
+     * the query. Students not in a section this session come last, whichever
+     * way round. The id breaks ties, so paging never shows a student twice.
+     *
+     * <p>Nothing is joined or ordered for the count query, which must stay a
+     * plain count over students.
+     */
+    public static Specification<Student> orderedByClass(Sort.Direction direction) {
+        return (root, query, cb) -> {
+            if (Long.class.equals(query.getResultType()) || long.class.equals(query.getResultType())) {
+                return null;
+            }
+            Subquery<Long> current = query.subquery(Long.class);
+            Root<AcademicSession> session = current.from(AcademicSession.class);
+            current.select(session.get("id")).where(cb.isTrue(session.get("current")));
+
+            Join<Student, Enrollment> enrollment = root.join(Enrollment.class, JoinType.LEFT);
+            enrollment.on(
+                    cb.equal(enrollment.get("student"), root),
+                    cb.equal(enrollment.get("status"), EnrollmentStatus.ENROLLED),
+                    cb.equal(enrollment.get("session").get("id"), current));
+            Join<Enrollment, SchoolClass> schoolClass = enrollment.join("schoolClass", JoinType.LEFT);
+            Join<Enrollment, Section> section = enrollment.join("section", JoinType.LEFT);
+
+            boolean asc = direction != Sort.Direction.DESC;
+            List<Order> order = List.of(
+                    asc ? cb.asc(schoolClass.get("displayOrder"), Nulls.LAST)
+                            : cb.desc(schoolClass.get("displayOrder"), Nulls.LAST),
+                    asc ? cb.asc(schoolClass.get("name"), Nulls.LAST) : cb.desc(schoolClass.get("name"), Nulls.LAST),
+                    asc ? cb.asc(section.get("name"), Nulls.LAST) : cb.desc(section.get("name"), Nulls.LAST),
+                    cb.asc(root.get("firstName")),
+                    cb.asc(root.get("lastName")),
+                    cb.asc(root.get("id")));
+            query.orderBy(order);
+            return null;
+        };
     }
 
     /**

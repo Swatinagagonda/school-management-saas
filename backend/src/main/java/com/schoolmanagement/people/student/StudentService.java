@@ -115,8 +115,27 @@ public class StudentService {
                                                  Gender gender,
                                                  ClassScope scope,
                                                Pageable pageable) {
-        Page<Student> page = studentRepository.findAll(
-                StudentSpecifications.filter(search, status, gender, scope), pageable);
+        return searchIn(search, status, gender, scope, pageable, null);
+    }
+
+    /**
+     * As above; with {@code byClass} set, ordered by current class and section
+     * (see {@link StudentSpecifications#orderedByClass}) and {@code pageable}'s
+     * own sort ignored.
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<StudentSummary> searchIn(String search,
+                                                 StudentStatus status,
+                                                 Gender gender,
+                                                 ClassScope scope,
+                                                 Pageable pageable,
+                                                 org.springframework.data.domain.Sort.Direction byClass) {
+        var spec = StudentSpecifications.filter(search, status, gender, scope);
+        if (byClass != null) {
+            spec = spec.and(StudentSpecifications.orderedByClass(byClass));
+            pageable = org.springframework.data.domain.PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+        }
+        Page<Student> page = studentRepository.findAll(spec, pageable);
 
         // Guardians for the whole page in ONE query, then grouped in memory.
         // Asking per student would be 20 extra queries on the most-visited
