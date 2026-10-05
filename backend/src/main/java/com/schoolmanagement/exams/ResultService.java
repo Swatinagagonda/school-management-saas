@@ -262,11 +262,9 @@ public class ResultService {
         boolean hasMarks = passed + failed > 0;
         Optional<GradeBand> band = hasMarks ? grading.gradeFor(bands, overall) : Optional.empty();
 
-        // Failing any single subject fails the result. That is how schools in
-        // this market actually work, and a percentage alone would let a strong
-        // student paper over a subject they did not pass.
-        boolean overallPass = failed == 0 && passed > 0
-                && band.map(GradeBand::isPassing).orElse(true);
+        // Pass, fail, incomplete (a paper marked absent) or no marks: one rule.
+        ResultOutcome outcome = ResultOutcome.of(passed, failed, absent,
+                band.map(GradeBand::isPassing).orElse(true));
 
         StudentResultResponse response = new StudentResultResponse(
                 enrollment.getStudent().getUuid(),
@@ -280,13 +278,16 @@ public class ResultService {
                 maximum.toPlainString(),
                 overall.toPlainString(),
                 band.map(GradeBand::getGrade).orElse(null),
-                overallPass,
+                outcome == ResultOutcome.PASS,
+                outcome,
                 passed, failed, absent,
                 null, null,
                 sectionSize,
                 exam.isPublished());
 
-        return new Computed(response, overall, hasMarks);
+        // Ranked only with every paper sat: an incomplete result has no
+        // position until the missing paper is entered, and so moves nobody.
+        return new Computed(response, overall, outcome.ranked());
     }
 
     /**
@@ -298,7 +299,10 @@ public class ResultService {
      *
      * <p>Students with no countable marks are left unranked rather than placed
      * last: a child who missed every paper has not come bottom of the class,
-     * they simply have no result.
+     * they simply have no result. So is a child with any paper marked absent
+     * (an incomplete result, owner decision): they are ranked once the missing
+     * marks are entered, and until then the others are ranked among those who
+     * sat every paper.
      */
     private void assignRanks(List<Computed> computed) {
         List<Computed> rankable = computed.stream()
@@ -329,7 +333,7 @@ public class ResultService {
                 base.studentId(), base.studentName(), base.admissionNumber(),
                 base.className(), base.sectionName(), base.examName(), base.subjects(),
                 base.totalMarks(), base.totalMaxMarks(), base.percentage(), base.grade(),
-                base.passed(), base.subjectsPassed(), base.subjectsFailed(),
+                base.passed(), base.outcome(), base.subjectsPassed(), base.subjectsFailed(),
                 base.subjectsAbsent(),
                 rank,
                 // Class rank equals section rank in v1.0: results are always

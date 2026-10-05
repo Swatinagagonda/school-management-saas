@@ -6,6 +6,8 @@ import { PersonPhoto } from '@/components/ui/PersonPhoto'
 import { LetterheadBlock, Paper, PrintShell } from '@/features/finance/print/PrintShell'
 import { printDate } from '@/features/finance/print/format'
 import { localToday } from '@/lib/dates'
+import { INCOMPLETE_NOTE, OUTCOME_LABELS } from '../outcome'
+import { attendanceLine } from './attendanceLine'
 
 /*
  * The exam printouts (STEP 2F-a). The server assembles every figure; these
@@ -280,17 +282,19 @@ function MarksheetSheet({ data, sheet }: { data: MarksheetsPrint; sheet: Markshe
         </tfoot>
       </table>
       {r.subjectsAbsent > 0 && (
-        <p className="mt-1 text-[11px] text-[#555]">A paper marked Absent is left out of the total and the percentage.</p>
+        <p className="mt-1 text-[11px] text-[#555]">
+          A paper marked Absent is left out of the total and the percentage. {INCOMPLETE_NOTE}
+        </p>
       )}
 
       <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-4">
         <Field label="Percentage" value={`${r.percentage}%`} strong />
         <Field label="Grade" value={r.grade ?? '—'} strong />
-        <Field label="Result" value={r.passed ? 'Pass' : 'Not passed'} strong />
+        <Field label="Result" value={OUTCOME_LABELS[r.outcome]} strong />
         {position && <Field label="Position in section" value={position} strong />}
         <Field
           label={`Attendance ${printDate(sheet.countedFrom)} to ${printDate(data.attendanceTo)}`}
-          value={`${sheet.attended} of ${sheet.workingDays} days`}
+          value={attendanceLine(sheet)}
         />
       </dl>
 
@@ -388,14 +392,15 @@ export function TabulationPrintPage() {
                   <td className="py-1 text-right font-semibold tabular-nums">{r.totalMarks}/{r.totalMaxMarks}</td>
                   <td className="py-1 text-right tabular-nums">{r.percentage}</td>
                   <td className="py-1 text-center">{r.grade ?? '—'}</td>
-                  <td className="py-1">{r.passed ? 'Pass' : 'Not passed'}</td>
+                  <td className="py-1">{OUTCOME_LABELS[r.outcome]}</td>
                   <td className="py-1 text-right tabular-nums">{r.sectionRank ?? '—'}</td>
                 </tr>
               ))}
             </tbody>
           </table>
           <p className="mt-2">
-            {data.passed} of {data.rows.length} passed · average {data.classAverage}% · AB = absent from that paper
+            {data.passed} of {data.rows.length} passed · average {data.classAverage}% · AB = absent from that paper; an
+            Incomplete result has no position until that paper is entered
           </p>
 
           <h2 className="mt-4 font-bold">Position holders</h2>

@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '@/api/endpoints/examPrints'
 import type { Letterhead, MarksheetsPrint, StudentResultResponse, TabulationPrint } from '@/api/types'
 import { MarksheetSettingsCard } from '../MarksheetSettingsCard'
+import { attendanceLine } from './attendanceLine'
 import { AdmitCardsPrintPage, ExamTimetablePrintPage, MarksheetsPrintPage, TabulationPrintPage } from './ExamPrintPages'
 
 vi.mock('@/api/endpoints/examPrints', () => ({
@@ -38,7 +39,7 @@ function result(id: string, name: string, over: Partial<StudentResultResponse> =
       { subjectId: SCIENCE, subjectName: 'Science', subjectCode: 'SCI', maxMarks: '100.00', passingMarks: '40.00',
         marksObtained: '80.00', absent: false, passed: true, percentage: '80.00', grade: 'A', remarks: 'Keeps a neat notebook' },
     ],
-    totalMarks: '170.00', totalMaxMarks: '200.00', percentage: '85.00', grade: 'A', passed: true,
+    totalMarks: '170.00', totalMaxMarks: '200.00', percentage: '85.00', grade: 'A', passed: true, outcome: 'PASS',
     subjectsPassed: 2, subjectsFailed: 0, subjectsAbsent: 0, sectionRank: null, classRank: null, sectionSize: 3,
     published: true,
     ...over,
@@ -53,6 +54,7 @@ const KIRAN = result('k', 'Kiran Rao', {
       marksObtained: '50.00', absent: false, passed: true, percentage: '50.00', grade: 'C', remarks: null },
   ],
   totalMarks: '50.00', totalMaxMarks: '100.00', percentage: '50.00', grade: 'C', subjectsPassed: 1, subjectsAbsent: 1,
+  passed: false, outcome: 'INCOMPLETE',
 })
 
 const MARKSHEETS: MarksheetsPrint = {
@@ -60,8 +62,8 @@ const MARKSHEETS: MarksheetsPrint = {
   showPosition: false, attendanceFrom: '2026-04-01', attendanceTo: '2026-09-10',
   highest: { [MATHS]: '90.00', [SCIENCE]: '80.00' },
   sheets: [
-    { result: result('r', 'Ravi Rao'), rollNumber: '1', attended: '112.5', workingDays: 140, countedFrom: '2026-04-01' },
-    { result: KIRAN, rollNumber: '3', attended: '2', workingDays: 8, countedFrom: '2026-09-01' },
+    { result: result('r', 'Ravi Rao'), rollNumber: '1', attended: '112.5', workingDays: 140, recordedDays: 140, countedFrom: '2026-04-01' },
+    { result: KIRAN, rollNumber: '3', attended: '2', workingDays: 8, recordedDays: 2, countedFrom: '2026-09-01' },
   ],
 }
 
@@ -126,14 +128,25 @@ describe('exam printouts', () => {
     const maths = within(kiran).getByRole('row', { name: /Mathematics/ })
     expect(within(maths).getAllByText('Absent')).toHaveLength(2)
     expect(maths).toHaveTextContent('90.00')
-    expect(within(kiran).getByText('2 of 8 days')).toBeInTheDocument()
+    expect(within(kiran).getByText('2 present of 2 recorded days')).toBeInTheDocument()
+    expect(within(kiran).queryByText(/of 8/)).not.toBeInTheDocument()
+    // A missed paper: Incomplete, never Pass or Fail.
+    const overall = within(kiran).getByText('Result', { selector: 'dt' }).nextElementSibling
+    expect(overall).toHaveTextContent('Incomplete')
     expect(within(kiran).getByText('Attendance 01/09/2026 to 10/09/2026')).toBeInTheDocument()
     expect(within(kiran).getByText(/left out of the total/)).toBeInTheDocument()
     expect(within(kiran).queryByText('Position in section')).not.toBeInTheDocument()
 
     const ravi = screen.getByRole('region', { name: 'Marksheet for Ravi Rao' })
-    expect(within(ravi).getByText('112.5 of 140 days')).toBeInTheDocument()
+    expect(within(ravi).getByText('112.5 present of 140 days')).toBeInTheDocument()
     expect(within(ravi).getByText(/Keeps a neat notebook/)).toBeInTheDocument()
+  })
+
+  it('says attendance was not recorded rather than 0 of N, and counts a partial register against recorded days', () => {
+    const base = MARKSHEETS.sheets[0]!
+    expect(attendanceLine({ ...base, attended: '0', recordedDays: 0, workingDays: 140 })).toBe('Attendance not recorded')
+    expect(attendanceLine({ ...base, attended: '9.5', recordedDays: 12, workingDays: 140 })).toBe('9.5 present of 12 recorded days')
+    expect(attendanceLine({ ...base, attended: '130', recordedDays: 140, workingDays: 140 })).toBe('130 present of 140 days')
   })
 
   it('prints the position on a marksheet when the school chooses to', async () => {
@@ -153,12 +166,12 @@ describe('exam printouts', () => {
       school: SCHOOL, examName: 'Unit Test', sessionName: '2026-2027', className: 'Grade 5', sectionName: 'A',
       subjects: [{ subjectId: MATHS, name: 'Mathematics', maxMarks: '100.00' }, { subjectId: SCIENCE, name: 'Science', maxMarks: '100.00' }],
       rows: [KIRAN, result('a', 'Asha Rao', { sectionRank: 1 }), result('r', 'Ravi Rao', { sectionRank: 1 })],
+      // Kiran is Incomplete, so has no position and is not a holder.
       rollNumbers: { r: '1', a: '2', k: '3' },
       passed: 3, classAverage: '73.33',
       positionHolders: [
         { position: 1, name: 'Asha Rao', admissionNumber: 'ADM-a', percentage: '85.00' },
         { position: 1, name: 'Ravi Rao', admissionNumber: 'ADM-r', percentage: '85.00' },
-        { position: 3, name: 'Kiran Rao', admissionNumber: 'ADM-k', percentage: '50.00' },
       ],
     }
     vi.mocked(api.fetchTabulation).mockResolvedValue(tab)
@@ -168,12 +181,13 @@ describe('exam printouts', () => {
     const body = rows.filter((r) => /Rao/.test(r.textContent ?? ''))
     expect(body.map((r) => within(r).getAllByRole('cell')[1]!.textContent?.split(' ')[0])).toEqual(['Ravi', 'Asha', 'Kiran'])
     expect(within(body[2]!).getByText('AB')).toBeInTheDocument()
+    expect(within(body[2]!).getByText('Incomplete')).toBeInTheDocument()
     const holders = screen.getAllByRole('listitem').map((li) => li.textContent)
     expect(holders).toEqual([
       '1st Asha Rao (ADM-a) · 85.00%',
       '1st Ravi Rao (ADM-r) · 85.00%',
-      '3rd Kiran Rao (ADM-k) · 50.00%',
     ])
+    expect(within(body[2]!).getAllByRole('cell').at(-1)).toHaveTextContent('—')
   })
 
   it('lets the school switch positions on marksheets on', async () => {

@@ -1456,6 +1456,9 @@ export interface SubjectResultResponse {
   remarks: string | null
 }
 
+/** The server's one rule for a result (ResultOutcome). */
+export type ResultOutcome = 'PASS' | 'FAIL' | 'INCOMPLETE' | 'NO_MARKS'
+
 export interface StudentResultResponse {
   studentId: string
   studentName: string
@@ -1468,7 +1471,9 @@ export interface StudentResultResponse {
   totalMaxMarks: string
   percentage: string
   grade: string | null
+  /** True exactly when outcome is PASS. */
   passed: boolean
+  outcome: ResultOutcome
   subjectsPassed: number
   subjectsFailed: number
   subjectsAbsent: number
@@ -1530,6 +1535,8 @@ export interface MarksheetPrint {
   /** Days attended, a half day counting half: "112.5". */
   attended: string
   workingDays: number
+  /** Days with any mark in the register: 0 means attendance was not recorded. */
+  recordedDays: number
   /** The session's start, or the day the student was admitted if later. */
   countedFrom: string
 }

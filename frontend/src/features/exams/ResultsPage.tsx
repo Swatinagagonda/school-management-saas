@@ -10,6 +10,7 @@ import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { PrintLink } from '@/features/finance/print/PrintLink'
+import { INCOMPLETE_NOTE, OUTCOME_LABELS, OUTCOME_TONES } from './outcome'
 
 /**
  * Ranked results for one section.
@@ -220,12 +221,10 @@ export function ResultsPage() {
                           <span className="text-xs text-ink-400">No grade</span>
                         )
                       )}
-                      {row.subjectsPassed + row.subjectsFailed === 0 ? (
+                      {row.outcome === 'NO_MARKS' ? (
                         <span className="text-xs text-ink-400">No marks</span>
-                      ) : row.passed ? (
-                        <Badge tone="success">Pass</Badge>
                       ) : (
-                        <Badge tone="danger">Fail</Badge>
+                        <Badge tone={OUTCOME_TONES[row.outcome]}>{OUTCOME_LABELS[row.outcome]}</Badge>
                       )}
                       {data.published && (
                         <PrintLink
@@ -298,12 +297,10 @@ export function ResultsPage() {
                           )}
                         </td>
                         <td className="px-4 py-3 text-center">
-                          {row.subjectsPassed + row.subjectsFailed === 0 ? (
+                          {row.outcome === 'NO_MARKS' ? (
                             <span className="text-xs text-ink-400">No marks</span>
-                          ) : row.passed ? (
-                            <Badge tone="success">Pass</Badge>
                           ) : (
-                            <Badge tone="danger">Fail</Badge>
+                            <Badge tone={OUTCOME_TONES[row.outcome]}>{OUTCOME_LABELS[row.outcome]}</Badge>
                           )}
                         </td>
                         {data.published && (
@@ -326,8 +323,8 @@ export function ResultsPage() {
 
           <p className="mt-4 text-xs text-ink-500">
             A student who failed any single subject is marked Fail regardless of percentage.
-            Absent papers are excluded from the total rather than scored zero, and students
-            with no marks at all are left unranked.
+            Absent papers are excluded from the total rather than scored zero. {INCOMPLETE_NOTE}{' '}
+            Students with no marks at all are left unranked.
           </p>
         </>
       )}

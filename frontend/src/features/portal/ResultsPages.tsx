@@ -3,9 +3,11 @@ import { Award, ChevronRight } from 'lucide-react'
 import { BackLink } from '@/components/layout/PageHeader'
 import { Link, useParams } from 'react-router-dom'
 import { fetchResult, fetchResults, scopeKey } from '@/api/endpoints/portal'
+import type { ResultOutcome } from '@/api/types'
 import { Badge } from '@/components/ui/Badge'
 import { Card, CardBody } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/States'
+import { OUTCOME_TONES } from '@/features/exams/outcome'
 import { formatDate, humanize } from './format'
 import { PortalQuery } from './PortalQuery'
 import { scopePath, usePortalScope } from './usePortalScope'
@@ -87,8 +89,8 @@ export function ResultDetailPage() {
               <CardBody className="space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-lg font-semibold text-ink-900">{result.examName}</h2>
-                  <Badge tone={result.passed ? 'success' : 'danger'} withDot>
-                    {result.passed ? 'Passed' : 'Not passed'}
+                  <Badge tone={OUTCOME_TONES[result.outcome]} withDot>
+                    {PORTAL_OUTCOME[result.outcome]}
                   </Badge>
                 </div>
                 <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -167,6 +169,14 @@ function Stat({ label, value }: { label: string; value: string }) {
 function marks(absent: boolean, obtained: string | null, max: string): string {
   if (absent) return 'Absent'
   return obtained == null ? 'Not entered' : `${obtained} / ${max}`
+}
+
+/** The server's outcome, as a parent reads it. */
+const PORTAL_OUTCOME: Record<ResultOutcome, string> = {
+  PASS: 'Passed',
+  FAIL: 'Not passed',
+  INCOMPLETE: 'Incomplete -- a paper was missed',
+  NO_MARKS: 'No marks yet',
 }
 
 function outcome(absent: boolean, passed: boolean | null) {

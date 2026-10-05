@@ -76,7 +76,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Mathematics on Thursday the 3rd in Hall A; Grade 6 sits English on the 2nd.
  * Ravi (roll 1) and Asha (roll 2) were admitted in 2024; Kiran (roll 3) on
  * 1 September 2026. Maths: Asha 90, Ravi 90, Kiran absent. Science: Asha 70,
- * Ravi 80, Kiran 50. So Ravi 85%, Asha 80%, Kiran 50% (absent is not zero).
+ * Ravi 80, Kiran 50. So Ravi 85%, Asha 80%, and Kiran Incomplete: a paper is
+ * absent, so no pass, fail or position until it is entered.
  * Saturday the 5th is a school holiday; the week is Monday to Saturday.
  */
 @SpringBootTest
@@ -94,6 +95,7 @@ class ExamPrintTest {
     @Autowired private ExamService exams;
     @Autowired private MarksService marks;
     @Autowired private GradingService grading;
+    @Autowired private ResultService resultsService;
     @Autowired private AcademicStructureService academics;
     @Autowired private EnrollmentService enrollments;
     @Autowired private StudentService students;
@@ -243,12 +245,26 @@ class ExamPrintTest {
         assertThat(sheet(sheets, ravi).attended()).isEqualTo("0.5");
         assertThat(sheet(sheets, kiran).attended()).isEqualTo("2");
 
+        // Every one of them has two days in the register.
+        assertThat(sheets.sheets()).extracting(ExamPrints.Marksheet::recordedDays).containsOnly(2);
+
         // Kiran joined on 1 September: 1-10 Sept, Monday to Saturday, less the
         // holiday on the 5th and Sunday the 6th = 8 days.
         assertThat(sheet(sheets, kiran).workingDays()).isEqualTo(8);
         assertThat(sheet(sheets, kiran).countedFrom()).isEqualTo(EXAM_START);
         assertThat(sheet(sheets, asha).countedFrom()).isEqualTo(SESSION_START);
         assertThat(sheet(sheets, asha).workingDays()).isEqualTo(workingDaysMondayToSaturday(SESSION_START, EXAM_END) - 1);
+    }
+
+    @Test
+    @DisplayName("a student with nothing in the register has 0 recorded days, not 0 of N attended")
+    void attendanceNotRecorded() {
+        StudentDetail mira = admit("Mira", LocalDate.of(2024, 4, 1), "4");
+
+        ExamPrints.Marksheet sheet = sheet(as(() -> prints.marksheets(halfYearly.id(), fiveA.id(), mira.id())), mira);
+        assertThat(sheet.recordedDays()).isZero();
+        assertThat(sheet.attended()).isEqualTo("0");
+        assertThat(sheet.result().outcome()).isEqualTo(ResultOutcome.NO_MARKS);
     }
 
     @Test
@@ -261,7 +277,8 @@ class ExamPrintTest {
         assertThat(sheets.showPosition()).isTrue();
         assertThat(sheet(sheets, ravi).result().sectionRank()).isEqualTo(1);
         assertThat(sheet(sheets, asha).result().sectionRank()).isEqualTo(2);
-        assertThat(sheet(sheets, kiran).result().sectionRank()).isEqualTo(3);
+        // Incomplete: no position even with the setting on.
+        assertThat(sheet(sheets, kiran).result().sectionRank()).isNull();
     }
 
     @Test
@@ -272,11 +289,63 @@ class ExamPrintTest {
         assertThat(sheet.subjects()).extracting(ExamPrints.SubjectColumn::name).containsExactly("Mathematics", "Science");
         assertThat(sheet.rows()).hasSize(3);
         assertThat(sheet.rollNumbers()).containsEntry(ravi.id(), "1");
-        assertThat(sheet.passed()).isEqualTo(3);
+        assertThat(sheet.passed()).isEqualTo(2);
         assertThat(sheet.positionHolders()).containsExactly(
                 new ExamPrints.PositionHolder(1, "Ravi Rao", ravi.admissionNumber(), "85.00"),
-                new ExamPrints.PositionHolder(2, "Asha Rao", asha.admissionNumber(), "80.00"),
-                new ExamPrints.PositionHolder(3, "Kiran Rao", kiran.admissionNumber(), "50.00"));
+                new ExamPrints.PositionHolder(2, "Asha Rao", asha.admissionNumber(), "80.00"));
+        assertThat(sheet.rows()).filteredOn(r -> r.studentId().equals(kiran.id())).singleElement()
+                .satisfies(r -> {
+                    assertThat(r.outcome()).isEqualTo(ResultOutcome.INCOMPLETE);
+                    assertThat(r.sectionRank()).isNull();
+                });
+    }
+
+    @Test
+    @DisplayName("an Incomplete result moves nobody: the others are ranked as if it were not there")
+    void incompleteMovesNobody() {
+        // Kiran out-scores both on the paper he sat, but missed the other.
+        ExamResponse unitTest = exam("Unit Test");
+        ExamScheduleResponse m = paper(unitTest, grade5, maths, EXAM_START, null, null, null);
+        ExamScheduleResponse sc = paper(unitTest, grade5, science, EXAM_START, null, null, null);
+        save(m, mark(asha, "60"), mark(ravi, "70"), mark(kiran, "99"));
+        save(sc, mark(asha, "60"), mark(ravi, "70"), new MarkEntry(kiran.id(), null, true, null));
+
+        var results = as(() -> resultsService.classResults(unitTest.id(), fiveA.id())).results();
+        assertThat(results).filteredOn(r -> r.studentId().equals(ravi.id())).singleElement()
+                .satisfies(r -> assertThat(r.sectionRank()).isEqualTo(1));
+        assertThat(results).filteredOn(r -> r.studentId().equals(asha.id())).singleElement()
+                .satisfies(r -> assertThat(r.sectionRank()).isEqualTo(2));
+        assertThat(results).filteredOn(r -> r.studentId().equals(kiran.id())).singleElement()
+                .satisfies(r -> {
+                    assertThat(r.outcome()).isEqualTo(ResultOutcome.INCOMPLETE);
+                    assertThat(r.passed()).isFalse();
+                    assertThat(r.sectionRank()).isNull();
+                    assertThat(r.percentage()).isEqualTo("99.00");
+                });
+    }
+
+    @Test
+    @DisplayName("entering the missing marks ranks the student and gives a Pass or a Fail")
+    void enteringTheMissingPaper() {
+        ExamResponse unitTest = exam("Unit Test");
+        ExamScheduleResponse m = paper(unitTest, grade5, maths, EXAM_START, null, null, null);
+        ExamScheduleResponse sc = paper(unitTest, grade5, science, EXAM_START, null, null, null);
+        save(m, mark(asha, "60"), mark(ravi, "70"), mark(kiran, "99"));
+        save(sc, mark(asha, "60"), mark(ravi, "70"), new MarkEntry(kiran.id(), null, true, null));
+
+        // The missing paper is sat later and entered: 95 -- a pass, and first.
+        save(sc, mark(kiran, "95"));
+        var passed = as(() -> resultsService.studentResult(unitTest.id(), kiran.id()));
+        assertThat(passed.outcome()).isEqualTo(ResultOutcome.PASS);
+        assertThat(passed.passed()).isTrue();
+        assertThat(passed.sectionRank()).isEqualTo(1);
+        assertThat(as(() -> resultsService.studentResult(unitTest.id(), ravi.id())).sectionRank()).isEqualTo(2);
+
+        // Had it been 20 (below the pass mark of 40): ranked, and a Fail.
+        save(sc, mark(kiran, "20"));
+        var failed = as(() -> resultsService.studentResult(unitTest.id(), kiran.id()));
+        assertThat(failed.outcome()).isEqualTo(ResultOutcome.FAIL);
+        assertThat(failed.sectionRank()).isNotNull();
     }
 
     @Test

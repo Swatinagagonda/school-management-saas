@@ -7,7 +7,8 @@ import { expect, test, type APIRequestContext } from '@playwright/test'
  * Half-Yearly; Kiran misses Mathematics. After publishing: the date sheet,
  * admit cards, a marksheet with "Absent" and attendance, and the tabulation
  * sheet with its position holders. Then the school switches positions on, and
- * the marksheet shows Ravi first.
+ * the marksheet shows Ravi first. Kiran's result is Incomplete: no pass, fail
+ * or position until the missed paper is entered.
  */
 
 const API = 'http://localhost:8080/api/v1'
@@ -124,7 +125,10 @@ test('date sheet, admit cards, marksheet and tabulation sheet', async ({ page, r
   ])
   const kiranSheet = sheets.getByRole('region', { name: 'Marksheet for Kiran Rao' })
   await expect(kiranSheet.getByRole('row', { name: /Mathematics/ })).toContainText('Absent')
-  await expect(kiranSheet).toContainText(/1 of \d+ days/)
+  // Only one day is in the register, so it counts against the recorded day,
+  // and the missed paper makes the result Incomplete.
+  await expect(kiranSheet).toContainText('1 present of 1 recorded days')
+  await expect(kiranSheet).toContainText('Incomplete')
   await expect(kiranSheet).not.toContainText('Position in section')
   await sheets.close()
 
@@ -134,6 +138,8 @@ test('date sheet, admit cards, marksheet and tabulation sheet', async ({ page, r
   ])
   await expect(tab.getByRole('listitem').first()).toHaveText(/^1st Ravi Rao/)
   await expect(tab.getByRole('row', { name: /Kiran Rao/ })).toContainText('AB')
+  await expect(tab.getByRole('row', { name: /Kiran Rao/ })).toContainText('Incomplete')
+  await expect(tab.getByRole('listitem')).toHaveCount(2)
   await tab.close()
 
   // The school chooses to print positions.

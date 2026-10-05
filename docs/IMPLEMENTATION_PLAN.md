@@ -1768,6 +1768,28 @@ above. Frontend: each printout, positions on and off, the setting. Browser:
 absence, prints the date sheet, admit cards, marksheets and tabulation sheet from the screens, then
 switches positions on and sees "1 of 3" on the marksheet.
 
+*Changed 2026-10-05 (owner):*
+
+- **Incomplete.** A result with any paper marked Absent is **Incomplete** -- not Pass or Fail --
+  everywhere a result is shown: the Results page, the parent and student portal, the marksheet, the
+  tabulation sheet and the result summary report. One rule on the server (`ResultOutcome`: PASS,
+  FAIL, INCOMPLETE, NO_MARKS), carried on every result as `outcome`, so they cannot disagree. An
+  Incomplete student has no position ("—") and is not a position holder; the others are ranked
+  among those who sat every paper, so an Incomplete result moves nobody. Entering the missing marks
+  ranks the student and gives a Pass or a Fail -- **before publishing only**: publishing is terminal
+  (`ExamStatus.PUBLISHED` cannot move to any other status, and its marks are read-only), so on a
+  published exam an Absent paper stays Incomplete. A controlled correction for published exams is
+  planned separately. The "left out of the total" note stays.
+- **Attendance wording.** With no marks in the register in the period the marksheet says
+  "Attendance not recorded"; with only some days marked, "X present of Y recorded days", so a day
+  nobody marked is never counted as an absence; with every working day marked, "X present of N days".
+
+Tests: `ExamPrintTest` (an Incomplete result moves nobody; entering the missing paper ranks the
+student and gives Pass, or Fail below the pass mark; recorded days, and none for a student with
+nothing in the register; Incomplete and unranked on the tabulation sheet); the three attendance
+wordings and Incomplete on both printouts in the frontend; the browser journey checks Kiran's
+marksheet and tabulation row read Incomplete and he is not a position holder.
+
 Not done: the combined result across exams (2F-b), certificates (2F-c), a progress chart and a
 school stamp on the marksheet.
 
