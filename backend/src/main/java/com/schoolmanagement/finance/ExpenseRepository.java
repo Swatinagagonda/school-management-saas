@@ -29,6 +29,10 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
             + "GROUP BY e.category ORDER BY SUM(e.amount) DESC")
     List<Object[]> sumByCategoryBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
+    /** One day's expenses, in the order recorded, campus fetched: the day-end cash. */
+    @Query("SELECT e FROM Expense e LEFT JOIN FETCH e.campus WHERE e.expenseDate = :day ORDER BY e.id")
+    List<Expense> findOnDate(@Param("day") LocalDate day);
+
     /** The expenses report: a range, oldest first, campus fetched. */
     @Query("SELECT e FROM Expense e LEFT JOIN FETCH e.campus "
             + "WHERE e.expenseDate BETWEEN :from AND :to ORDER BY e.expenseDate, e.id")

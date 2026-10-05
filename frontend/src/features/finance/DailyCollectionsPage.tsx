@@ -2,26 +2,32 @@ import { useQuery } from '@tanstack/react-query'
 import { Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError } from '@/api/client'
-import { fetchDailyCollections } from '@/api/endpoints/finance'
+import { fetchDailyCollections, fetchDayCash } from '@/api/endpoints/finance'
 import type { DailyCollectionSheet } from '@/api/types'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
+import { useAuth } from '@/features/auth/AuthProvider'
 import { useCampusScope } from '@/features/scope/useCampusScope'
 import { cn } from '@/lib/cn'
 import { localToday } from '@/lib/dates'
+import { DayCashSections } from './DayCashSections'
+import { DATED_NOTE, hasDayCash } from './dayCash'
 import { compareMoney, formatMoney } from './money'
 import { methodLabel } from './print/format'
 import { PrintLink } from './print/PrintLink'
 
 /**
  * The day's money, for closing time: how much each person at the counter
- * took, split by cash, cheque and the rest, so each can count their own
- * drawer against their own line before handing over.
+ * took, split by cash, cheque and the rest; and, for those who may see the
+ * accounts, the day's expenses and staff loan repayments and each person's
+ * cash for the day, to hand over.
  */
 export function DailyCollectionsPage() {
   const { campusId } = useCampusScope()
+  const { can } = useAuth()
+  const canCash = can('report:financial')
   const [date, setDate] = useState(localToday())
   const future = date > localToday()
 
@@ -30,7 +36,13 @@ export function DailyCollectionsPage() {
     queryFn: () => fetchDailyCollections(date, { campusId: campusId || undefined }),
     enabled: Boolean(date) && !future,
   })
+  const cashQuery = useQuery({
+    queryKey: ['finance', 'daily-cash', date, campusId],
+    queryFn: () => fetchDayCash(date, campusId || undefined),
+    enabled: Boolean(date) && !future && canCash,
+  })
   const sheet = query.data
+  const day = cashQuery.data
   const printParams = new URLSearchParams({ date, ...(campusId ? { campusId } : {}) })
 
   return (
@@ -39,7 +51,7 @@ export function DailyCollectionsPage() {
         title="Daily collection"
         description="One day's receipts, by who took them and how they were paid."
         action={
-          !future && sheet && sheet.receiptCount > 0 ? (
+          !future && sheet && (sheet.receiptCount > 0 || hasDayCash(day)) ? (
             <PrintLink to={`/print/daily?${printParams.toString()}`} label="Print sheet" />
           ) : undefined
         }
@@ -58,6 +70,7 @@ export function DailyCollectionsPage() {
           onChange={(e) => setDate(e.target.value)}
         />
       </div>
+      <p className="mb-4 text-sm text-ink-500">{DATED_NOTE}</p>
 
       {future && (
         <Card>
@@ -84,6 +97,21 @@ export function DailyCollectionsPage() {
         </Card>
       )}
       {!future && sheet && <SheetView sheet={sheet} />}
+      {!future && canCash && cashQuery.isError && (
+        <Card className="mt-6">
+          <CardBody className="p-0">
+            <ErrorState
+              message={cashQuery.error instanceof ApiError ? cashQuery.error.message : "The day's cash could not be loaded."}
+              onRetry={() => void cashQuery.refetch()}
+            />
+          </CardBody>
+        </Card>
+      )}
+      {!future && day && (
+        <div className="mt-6">
+          <DayCashSections day={day} />
+        </div>
+      )}
     </PageContainer>
   )
 }
@@ -117,7 +145,7 @@ function SheetView({ sheet }: { sheet: DailyCollectionSheet }) {
       </div>
 
       <Card>
-        <CardHeader title="By collector" description="What each person should hand over." />
+        <CardHeader title="By collector" description="Receipts by who took them and how they were paid." />
         <CardBody className="p-0">
           <ul className="divide-y divide-ink-100 sm:hidden" aria-label="By collector">
             {sheet.collectors.map((c) => (

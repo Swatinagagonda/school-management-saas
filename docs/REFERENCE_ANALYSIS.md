@@ -150,7 +150,7 @@ evidenced elsewhere by the vendor · **B** = strongly implied · **C** = our inf
 | 9 | Parent wallet / family credit | V | 9:44–10:22 | ❌ The `WALLET` payment method is reserved; the feature is deferred. |
 | 10 | Concessions, discounts, arrears | V | 11:46, 13:03 | ◐ Per-student concessions and arrears via invoices and defaulters. A discount given at the counter while taking payment is missing. STEP 2C: a late-fee rule, a one-off waiver per invoice, and concessions that exempt a student from late fees. |
 | 11 | Accounting: income, expenses | V | 13:45–14:18, 15:53–16:14 | ◐ Simple ledger: expenses plus a billed/collected/outstanding summary for any date range. No day-by-day or month-by-month profit-and-loss view. |
-| 12 | Settlement: day-end cash balance per accountant | V | 16:59–17:51 | ◐ STEP 2C: a daily collection sheet by collector and by method, printable with a signature line for each. Expenses and cash in hand are not on it yet. |
+| 12 | Settlement: day-end cash balance per accountant | V | 16:59–17:51 | ✅ STEP 2C: daily collection sheet by collector and method. STEP 2D-c: the day's expenses and staff loan repayments, and each person's cash for the day to hand over, with signature lines. |
 | 13 | Staff / HR records | V | 5:37 | ✅ |
 | 14 | Payroll: salary from attendance | V | 14:18–15:05 | ✅ STEP 2E-b: a slip per person per month from the staff register, with bonuses and deductions, issue, pay (recorded as an expense) and a printable slip. |
 | 15 | Staff loans with instalments | V | 15:05–15:53 | ✅ STEP 2E-c: requested, approved by a school admin, deducted from salary each month, settled by hand. |
@@ -623,7 +623,7 @@ STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
 | 34 | Family fee calculator (§9, 10:39) | ❌ | Find every sibling's unpaid invoices by the guardian's ID, then pay or print them together |
 | 35 | Direct payment (§9) | ❌ | We refuse a payment when there is no open invoice |
 | 36 | SMS to fee defaulters (§9) | ❌ | A whole class at once |
-| 37 | Daily balance sheet (§9, 17:16) | ◐ | STEP 2C: date and campus; payments by collector and method; signature lines. No expenses table or cash in hand yet |
+| 37 | Daily balance sheet (§9, 17:16) | ✅ | STEP 2C: date and campus; payments by collector and method. STEP 2D-c: expenses, staff loan repayments, cash for the day per person to hand over, signature lines |
 | 38 | Deleted fees (§9) | ◐ | Invoices are voided with a reason and never deleted, but no page lists them as an audit |
 | 39 | Fee increment / decrement (§9) | ❌ | Bulk change by percentage or amount |
 | 40 | Discounted students (§9) | ❌ 🗄 | Concessions exist in the API; no screen |
@@ -838,7 +838,7 @@ Ours also has E for excused.
 | 5 | Guardian ID as the family key | ✅ STEP 1, adapted: the family key is the parent's mobile number (last ten digits, however typed), and the clerk confirms the link. No ID number is kept (owner decision). |
 | 6 | Barcodes on ID cards and vouchers | ◐ Owner decision changed 2026-09-29: staff ID cards carry a QR code for check-in (STEP 2E-a). Student attendance stays manual; vouchers carry no barcode |
 | 7 | Event SMS templates and per-action notify toggles | ❌ The channel port exists |
-| 8 | Per-accountant figures and a daily cash sheet | ◐ STEP 2C: daily collection sheet per collector and method, printable. Expenses and cash in hand are still to come |
+| 8 | Per-accountant figures and a daily cash sheet | ✅ STEP 2C and 2D-c: per collector and method, then each person's cash for the day (fees and loan repayments in, expenses out), printable with signatures |
 | 9 | Attendance drives salary; loans deducted automatically | ✅ Attendance drives salary (STEP 2E-b); loan instalments come off each slip (STEP 2E-c) |
 | 10 | Audit-style pages ("Deleted Fees") | ◐ Voids keep a reason and reversals are counter-entries; there's no audit page or log |
 

@@ -3,6 +3,7 @@ import type {
   CollectionSummary,
   ConcessionRequest,
   DailyCollectionSheet,
+  DayCash,
   FeeSettings,
   FeeSettingsRequest,
   ReceiptPrint,
@@ -235,6 +236,15 @@ export async function fetchDailyCollections(date?: string, scope: ScopeFilter = 
   const params: Record<string, string> = scopeParams(scope)
   if (date) params.date = date
   const { data } = await apiClient.get<DailyCollectionSheet>('/finance/collections/daily', { params })
+  return data
+}
+
+/** One day's expenses, staff loan repayments and each person's cash to hand over. */
+export async function fetchDayCash(date?: string, campusId?: string): Promise<DayCash> {
+  const params: Record<string, string> = {}
+  if (date) params.date = date
+  if (campusId) params.campusId = campusId
+  const { data } = await apiClient.get<DayCash>('/finance/collections/daily/cash', { params })
   return data
 }
 

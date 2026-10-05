@@ -30,6 +30,11 @@ public interface StaffLoanRepaymentRepository extends JpaRepository<StaffLoanRep
             + "AND r.id <= :repaymentId")
     BigDecimal totalThrough(@Param("loanId") Long loanId, @Param("repaymentId") Long repaymentId);
 
+    /** One day's repayments by hand, with loan, staff and campus: the day-end cash. */
+    @Query("SELECT r FROM StaffLoanRepayment r JOIN FETCH r.loan l JOIN FETCH l.staff s LEFT JOIN FETCH s.campus "
+            + "WHERE r.paidOn = :day ORDER BY r.id")
+    List<StaffLoanRepayment> findOnDate(@Param("day") java.time.LocalDate day);
+
     @Query("SELECT r FROM StaffLoanRepayment r JOIN FETCH r.loan WHERE r.uuid = :uuid")
     Optional<StaffLoanRepayment> findByUuidWithLoan(@Param("uuid") UUID uuid);
 
