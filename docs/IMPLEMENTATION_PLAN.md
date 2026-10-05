@@ -4,7 +4,7 @@
 Now working through the India reference-parity steps (section 23): STEP 1, 2A, 2B, 2C,
 2E-a (QR staff check-in), 2E-b (staff salary), 2E-c (staff loans) and 2E-d (staff attendance
 report) complete; Phase 16 review pass 1 done and findings 1-5 fixed; 2D-a (admin dashboard)
-and 2D-b (six reports, Excel and print on the hub) complete. Next: 2D-c (day-end cash).
+2D-b (six reports, Excel and print on the hub) and 2D-c (day-end cash) complete. Next: STEP 2F.
 **Last updated:** 2026-10-02
 
 
@@ -1699,11 +1699,37 @@ no sideways scroll at 360 px.
 
 Not done: a balance sheet per account (there are no accounts), the day-end cash sheet (2D-c).
 
+### STEP 2D-c — Day-end cash — **COMPLETE**
+
+The daily collection sheet (*Fees → Daily collection* and its printout) now closes the day.
+
+| Piece | What was built |
+|---|---|
+| Dated, said plainly | Screen and paper both say the sheet shows the payments, expenses and staff loan repayments **dated** this day, so an entry made later with this date appears on it (owner's addition) |
+| Cash for the day, to hand over | Per person: fees in cash, loan repayments in cash, paid out in cash, and what to hand over -- with a total row and, on paper, a signature line each. Labelled as this day's cash only, not the total in the drawer, and not counting UPI, card, cheque or bank transfers (owner's addition). A minus means more cash went out than came in |
+| Reversals | A reversal is a minus receipt dated the day it was done, by the original method, credited to whoever did it: it comes off that person's cash on that day, and the original stays on its own day (owner's addition; tested) |
+| Expenses and repayments | The day's expenses (category, description, method, recorded by) and staff loan repayments by hand (receipt, staff, loan, method, received by), each totalled. An expense counts against the person who recorded it |
+| Campus | With a campus chosen: its students' receipts, its expenses, and repayments by its staff. Expenses with no campus count only under All campuses, and the sheet says so |
+| Permissions | `GET /finance/collections/daily/cash` needs `report:financial` (school admin, accountant); the receipts part of the sheet still needs only `invoice:read`. Staff names and loan numbers need `payroll:read`; without it a repayment reads "Staff loan" |
+
+No migration: payments, expenses and repayments already record date, method and who. The sheet's
+receipts and the day's cash read the same query (`PaymentService.paymentsOn`), so they always agree.
+A day with expenses but no receipts still shows its cash and can be printed.
+
+Tests: `DayCashTest` (7: cash per person with UPI left out and a minus for the reverser; a cash
+reversal counted on the day done and against who did it, the original staying on its day; expense and
+repayment lines and totals; one campus; repayments without staff names for a role without payroll; a
+teacher and a future day refused; schools kept apart). Frontend: the dating note, the hand-over table
+and its wording, "Staff loan" without payroll, the campus note, a day with only expenses, and on paper
+one signature column on the cash table. Browser: `e2e/day-end-cash.spec.ts` takes cash and UPI fees,
+records a cash expense, hands over a staff loan and takes a cash repayment, and checks the screen and
+the printed sheet show -1,600 to hand over; no sideways scroll at 360 px.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.**
 - **C. Fees:** done (STEP 2C); UPI/Razorpay later.
-- **D. Dashboards and reports.** Done: admin dashboard (2D-a), six reports with Excel and print (2D-b). Next: day-end cash (2D-c).
+- **D. Dashboards and reports.** Done: admin dashboard (2D-a), six reports with Excel and print (2D-b), day-end cash (2D-c).
 - **E. Staff attendance, salary and loans.** Done: QR check-in (2E-a), salary (2E-b), loans (2E-c), reports (2E-d).
 - **F. Exams:** timetable, admit cards, printable marksheet, combined results, position
   holders, certificates (Transfer Certificate, leaving, bonafide).

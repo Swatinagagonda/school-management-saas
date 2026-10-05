@@ -365,17 +365,7 @@ public class PaymentService {
     @Transactional(readOnly = true)
     public DailyCollectionSheet dailySheet(LocalDate date, ClassScope scope) {
         LocalDate day = date == null ? clock.today() : date;
-        Specification<Payment> spec = (root, query, cb) -> {
-            var student = root.get("student");
-            return cb.and(java.util.stream.Stream.of(
-                            cb.equal(root.get("paymentDate"), day),
-                            root.get("status").in(PaymentStatus.COMPLETED, PaymentStatus.REVERSED),
-                            scope.onCampus(student, cb),
-                            scope.enrolledIn(student, query, cb))
-                    .filter(Objects::nonNull)
-                    .toArray(jakarta.persistence.criteria.Predicate[]::new));
-        };
-        List<Payment> payments = paymentRepository.findAll(spec, Sort.by("id"));
+        List<Payment> payments = paymentsOn(day, scope);
         Map<Long, String> names = receiverNames(payments);
 
         BigDecimal total = BigDecimal.ZERO;
@@ -407,6 +397,27 @@ public class PaymentService {
         return new DailyCollectionSheet(day, payments.size(), Money.format(total),
                 formatByMethod(byMethod), collectors,
                 payments.stream().map(payment -> build(payment, List.of(), names)).toList());
+    }
+
+    /**
+     * The receipts dated one day, in the order taken: what the daily sheet
+     * and the day's cash both count. An original that was later reversed
+     * stays on its own day (REVERSED), and its reversal -- a minus receipt
+     * dated the day it was done, credited to whoever did it -- on that day.
+     */
+    @Transactional(readOnly = true)
+    public List<Payment> paymentsOn(LocalDate day, ClassScope scope) {
+        Specification<Payment> spec = (root, query, cb) -> {
+            var student = root.get("student");
+            return cb.and(java.util.stream.Stream.of(
+                            cb.equal(root.get("paymentDate"), day),
+                            root.get("status").in(PaymentStatus.COMPLETED, PaymentStatus.REVERSED),
+                            scope.onCampus(student, cb),
+                            scope.enrolledIn(student, query, cb))
+                    .filter(Objects::nonNull)
+                    .toArray(jakarta.persistence.criteria.Predicate[]::new));
+        };
+        return paymentRepository.findAll(spec, Sort.by("id"));
     }
 
     private static Map<String, String> formatByMethod(Map<PaymentMethod, BigDecimal> totals) {

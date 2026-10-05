@@ -1288,6 +1288,40 @@ export interface ClassFees {
   totals: ClassFeesRow
 }
 
+/* Day-end cash (STEP 2D-c) ------------------------------------------------ */
+
+export interface DayCashPerson {
+  /** Null on the totals row, or when nobody was recorded. */
+  name?: string | null
+  /** Cash fee receipts, less cash reversals this person did today. */
+  feesCash: string
+  loansCash: string
+  spentCash: string
+  /** This day's cash only: fees + loans - spent. Not the whole drawer. */
+  toHandOver: string
+}
+
+export interface DayCash {
+  date: string
+  /** Expenses with no campus count only when this is true. */
+  allCampuses: boolean
+  /** False without payroll permission: repayments then name no one. */
+  staffNamesShown: boolean
+  expenses: { category: string; description?: string | null; method: string; amount: string; recordedBy?: string | null }[]
+  expensesTotal: string
+  repayments: {
+    receiptNumber: string
+    staffName?: string | null
+    loanNumber?: string | null
+    method: string
+    amount: string
+    receivedBy?: string | null
+  }[]
+  repaymentsTotal: string
+  people: DayCashPerson[]
+  totals: DayCashPerson
+}
+
 export interface CollectionSummary {
   from: string
   to: string

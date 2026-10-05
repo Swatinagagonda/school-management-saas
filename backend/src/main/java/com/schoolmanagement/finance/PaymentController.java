@@ -1,5 +1,8 @@
 package com.schoolmanagement.finance;
 
+import com.schoolmanagement.finance.daycash.DayCash;
+import com.schoolmanagement.finance.daycash.DayCashService;
+
 import com.schoolmanagement.common.dto.PageResponse;
 import com.schoolmanagement.finance.dto.CollectionSummary;
 import com.schoolmanagement.finance.dto.DailyCollectionSheet;
@@ -54,15 +57,18 @@ public class PaymentController {
     private final ExpenseService expenseService;
     private final FinanceReportService reportService;
     private final FeePrintService printService;
+    private final DayCashService dayCashService;
 
     public PaymentController(PaymentService paymentService,
                              ExpenseService expenseService,
                              FinanceReportService reportService,
-                             FeePrintService printService) {
+                             FeePrintService printService,
+                             DayCashService dayCashService) {
         this.paymentService = paymentService;
         this.expenseService = expenseService;
         this.reportService = reportService;
         this.printService = printService;
+        this.dayCashService = dayCashService;
     }
 
     // -------------------------------------------------------------- payments
@@ -125,6 +131,15 @@ public class PaymentController {
             @RequestParam(required = false) UUID sectionId) {
         return ResponseEntity.ok(paymentService.dailySheet(
                 date, new ClassScope(campusId, classId, sectionId)));
+    }
+
+    @GetMapping("/collections/daily/cash")
+    @PreAuthorize("hasAuthority('report:financial')")
+    @Operation(summary = "One day's expenses, staff loan repayments and each person's cash to hand over; defaults to today")
+    public ResponseEntity<DayCash> dayCash(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) UUID campusId) {
+        return ResponseEntity.ok(dayCashService.forDay(date, campusId));
     }
 
     @GetMapping("/payments/students/{studentId}")
