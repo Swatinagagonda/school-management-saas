@@ -4,7 +4,8 @@
 Now working through the India reference-parity steps (section 23): STEP 1, 2A, 2B, 2C,
 2E-a (QR staff check-in), 2E-b (staff salary), 2E-c (staff loans) and 2E-d (staff attendance
 report) complete; Phase 16 review pass 1 done and findings 1-5 fixed; 2D-a (admin dashboard)
-2D-b (six reports, Excel and print on the hub) and 2D-c (day-end cash) complete. Next: STEP 2F.
+2D-b (six reports, Excel and print on the hub) and 2D-c (day-end cash) complete; 2F-a (exam
+printouts) complete. Next: 2F-b (combined result).
 **Last updated:** 2026-10-02
 
 
@@ -1725,13 +1726,59 @@ one signature column on the cash table. Browser: `e2e/day-end-cash.spec.ts` take
 records a cash expense, hands over a staff loan and takes a cash repayment, and checks the screen and
 the printed sheet show -1,600 to hand over; no sideways scroll at 360 px.
 
+### STEP 2F-a — Exam printouts — **COMPLETE**
+
+Paper from the exam data the school already keeps: every printout is assembled on the server from
+the papers, marks and register (`exams/print`), and laid out on A4 in the browser.
+
+| Printout | What it holds |
+|---|---|
+| Date sheet | `/print/exam-timetable/:examId`: every class's papers (or one class's) by date: day, time, subject, room, max marks |
+| Admit cards | `/print/admit-cards/:examId?classId=` or `sectionId=`: two to an A4 sheet, in roll order: letterhead, photo, name, admission and roll number, class, the class's papers, signature lines |
+| Marksheet | `/print/marksheets/:examId?sectionId=` (`&studentId=` for one): each subject's marks, out of, pass mark, %, grade, result, and the section's highest; a missed paper reads **Absent** (owner's addition) and is left out of the total, which the sheet says; total, percentage, grade, result; teachers' remarks; **attendance for the session so far, up to the exam's end date** -- days attended (a half day counts half) out of the school's working days, holidays out, counted from the student's admission if that is later, and that start date is printed (owner's addition); signature lines and the print date |
+| Tabulation sheet | `/print/tabulation/:examId?sectionId=`: landscape, the section in roll order with every subject (AB for absent), total, %, grade, result and position; then the position holders, ties sharing a place (1st, 1st, 3rd) |
+
+**Position on marksheets (owner decision, option a).** A school setting, off by default (V26,
+`exam_settings`): with it off the server sends no rank at all, so a marksheet cannot show one. The
+tabulation sheet and position holders always show positions; they are for staff. Set under
+*Exams → Marksheets* by `exam:manage`.
+
+Permissions: the date sheet and admit cards need `exam:manage` (they are for before the exam, so a
+draft exam prints); marksheets and the tabulation sheet need `result:read` and **published**
+results. **Fees never block them** (owner's addition): nothing in `exams/print` reads fee status, and
+`FeeStatusNeverBlocksTest` now prints the date sheet, an admit card, a marksheet and the tabulation
+sheet for a child with an overdue, fined invoice.
+
+Screens: on *Exams*, a paper now takes a start and end time and a room; with papers set, *Print*
+offers the date sheet and admit cards for a chosen class. On *Results*, a published section offers
+Marksheets and the Tabulation sheet, and each student their own marksheet.
+
+Found and fixed on the way: the position checkbox only ticked once the server answered, and a
+re-fetch landing in between could put the old value back; it now ticks at once (cancelling any
+re-fetch) and goes back with a message if saving fails.
+
+Tests: `ExamPrintTest` (10: the date sheet in date order with day, time and room; admit cards in
+roll order for a section and a class, refused with no class or no papers; marksheets with the
+section's highest, Absent and no position by default; attendance to the exam's end, from admission
+when later, holidays out; the position with the setting on; the tabulation sheet and top three;
+tied positions; unpublished results refused while admit cards still print; a teacher prints
+marksheets but not admit cards, an accountant neither; schools kept apart); the fee-status test as
+above. Frontend: each printout, positions on and off, the setting. Browser:
+`e2e/exam-prints.spec.ts` sets papers with times and a room, enters and publishes marks with one
+absence, prints the date sheet, admit cards, marksheets and tabulation sheet from the screens, then
+switches positions on and sees "1 of 3" on the marksheet.
+
+Not done: the combined result across exams (2F-b), certificates (2F-c), a progress chart and a
+school stamp on the marksheet.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.**
 - **C. Fees:** done (STEP 2C); UPI/Razorpay later.
 - **D. Dashboards and reports.** Done: admin dashboard (2D-a), six reports with Excel and print (2D-b), day-end cash (2D-c).
 - **E. Staff attendance, salary and loans.** Done: QR check-in (2E-a), salary (2E-b), loans (2E-c), reports (2E-d).
-- **F. Exams:** timetable, admit cards, printable marksheet, combined results, position
-  holders, certificates (Transfer Certificate, leaving, bonafide).
+- **F. Exams:** done: date sheet, admit cards, printable marksheet, tabulation sheet and position
+  holders (2F-a). Next: combined results (2F-b), certificates -- Transfer Certificate, leaving,
+  bonafide (2F-c).
 - **G. Learning and communication.**
 - **H. Admin list, ID cards (no barcode), stock and inventory.**

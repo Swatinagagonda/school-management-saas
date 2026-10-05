@@ -156,7 +156,7 @@ evidenced elsewhere by the vendor · **B** = strongly implied · **C** = our inf
 | 15 | Staff loans with instalments | V | 15:05–15:53 | ✅ STEP 2E-c: requested, approved by a school admin, deducted from salary each month, settled by hand. |
 | 16 | Exam management & scheduling | V | 18:09–19:51 | ✅ Exams, papers, marks entry, publication gate. |
 | 17 | Test management | V | 19:31–19:41 | ✅ Exam types include test and quiz. Combining several tests is row 60. |
-| 18 | Marks entry & marksheets | V | 18:45–19:13 | ◐ On-screen results with grade and rank. Grading defects are under Phase 1. The printable marksheet is roadmap Phase 4. |
+| 18 | Marks entry & marksheets | V | 18:45–19:13 | ✅ STEP 2F-a: printable marksheet per student or section, with the section's highest per subject, attendance and remarks; position by school setting. |
 | 19 | Timetable (class + exam) | V | 8:58, 18:29 | ◐ Class timetable with database-enforced clash prevention. Exam papers carry dates and times, but there is no exam-timetable view and nothing prints. |
 | 20 | Certificates | V | 19:51 | ❌ |
 | 21 | Student & staff ID cards | V | 5:47–6:23 | ◐ STEP 2E-a: staff ID cards (photo, name, designation, employee number, check-in QR code), one or all active staff, ten to an A4 sheet. Student cards and card artwork are not done. |
@@ -202,8 +202,8 @@ None of these was known when the first draft was written.
 | 54 | SMS all fee defaulters in a class | 10:58 | ❌ The defaulters report exists. |
 | 55 | Bulk fee increase or decrease by percentage or amount | 11:08 | ❌ |
 | 56 | Automatic payment receipt message to the parent | 13:30 | ❌ No payment event is published. |
-| 57 | Admit cards generated from the exam timetable | 18:29 | ❌ |
-| 58 | Tabulation sheet and position holders | 18:19 | ◐ Class results with ranks on screen; no printable tabulation sheet. |
+| 57 | Admit cards generated from the exam timetable | 18:29 | ✅ STEP 2F-a: from the exam's papers, two to a sheet, with photo and roll number. |
+| 58 | Tabulation sheet and position holders | 18:19 | ✅ STEP 2F-a: printable, landscape, with the top three (ties shared). |
 | 59 | Send marks to parents | 18:38 | ❌ Parents get an in-app "results published" alert and can read results in the portal. |
 | 60 | Combined result across several terms or tests, with remarks | 19:13–19:41 | ❌ Exams already store a weightage for this. |
 | 61 | Homework diary, in the parent and student apps | 20:02–20:23 | ❌ |
@@ -640,13 +640,13 @@ STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
 | 51 | Exam term list (§12) | ✅ | |
 | 52 | Assign exam grades (§12) | ❌ 🗄 | The API exists; no screen (Phase 1) |
 | 53 | Marks entry (§12) | ✅ | Teacher remarks |
-| 54 | Teacher remarks (§12) | ❌ 🗄 | Stored per mark; never captured or shown |
-| 55 | Exam timetable (§12) | ◐ | Papers carry date and time, but there is no timetable view or print |
-| 56 | Tabulation sheet (§12) | ◐ | Ranked class results on screen; not printable |
-| 57 | Position holders (§12) | ◐ | Ranks are shown; no position-holder list |
-| 58 | Print admit cards (§12) | ❌ | |
+| 54 | Teacher remarks (§12) | ✅ | Captured on marks entry (STEP 1); shown in the portal and printed on the marksheet (STEP 2F-a) |
+| 55 | Exam timetable (§12) | ✅ | STEP 2F-a: a printable date sheet; papers take a time and a room |
+| 56 | Tabulation sheet (§12) | ✅ | STEP 2F-a |
+| 57 | Position holders (§12) | ✅ | STEP 2F-a: on the tabulation sheet |
+| 58 | Print admit cards (§12) | ✅ | STEP 2F-a |
 | 59 | Send marks by SMS (§12) | ❌ | Parents get an in-app "results published" alert and can read results in the portal |
-| 60 | Print term marksheets (§12, 18:55) | ❌ | Roadmap Phase 4. Field detail in 12.5.8. |
+| 60 | Print term marksheets (§12, 18:55) | ✅ | STEP 2F-a. Field detail in 12.5.8. |
 | 61 | Final combined result card (§12, 19:13) | ❌ | Exams already store a weightage for it |
 | 62 | Certificate printing and editable templates (§12, 19:51) | ❌ | Including a Transfer Certificate template for India |
 | 63 | Daily homework diary (§13, 20:02) | ❌ | Campus, class, section, date; one entry per subject; shown in the portal; send to the class |
@@ -814,18 +814,18 @@ Ours also has E for excused.
 | Reference | Ours |
 |---|---|
 | Student, class, section | ✅ |
-| Roll | ◐ Admission number |
-| Parent, campus, photo | ❌ |
+| Roll | ✅ STEP 2F-a: roll number and admission number |
+| Parent, campus, photo | ◐ STEP 2F-a: photo; parent and campus not printed |
 | Session | ◐ Implied by the exam |
 | Per subject: subject, obtained, total, minimum, percentage, pass/fail | ✅ |
-| Per subject: highest in class | ❌ |
-| Per subject: teacher remarks | ❌ 🗄 |
-| Per subject: attendance | ❌ |
+| Per subject: highest in class | ✅ STEP 2F-a: highest in the section |
+| Per subject: teacher remarks | ✅ STEP 2F-a: under "Teachers' remarks" |
+| Per subject: attendance | ◐ STEP 2F-a: overall attendance for the session to the exam's end, not per subject |
 | Summary: total obtained, total marks, percentage, status, final result | ✅ |
 | Summary: position | ✅ Section and class rank |
 | Summary: grade | ✅ Once grade bands exist (Phase 1) |
 | Summary: passing marks overall | ❌ |
-| Progress chart; stamp, signature, print date | ❌ |
+| Progress chart; stamp, signature, print date | ◐ STEP 2F-a: signature lines and print date; no chart or stamp |
 
 ### 12.6 The report's design ideas (§14): where we stand
 

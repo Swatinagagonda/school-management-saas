@@ -74,6 +74,10 @@ const DailyCollectionsPage = page(() => import('@/features/finance/DailyCollecti
 const ReceiptPrintPage = page(() => import('@/features/finance/print/ReceiptPrintPage'), 'ReceiptPrintPage')
 const VoucherPrintPage = page(() => import('@/features/finance/print/VoucherPrintPage'), 'VoucherPrintPage')
 const DailySheetPrintPage = page(() => import('@/features/finance/print/DailySheetPrintPage'), 'DailySheetPrintPage')
+const ExamTimetablePrintPage = page(() => import('@/features/exams/print/ExamPrintPages'), 'ExamTimetablePrintPage')
+const AdmitCardsPrintPage = page(() => import('@/features/exams/print/ExamPrintPages'), 'AdmitCardsPrintPage')
+const MarksheetsPrintPage = page(() => import('@/features/exams/print/ExamPrintPages'), 'MarksheetsPrintPage')
+const TabulationPrintPage = page(() => import('@/features/exams/print/ExamPrintPages'), 'TabulationPrintPage')
 const FinanceOverviewPage = page(() => import('@/features/finance/FinanceOverviewPage'), 'FinanceOverviewPage')
 
 const ExamsPage = page(() => import('@/features/exams/ExamsPage'), 'ExamsPage')
@@ -172,6 +176,10 @@ export const router = createBrowserRouter([
       { path: 'salary-slip/:id', element: <SalarySlipPrintPage /> },
       { path: 'salary-slips/:period', element: <SalarySlipPrintPage /> },
       { path: 'loan-receipt/:id', element: <LoanReceiptPrintPage /> },
+      { path: 'exam-timetable/:examId', element: <ExamTimetablePrintPage /> },
+      { path: 'admit-cards/:examId', element: <AdmitCardsPrintPage /> },
+      { path: 'marksheets/:examId', element: <MarksheetsPrintPage /> },
+      { path: 'tabulation/:examId', element: <TabulationPrintPage /> },
     ],
   },
 
