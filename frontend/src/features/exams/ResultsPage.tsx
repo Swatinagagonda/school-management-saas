@@ -9,6 +9,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
+import { PrintLink } from '@/features/finance/print/PrintLink'
 
 /**
  * Ranked results for one section.
@@ -158,9 +159,13 @@ export function ResultsPage() {
                   </p>
                 </div>
                 {data.published ? (
-                  <Badge tone="success">Published</Badge>
+                  <>
+                    <Badge tone="success">Published</Badge>
+                    <PrintLink to={`/print/marksheets/${examId}?sectionId=${sectionId}`} label="Marksheets" />
+                    <PrintLink to={`/print/tabulation/${examId}?sectionId=${sectionId}`} label="Tabulation sheet" />
+                  </>
                 ) : (
-                  <Badge tone="warning">Draft — not visible to families</Badge>
+                  <Badge tone="warning">Draft — not visible to families · prints once published</Badge>
                 )}
               </div>
             </CardBody>
@@ -222,6 +227,14 @@ export function ResultsPage() {
                       ) : (
                         <Badge tone="danger">Fail</Badge>
                       )}
+                      {data.published && (
+                        <PrintLink
+                          compact
+                          className="ml-auto"
+                          to={`/print/marksheets/${examId}?sectionId=${sectionId}&studentId=${row.studentId}`}
+                          label={`Marksheet for ${row.studentName}`}
+                        />
+                      )}
                     </div>
                   </li>
                 ))}
@@ -237,6 +250,11 @@ export function ResultsPage() {
                       <th className="px-3 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-ink-500 whitespace-nowrap">%</th>
                       <th className="px-3 py-2.5 text-center text-xs font-semibold uppercase tracking-wide text-ink-500 whitespace-nowrap">Grade</th>
                       <th className="px-4 py-2.5 text-center text-xs font-semibold uppercase tracking-wide text-ink-500 whitespace-nowrap">Result</th>
+                      {data.published && (
+                        <th className="px-4 py-2.5">
+                          <span className="sr-only">Marksheet</span>
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody>
@@ -288,6 +306,15 @@ export function ResultsPage() {
                             <Badge tone="danger">Fail</Badge>
                           )}
                         </td>
+                        {data.published && (
+                          <td className="px-4 py-3 text-right">
+                            <PrintLink
+                              compact
+                              to={`/print/marksheets/${examId}?sectionId=${sectionId}&studentId=${row.studentId}`}
+                              label={`Marksheet for ${row.studentName}`}
+                            />
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>

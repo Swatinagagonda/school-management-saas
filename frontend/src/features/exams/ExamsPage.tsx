@@ -23,7 +23,10 @@ import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { PrintLink } from '@/features/finance/print/PrintLink'
+import { cn } from '@/lib/cn'
 import { localToday } from '@/lib/dates'
+import { MarksheetSettingsCard } from './MarksheetSettingsCard'
 
 const STATUS_TONES: Record<ExamStatus, BadgeTone> = {
   DRAFT: 'neutral',
@@ -68,6 +71,10 @@ export function ExamsPage() {
   const [paperDate, setPaperDate] = useState(today())
   const [paperMax, setPaperMax] = useState('100')
   const [paperPass, setPaperPass] = useState('40')
+  const [paperStart, setPaperStart] = useState('')
+  const [paperEnd, setPaperEnd] = useState('')
+  const [paperRoom, setPaperRoom] = useState('')
+  const [admitClassId, setAdmitClassId] = useState('')
 
   const examsQuery = useQuery({ queryKey: ['exams'], queryFn: fetchExams })
   const classesQuery = useQuery({
@@ -103,6 +110,9 @@ export function ExamsPage() {
         classId: paperClassId,
         subjectId: paperSubjectId,
         examDate: paperDate,
+        startTime: paperStart || undefined,
+        endTime: paperEnd || undefined,
+        room: paperRoom.trim() || undefined,
         maxMarks: paperMax,
         passingMarks: paperPass,
       }),
@@ -431,6 +441,56 @@ export function ExamsPage() {
                       </div>
                     )}
 
+                    {canManage && !exam.published && (
+                      <div className="-mt-1 mb-4 grid gap-3 sm:grid-cols-5">
+                        <input
+                          aria-label="Starts at"
+                          type="time"
+                          className={fieldStyles}
+                          value={paperStart}
+                          onChange={(e) => setPaperStart(e.target.value)}
+                        />
+                        <input
+                          aria-label="Ends at"
+                          type="time"
+                          className={fieldStyles}
+                          value={paperEnd}
+                          onChange={(e) => setPaperEnd(e.target.value)}
+                        />
+                        <input
+                          aria-label="Room"
+                          className={fieldStyles}
+                          placeholder="Room (optional)"
+                          maxLength={50}
+                          value={paperRoom}
+                          onChange={(e) => setPaperRoom(e.target.value)}
+                        />
+                      </div>
+                    )}
+
+                    {canManage && exam.paperCount > 0 && (
+                      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-ink-50 px-3 py-2">
+                        <span className="text-xs font-medium text-ink-600">Print</span>
+                        <PrintLink to={`/print/exam-timetable/${exam.id}`} label="Date sheet" />
+                        <select
+                          aria-label="Admit cards for class"
+                          className={cn(fieldStyles, 'w-40 py-1.5')}
+                          value={admitClassId}
+                          onChange={(e) => setAdmitClassId(e.target.value)}
+                        >
+                          <option value="">Admit cards for…</option>
+                          {classesQuery.data?.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                        {admitClassId && (
+                          <PrintLink to={`/print/admit-cards/${exam.id}?classId=${admitClassId}`} label="Admit cards" />
+                        )}
+                      </div>
+                    )}
+
                     {schedulesQuery.data && schedulesQuery.data.length === 0 && (
                       <p className="text-sm text-ink-500">
                         No papers yet. Add one above; the subject must be in that class's
@@ -446,7 +506,10 @@ export function ExamsPage() {
                               {paper.className} — {paper.subjectName}
                             </p>
                             <p className="text-xs text-ink-500">
-                              {paper.examDate} · out of {paper.maxMarks}, pass at{' '}
+                              {paper.examDate}
+                              {paper.startTime ? ` ${paper.startTime.slice(0, 5)}` : ''}
+                              {paper.endTime ? `–${paper.endTime.slice(0, 5)}` : ''}
+                              {paper.room ? ` · ${paper.room}` : ''} · out of {paper.maxMarks}, pass at{' '}
                               {paper.passingMarks} · {paper.marksEntered} entered
                             </p>
                           </div>
@@ -481,6 +544,8 @@ export function ExamsPage() {
           ))}
         </div>
       )}
+
+      {canManage && <MarksheetSettingsCard />}
     </PageContainer>
   )
 }

@@ -1480,6 +1480,92 @@ export interface StudentResultResponse {
   published: boolean
 }
 
+/* Exam printouts (STEP 2F-a) ---------------------------------------------- */
+
+export interface ExamPaper {
+  date?: string | null
+  /** "Tuesday" */
+  day?: string | null
+  /** "09:30:00" */
+  startTime?: string | null
+  endTime?: string | null
+  subjectName: string
+  room?: string | null
+  maxMarks: string
+}
+
+export interface ExamTimetablePrint {
+  school: Letterhead
+  examName: string
+  sessionName: string
+  startDate?: string | null
+  endDate?: string | null
+  classes: { className: string; papers: ExamPaper[] }[]
+}
+
+export interface AdmitCard {
+  studentId: string
+  name: string
+  admissionNumber: string
+  rollNumber?: string | null
+  className: string
+  sectionName: string
+  photoUrl?: string | null
+}
+
+export interface AdmitCardsPrint {
+  school: Letterhead
+  examName: string
+  sessionName: string
+  className: string
+  papers: ExamPaper[]
+  cards: AdmitCard[]
+}
+
+export interface MarksheetPrint {
+  /** Ranks are absent when the school does not print positions. */
+  result: StudentResultResponse
+  rollNumber?: string | null
+  photoUrl?: string | null
+  /** Days attended, a half day counting half: "112.5". */
+  attended: string
+  workingDays: number
+  /** The session's start, or the day the student was admitted if later. */
+  countedFrom: string
+}
+
+export interface MarksheetsPrint {
+  school: Letterhead
+  examName: string
+  sessionName: string
+  className: string
+  sectionName: string
+  showPosition: boolean
+  attendanceFrom: string
+  attendanceTo: string
+  /** Subject id to the section's highest mark. */
+  highest: Record<string, string>
+  sheets: MarksheetPrint[]
+}
+
+export interface TabulationPrint {
+  school: Letterhead
+  examName: string
+  sessionName: string
+  className: string
+  sectionName: string
+  subjects: { subjectId: string; name: string; maxMarks: string }[]
+  rows: StudentResultResponse[]
+  rollNumbers: Record<string, string>
+  passed: number
+  classAverage: string
+  positionHolders: { position: number; name: string; admissionNumber: string; percentage: string }[]
+}
+
+export interface ExamPrintSettings {
+  showPositionOnMarksheet: boolean
+}
+
 export interface ClassResultResponse {
   examId: string
   examName: string

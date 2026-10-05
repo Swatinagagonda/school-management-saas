@@ -30,6 +30,8 @@ import com.schoolmanagement.finance.dto.InvoiceSummary;
 import com.schoolmanagement.iam.auth.AuthService;
 import com.schoolmanagement.iam.auth.dto.LoginRequest;
 import com.schoolmanagement.iam.auth.dto.LoginResponse;
+import com.schoolmanagement.exams.print.ExamPrintService;
+import com.schoolmanagement.exams.print.ExamPrints;
 import com.schoolmanagement.iam.user.UserRepository;
 import com.schoolmanagement.portal.dto.PortalExam;
 import com.schoolmanagement.portal.dto.PortalProfile;
@@ -60,7 +62,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>Cyrus has an unpaid April invoice and Ayesha a part-paid one. A late-fee
  * rule is switched on and the overdue run is made, so both owe money past its
  * due date with a fine on top. Then each thing a school does with a student
- * is done for them -- attendance, marks, results, and both portal logins --
+ * is done for them -- attendance, marks, results, the exam printouts (date
+ * sheet, admit card, marksheet, tabulation sheet) and both portal logins --
  * and each must behave exactly as it would for a child whose fees are paid.
  */
 @SpringBootTest
@@ -79,6 +82,7 @@ class FeeStatusNeverBlocksTest {
     @Autowired private ExamService exams;
     @Autowired private MarksService marks;
     @Autowired private ResultService results;
+    @Autowired private ExamPrintService examPrints;
     @Autowired private PortalService portal;
     @Autowired private AuthService auth;
     @Autowired private UserRepository users;
@@ -172,6 +176,28 @@ class FeeStatusNeverBlocksTest {
                 () -> results.studentResult(world.midterm, world.cyrus.uuid()));
         assertThat(cyrus.totalMarks()).isEqualTo("55.00");
         assertThat(cyrus.published()).isTrue();
+    }
+
+    @Test
+    @DisplayName("exam printouts: the date sheet, an admit card, a marksheet and the tabulation sheet are never withheld")
+    void examPrintouts() {
+        ExamPrints.Timetable timetable = world.fixture.as(world.school, () -> examPrints.timetable(world.midterm, null));
+        assertThat(timetable.classes()).isNotEmpty();
+
+        ExamPrints.AdmitCards cards = world.fixture.as(world.school,
+                () -> examPrints.admitCards(world.midterm, null, world.school.sectionA().id()));
+        assertThat(cards.cards()).extracting(ExamPrints.AdmitCard::studentId)
+                .contains(world.cyrus.uuid(), world.ayesha.uuid());
+
+        ExamPrints.Marksheets sheet = world.fixture.as(world.school,
+                () -> examPrints.marksheets(world.midterm, world.school.sectionA().id(), world.cyrus.uuid()));
+        assertThat(sheet.sheets()).singleElement()
+                .satisfies(s -> assertThat(s.result().totalMarks()).isEqualTo("55.00"));
+
+        ExamPrints.Tabulation tabulation = world.fixture.as(world.school,
+                () -> examPrints.tabulation(world.midterm, world.school.sectionA().id()));
+        assertThat(tabulation.rows()).extracting(StudentResultResponse::studentId)
+                .contains(world.cyrus.uuid(), world.ayesha.uuid());
     }
 
     @Test
