@@ -135,7 +135,7 @@ describe('My records', () => {
     api.fetchResult.mockResolvedValue({
       studentId: 'student-ayesha', studentName: 'Ayesha Khan', admissionNumber: 'ADM-001', className: 'Grade 5',
       sectionName: 'A', examName: 'Midterm', subjects: [], totalMarks: '72', totalMaxMarks: '100', percentage: '72.00',
-      grade: 'B', passed: true, subjectsPassed: 1, subjectsFailed: 0, subjectsAbsent: 0, sectionRank: null,
+      grade: 'B', passed: true, outcome: 'PASS', subjectsPassed: 1, subjectsFailed: 0, subjectsAbsent: 0, sectionRank: null,
       classRank: null, sectionSize: 30, published: true,
     } satisfies StudentResultResponse)
 

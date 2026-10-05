@@ -129,6 +129,7 @@ const result: StudentResultResponse = {
   percentage: '72.00',
   grade: 'B',
   passed: true,
+  outcome: 'PASS',
   subjectsPassed: 1,
   subjectsFailed: 0,
   subjectsAbsent: 0,

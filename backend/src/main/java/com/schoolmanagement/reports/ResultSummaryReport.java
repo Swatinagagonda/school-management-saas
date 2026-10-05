@@ -108,7 +108,7 @@ class ResultSummaryReport implements Report {
         cells.add(String.valueOf(result.subjectsPassed()));
         cells.add(String.valueOf(result.subjectsFailed()));
         cells.add(String.valueOf(result.subjectsAbsent()));
-        cells.add(result.passed() ? "PASS" : "FAIL");
+        cells.add(result.outcome().name());
         return cells;
     }
 

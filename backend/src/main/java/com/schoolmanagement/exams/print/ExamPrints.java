@@ -51,11 +51,14 @@ public final class ExamPrints {
      * @param attended    present and late days, a half day counting half
      *                    ("112.5"), from the session's start to the exam's end
      * @param workingDays the school's working days in that span, holidays out
+     * @param recordedDays days with any mark in the register in that span:
+     *                    0 means attendance was not recorded, and fewer than
+     *                    {@code workingDays} that only some days were
      * @param countedFrom where this student's attendance is counted from: the
      *                    session's start, or the day they were admitted if later
      */
     public record Marksheet(StudentResultResponse result, String rollNumber, String photoUrl,
-                            String attended, int workingDays, LocalDate countedFrom) {
+                            String attended, int workingDays, int recordedDays, LocalDate countedFrom) {
     }
 
     /**

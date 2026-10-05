@@ -195,7 +195,9 @@ public class ExamPrintService {
 
         LocalDate from = session.getStartDate();
         LocalDate to = attendanceEnd(exam, section);
-        Map<Long, BigDecimal> attended = attended(from, to);
+        Map<Long, BigDecimal> attended = new HashMap<>();
+        Map<Long, Integer> recorded = new HashMap<>();
+        tally(from, to, attended, recorded);
         List<LocalDate> workingDates = workingDates(from, to);
 
         List<ExamPrints.Marksheet> sheets = new ArrayList<>();
@@ -213,7 +215,8 @@ public class ExamPrintService {
             long working = workingDates.stream().filter(d -> !d.isBefore(countedFrom)).count();
             sheets.add(new ExamPrints.Marksheet(shown, e == null ? null : e.getRollNumber(),
                     e == null ? null : photoPath(e.getStudent()),
-                    days.stripTrailingZeros().toPlainString(), (int) working, countedFrom));
+                    days.stripTrailingZeros().toPlainString(), (int) working,
+                    e == null ? 0 : recorded.getOrDefault(e.getStudent().getId(), 0), countedFrom));
         }
         if (studentId != null && sheets.isEmpty()) {
             throw new ResourceNotFoundException("That student is not in this section");
@@ -282,19 +285,22 @@ public class ExamPrintService {
         return end == null || end.isAfter(today) ? today : end;
     }
 
-    /** Days attended per student: present and late count one, a half day half. */
-    private Map<Long, BigDecimal> attended(LocalDate from, LocalDate to) {
-        Map<Long, BigDecimal> days = new HashMap<>();
+    /**
+     * Per student: days attended (present and late count one, a half day
+     * half) and days with any mark at all, so a day nobody marked is never
+     * read as an absence.
+     */
+    private void tally(LocalDate from, LocalDate to, Map<Long, BigDecimal> attended, Map<Long, Integer> recorded) {
         if (to.isBefore(from)) {
-            return days;
+            return;
         }
         for (Object[] row : attendance.tallyByStudentAndStatusBetween(from, to)) {
             AttendanceStatus status = (AttendanceStatus) row[1];
-            BigDecimal worth = BigDecimal.valueOf(status.attendanceWeight())
-                    .multiply(BigDecimal.valueOf(((Number) row[2]).longValue()));
-            days.merge((Long) row[0], worth, BigDecimal::add);
+            long count = ((Number) row[2]).longValue();
+            attended.merge((Long) row[0], BigDecimal.valueOf(status.attendanceWeight())
+                    .multiply(BigDecimal.valueOf(count)), BigDecimal::add);
+            recorded.merge((Long) row[0], (int) count, Integer::sum);
         }
-        return days;
     }
 
     /** The school's working days in the span, holidays left out. */
@@ -331,7 +337,7 @@ public class ExamPrintService {
     private static StudentResultResponse withoutRanks(StudentResultResponse r) {
         return new StudentResultResponse(r.studentId(), r.studentName(), r.admissionNumber(), r.className(),
                 r.sectionName(), r.examName(), r.subjects(), r.totalMarks(), r.totalMaxMarks(), r.percentage(),
-                r.grade(), r.passed(), r.subjectsPassed(), r.subjectsFailed(), r.subjectsAbsent(),
+                r.grade(), r.passed(), r.outcome(), r.subjectsPassed(), r.subjectsFailed(), r.subjectsAbsent(),
                 null, null, r.sectionSize(), r.published());
     }
 
