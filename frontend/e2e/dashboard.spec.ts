@@ -41,6 +41,13 @@ test('the dashboard shows money, people and registers, and follows what happens 
   })
   const { accessToken: token } = await call<{ accessToken: string }>(request, 'post', '/auth/login', undefined, admin)
 
+  // The dashboard shows today's register, so today must be a day the school
+  // works: this school works all seven, and the test passes on a Sunday too.
+  await call(request, 'put', '/attendance/settings', token, {
+    workingDays: ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'],
+    minimumPercentage: '75.00', notifyGuardianOnAbsence: false, allowHolidayOverride: true,
+  })
+
   const grade = await call<{ id: string }>(request, 'post', '/academics/classes', token, { name: 'Grade 5', numericLevel: 5 })
   const section = await call<{ id: string }>(request, 'post', `/academics/classes/${grade.id}/sections`, token, { name: 'A', capacity: 40 })
   const admit = (firstName: string, gender: string, phone: string) => call<{ id: string }>(request, 'post', '/students', token, {

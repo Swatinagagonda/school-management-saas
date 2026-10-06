@@ -134,4 +134,26 @@ describe('ResultsPage', () => {
     expect(dialog).toHaveTextContent('Answer script found after re-check')
     expect(dialog).toHaveTextContent('Meena Rao')
   })
+
+  it('lists results by position: ties together, students without a position last', async () => {
+    auth.permissions = ['result:read']
+    vi.mocked(examsApi.fetchClassResults).mockResolvedValue({
+      ...RESULTS,
+      results: [
+        KIRAN,
+        row('z', 'Zara Ali', { sectionRank: 3 }),
+        row('m', 'Meera Das', { sectionRank: 1 }),
+        row('n', 'No Marks', { outcome: 'NO_MARKS', sectionRank: null, passed: false }),
+        row('a', 'Arun Bose', { sectionRank: 1 }),
+      ],
+    })
+    renderPage()
+
+    await desktopRow('Zara Ali')
+    // The table's rows, top to bottom, by the student named in each.
+    const names = (await screen.findAllByRole('row'))
+      .map((r) => (r.textContent ?? '').match(/Arun Bose|Meera Das|Zara Ali|Kiran Rao|No Marks/)?.[0])
+      .filter(Boolean)
+    expect(names).toEqual(['Arun Bose', 'Meera Das', 'Zara Ali', 'Kiran Rao', 'No Marks'])
+  })
 })

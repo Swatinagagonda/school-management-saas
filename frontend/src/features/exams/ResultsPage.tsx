@@ -14,7 +14,7 @@ import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { PrintLink } from '@/features/finance/print/PrintLink'
 import { CorrectionHistoryDialog, CorrectMarkDialog } from './CorrectMarkDialog'
-import { INCOMPLETE_NOTE, OUTCOME_LABELS, OUTCOME_TONES } from './outcome'
+import { byPosition, INCOMPLETE_NOTE, OUTCOME_LABELS, OUTCOME_TONES } from './outcome'
 
 /**
  * Ranked results for one section.
@@ -91,6 +91,7 @@ export function ResultsPage() {
 
 
   const data = resultsQuery.data
+  const ranked = data ? byPosition(data.results) : []
 
   return (
     <PageContainer width="wide">
@@ -226,7 +227,7 @@ export function ResultsPage() {
                   who came where, who passed -- so rank and outcome lead, and
                   the six-column table is kept for tablets up. */}
               <ul className="divide-y divide-ink-200 sm:hidden">
-                {data.results.map((row) => (
+                {ranked.map((row) => (
                   <li key={row.studentId} className="px-4 py-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -304,7 +305,7 @@ export function ResultsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.results.map((row) => (
+                    {ranked.map((row) => (
                       <tr key={row.studentId} className="border-b border-ink-100 transition-colors hover:bg-brand-50/40">
                         <td className="px-4 py-3 text-ink-600">
                           {row.sectionRank == null ? (
