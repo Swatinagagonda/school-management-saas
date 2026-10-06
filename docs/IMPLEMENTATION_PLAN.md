@@ -1819,12 +1819,12 @@ Kiran absent, completes his paper with a reason, sees him become a Pass and firs
 and his mother -- after changing her temporary password -- finds "Result updated" in her
 notifications.
 
-Follow-ups (owner, 2026-10-06, for later):
+Follow-ups (owner, 2026-10-06), done the same day:
 
-- Sort the *Ranked results* list on the Results page by position: ties together, unranked students
-  (no marks, or Incomplete) last.
-- `e2e/dashboard.spec.ts` marks attendance for today, so it fails on a Sunday (not a working day);
-  make it pick a working day, as `e2e/exam-prints.spec.ts` now does.
+- The *Ranked results* list on the Results page is in position order: ties together (by name),
+  students with no position -- no marks, or Incomplete -- last (`byPosition`, with a test).
+- `e2e/dashboard.spec.ts` shows today's register, so its school now works all seven days and the
+  test passes on a Sunday too.
 
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
