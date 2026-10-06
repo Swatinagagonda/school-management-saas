@@ -122,7 +122,8 @@ const COLUMNS: DataColumn<StudentSummary>[] = [
   // On screen the status sits under the name.
   { key: 'status', header: 'Status', exportOnly: true, value: (s) => statusLabel(s.status) },
   {
-    // Its own narrow column at every width, one icon button per row.
+    // Its own last column at every width: the "⋯" menu, coloured icons or
+    // coloured buttons with words, one set per row, for the room there is.
     key: 'actions',
     header: 'Actions',
     screenOnly: true,

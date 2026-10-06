@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from 'react'
+import type { HTMLAttributes, ReactNode, Ref, TdHTMLAttributes, ThHTMLAttributes } from 'react'
 import { cn } from '@/lib/cn'
 
 /*
@@ -19,13 +19,16 @@ export function Table({
   children,
   className,
   containerClassName,
+  containerRef,
 }: {
   children: ReactNode
   className?: string
   containerClassName?: string
+  /** The scroll box, for a list that measures how wide it is. */
+  containerRef?: Ref<HTMLDivElement>
 }) {
   return (
-    <div className={cn('scroll-thin overflow-x-auto', containerClassName)}>
+    <div ref={containerRef} className={cn('scroll-thin overflow-x-auto', containerClassName)}>
       <table className={cn('w-full border-collapse text-sm', className)}>{children}</table>
     </div>
   )

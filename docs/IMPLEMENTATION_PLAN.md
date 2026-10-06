@@ -1512,6 +1512,29 @@ on Student or Primary guardian, Age on the left and the lighter padding; the bro
 nothing scrolls sideways at 700, 768, 800, 1024, 1280 and 1600 px and, from 1280 up, the measured
 widths and that Age sits right after Class.
 
+*Changed 2026-10-06 (coloured action buttons):* the Actions column shows its actions as visible
+coloured buttons when there is room: **View** (blue, brand tones), **Edit** (green, success) and
+**Reset password** (amber, warning), each tinted with a coloured border and text. The table
+measures its own box once (`components/data/tableWidth`, a `ResizeObserver` shared with the rows
+through context), and each row draws only one set, with no hidden copies:
+
+| Table width | Actions | Window beside the sidebar |
+|---|---|---|
+| 1000 px and up | the three buttons with words | about 1312 px and up (1600: yes) |
+| 680 to 999 px | the same as small coloured icons, the word as tooltip | 768, 800, 1024, 1280 |
+| under 680 px | the one "⋯" menu, as before | 700 |
+
+Measured with all three actions: words need a table of about 990 px, icons about 670 px; the
+thresholds leave a little to spare (`StudentRowActions`). Same permissions as the menu (View for
+everyone, Edit with `student:update`, Reset with `portal:manage`); Reset opens the same dialog.
+Accessible names: "View <name>", "Edit <name>", "Reset portal password for <name>"; the menu keeps
+"Actions for <name>". `RowActions` now takes actions and two optional thresholds; a list that gives
+none keeps the menu at every width. Tests: `RowActions.test.tsx` covers each layout and the
+unmeasured case; the list test sets the measured width and checks words, icons and the menu, one
+set per row, the colours, Reset opening its dialog, and View alone for a read-only role; the browser
+journey checks the expected set and no sideways scrolling at 700, 768, 800, 1024, 1280 and 1600 px,
+Edit from the menu at 700 px, Reset from its button at 1600 px, and Edit from its button.
+
 Found and fixed on the way: a report's applied parameters were copied with `Map.copyOf`, which
 loses their order, so "from" and "to" came out either way round in the Excel file name and the
 print heading (now an ordered copy, with a test); and the report hub's browser test measured the
