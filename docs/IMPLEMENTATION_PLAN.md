@@ -5,8 +5,8 @@ Now working through the India reference-parity steps (section 23): STEP 1, 2A, 2
 2E-a (QR staff check-in), 2E-b (staff salary), 2E-c (staff loans) and 2E-d (staff attendance
 report) complete; Phase 16 review pass 1 done and findings 1-5 fixed; 2D-a (admin dashboard)
 2D-b (six reports, Excel and print on the hub) and 2D-c (day-end cash) complete; 2F-a (exam
-printouts) complete. Next: 2F-b (combined result).
-**Last updated:** 2026-10-02
+printouts) and 2F-b (combined result card) complete. Next: 2F-c (certificates).
+**Last updated:** 2026-10-06
 
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
@@ -1826,8 +1826,8 @@ nothing in the register; Incomplete and unranked on the tabulation sheet); the t
 wordings and Incomplete on both printouts in the frontend; the browser journey checks Kiran's
 marksheet and tabulation row read Incomplete and he is not a position holder.
 
-Not done: the combined result across exams (2F-b), certificates (2F-c), a progress chart and a
-school stamp on the marksheet.
+Not done: certificates (2F-c), a progress chart and a school stamp on the marksheet. The combined
+result across exams is STEP 2F-b, below.
 
 ### Correcting a mark on a published exam — **COMPLETE** (2026-10-06)
 
@@ -1862,6 +1862,45 @@ Follow-ups (owner, 2026-10-06), done the same day:
 - `e2e/dashboard.spec.ts` shows today's register, so its school now works all seven days and the
   test passes on a Sunday too.
 
+### STEP 2F-b — Combined result card — **COMPLETE** (2026-10-06)
+
+One printed card per student for the session, putting several published exams together (the
+reference's "final result card", 19:13; EXM-10). No database change: each exam already stores a
+weightage (V11).
+
+| Part | What it does |
+|---|---|
+| Choosing | *Results* → **Combined result**: every published exam of the session with a weightage above 0 is offered and ticked (owner decision), with its weightage and their sum; drafts and 0-weight exams are not offered. Print for the whole section or one student. Chosen each time; nothing is saved |
+| Each subject | Each exam's mark is scaled by its weightage and the sum divided by the weightage of the exams that have a mark in it, so the combined mark is out of 100: Half-Yearly (40) 72/100 and Final (60) 81/100 make 28.8 + 48.6 = **77.40**. Marks of different maxima (Science out of 50 in one exam) scale the same way. The pass mark is combined the same way |
+| Weightages not 100 | The same sum divided by the chosen weightages: a weighted average, and the card says "The chosen exams' weightages add up to 70, not 100, so each subject is a weighted average of them" (owner decision) |
+| Subject not in an exam | Divided by the weight of the exams that had it, so it is not marked down, and noted ("English was not set in Half-Yearly; it is combined over the exams that had it") (owner decision). A paper not entered is left out, as on each exam's own result |
+| Pass, fail, Incomplete | A subject passes when its combined mark reaches its combined minimum, even after failing one exam (owner decision). The result is the shared `ResultOutcome` rule: any subject failing fails it; any included paper marked Absent makes the card **Incomplete**, with no combined mark for that subject and no position |
+| Grade and remark | From the school's grade bands, per subject and overall ("B · Very good") |
+| Position | In the section by combined percentage, ties shared (1, 1, 3), Incomplete unranked; printed only with the school's position setting on, enforced on the server |
+| Attendance | From the session's start (or admission, if later) to the last chosen exam's end, worded as on the marksheet: "Attendance not recorded", "X present of Y recorded days" or "X present of Y days" (`attendanceLine`, now shared) |
+| The card | Per subject: each exam's mark ("72.00 / 100.00", "Absent", "Not set"), Combined, Out of, Minimum, Grade, Remarks, Result; the total; the notes; percentage, grade, final result, position, attendance; a black-and-grey progress chart (combined mark per subject, with the pass mark as a line); signature lines and print date |
+| Server | `GET /api/v1/exam-prints/combined?sectionId=&examIds=a,b[&studentId=]`, `result:read` (teachers yes, accountants no), tenant-isolated. `CombinedResultService` reads each exam through `ResultService`, so a mark on the card is the mark on that exam's marksheet; the register, letterhead and position setting are shared with `ExamPrintService`. Refused: no exams, an unpublished exam, a weightage of 0, an exam from another session. A chosen exam with no papers for the class is left out and named; with none at all, refused. Nothing is stored; fee status is never read |
+
+All figures are `BigDecimal`, worked to 10 places and printed to 2 (half up); a subject's pass is
+judged on the printed figures, so the card never shows 40.00 against a 40.00 minimum as a Fail.
+
+Tests: `CombinedResultTest` (14: the weighted sums with different maxima; a subject not set in
+one exam, and its note; the pass rule, including passing combined after failing one exam; grade and
+remark; Incomplete with no position; positions only with the setting on, Incomplete unranked; ties
+shared; a weighted average when weightages are not 100; attendance to the last exam's end; one
+student, and someone not in the section; the four refusals; an exam with no papers left out, and
+none at all refused; a teacher yes and an accountant no; schools kept apart).
+`FeeStatusNeverBlocksTest` now also prints both overdue children's combined cards. Frontend: the
+card's cells, notes and chart; the weighted-average note and both attendance wordings; Incomplete
+with Absent and no position; the position when the school prints it; the dialog's defaults, sum,
+links for the section and one student, and nothing to print with none chosen. Browser:
+`e2e/combined-result.spec.ts` combines a Half-Yearly (40%) and a Final (60%) for three students and
+checks Ravi's figures, Asha's Fail, Kiran's Incomplete, positions, attendance and the chart, then
+the Half-Yearly alone for Ravi with the weighted-average note.
+
+Not done: showing the combined result in the parent and student portal (owner: later, as its own
+step); a school stamp.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.**
@@ -1869,7 +1908,7 @@ Follow-ups (owner, 2026-10-06), done the same day:
 - **D. Dashboards and reports.** Done: admin dashboard (2D-a), six reports with Excel and print (2D-b), day-end cash (2D-c).
 - **E. Staff attendance, salary and loans.** Done: QR check-in (2E-a), salary (2E-b), loans (2E-c), reports (2E-d).
 - **F. Exams:** done: date sheet, admit cards, printable marksheet, tabulation sheet and position
-  holders (2F-a). Next: combined results (2F-b), certificates -- Transfer Certificate, leaving,
-  bonafide (2F-c).
+  holders (2F-a); combined result card (2F-b). Next: certificates -- Transfer Certificate,
+  leaving, bonafide (2F-c). Later: the combined result in the portal.
 - **G. Learning and communication.**
 - **H. Admin list, ID cards (no barcode), stock and inventory.**

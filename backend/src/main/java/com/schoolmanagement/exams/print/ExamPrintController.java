@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -25,9 +26,11 @@ import java.util.UUID;
 public class ExamPrintController {
 
     private final ExamPrintService prints;
+    private final CombinedResultService combined;
 
-    public ExamPrintController(ExamPrintService prints) {
+    public ExamPrintController(ExamPrintService prints, CombinedResultService combined) {
         this.prints = prints;
+        this.combined = combined;
     }
 
     @GetMapping("/settings")
@@ -76,5 +79,14 @@ public class ExamPrintController {
     public ResponseEntity<ExamPrints.Tabulation> tabulation(@PathVariable UUID examId,
                                                             @RequestParam UUID sectionId) {
         return ResponseEntity.ok(prints.tabulation(examId, sectionId));
+    }
+
+    @GetMapping("/combined")
+    @PreAuthorize("hasAuthority('result:read')")
+    @Operation(summary = "The combined result card: several published exams of the session, by weightage")
+    public ResponseEntity<ExamPrints.CombinedResult> combined(@RequestParam UUID sectionId,
+                                                              @RequestParam List<UUID> examIds,
+                                                              @RequestParam(required = false) UUID studentId) {
+        return ResponseEntity.ok(combined.combined(sectionId, examIds, studentId));
     }
 }

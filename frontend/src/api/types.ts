@@ -1569,6 +1569,86 @@ export interface TabulationPrint {
   positionHolders: { position: number; name: string; admissionNumber: string; percentage: string }[]
 }
 
+/** An exam on a combined result card, in date order. */
+export interface CombinedExam {
+  examId: string
+  name: string
+  weightage: string
+}
+
+/** One exam's paper in a subject. `set` is false when that exam had no paper in it. */
+export interface CombinedMark {
+  examId: string
+  set: boolean
+  marksObtained: string | null
+  maxMarks: string | null
+  absent: boolean
+}
+
+/**
+ * One subject across the chosen exams: each mark scaled by its exam's
+ * weightage, divided by the weightage of the exams with a mark in it, so out of 100.
+ */
+export interface CombinedSubject {
+  subjectId: string
+  name: string
+  marks: CombinedMark[]
+  /** Null when a paper is Absent (the card is Incomplete) or nothing is entered. */
+  obtained: string | null
+  total: string | null
+  minimum: string | null
+  passed: boolean | null
+  absent: boolean
+  grade: string | null
+  remark: string | null
+}
+
+export interface CombinedCard {
+  studentId: string
+  name: string
+  admissionNumber: string
+  rollNumber?: string | null
+  photoUrl?: string | null
+  subjects: CombinedSubject[]
+  totalObtained: string
+  totalMarks: string
+  percentage: string
+  grade: string | null
+  remark: string | null
+  outcome: ResultOutcome
+  /** Null when the school does not print positions, or the result is not ranked. */
+  position: number | null
+  sectionSize: number
+  attended: string
+  workingDays: number
+  recordedDays: number
+  countedFrom: string
+}
+
+/** A subject some chosen exams did not set: combined over those that did. */
+export interface NotSetNote {
+  subjectName: string
+  examNames: string[]
+}
+
+export interface CombinedResultPrint {
+  school: Letterhead
+  sessionName: string
+  className: string
+  sectionName: string
+  exams: CombinedExam[]
+  weightageTotal: string
+  /** The weightages do not add up to 100: each subject is a weighted average. */
+  weightedAverage: boolean
+  notSet: NotSetNote[]
+  /** Chosen exams with no papers for the class. */
+  leftOut: string[]
+  showPosition: boolean
+  attendanceFrom: string
+  attendanceTo: string
+  cards: CombinedCard[]
+}
+
 export interface ExamPrintSettings {
   showPositionOnMarksheet: boolean
 }

@@ -30,6 +30,7 @@ import com.schoolmanagement.finance.dto.InvoiceSummary;
 import com.schoolmanagement.iam.auth.AuthService;
 import com.schoolmanagement.iam.auth.dto.LoginRequest;
 import com.schoolmanagement.iam.auth.dto.LoginResponse;
+import com.schoolmanagement.exams.print.CombinedResultService;
 import com.schoolmanagement.exams.print.ExamPrintService;
 import com.schoolmanagement.exams.print.ExamPrints;
 import com.schoolmanagement.iam.user.UserRepository;
@@ -63,7 +64,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * rule is switched on and the overdue run is made, so both owe money past its
  * due date with a fine on top. Then each thing a school does with a student
  * is done for them -- attendance, marks, results, the exam printouts (date
- * sheet, admit card, marksheet, tabulation sheet) and both portal logins --
+ * sheet, admit card, marksheet, tabulation sheet, combined result card) and
+ * both portal logins --
  * and each must behave exactly as it would for a child whose fees are paid.
  */
 @SpringBootTest
@@ -83,6 +85,7 @@ class FeeStatusNeverBlocksTest {
     @Autowired private MarksService marks;
     @Autowired private ResultService results;
     @Autowired private ExamPrintService examPrints;
+    @Autowired private CombinedResultService combinedResults;
     @Autowired private PortalService portal;
     @Autowired private AuthService auth;
     @Autowired private UserRepository users;
@@ -198,6 +201,20 @@ class FeeStatusNeverBlocksTest {
                 () -> examPrints.tabulation(world.midterm, world.school.sectionA().id()));
         assertThat(tabulation.rows()).extracting(StudentResultResponse::studentId)
                 .contains(world.cyrus.uuid(), world.ayesha.uuid());
+    }
+
+    @Test
+    @DisplayName("the combined result card is never withheld: both overdue children get theirs, with their marks")
+    void combinedResultCard() {
+        ExamPrints.CombinedResult section = world.fixture.as(world.school,
+                () -> combinedResults.combined(world.school.sectionA().id(), List.of(world.midterm), null));
+        assertThat(section.cards()).extracting(ExamPrints.CombinedCard::studentId)
+                .contains(world.cyrus.uuid(), world.ayesha.uuid());
+
+        ExamPrints.CombinedResult cyrus = world.fixture.as(world.school,
+                () -> combinedResults.combined(world.school.sectionA().id(), List.of(world.midterm), world.cyrus.uuid()));
+        assertThat(cyrus.cards()).singleElement()
+                .satisfies(c -> assertThat(c.totalObtained()).isNotEqualTo("0.00"));
     }
 
     @Test

@@ -155,7 +155,7 @@ evidenced elsewhere by the vendor · **B** = strongly implied · **C** = our inf
 | 14 | Payroll: salary from attendance | V | 14:18–15:05 | ✅ STEP 2E-b: a slip per person per month from the staff register, with bonuses and deductions, issue, pay (recorded as an expense) and a printable slip. |
 | 15 | Staff loans with instalments | V | 15:05–15:53 | ✅ STEP 2E-c: requested, approved by a school admin, deducted from salary each month, settled by hand. |
 | 16 | Exam management & scheduling | V | 18:09–19:51 | ✅ Exams, papers, marks entry, publication gate. |
-| 17 | Test management | V | 19:31–19:41 | ✅ Exam types include test and quiz. Combining several tests is row 60. |
+| 17 | Test management | V | 19:31–19:41 | ✅ Exam types include test and quiz. Combining several tests: STEP 2F-b (row 60). |
 | 18 | Marks entry & marksheets | V | 18:45–19:13 | ✅ STEP 2F-a: printable marksheet per student or section, with the section's highest per subject, attendance and remarks; position by school setting. |
 | 19 | Timetable (class + exam) | V | 8:58, 18:29 | ◐ Class timetable with database-enforced clash prevention. Exam papers carry dates and times, but there is no exam-timetable view and nothing prints. |
 | 20 | Certificates | V | 19:51 | ❌ |
@@ -205,7 +205,7 @@ None of these was known when the first draft was written.
 | 57 | Admit cards generated from the exam timetable | 18:29 | ✅ STEP 2F-a: from the exam's papers, two to a sheet, with photo and roll number. |
 | 58 | Tabulation sheet and position holders | 18:19 | ✅ STEP 2F-a: printable, landscape, with the top three (ties shared). |
 | 59 | Send marks to parents | 18:38 | ❌ Parents get an in-app "results published" alert and can read results in the portal. |
-| 60 | Combined result across several terms or tests, with remarks | 19:13–19:41 | ❌ Exams already store a weightage for this. |
+| 60 | Combined result across several terms or tests, with remarks | 19:13–19:41 | ✅ STEP 2F-b: chosen published exams by weightage, per subject out of 100, with grade-band remarks, notes and a chart. Not yet in the portal. |
 | 61 | Homework diary, in the parent and student apps | 20:02–20:23 | ❌ |
 | 62 | Study material: documents, videos, video links | 20:33–20:49 | ❌ |
 | 63 | Leave requests from parents, approved or rejected by the school | 5:27, 20:49 | ❌ |
@@ -647,7 +647,7 @@ STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
 | 58 | Print admit cards (§12) | ✅ | STEP 2F-a |
 | 59 | Send marks by SMS (§12) | ❌ | Parents get an in-app "results published" alert and can read results in the portal |
 | 60 | Print term marksheets (§12, 18:55) | ✅ | STEP 2F-a. Field detail in 12.5.8. |
-| 61 | Final combined result card (§12, 19:13) | ❌ | Exams already store a weightage for it |
+| 61 | Final combined result card (§12, 19:13) | ✅ | STEP 2F-b: each exam's marks, combined, minimum, grade, remarks, result; total, percentage, position (school setting), attendance and a progress chart |
 | 62 | Certificate printing and editable templates (§12, 19:51) | ❌ | Including a Transfer Certificate template for India |
 | 63 | Daily homework diary (§13, 20:02) | ❌ | Campus, class, section, date; one entry per subject; shown in the portal; send to the class |
 | 64 | Study materials – LMS (§13, 20:33) | ❌ | Code, title, description, subject, uploader, date, file type, file or link, view/download, delete |
