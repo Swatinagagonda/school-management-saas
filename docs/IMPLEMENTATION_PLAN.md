@@ -1500,6 +1500,18 @@ the left edge. Tests: `RowActions.test.tsx`; the list test checks the Actions he
 button per row in that column with its tooltip, and the status in the name cell; the browser
 journey checks the same at 768 px and that the last row's menu is wholly on screen.
 
+*Changed 2026-10-06 (light and compact):* on a wide screen the table used to spread its spare
+width over every column, leaving a wide gap between Class and Age. A column can now have its own
+width (`DataColumn.width`, from 56rem up, where Primary guardian comes back): Admission no. 170 px,
+Class 110 px, Age 56 px and Actions 56 px. Age and Actions stay as wide as their header word needs
+(about 70 to 90 px). Student and Primary guardian take whatever is left. Age is left-aligned under
+its header, beside Class, not at the column's far edge. Cells have 16 px either side instead of 20
+from 64rem up (`DataTable` `compact`, on the Students list only); the row height is unchanged.
+Sorting, the menu and permissions are as before. Tests: the list test checks the four widths, none
+on Student or Primary guardian, Age on the left and the lighter padding; the browser journey checks
+nothing scrolls sideways at 700, 768, 800, 1024, 1280 and 1600 px and, from 1280 up, the measured
+widths and that Age sits right after Class.
+
 Found and fixed on the way: a report's applied parameters were copied with `Map.copyOf`, which
 loses their order, so "from" and "to" came out either way round in the Excel file name and the
 print heading (now an ordered copy, with a test); and the report hub's browser test measured the

@@ -284,7 +284,7 @@ test('a new school sets up fees, admits siblings and collects its first payment'
     await page.getByRole('textbox', { name: /^Reason/ }).fill('Staff child: no late fees')
     await page.getByRole('checkbox', { name: /Also exempt from late fee/ }).check()
     await page.getByRole('button', { name: 'Save concession' }).click()
-    await expect(page.getByText('No late fee')).toBeVisible()
+    await expect(page.getByText('No late fee', { exact: true })).toBeVisible()
 
     // The rule, and the bank details for vouchers. Saving applies it at once.
     await page.getByRole('tab', { name: 'Late fee and bank' }).click()

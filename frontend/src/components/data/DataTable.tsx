@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import type { PageResponse } from '@/api/types'
 import { Pagination } from '@/components/ui/Pagination'
 import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table'
@@ -25,6 +25,8 @@ interface DataTableProps<T> {
   sort?: SortState
   /** A header was clicked: its column, ascending first, then the other way. */
   onSortChange?: (sort: SortState) => void
+  /** Slightly less space either side of each cell on wide tables; same row height. */
+  compact?: boolean
 }
 
 /** See DataColumn.hideWhenNarrow; the container is the table's scroll box. */
@@ -34,6 +36,13 @@ const HIDE_WHEN_NARROW = 'hidden @4xl:table-cell'
  * a 1280 px window leaves the table about 960 px; tighter still under 48rem.
  */
 const NARROW_PADDING = '@max-5xl:px-3! @max-3xl:px-2!'
+/** DataTableProps.compact: 16 px instead of 20 either side, from 64rem up. */
+const COMPACT_PADDING = '@5xl:px-4!'
+/**
+ * DataColumn.width, from 56rem up (where hideWhenNarrow columns come back and
+ * there is width to spare); the width itself comes in as --col-w.
+ */
+const COLUMN_WIDTH = '@4xl:w-(--col-w)'
 
 /**
  * Every paged list's body: a table from `sm` up, a list on phones, and a
@@ -55,8 +64,10 @@ export function DataTable<T>({
   caption,
   sort,
   onSortChange,
+  compact,
 }: DataTableProps<T>) {
   const shown = screenColumns(columns)
+  const padding = cn(NARROW_PADDING, compact && COMPACT_PADDING)
   const alignOf = (c: DataColumn<T>) => c.align ?? (c.kind === 'money' || c.kind === 'number' ? 'right' : 'left')
   return (
     <>
@@ -69,7 +80,8 @@ export function DataTable<T>({
               <Th
                 key={c.key}
                 align={alignOf(c)}
-                className={cn(NARROW_PADDING, c.hideWhenNarrow && HIDE_WHEN_NARROW)}
+                className={cn(padding, c.hideWhenNarrow && HIDE_WHEN_NARROW, c.width && COLUMN_WIDTH)}
+                style={c.width ? ({ '--col-w': `${c.width}px` } as CSSProperties) : undefined}
                 aria-sort={c.sortKey && onSortChange ? (active === 'asc' ? 'ascending' : active === 'desc' ? 'descending' : 'none') : undefined}
               >
                 {c.sortKey && onSortChange ? (
@@ -107,7 +119,7 @@ export function DataTable<T>({
                 <Td
                   key={c.key}
                   align={alignOf(c)}
-                  className={cn((c.kind === 'money' || c.kind === 'number') && 'tabular', NARROW_PADDING, c.hideWhenNarrow && HIDE_WHEN_NARROW)}
+                  className={cn((c.kind === 'money' || c.kind === 'number') && 'tabular', padding, c.hideWhenNarrow && HIDE_WHEN_NARROW)}
                 >
                   {c.cell ? c.cell(row) : defaultCell(c, row)}
                 </Td>

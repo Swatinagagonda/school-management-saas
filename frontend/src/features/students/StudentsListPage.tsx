@@ -80,6 +80,7 @@ const COLUMNS: DataColumn<StudentSummary>[] = [
     key: 'admission',
     header: 'Admission no.',
     sortKey: 'admissionNumber',
+    width: 170,
     value: (s) => s.admissionNumber,
     cell: (s) => <span className="font-mono text-xs text-ink-600">{s.admissionNumber}</span>,
   },
@@ -87,6 +88,7 @@ const COLUMNS: DataColumn<StudentSummary>[] = [
     key: 'class',
     header: 'Class',
     sortKey: 'class',
+    width: 110,
     value: (s) => s.className,
     cell: (s) =>
       s.className ? (
@@ -98,7 +100,8 @@ const COLUMNS: DataColumn<StudentSummary>[] = [
   { key: 'section', header: 'Section', exportOnly: true, value: (s) => s.sectionName },
   { key: 'gender', header: 'Gender', exportOnly: true, value: (s) => statusLabel(s.gender) },
   { key: 'dob', header: 'Date of birth', exportOnly: true, value: (s) => s.dateOfBirth },
-  { key: 'age', header: 'Age', kind: 'number', sortKey: 'age', value: (s) => s.age },
+  // Under its header, beside Class, rather than at the column's far edge.
+  { key: 'age', header: 'Age', kind: 'number', align: 'left', sortKey: 'age', width: 56, value: (s) => s.age },
   { key: 'campus', header: 'Campus', exportOnly: true, value: (s) => s.campusName },
   {
     key: 'guardian',
@@ -124,6 +127,7 @@ const COLUMNS: DataColumn<StudentSummary>[] = [
     header: 'Actions',
     screenOnly: true,
     align: 'right',
+    width: 56,
     value: () => null,
     cell: (s) => <StudentRowActions student={s} />,
   },
@@ -311,6 +315,7 @@ export function StudentsListPage() {
               isFetching={isFetching}
               sort={sort}
               onSortChange={setSort}
+              compact
               mobileRow={(student) => (
                 <Link to={`/students/${student.id}`} className="block px-4 py-3.5 transition-colors active:bg-ink-50">
                   <div className="flex items-center justify-between gap-2">
