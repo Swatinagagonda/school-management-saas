@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
-import type { CSSProperties, ReactNode } from 'react'
+import { useRef, type CSSProperties, type ReactNode } from 'react'
 import type { PageResponse } from '@/api/types'
 import { Pagination } from '@/components/ui/Pagination'
 import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table'
@@ -7,6 +7,7 @@ import { fieldStyles } from '@/components/ui/fieldStyles'
 import { formatMoney } from '@/features/finance/money'
 import { cn } from '@/lib/cn'
 import { PAGE_SIZES, screenColumns, type DataColumn, type SortState } from './table'
+import { TableWidthContext, useMeasuredWidth } from './tableWidth'
 
 interface DataTableProps<T> {
   columns: DataColumn<T>[]
@@ -68,10 +69,14 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
   const shown = screenColumns(columns)
   const padding = cn(NARROW_PADDING, compact && COMPACT_PADDING)
+  // Shared with the rows, so a cell can pick one layout for the room it has.
+  const box = useRef<HTMLDivElement>(null)
+  const width = useMeasuredWidth(box)
   const alignOf = (c: DataColumn<T>) => c.align ?? (c.kind === 'money' || c.kind === 'number' ? 'right' : 'left')
   return (
     <>
-      <Table containerClassName="hidden sm:block @container">
+      <TableWidthContext value={width}>
+      <Table containerClassName="hidden sm:block @container" containerRef={box}>
         <caption className="sr-only">{caption}</caption>
         <THead>
           {shown.map((c) => {
@@ -128,6 +133,7 @@ export function DataTable<T>({
           ))}
         </TBody>
       </Table>
+      </TableWidthContext>
 
       <ul className="divide-y divide-ink-100 sm:hidden" aria-label={caption}>
         {page.content.map((row) => (

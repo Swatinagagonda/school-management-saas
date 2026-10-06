@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as academicsApi from '@/api/endpoints/academics'
 import * as portalApi from '@/api/endpoints/portalAccounts'
 import * as studentsApi from '@/api/endpoints/students'
@@ -60,6 +60,15 @@ function renderPage() {
 }
 
 const lastSort = () => vi.mocked(studentsApi.fetchStudents).mock.lastCall![0].sort
+
+/** As if the table's box were this wide (jsdom lays nothing out, so 0 otherwise: the menu). */
+function tableWidth(px: number) {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(px)
+}
+afterEach(() => vi.restoreAllMocks())
+
+/** The student's row in the table. */
+const ashaRow = async () => (await screen.findAllByRole('row')).find((r) => within(r).queryByText('Asha Rao'))!
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -186,6 +195,72 @@ describe('StudentsListPage', () => {
     await user.click(within(reset).getByRole('button', { name: /Reset password/ }))
 
     expect(portalApi.resetPortalPassword).toHaveBeenCalledWith({ kind: 'guardian', id: 'g-1' }, 'Temporary-Pass-2026')
+  })
+
+  it('shows View, Edit and Reset password as coloured buttons with words on a wide table, and nothing else', async () => {
+    tableWidth(1000)
+    vi.mocked(portalApi.fetchPortalAccounts).mockResolvedValue(accounts)
+    const user = userEvent.setup()
+    renderPage()
+    const row = await ashaRow()
+    const cell = within(row).getAllByRole('cell').at(-1)!
+
+    const view = within(cell).getByRole('link', { name: 'View Asha Rao' })
+    const edit = within(cell).getByRole('link', { name: 'Edit Asha Rao' })
+    const reset = within(cell).getByRole('button', { name: 'Reset portal password for Asha Rao' })
+    expect(view).toHaveTextContent('View')
+    expect(view).toHaveAttribute('href', '/students/st-1')
+    expect(view).toHaveClass('bg-brand-50', 'text-brand-700')
+    expect(edit).toHaveTextContent('Edit')
+    expect(edit).toHaveAttribute('href', '/students/st-1/edit')
+    expect(edit).toHaveClass('bg-success-50', 'text-success-700')
+    expect(reset).toHaveTextContent('Reset password')
+    expect(reset).toHaveClass('bg-warning-50', 'text-warning-700')
+    // One set only: no menu, and no hidden icon copies.
+    expect(within(cell).queryByRole('button', { name: /^Actions for/ })).not.toBeInTheDocument()
+    expect(within(cell).getAllByRole('link')).toHaveLength(2)
+    expect(within(cell).getAllByRole('button')).toHaveLength(1)
+
+    // Reset opens the same dialog as the menu did.
+    await user.click(reset)
+    expect(await screen.findByRole('dialog', { name: 'Reset a portal password' })).toHaveTextContent('lata@home.test')
+  })
+
+  it('shows them as small coloured icons with tooltips on a medium table', async () => {
+    tableWidth(999)
+    renderPage()
+    const cell = within(await ashaRow()).getAllByRole('cell').at(-1)!
+
+    const view = within(cell).getByRole('link', { name: 'View Asha Rao' })
+    expect(view).toHaveAttribute('title', 'View')
+    expect(view).toHaveTextContent('')
+    expect(view.querySelector('svg')).not.toBeNull()
+    expect(within(cell).getByRole('link', { name: 'Edit Asha Rao' })).toHaveAttribute('title', 'Edit')
+    const reset = within(cell).getByRole('button', { name: 'Reset portal password for Asha Rao' })
+    expect(reset).toHaveAttribute('title', 'Reset password')
+    expect(reset).toHaveClass('bg-warning-50')
+    expect(within(cell).queryByRole('button', { name: /^Actions for/ })).not.toBeInTheDocument()
+    expect(within(cell).getAllByRole('link')).toHaveLength(2)
+    expect(within(cell).getAllByRole('button')).toHaveLength(1)
+  })
+
+  it('keeps the one "⋯" menu on a narrow table', async () => {
+    tableWidth(679)
+    renderPage()
+    const cell = within(await ashaRow()).getAllByRole('cell').at(-1)!
+    expect(within(cell).getByRole('button', { name: 'Actions for Asha Rao' })).toBeInTheDocument()
+    expect(within(cell).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(cell).getAllByRole('button')).toHaveLength(1)
+  })
+
+  it('shows only View as a button to someone who can only read students', async () => {
+    tableWidth(1200)
+    auth.permissions = ['student:read']
+    renderPage()
+    const cell = within(await ashaRow()).getAllByRole('cell').at(-1)!
+    expect(within(cell).getByRole('link', { name: 'View Asha Rao' })).toBeInTheDocument()
+    expect(within(cell).queryByRole('link', { name: 'Edit Asha Rao' })).not.toBeInTheDocument()
+    expect(within(cell).queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('says so when nobody has a portal login yet', async () => {

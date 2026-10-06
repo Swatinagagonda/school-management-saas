@@ -1,13 +1,14 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
 /**
- * The students list: sorting by its headers, the "⋯" row menu, and the table
- * staying on screen beside the sidebar at tablet width.
+ * The students list: sorting by its headers, the row's actions (the "⋯" menu
+ * on a narrow table, coloured icons on a medium one, coloured buttons with
+ * words on a wide one), and the table staying on screen beside the sidebar.
  *
  * Grade 2 and Grade 10 (which sorts before "Grade 2" as text, but comes after
  * it in the school), and one student not yet placed. Meera's mother has a
- * portal login; her password is reset from the row menu, then she signs in
- * with the new one.
+ * portal login; her password is reset from the row's Reset password button,
+ * then she signs in with the new one.
  */
 
 const API = 'http://localhost:8080/api/v1'
@@ -81,9 +82,10 @@ test('sort by class and age, reset a parent password from the row, and fit besid
   await expect.poll(() => order(page)).toEqual(['Bina Rao', 'Meera Rao', 'Arjun Rao'])
   await expect(page.getByRole('columnheader', { name: /Age/ })).toHaveAttribute('aria-sort', 'ascending')
 
-  // ---------------------------------------- beside the sidebar, at 768 px
-  // The status sits under each name (no Status column), the one Actions icon
+  // ------------------------------------------ a narrow table, at 700 px
+  // The status sits under each name (no Status column), the one "⋯" Actions
   // button in its own last column, and nothing scrolls sideways.
+  await page.setViewportSize({ width: 700, height: 1000 })
   await expect(page.getByRole('columnheader', { name: 'Status' })).toHaveCount(0)
   const meeraRow = page.getByRole('row', { name: /Meera Rao/ })
   const nameCell = meeraRow.getByRole('cell').first()
@@ -107,14 +109,21 @@ test('sort by class and age, reset a parent password from the row, and fit besid
   await expect(menu).toBeVisible()
   const box = (await menu.boundingBox())!
   expect(box.x).toBeGreaterThanOrEqual(0)
-  expect(box.x + box.width).toBeLessThanOrEqual(768)
+  expect(box.x + box.width).toBeLessThanOrEqual(700)
   expect(box.y + box.height).toBeLessThanOrEqual(1000)
   await page.keyboard.press('Escape')
   await expect(menu).toBeHidden()
 
-  // ------------------------------------- reset from the Actions menu
-  await page.getByRole('button', { name: 'Actions for Meera Rao' }).click()
-  await page.getByRole('menuitem', { name: 'Reset portal password' }).click()
+  // Edit from the menu goes where it says, and back.
+  await page.getByRole('button', { name: 'Actions for Arjun Rao' }).click()
+  await page.getByRole('menuitem', { name: 'Edit' }).click()
+  await expect(page).toHaveURL(/\/students\/[0-9a-f-]{36}\/edit$/)
+  await page.goBack()
+  await expect(page.getByRole('row', { name: /Meera Rao/ })).toBeVisible()
+
+  // ------------------------- reset from the row's button, on a wide table
+  await page.setViewportSize({ width: 1600, height: 1000 })
+  await page.getByRole('button', { name: 'Reset portal password for Meera Rao' }).click()
   const dialog = page.getByRole('dialog', { name: 'Reset a portal password' })
   await expect(dialog).toContainText(mother.email)
   await dialog.getByRole('button', { name: "Reset password for Meera's Mother" }).click()
@@ -129,13 +138,37 @@ test('sort by class and age, reset a parent password from the row, and fit besid
   const fresh = await request.post(`${API}/auth/login`, { data: { email: mother.email, password: 'Reset-Pass-2026' } })
   expect(fresh.ok()).toBe(true)
 
-  // ------------------------------------------- compact on wide screens
-  // Nothing scrolls sideways at any of these widths. From 1280 up the narrow
-  // columns keep their own widths and the leftover goes to Student and
-  // Primary guardian, so Age sits beside Class instead of far from it.
-  for (const width of [700, 768, 800, 1024, 1280, 1600]) {
+  // ------------------------------- the actions and the columns, by width
+  // Nothing scrolls sideways at any of these widths, and each row has one set
+  // of actions for the room the table has: the menu, icons, or words. From
+  // 1280 up the narrow columns keep their own widths and the leftover goes to
+  // Student and Primary guardian, so Age sits beside Class.
+  const expected = { 700: 'menu', 768: 'icons', 800: 'icons', 1024: 'icons', 1280: 'icons', 1600: 'labels' } as const
+  for (const [w, layout] of Object.entries(expected)) {
+    const width = Number(w)
     await page.setViewportSize({ width, height: 1000 })
-    await expect(page.getByRole('row', { name: /Meera Rao/ })).toBeVisible()
+    const row = page.getByRole('row', { name: /Meera Rao/ })
+    const actions = row.getByRole('cell').last()
+    const view = actions.getByRole('link', { name: 'View Meera Rao' })
+    if (layout === 'menu') {
+      await expect(actions.getByRole('button', { name: 'Actions for Meera Rao' })).toBeVisible()
+      await expect(view).toHaveCount(0)
+    } else {
+      await expect(view).toBeVisible()
+      await expect(actions.getByRole('link', { name: 'Edit Meera Rao' })).toBeVisible()
+      await expect(actions.getByRole('button', { name: 'Reset portal password for Meera Rao' })).toBeVisible()
+      await expect(actions.getByRole('button', { name: /^Actions for/ })).toHaveCount(0)
+      if (layout === 'labels') {
+        await expect(view).toHaveText('View')
+        await expect(actions.getByRole('button', { name: 'Reset portal password for Meera Rao' })).toHaveText('Reset password')
+      } else {
+        await expect(view).toHaveText('')
+        await expect(view).toHaveAttribute('title', 'View')
+      }
+    }
+    // Only that one set: no hidden copies.
+    await expect(actions.getByRole('link')).toHaveCount(layout === 'menu' ? 0 : 2)
+    await expect(actions.getByRole('button')).toHaveCount(1)
     const m = await page.evaluate<{ page: number; table: number; cols: Record<string, number>; gap: number }>(`(() => {
       const box = document.querySelector('table').parentElement
       const cols = {}
@@ -155,16 +188,13 @@ test('sort by class and age, reset a parent password from the row, and fit besid
       expect(m.cols['Admission no.']).toBe(170)
       expect(m.cols['Class']).toBe(110)
       expect(m.cols['Age']).toBeLessThanOrEqual(80)
-      expect(m.cols['Actions']).toBeLessThanOrEqual(96)
       // Age's label starts one Class column after Class's, beside it.
       expect(m.gap).toBeLessThanOrEqual(110 + 24)
     }
   }
-  await page.setViewportSize({ width: 768, height: 1000 })
 
-  // The menu's other items go where they say.
-  await page.getByRole('button', { name: 'Actions for Arjun Rao' }).click()
-  await page.getByRole('menuitem', { name: 'Edit' }).click()
+  // The coloured buttons go where they say.
+  await page.getByRole('link', { name: 'Edit Arjun Rao' }).click()
   await expect(page).toHaveURL(/\/students\/[0-9a-f-]{36}\/edit$/)
 
   expect(errors).toEqual([])

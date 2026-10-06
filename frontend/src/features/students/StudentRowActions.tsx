@@ -5,40 +5,49 @@ import { Link } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import { fetchPortalAccounts, resetPortalPassword, type PortalOwner } from '@/api/endpoints/portalAccounts'
 import type { PortalAccountView, StudentSummary } from '@/api/types'
-import { RowActions } from '@/components/data/RowActions'
+import { RowActions, type RowAction } from '@/components/data/RowActions'
 import { Button } from '@/components/ui/Button'
-import type { MenuItem } from '@/components/ui/Menu'
 import { Modal } from '@/components/ui/Modal'
 import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { TemporaryPasswordDialog } from '@/features/auth/TemporaryPasswordDialog'
 
 /**
- * The "Actions" button at the end of a student's row: view, edit, and reset
- * a portal password. Each item only for a role that may do it; the server checks again.
+ * Table widths (px) at which the Students list has room for its actions as
+ * buttons with words, or as icons; narrower, they go in the "⋯" menu.
+ * Measured with three actions: words need a table of about 990 px (a window
+ * of about 1312 px beside the sidebar), icons about 670 px; each with a
+ * little to spare.
+ */
+export const STUDENT_ACTIONS_LABELS_FROM = 1000
+export const STUDENT_ACTIONS_ICONS_FROM = 680
+
+/**
+ * The actions at the end of a student's row: view, edit, and reset a portal
+ * password. Each only for a role that may do it; the server checks again.
  */
 export function StudentRowActions({ student }: { student: StudentSummary }) {
   const { can } = useAuth()
   const [resetting, setResetting] = useState(false)
+  const name = student.fullName
 
-  const items: MenuItem[] = [
-    { kind: 'link', label: 'View profile', to: `/students/${student.id}`, icon: <Eye className="size-4" /> },
+  const actions: RowAction[] = [
+    { label: 'View profile', short: 'View', accessibleName: `View ${name}`, tone: 'brand',
+      icon: <Eye className="size-4" />, to: `/students/${student.id}` },
   ]
   if (can('student:update')) {
-    items.push({ kind: 'link', label: 'Edit', to: `/students/${student.id}/edit`, icon: <Pencil className="size-4" /> })
+    actions.push({ label: 'Edit', short: 'Edit', accessibleName: `Edit ${name}`, tone: 'success',
+      icon: <Pencil className="size-4" />, to: `/students/${student.id}/edit` })
   }
   if (can('portal:manage')) {
-    items.push({
-      kind: 'button',
-      label: 'Reset portal password',
-      onSelect: () => setResetting(true),
-      icon: <KeyRound className="size-4" />,
-    })
+    actions.push({ label: 'Reset portal password', short: 'Reset password', accessibleName: `Reset portal password for ${name}`,
+      tone: 'warning', icon: <KeyRound className="size-4" />, onSelect: () => setResetting(true) })
   }
 
   return (
     <>
-      <RowActions name={student.fullName} items={items} />
+      <RowActions name={name} actions={actions}
+        labelsFrom={STUDENT_ACTIONS_LABELS_FROM} iconsFrom={STUDENT_ACTIONS_ICONS_FROM} />
       {resetting && <PortalResetDialog student={student} onClose={() => setResetting(false)} />}
     </>
   )
