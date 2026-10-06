@@ -153,6 +153,27 @@ public class SystemEventListener {
     }
 
     /**
+     * A mark on a published exam was corrected. Told to exactly those who were
+     * told at publication -- the student's own login and their portal-enabled
+     * guardians ({@link AudienceResolver#familiesOf}, the rule
+     * {@code familiesSittingExam} applies to every student) -- for this one
+     * student. The message names the paper, not the marks.
+     */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onResultCorrected(SystemEvents.ResultCorrected event) {
+        dispatchQuietly("result correction", () -> dispatcher.dispatch(
+                audiences.familiesOf(java.util.List.of(event.studentId())),
+                new NotificationDispatcher.Message(
+                        NotificationType.RESULT_CORRECTED,
+                        "Result updated: %s".formatted(event.examName()),
+                        "A mark in %s was corrected. The updated result is in the portal."
+                                .formatted(event.subjectName()),
+                        "Exam", event.examId(),
+                        PORTAL_HOME, PORTAL_HOME)));
+    }
+
+    /**
      * Runs a fan-out and swallows anything it throws.
      *
      * <p>See the class note: this runs after the caller's transaction has

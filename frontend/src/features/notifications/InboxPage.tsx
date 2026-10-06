@@ -29,6 +29,7 @@ const ICONS: Record<NotificationType, ReactNode> = {
   ATTENDANCE_ABSENCE: <CalendarX className="size-4" aria-hidden="true" />,
   INVOICE_GENERATED: <Receipt className="size-4" aria-hidden="true" />,
   RESULT_PUBLISHED: <FileCheck2 className="size-4" aria-hidden="true" />,
+  RESULT_CORRECTED: <FileCheck2 className="size-4" aria-hidden="true" />,
   ANNOUNCEMENT: <Megaphone className="size-4" aria-hidden="true" />,
   SYSTEM: <Settings className="size-4" aria-hidden="true" />,
 }

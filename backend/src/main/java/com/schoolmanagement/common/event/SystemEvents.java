@@ -88,4 +88,16 @@ public final class SystemEvents {
                                    Long examId,
                                    String examName) {
     }
+
+    /**
+     * A mark on a published exam was corrected (a school admin, with a
+     * reason). Addressed to the same family members as {@link ResultsPublished}
+     * was, for this one student: they saw the old result.
+     */
+    public record ResultCorrected(Long schoolId,
+                                  Long examId,
+                                  String examName,
+                                  Long studentId,
+                                  String subjectName) {
+    }
 }
