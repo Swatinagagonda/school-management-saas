@@ -62,6 +62,8 @@ public interface StudentMapper {
     @Mapping(target = "primary", source = "primary")
     @Mapping(target = "emergencyContact", source = "emergencyContact")
     @Mapping(target = "canPickup", source = "canPickup")
+    @Mapping(target = "alertsOptOut", source = "guardian.alertsOptOut")
+    @Mapping(target = "whatsappAgreedOn", source = "guardian.whatsappAgreedOn")
     GuardianResponse toGuardianResponse(StudentGuardian link);
 
     List<GuardianResponse> toGuardianResponses(List<StudentGuardian> links);

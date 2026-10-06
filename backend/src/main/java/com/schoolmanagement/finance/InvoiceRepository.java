@@ -52,6 +52,18 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
             + "ORDER BY i.dueDate ASC, i.id ASC")
     List<Invoice> findOutstandingForStudent(@Param("studentId") Long studentId);
 
+    /**
+     * Fee reminders (STEP 2G-a): every invoice still owing, due on or before
+     * {@code dueBy}, with its student. Paid, void and draft invoices never.
+     */
+    @Query("SELECT i FROM Invoice i JOIN FETCH i.student "
+            + "WHERE i.status IN (com.schoolmanagement.finance.InvoiceStatus.ISSUED, "
+            + "com.schoolmanagement.finance.InvoiceStatus.PARTIALLY_PAID, "
+            + "com.schoolmanagement.finance.InvoiceStatus.OVERDUE) "
+            + "AND i.dueDate <= :dueBy AND i.balanceAmount > 0 "
+            + "ORDER BY i.dueDate ASC, i.id ASC")
+    List<Invoice> findOpenDueBy(@Param("dueBy") LocalDate dueBy);
+
     /** Defaulters (FEE-14): unpaid and past due. */
     @Query("SELECT i FROM Invoice i JOIN FETCH i.student "
             + "WHERE i.status IN (com.schoolmanagement.finance.InvoiceStatus.ISSUED, "

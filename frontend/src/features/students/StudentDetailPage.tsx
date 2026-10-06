@@ -18,6 +18,7 @@ import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
 import { PORTAL_MANAGE_PERMISSION } from '@/features/auth/access'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { GuardianAlertChoices } from './GuardianAlertChoices'
 import { PortalAccessPanel } from './PortalAccessPanel'
 import { StudentPhotoCard } from './StudentPhotoCard'
 
@@ -263,6 +264,7 @@ export function StudentDetailPage() {
                             )}
                           </dl>
                         )}
+                        <GuardianAlertChoices studentId={data.id} guardian={guardian} canEdit={can('student:update')} />
                       </div>
 
                       {can('student:update') && (

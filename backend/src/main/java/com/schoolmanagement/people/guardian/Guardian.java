@@ -53,6 +53,14 @@ public class Guardian extends TenantAware {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    /** The parent asked not to receive SMS or WhatsApp alerts (V28). */
+    @Column(name = "alerts_opt_out", nullable = false)
+    private boolean alertsOptOut;
+
+    /** The day the parent agreed to WhatsApp messages; null until they do (V28). */
+    @Column(name = "whatsapp_agreed_on")
+    private java.time.LocalDate whatsappAgreedOn;
+
     /**
      * Optional portal login, mirroring {@code Staff.user}.
      *
@@ -151,6 +159,22 @@ public class Guardian extends TenantAware {
 
     public Instant getDeletedAt() {
         return deletedAt;
+    }
+
+    public boolean isAlertsOptOut() {
+        return alertsOptOut;
+    }
+
+    public void setAlertsOptOut(boolean alertsOptOut) {
+        this.alertsOptOut = alertsOptOut;
+    }
+
+    public java.time.LocalDate getWhatsappAgreedOn() {
+        return whatsappAgreedOn;
+    }
+
+    public void setWhatsappAgreedOn(java.time.LocalDate whatsappAgreedOn) {
+        this.whatsappAgreedOn = whatsappAgreedOn;
     }
 
     /** The portal login, or null when this guardian has none. */

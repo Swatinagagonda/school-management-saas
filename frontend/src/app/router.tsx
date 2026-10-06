@@ -99,6 +99,8 @@ const InboxPage = page(() => import('@/features/notifications/InboxPage'), 'Inbo
 const SchoolProfilePage = page(() => import('@/features/settings/SchoolProfilePage'), 'SchoolProfilePage')
 const CampusesPage = page(() => import('@/features/settings/CampusesPage'), 'CampusesPage')
 const SessionsPage = page(() => import('@/features/settings/SessionsPage'), 'SessionsPage')
+const ParentAlertsSettingsPage = page(() => import('@/features/messaging/ParentAlertsSettingsPage'), 'ParentAlertsSettingsPage')
+const MessagesPage = page(() => import('@/features/messaging/MessagesPage'), 'MessagesPage')
 
 /**
  * Route tree.
@@ -274,6 +276,8 @@ export const router = createBrowserRouter([
       { path: 'settings/school', element: <SchoolProfilePage /> },
       { path: 'settings/campuses', element: <CampusesPage /> },
       { path: 'settings/sessions', element: <SessionsPage /> },
+      { path: 'settings/parent-alerts', element: <ParentAlertsSettingsPage /> },
+      { path: 'messages', element: <MessagesPage /> },
 
       { path: '*', element: <NotFoundPage /> },
     ],
