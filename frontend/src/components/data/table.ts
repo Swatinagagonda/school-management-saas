@@ -22,6 +22,12 @@ export interface DataColumn<T> extends ExportColumn<T> {
    * sidebar a 1280 px window leaves the table less room than a bare 1024.
    */
   hideWhenNarrow?: boolean
+  /**
+   * The column's width in px once the table is 56rem wide, just enough for
+   * its content; columns without one share whatever width is left. Below
+   * that the table sizes itself, so it still fits beside the sidebar.
+   */
+  width?: number
 }
 
 /** The order a list is in: a column's sort key and a direction. */

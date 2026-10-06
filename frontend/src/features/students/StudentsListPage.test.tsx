@@ -117,6 +117,33 @@ describe('StudentsListPage', () => {
     expect(actions).toHaveTextContent('')
   })
 
+  it('keeps Admission no., Class, Age and Actions narrow, Age beside Class, and the cells light', async () => {
+    renderPage()
+    await screen.findAllByRole('row')
+    const header = (name: RegExp) => screen.getByRole('columnheader', { name })
+
+    // Their own widths on a wide table; Student and Primary guardian take the rest.
+    const width = (h: HTMLElement) => h.style.getPropertyValue('--col-w')
+    expect(width(header(/Admission no\./))).toBe('170px')
+    expect(width(header(/Class/))).toBe('110px')
+    expect(width(header(/Age/))).toBe('56px')
+    expect(width(header(/Actions/))).toBe('56px')
+    expect(width(header(/Student/))).toBe('')
+    expect(width(header(/Primary guardian/))).toBe('')
+    expect(header(/Class/)).toHaveClass('@4xl:w-(--col-w)')
+
+    // Age is under its header, on the left, not at the far edge.
+    expect(header(/Age/)).toHaveClass('text-left')
+    const asha = (await screen.findAllByRole('row')).find((r) => within(r).queryByText('Asha Rao'))!
+    const ageCell = within(asha).getAllByRole('cell')[3]!
+    expect(ageCell).toHaveClass('text-left')
+    expect(ageCell).not.toHaveClass('text-right')
+
+    // Slightly less space either side of every cell on a wide table.
+    expect(header(/Student/)).toHaveClass('@5xl:px-4!')
+    expect(ageCell).toHaveClass('@5xl:px-4!')
+  })
+
   it('offers view, edit and reset in the row menu to an administrator', async () => {
     const user = userEvent.setup()
     renderPage()

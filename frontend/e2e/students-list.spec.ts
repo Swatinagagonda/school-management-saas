@@ -129,6 +129,39 @@ test('sort by class and age, reset a parent password from the row, and fit besid
   const fresh = await request.post(`${API}/auth/login`, { data: { email: mother.email, password: 'Reset-Pass-2026' } })
   expect(fresh.ok()).toBe(true)
 
+  // ------------------------------------------- compact on wide screens
+  // Nothing scrolls sideways at any of these widths. From 1280 up the narrow
+  // columns keep their own widths and the leftover goes to Student and
+  // Primary guardian, so Age sits beside Class instead of far from it.
+  for (const width of [700, 768, 800, 1024, 1280, 1600]) {
+    await page.setViewportSize({ width, height: 1000 })
+    await expect(page.getByRole('row', { name: /Meera Rao/ })).toBeVisible()
+    const m = await page.evaluate<{ page: number; table: number; cols: Record<string, number>; gap: number }>(`(() => {
+      const box = document.querySelector('table').parentElement
+      const cols = {}
+      for (const th of document.querySelectorAll('thead th')) cols[th.textContent.trim()] = Math.round(th.getBoundingClientRect().width)
+      const ths = [...document.querySelectorAll('thead th')]
+      const cls = ths.find((t) => t.textContent.trim() === 'Class')
+      const age = ths.find((t) => t.textContent.trim() === 'Age')
+      const ageText = age.querySelector('button').getBoundingClientRect()
+      return { page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+               table: box.scrollWidth - box.clientWidth, cols,
+               gap: Math.round(ageText.left - cls.getBoundingClientRect().left) }
+    })()`)
+    console.log(width, JSON.stringify(m))
+    expect({ width, page: m.page, table: m.table }).toEqual({ width, page: 0, table: 0 })
+    if (width >= 1280) {
+      // Just wide enough for their content (Age and Actions: their header).
+      expect(m.cols['Admission no.']).toBe(170)
+      expect(m.cols['Class']).toBe(110)
+      expect(m.cols['Age']).toBeLessThanOrEqual(80)
+      expect(m.cols['Actions']).toBeLessThanOrEqual(96)
+      // Age's label starts one Class column after Class's, beside it.
+      expect(m.gap).toBeLessThanOrEqual(110 + 24)
+    }
+  }
+  await page.setViewportSize({ width: 768, height: 1000 })
+
   // The menu's other items go where they say.
   await page.getByRole('button', { name: 'Actions for Arjun Rao' }).click()
   await page.getByRole('menuitem', { name: 'Edit' }).click()
