@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { RowActions } from './RowActions'
 
 describe('RowActions', () => {
-  it('shows the word Actions, names whose row it is, and opens the menu', async () => {
+  it('is an icon button with the Actions tooltip, names whose row it is, and opens the menu', async () => {
     const onSelect = vi.fn()
     const user = userEvent.setup()
     render(
@@ -21,7 +21,9 @@ describe('RowActions', () => {
     )
 
     const button = screen.getByRole('button', { name: 'Actions for Asha Rao' })
-    expect(button).toHaveTextContent('Actions')
+    // A small icon button: no visible word, "Actions" as its tooltip.
+    expect(button).toHaveAttribute('title', 'Actions')
+    expect(button.querySelector('svg')).not.toBeNull()
     expect(button).toHaveAttribute('aria-haspopup', 'menu')
     expect(button).toHaveAttribute('aria-expanded', 'false')
 

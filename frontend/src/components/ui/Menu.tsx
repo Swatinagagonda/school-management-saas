@@ -17,6 +17,8 @@ interface MenuProps {
   header?: ReactNode
   align?: 'left' | 'right'
   triggerClassName?: string
+  /** A tooltip for the trigger, e.g. when it is an icon alone. */
+  triggerTitle?: string
   /**
    * Open as a layer on the page itself, beside the trigger, instead of
    * inside the trigger's box. For a menu inside a container that scrolls or
@@ -39,7 +41,7 @@ interface MenuProps {
 /** The menu's width (w-64), for placing a floating one. */
 const MENU_WIDTH = 256
 
-export function Menu({ label, trigger, items, header, align = 'right', triggerClassName, floating = false }: MenuProps) {
+export function Menu({ label, trigger, items, header, align = 'right', triggerClassName, triggerTitle, floating = false }: MenuProps) {
   const [open, setOpen] = useState(false)
   const [position, setPosition] = useState<CSSProperties | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -180,6 +182,7 @@ export function Menu({ label, trigger, items, header, align = 'right', triggerCl
         ref={triggerRef}
         type="button"
         aria-label={label}
+        title={triggerTitle}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}

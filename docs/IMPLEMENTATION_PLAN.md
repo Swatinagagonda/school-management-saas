@@ -1488,16 +1488,17 @@ dialog and its empty case. Browser: `e2e/students-list.spec.ts` sorts by class a
 checks nothing scrolls sideways, resets a mother's password from the row (the old one stops
 working, the new one signs in), and opens Edit from the menu.
 
-*Changed 2026-10-03:* the "⋯" is now a quiet outlined **Actions ▾** button, shared by every list
-(`components/data/RowActions`, so staff and invoices will get the same label); its accessible name
-is still "Actions for <name>". At every width it sits under the student's name beside the status
-badge -- badge first -- so there is one button per row and no Status or Actions column (Status stays
-in the exports). Primary guardian keeps its column on a wide table and moves under the name when the
-table is under 56rem; cells stay tighter until the table is 64rem wide. Nothing scrolls sideways at
-700, 768, 800, 1024 or 1280 px. A floating menu whose button is near the left edge opens to the
-right instead of off the screen. Tests: `RowActions.test.tsx`; the list test checks one badge and
-one button per row, badge first, and no Status column; the browser journey checks the same at
-768 px and that the last row's menu is wholly on screen.
+*Changed 2026-10-03, then 2026-10-06:* row actions are one small square icon button (a "more"
+icon, 32 px, tooltip "Actions") in its own narrow last column headed **Actions**, at every width,
+shared by every list (`components/data/RowActions`, so staff and invoices will get the same). Its
+accessible name is still "Actions for <name>"; there is one per row. The status sits under the
+student's name (Status stays in the exports); Primary guardian keeps its column on a wide table and
+moves under the name under 56rem. Cells are tighter until the table is 64rem wide, and tighter
+still under 48rem, so nothing scrolls sideways at 700, 768, 800, 1024 or 1280 px with Age kept in
+its own column. The menu floats on the page, opening upwards near the bottom and to the right near
+the left edge. Tests: `RowActions.test.tsx`; the list test checks the Actions header last, one icon
+button per row in that column with its tooltip, and the status in the name cell; the browser
+journey checks the same at 768 px and that the last row's menu is wholly on screen.
 
 Found and fixed on the way: a report's applied parameters were copied with `Map.copyOf`, which
 loses their order, so "from" and "to" came out either way round in the Excel file name and the

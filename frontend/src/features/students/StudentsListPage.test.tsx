@@ -95,24 +95,26 @@ describe('StudentsListPage', () => {
     expect(screen.queryByRole('button', { name: /^Status/ })).not.toBeInTheDocument()
   })
 
-  it('shows the status and one Actions button side by side under the name, at every width', async () => {
+  it('shows the status under the name and one Actions icon button in its own last column', async () => {
     renderPage()
     const row = (await screen.findAllByRole('row')).find((r) => within(r).queryByText('Asha Rao'))!
 
-    // No Status or Actions column; the guardian column gives way when the table is narrow...
+    // No Status column; an Actions column last; the guardian column gives way when the table is narrow...
     expect(screen.queryByRole('columnheader', { name: 'Status' })).not.toBeInTheDocument()
-    expect(screen.getAllByRole('columnheader')).toHaveLength(5)
+    const headers = screen.getAllByRole('columnheader')
+    expect(headers).toHaveLength(6)
+    expect(headers.at(-1)).toHaveTextContent('Actions')
     expect(screen.getByRole('columnheader', { name: 'Primary guardian' })).toHaveClass('hidden', '@4xl:table-cell')
     // ...and the parent shows under the name only then.
     expect(within(row).getByText('Lata Rao · +919845000001')).toHaveClass('@4xl:hidden')
 
-    // One badge and one button per row, badge first, in the same line.
-    const badge = within(row).getByText('Active')
-    const actions = within(row).getByRole('button', { name: 'Actions for Asha Rao' })
-    expect(actions).toHaveTextContent('Actions')
-    const line = badge.closest('span')!.parentElement!
-    expect(line.contains(actions)).toBe(true)
-    expect(badge.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // The status sits in the name cell; the one button sits in the last cell, an icon with a tooltip.
+    const cells = within(row).getAllByRole('cell')
+    expect(within(cells[0]!).getByText('Active')).toBeInTheDocument()
+    expect(within(row).getAllByRole('button', { name: /^Actions for/ })).toHaveLength(1)
+    const actions = within(cells.at(-1)!).getByRole('button', { name: 'Actions for Asha Rao' })
+    expect(actions).toHaveAttribute('title', 'Actions')
+    expect(actions).toHaveTextContent('')
   })
 
   it('offers view, edit and reset in the row menu to an administrator', async () => {
@@ -120,7 +122,6 @@ describe('StudentsListPage', () => {
     renderPage()
 
     const actions = await screen.findByRole('button', { name: 'Actions for Asha Rao' })
-    expect(actions).toHaveTextContent('Actions')
     await user.click(actions)
     const menu = screen.getByRole('menu', { name: 'Actions for Asha Rao' })
     expect(within(menu).getByRole('menuitem', { name: /View profile/ })).toHaveAttribute('href', '/students/st-1')

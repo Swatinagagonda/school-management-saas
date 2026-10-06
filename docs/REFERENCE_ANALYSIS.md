@@ -588,7 +588,7 @@ STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
 | # | Reference screen (§, time) | Ours | Missing |
 |---|---|---|---|
 | 1 | Top bar and shell (§0, 0:00) | ◐ | STEP 2A added student search, a campus selector (schools with more than one campus) and the current session (switchable by academics managers). Still missing: language selector, request/message/leave badges, school logo in the shell. |
-| 2 | Standard list page (§0) | ◐ | STEP 2A: rows per page (10/25/50/100) and CSV, Excel and Print/PDF on Students, Staff, Invoices, Receipts and Defaulters. Students (2026-10-02, button 2026-10-03): one quiet "Actions" button per row, beside the status under the name (view, edit, reset portal password), rather than a row of buttons, and sorting by name, admission no., class and age. Other lists are still to come. |
+| 2 | Standard list page (§0) | ◐ | STEP 2A: rows per page (10/25/50/100) and CSV, Excel and Print/PDF on Students, Staff, Invoices, Receipts and Defaulters. Students (2026-10-02, button 2026-10-03): one small "Actions" icon button per row in its own last column (view, edit, reset portal password), rather than a row of buttons, and sorting by name, admission no., class and age. Other lists are still to come. |
 | 3 | Standard filter bar (§0) | ✅ | STEP 2A: Campus → Class → Section on Students, Invoices, Receipts and Defaulters (campus on Staff). |
 | 4 | Running-session selector (§0) | ◐ | STEP 2A: the current session in the header, switchable by academics managers. Viewing a past session per user is not built. |
 | 5 | Admin dashboard (§1, 2:06) | ✅ | STEP 2D-a; detail in 12.5.1 |

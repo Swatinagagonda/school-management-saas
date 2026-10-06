@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { fetchExamPrintSettings, updateExamPrintSettings } from '@/api/endpoints/examPrints'
 import type { ExamPrintSettings } from '@/api/types'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
@@ -14,26 +15,19 @@ export function MarksheetSettingsCard() {
   const toast = useToast()
   const query = useQuery({ queryKey: ['exam-prints', 'settings'], queryFn: fetchExamPrintSettings })
   const key = ['exam-prints', 'settings']
-  // The box ticks at once; if saving fails it goes back, and says so.
+  // The box shows the choice at once, in the same click, while it saves; if
+  // saving fails it goes back to what is stored, and says so.
+  const [choosing, setChoosing] = useState<boolean | null>(null)
   const save = useMutation({
     mutationFn: updateExamPrintSettings,
-    onMutate: async (next: ExamPrintSettings) => {
-      // A re-fetch already on its way (the window regaining focus) would
-      // otherwise land after the tick and put the old value back.
-      await queryClient.cancelQueries({ queryKey: key })
-      const before = queryClient.getQueryData<ExamPrintSettings>(key)
-      queryClient.setQueryData(key, next)
-      return { before }
-    },
     onSuccess: (saved) => {
-      queryClient.setQueryData(key, saved)
+      queryClient.setQueryData<ExamPrintSettings>(key, saved)
       toast.success(saved.showPositionOnMarksheet ? 'Marksheets will show the position.' : 'Marksheets will not show the position.')
     },
-    onError: (_error, _next, context) => {
-      queryClient.setQueryData(key, context?.before)
-      toast.error('The setting could not be saved. Try again.')
-    },
+    onError: () => toast.error('The setting could not be saved. Try again.'),
+    onSettled: () => setChoosing(null),
   })
+  const checked = choosing ?? query.data?.showPositionOnMarksheet ?? false
 
   return (
     <Card className="mt-6">
@@ -43,9 +37,12 @@ export function MarksheetSettingsCard() {
           <input
             type="checkbox"
             className="mt-0.5 size-4 rounded border-ink-300"
-            checked={query.data?.showPositionOnMarksheet ?? false}
+            checked={checked}
             disabled={!query.data}
-            onChange={(e) => save.mutate({ showPositionOnMarksheet: e.target.checked })}
+            onChange={(e) => {
+              setChoosing(e.target.checked)
+              save.mutate({ showPositionOnMarksheet: e.target.checked })
+            }}
           />
           <span>
             <span className="font-medium text-ink-900">Show each student's position on marksheets</span>
