@@ -53,7 +53,9 @@ import java.util.UUID;
  *
  * <p><strong>Fee status is never read here.</strong> An admit card, a
  * marksheet or the timetable is never withheld for unpaid fees
- * ({@code FeeStatusNeverBlocksTest}).
+ * ({@code FeeStatusNeverBlocksTest}). The combined result card (STEP 2F-b)
+ * is in {@link CombinedResultService}, which shares this class's register,
+ * letterhead and position setting.
  */
 @Service
 public class ExamPrintService {
@@ -105,7 +107,7 @@ public class ExamPrintService {
         return settings();
     }
 
-    private ExamSettings settingsEntity() {
+    ExamSettings settingsEntity() {
         return settingsRepository.findFirstByOrderByIdAsc().orElseGet(ExamSettings::new);
     }
 
@@ -195,10 +197,7 @@ public class ExamPrintService {
 
         LocalDate from = session.getStartDate();
         LocalDate to = attendanceEnd(exam, section);
-        Map<Long, BigDecimal> attended = new HashMap<>();
-        Map<Long, Integer> recorded = new HashMap<>();
-        tally(from, to, attended, recorded);
-        List<LocalDate> workingDates = workingDates(from, to);
+        Attendance register = attendance(from, to);
 
         List<ExamPrints.Marksheet> sheets = new ArrayList<>();
         for (StudentResultResponse r : cls.results()) {
@@ -207,16 +206,10 @@ public class ExamPrintService {
             }
             Enrollment e = byStudent.get(r.studentId());
             StudentResultResponse shown = showPosition ? r : withoutRanks(r);
-            BigDecimal days = e == null ? BigDecimal.ZERO : attended.getOrDefault(e.getStudent().getId(), BigDecimal.ZERO);
-            // Counted from the later of the session's start and the day the
-            // child was admitted: a June admission is not short of April.
-            LocalDate admitted = e == null ? null : e.getStudent().getAdmissionDate();
-            LocalDate countedFrom = admitted != null && admitted.isAfter(from) ? admitted : from;
-            long working = workingDates.stream().filter(d -> !d.isBefore(countedFrom)).count();
+            Attendance.Line line = register.of(e);
             sheets.add(new ExamPrints.Marksheet(shown, e == null ? null : e.getRollNumber(),
                     e == null ? null : photoPath(e.getStudent()),
-                    days.stripTrailingZeros().toPlainString(), (int) working,
-                    e == null ? 0 : recorded.getOrDefault(e.getStudent().getId(), 0), countedFrom));
+                    line.attended(), line.workingDays(), line.recordedDays(), line.countedFrom()));
         }
         if (studentId != null && sheets.isEmpty()) {
             throw new ResourceNotFoundException("That student is not in this section");
@@ -261,7 +254,7 @@ public class ExamPrintService {
     // Helpers
     // =====================================================================
 
-    private Exam requirePublished(UUID examId) {
+    Exam requirePublished(UUID examId) {
         Exam exam = exams.find(examId);
         if (!exam.isPublished()) {
             throw new BusinessRuleException(
@@ -274,7 +267,7 @@ public class ExamPrintService {
      * The last day attendance counts to: the exam's end date, else its last
      * paper for the class, else today -- and never after today.
      */
-    private LocalDate attendanceEnd(Exam exam, Section section) {
+    LocalDate attendanceEnd(Exam exam, Section section) {
         LocalDate end = exam.getEndDate();
         if (end == null) {
             end = schedules.findForExamAndClass(exam.getId(), section.getSchoolClass().getId()).stream()
@@ -283,6 +276,37 @@ public class ExamPrintService {
         }
         LocalDate today = clock.today();
         return end == null || end.isAfter(today) ? today : end;
+    }
+
+    /** The register from {@code from} to {@code to}, ready to read per student. */
+    Attendance attendance(LocalDate from, LocalDate to) {
+        Map<Long, BigDecimal> attended = new HashMap<>();
+        Map<Long, Integer> recorded = new HashMap<>();
+        tally(from, to, attended, recorded);
+        return new Attendance(from, workingDates(from, to), attended, recorded);
+    }
+
+    /**
+     * The register over a span: per student, days attended and days with any
+     * mark, against the school's working days.
+     */
+    record Attendance(LocalDate from, List<LocalDate> workingDates, Map<Long, BigDecimal> attended,
+                      Map<Long, Integer> recorded) {
+
+        /** What a marksheet or result card prints for one student. */
+        record Line(String attended, int workingDays, int recordedDays, LocalDate countedFrom) {
+        }
+
+        Line of(Enrollment e) {
+            BigDecimal days = e == null ? BigDecimal.ZERO : attended.getOrDefault(e.getStudent().getId(), BigDecimal.ZERO);
+            // Counted from the later of the session's start and the day the
+            // child was admitted: a June admission is not short of April.
+            LocalDate admitted = e == null ? null : e.getStudent().getAdmissionDate();
+            LocalDate countedFrom = admitted != null && admitted.isAfter(from) ? admitted : from;
+            long working = workingDates.stream().filter(d -> !d.isBefore(countedFrom)).count();
+            return new Line(days.stripTrailingZeros().toPlainString(), (int) working,
+                    e == null ? 0 : recorded.getOrDefault(e.getStudent().getId(), 0), countedFrom);
+        }
     }
 
     /**
@@ -341,7 +365,7 @@ public class ExamPrintService {
                 null, null, r.sectionSize(), r.published());
     }
 
-    private static String photoPath(com.schoolmanagement.people.student.Student student) {
+    static String photoPath(com.schoolmanagement.people.student.Student student) {
         return com.schoolmanagement.common.storage.ImageUpload.apiPath(
                 "/students/" + student.getUuid() + "/photo", student.getPhotoUrl());
     }
@@ -363,7 +387,7 @@ public class ExamPrintService {
                 .toList();
     }
 
-    private Letterhead letterhead() {
+    Letterhead letterhead() {
         Long schoolId = TenantContext.require();
         return FeePrintService.letterhead(schools.findById(schoolId)
                 .orElseThrow(() -> ResourceNotFoundException.of("School", schoolId)));

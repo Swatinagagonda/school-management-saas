@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as academicsApi from '@/api/endpoints/academics'
 import * as examsApi from '@/api/endpoints/exams'
-import type { ClassResultResponse, StudentResultResponse } from '@/api/types'
+import type { ClassResultResponse, ExamResponse, StudentResultResponse } from '@/api/types'
 import { ResultsPage } from './ResultsPage'
 
 const auth = vi.hoisted(() => ({ permissions: [] as string[] }))
@@ -133,6 +133,51 @@ describe('ResultsPage', () => {
     expect(dialog).toHaveTextContent('Mathematics: Absent → 95.00')
     expect(dialog).toHaveTextContent('Answer script found after re-check')
     expect(dialog).toHaveTextContent('Meena Rao')
+  })
+
+  it('offers a combined result of the published exams that count, ticked, and prints it for the section or one student', async () => {
+    auth.permissions = ['result:read']
+    const exam = (id: string, name: string, weightage: string, published: boolean): ExamResponse => ({
+      id, name, examType: 'MIDTERM', weightage, startDate: '2026-09-01', endDate: '2026-09-10',
+      status: published ? 'PUBLISHED' : 'DRAFT', published, publishedAt: null, paperCount: 2, marksEntered: 4, marksExpected: 4,
+    })
+    vi.mocked(examsApi.fetchExams).mockResolvedValue([
+      exam('e1', 'Half-Yearly', '40.00', true),
+      exam('e2', 'Final', '60.00', true),
+      exam('e3', 'Unit Test 3', '20.00', false),
+      exam('e4', 'Practice', '0.00', true),
+    ])
+    const user = userEvent.setup()
+    renderPage()
+
+    await desktopRow('Kiran Rao')
+    await user.click(screen.getByRole('button', { name: 'Combined result' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Combined result · Grade 5 A' })
+
+    // Published with a weightage above 0, every one ticked; the draft and the 0 are not offered.
+    expect(within(dialog).getByRole('checkbox', { name: /Half-Yearly/ })).toBeChecked()
+    expect(within(dialog).getByRole('checkbox', { name: /Final/ })).toBeChecked()
+    expect(within(dialog).queryByRole('checkbox', { name: /Unit Test 3/ })).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('checkbox', { name: /Practice/ })).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('status')).toHaveTextContent('The weightages add up to 100.')
+    expect(within(dialog).getByRole('link', { name: 'Print result cards' }))
+      .toHaveAttribute('href', '/print/combined-result?sectionId=s1&examIds=e1%2Ce2')
+
+    // Leaving one out: a weighted average, and the card will say so.
+    await user.click(within(dialog).getByRole('checkbox', { name: /Final/ }))
+    expect(within(dialog).getByRole('status')).toHaveTextContent('add up to 40, not 100, so each subject will be a weighted average')
+    expect(within(dialog).getByRole('link', { name: 'Print result cards' }))
+      .toHaveAttribute('href', '/print/combined-result?sectionId=s1&examIds=e1')
+
+    // One student.
+    await user.selectOptions(within(dialog).getByLabelText('For'), 'Kiran Rao')
+    expect(within(dialog).getByRole('link', { name: 'Print result card' }))
+      .toHaveAttribute('href', '/print/combined-result?sectionId=s1&examIds=e1&studentId=k')
+
+    // None chosen: nothing to print.
+    await user.click(within(dialog).getByRole('checkbox', { name: /Half-Yearly/ }))
+    expect(within(dialog).queryByRole('link', { name: /Print result/ })).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Print result cards' })).toBeDisabled()
   })
 
   it('lists results by position: ties together, students without a position last', async () => {

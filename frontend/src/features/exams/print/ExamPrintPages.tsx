@@ -1,7 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
 import { useParams, useSearchParams } from 'react-router-dom'
-import { fetchAdmitCards, fetchExamTimetable, fetchMarksheets, fetchTabulation } from '@/api/endpoints/examPrints'
-import type { AdmitCard, ExamPaper, Letterhead, MarksheetPrint, MarksheetsPrint, SubjectResultResponse } from '@/api/types'
+import { fetchAdmitCards, fetchCombinedResult, fetchExamTimetable, fetchMarksheets, fetchTabulation } from '@/api/endpoints/examPrints'
+import type {
+  AdmitCard,
+  CombinedCard,
+  CombinedMark,
+  CombinedResultPrint,
+  CombinedSubject,
+  ExamPaper,
+  Letterhead,
+  MarksheetPrint,
+  MarksheetsPrint,
+  SubjectResultResponse,
+} from '@/api/types'
 import { PersonPhoto } from '@/components/ui/PersonPhoto'
 import { LetterheadBlock, Paper, PrintShell } from '@/features/finance/print/PrintShell'
 import { printDate } from '@/features/finance/print/format'
@@ -419,6 +430,206 @@ export function TabulationPrintPage() {
         </Paper>
       )}
     </PrintShell>
+  )
+}
+
+// =========================================================================
+// Combined result card: /print/combined-result?sectionId=&examIds=a,b&studentId=
+// =========================================================================
+
+export function CombinedResultPrintPage() {
+  const [params] = useSearchParams()
+  const sectionId = params.get('sectionId') ?? ''
+  const examIds = (params.get('examIds') ?? '').split(',').filter(Boolean)
+  const studentId = params.get('studentId') ?? undefined
+  const query = useQuery({
+    queryKey: ['exam-prints', 'combined', sectionId, examIds.join(','), studentId],
+    queryFn: () => fetchCombinedResult(sectionId, examIds, studentId),
+    enabled: Boolean(sectionId && examIds.length > 0),
+  })
+  const data = query.data
+
+  return (
+    <PrintShell
+      title={data ? `Result cards · ${data.className} ${data.sectionName} · ${data.sessionName}` : 'Result cards'}
+      isLoading={query.isPending}
+      error={query.error}
+    >
+      {data && data.cards.length === 0 && (
+        <p className="py-16 text-center text-sm text-ink-500">No students in this section.</p>
+      )}
+      {data?.cards.map((card) => (
+        <Paper key={card.studentId} className="w-full max-w-[210mm] break-after-page">
+          <CombinedResultCard data={data} card={card} />
+        </Paper>
+      ))}
+    </PrintShell>
+  )
+}
+
+function combinedMark(m: CombinedMark): string {
+  if (!m.set) return 'Not set'
+  if (m.absent) return 'Absent'
+  if (m.marksObtained == null) return '—'
+  return `${m.marksObtained} / ${m.maxMarks}`
+}
+
+function combinedOutcome(s: CombinedSubject): string {
+  if (s.absent) return 'Absent'
+  if (s.passed == null) return '—'
+  return s.passed ? 'Pass' : 'Fail'
+}
+
+function CombinedResultCard({ data, card }: { data: CombinedResultPrint; card: CombinedCard }) {
+  const position = data.showPosition && card.position != null ? `${card.position} of ${card.sectionSize}` : null
+  const weights = data.exams.map((e) => `${e.name} ${Number(e.weightage)}%`).join(' · ')
+
+  return (
+    <section className="px-8 py-7 text-[12px] leading-snug" aria-label={`Result card for ${card.name}`}>
+      <Heading school={data.school} title={`Result card for session ${data.sessionName}`} lines={[weights]} />
+
+      <div className="mt-4 flex items-start gap-4">
+        <PersonPhoto name={card.name} photoUrl={card.photoUrl} size="lg" className="size-16! rounded-md!" />
+        <dl className="grid flex-1 grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-4">
+          <Field label="Name" value={card.name} strong />
+          <Field label="Admission no." value={card.admissionNumber} />
+          <Field label="Class" value={`${data.className} ${data.sectionName}`} />
+          <Field label="Roll no." value={card.rollNumber ?? '—'} />
+        </dl>
+      </div>
+
+      <table className="mt-4 w-full border-collapse text-left">
+        <thead>
+          <tr className="border-y border-[#111]">
+            <th className="py-1">Subject</th>
+            {data.exams.map((e) => (
+              <th key={e.examId} className="py-1 text-right">
+                {e.name}
+                <span className="block text-[10px] font-normal text-[#555]">counts {Number(e.weightage)}%</span>
+              </th>
+            ))}
+            <th className="py-1 text-right">Combined</th>
+            <th className="py-1 text-right">Out of</th>
+            <th className="py-1 text-right">Minimum</th>
+            <th className="py-1 text-center">Grade</th>
+            <th className="py-1">Remarks</th>
+            <th className="py-1">Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          {card.subjects.map((s) => (
+            <tr key={s.subjectId} className="border-b border-[#ddd]">
+              <td className="py-1.5 font-semibold">{s.name}</td>
+              {s.marks.map((m) => (
+                <td key={m.examId} className={m.set ? 'py-1.5 text-right tabular-nums' : 'py-1.5 text-right text-[#777]'}>
+                  {combinedMark(m)}
+                </td>
+              ))}
+              <td className="py-1.5 text-right font-semibold tabular-nums">{s.obtained ?? (s.absent ? 'Absent' : '—')}</td>
+              <td className="py-1.5 text-right tabular-nums">{s.total ?? '100.00'}</td>
+              <td className="py-1.5 text-right tabular-nums">{s.minimum ?? '—'}</td>
+              <td className="py-1.5 text-center">{s.grade ?? '—'}</td>
+              <td className="py-1.5">{s.remark ?? '—'}</td>
+              <td className="py-1.5">{combinedOutcome(s)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr className="border-b-2 border-[#111] font-bold">
+            <td className="py-1.5" colSpan={1 + data.exams.length}>Total</td>
+            <td className="py-1.5 text-right tabular-nums">{card.totalObtained}</td>
+            <td className="py-1.5 text-right tabular-nums">{card.totalMarks}</td>
+            <td colSpan={4} />
+          </tr>
+        </tfoot>
+      </table>
+
+      <CombinedNotes data={data} card={card} />
+
+      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-4">
+        <Field label="Percentage" value={`${card.percentage}%`} strong />
+        <Field label="Grade" value={card.grade ? `${card.grade}${card.remark ? ` · ${card.remark}` : ''}` : '—'} strong />
+        <Field label="Final result" value={OUTCOME_LABELS[card.outcome]} strong />
+        {position && <Field label="Position in section" value={position} strong />}
+        <Field
+          label={`Attendance ${printDate(card.countedFrom)} to ${printDate(data.attendanceTo)}`}
+          value={attendanceLine(card)}
+        />
+      </dl>
+
+      <ProgressChart subjects={card.subjects} />
+
+      <Signatures labels={['Class teacher', 'Principal', 'Parent']} />
+      <p className="mt-3 text-[11px] text-[#555]">Printed {printDate(localToday())}</p>
+    </section>
+  )
+}
+
+/** How the figures were worked, whenever it is not the plain case. */
+function CombinedNotes({ data, card }: { data: CombinedResultPrint; card: CombinedCard }) {
+  const notes: string[] = [
+    'Each exam counts by its weightage; every subject is out of 100.',
+  ]
+  if (data.weightedAverage) {
+    notes.push(
+      `The chosen exams' weightages add up to ${Number(data.weightageTotal)}, not 100, so each subject is a weighted average of them.`,
+    )
+  }
+  for (const n of data.notSet) {
+    notes.push(`${n.subjectName} was not set in ${n.examNames.join(' and ')}; it is combined over the exams that had it.`)
+  }
+  if (data.leftOut.length > 0) {
+    notes.push(`${data.leftOut.join(' and ')} had no papers for ${data.className} and ${data.leftOut.length > 1 ? 'are' : 'is'} left out.`)
+  }
+  if (card.outcome === 'INCOMPLETE') notes.push(INCOMPLETE_NOTE)
+  return (
+    <ul className="mt-1 space-y-0.5 text-[11px] text-[#555]">
+      {notes.map((n) => (
+        <li key={n}>{n}</li>
+      ))}
+    </ul>
+  )
+}
+
+/** Each subject's combined percentage as a bar, with its pass mark; plain enough to print in black. */
+function ProgressChart({ subjects }: { subjects: CombinedSubject[] }) {
+  const rows = subjects.filter((s) => s.obtained != null)
+  if (rows.length === 0) return null
+  const rowHeight = 18
+  const labelWidth = 110
+  const barWidth = 380
+  const height = rows.length * rowHeight + 18
+  const x = (pct: number) => labelWidth + (Math.min(Math.max(pct, 0), 100) / 100) * barWidth
+  return (
+    <figure className="mt-5">
+      <figcaption className="font-bold">Progress overview</figcaption>
+      <svg
+        role="img"
+        aria-label={`Combined marks out of 100: ${rows.map((s) => `${s.name} ${s.obtained}`).join(', ')}`}
+        viewBox={`0 0 ${labelWidth + barWidth + 50} ${height}`}
+        className="mt-1 w-full max-w-[150mm]"
+      >
+        {rows.map((s, i) => {
+          const y = i * rowHeight + 4
+          const value = Number(s.obtained)
+          return (
+            <g key={s.subjectId}>
+              <text x={0} y={y + 11} fontSize={10} fill="#111">{s.name}</text>
+              <rect x={labelWidth} y={y} width={barWidth} height={12} fill="#eee" />
+              <rect x={labelWidth} y={y} width={x(value) - labelWidth} height={12} fill={s.passed ? '#555' : '#999'} />
+              {s.minimum != null && (
+                <line x1={x(Number(s.minimum))} x2={x(Number(s.minimum))} y1={y - 2} y2={y + 14} stroke="#111" strokeWidth={1.5} />
+              )}
+              <text x={labelWidth + barWidth + 6} y={y + 11} fontSize={10} fill="#111">{s.obtained}</text>
+            </g>
+          )
+        })}
+        {[0, 50, 100].map((t) => (
+          <text key={t} x={x(t)} y={height - 2} fontSize={9} fill="#555" textAnchor="middle">{t}</text>
+        ))}
+      </svg>
+      <p className="text-[10px] text-[#555]">Bars: combined mark out of 100. Line: the pass mark.</p>
+    </figure>
   )
 }
 

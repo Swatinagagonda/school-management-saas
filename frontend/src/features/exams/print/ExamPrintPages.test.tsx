@@ -5,16 +5,23 @@ import type { ReactNode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '@/api/endpoints/examPrints'
-import type { Letterhead, MarksheetsPrint, StudentResultResponse, TabulationPrint } from '@/api/types'
+import type { CombinedCard, CombinedResultPrint, Letterhead, MarksheetsPrint, StudentResultResponse, TabulationPrint } from '@/api/types'
 import { MarksheetSettingsCard } from '../MarksheetSettingsCard'
 import { attendanceLine } from './attendanceLine'
-import { AdmitCardsPrintPage, ExamTimetablePrintPage, MarksheetsPrintPage, TabulationPrintPage } from './ExamPrintPages'
+import {
+  AdmitCardsPrintPage,
+  CombinedResultPrintPage,
+  ExamTimetablePrintPage,
+  MarksheetsPrintPage,
+  TabulationPrintPage,
+} from './ExamPrintPages'
 
 vi.mock('@/api/endpoints/examPrints', () => ({
   fetchExamTimetable: vi.fn(),
   fetchAdmitCards: vi.fn(),
   fetchMarksheets: vi.fn(),
   fetchTabulation: vi.fn(),
+  fetchCombinedResult: vi.fn(),
   fetchExamPrintSettings: vi.fn(),
   updateExamPrintSettings: vi.fn(),
 }))
@@ -81,6 +88,126 @@ function renderAt(path: string, route: string, element: ReactNode) {
 }
 
 beforeEach(() => vi.resetAllMocks())
+
+const HY = 'exam-hy'
+const FINAL = 'exam-final'
+
+function combinedCard(id: string, name: string, over: Partial<CombinedCard> = {}): CombinedCard {
+  return {
+    studentId: id, name, admissionNumber: `ADM-${id}`, rollNumber: '1', photoUrl: null,
+    subjects: [
+      { subjectId: MATHS, name: 'Mathematics', obtained: '77.40', total: '100.00', minimum: '40.00', passed: true,
+        absent: false, grade: 'B', remark: 'Very good',
+        marks: [
+          { examId: HY, set: true, marksObtained: '72.00', maxMarks: '100.00', absent: false },
+          { examId: FINAL, set: true, marksObtained: '81.00', maxMarks: '100.00', absent: false },
+        ] },
+      { subjectId: 'sub-eng', name: 'English', obtained: '70.00', total: '100.00', minimum: '40.00', passed: true,
+        absent: false, grade: 'B', remark: 'Very good',
+        marks: [
+          { examId: HY, set: false, marksObtained: null, maxMarks: null, absent: false },
+          { examId: FINAL, set: true, marksObtained: '70.00', maxMarks: '100.00', absent: false },
+        ] },
+    ],
+    totalObtained: '147.40', totalMarks: '200.00', percentage: '73.70', grade: 'B', remark: 'Very good',
+    outcome: 'PASS', position: null, sectionSize: 2, attended: '112.5', workingDays: 140, recordedDays: 140,
+    countedFrom: '2026-04-01',
+    ...over,
+  }
+}
+
+const KIRAN_CARD = combinedCard('k', 'Kiran Rao', {
+  subjects: [
+    { subjectId: MATHS, name: 'Mathematics', obtained: null, total: null, minimum: '40.00', passed: null,
+      absent: true, grade: null, remark: null,
+      marks: [
+        { examId: HY, set: true, marksObtained: null, maxMarks: '100.00', absent: true },
+        { examId: FINAL, set: true, marksObtained: '90.00', maxMarks: '100.00', absent: false },
+      ] },
+  ],
+  totalObtained: '0.00', totalMarks: '0.00', percentage: '0.00', grade: null, remark: null, outcome: 'INCOMPLETE',
+  attended: '0', recordedDays: 0,
+})
+
+const COMBINED: CombinedResultPrint = {
+  school: SCHOOL, sessionName: '2026-2027', className: 'Grade 5', sectionName: 'A',
+  exams: [{ examId: HY, name: 'Half-Yearly', weightage: '40.00' }, { examId: FINAL, name: 'Final', weightage: '60.00' }],
+  weightageTotal: '100.00', weightedAverage: false,
+  notSet: [{ subjectName: 'English', examNames: ['Half-Yearly'] }], leftOut: [],
+  showPosition: false, attendanceFrom: '2026-04-01', attendanceTo: '2026-09-25',
+  cards: [combinedCard('r', 'Ravi Rao'), KIRAN_CARD],
+}
+
+describe('combined result card', () => {
+  const path = `/print/combined-result?sectionId=sec-a&examIds=${HY},${FINAL}`
+
+  it('prints each exam\'s mark, the combined mark out of 100, the minimum, grade and remark', async () => {
+    vi.mocked(api.fetchCombinedResult).mockResolvedValue(COMBINED)
+    renderAt(path, '/print/combined-result', <CombinedResultPrintPage />)
+
+    const card = await screen.findByRole('region', { name: 'Result card for Ravi Rao' })
+    expect(api.fetchCombinedResult).toHaveBeenCalledWith('sec-a', [HY, FINAL], undefined)
+    expect(card).toHaveTextContent('Result card for session 2026-2027')
+    expect(card).toHaveTextContent('Half-Yearly 40% · Final 60%')
+    const maths = within(card).getByRole('row', { name: /Mathematics/ })
+    expect(within(maths).getAllByRole('cell').map((c) => c.textContent)).toEqual([
+      'Mathematics', '72.00 / 100.00', '81.00 / 100.00', '77.40', '100.00', '40.00', 'B', 'Very good', 'Pass',
+    ])
+    // English was not in the Half-Yearly: shown as Not set, and explained.
+    expect(within(card).getByRole('row', { name: /English/ })).toHaveTextContent('Not set')
+    expect(card).toHaveTextContent('English was not set in Half-Yearly; it is combined over the exams that had it.')
+    expect(card).not.toHaveTextContent('weighted average')
+    expect(card).toHaveTextContent('73.70%')
+    expect(card).toHaveTextContent('B · Very good')
+    expect(card).toHaveTextContent('Final result')
+    expect(card).not.toHaveTextContent('Position in section')
+  })
+
+  it('draws a progress chart of the combined marks', async () => {
+    vi.mocked(api.fetchCombinedResult).mockResolvedValue(COMBINED)
+    renderAt(path, '/print/combined-result', <CombinedResultPrintPage />)
+    const card = await screen.findByRole('region', { name: 'Result card for Ravi Rao' })
+    expect(within(card).getByRole('img', { name: 'Combined marks out of 100: Mathematics 77.40, English 70.00' }))
+      .toBeInTheDocument()
+  })
+
+  it('says when the weightages do not add up to 100, and words attendance as the marksheet does', async () => {
+    vi.mocked(api.fetchCombinedResult).mockResolvedValue({
+      ...COMBINED, weightageTotal: '70.00', weightedAverage: true,
+      cards: [combinedCard('r', 'Ravi Rao', { attended: '20', workingDays: 140, recordedDays: 30 }), KIRAN_CARD],
+    })
+    renderAt(path, '/print/combined-result', <CombinedResultPrintPage />)
+
+    const ravi = await screen.findByRole('region', { name: 'Result card for Ravi Rao' })
+    expect(ravi).toHaveTextContent("The chosen exams' weightages add up to 70, not 100, so each subject is a weighted average of them.")
+    expect(ravi).toHaveTextContent('20 present of 30 recorded days')
+    expect(screen.getByRole('region', { name: 'Result card for Kiran Rao' })).toHaveTextContent('Attendance not recorded')
+  })
+
+  it('prints Incomplete with Absent and no combined mark when a paper was missed', async () => {
+    vi.mocked(api.fetchCombinedResult).mockResolvedValue({ ...COMBINED, showPosition: true })
+    renderAt(`${path}&studentId=k`, '/print/combined-result', <CombinedResultPrintPage />)
+
+    const card = await screen.findByRole('region', { name: 'Result card for Kiran Rao' })
+    expect(api.fetchCombinedResult).toHaveBeenCalledWith('sec-a', [HY, FINAL], 'k')
+    const maths = within(card).getByRole('row', { name: /Mathematics/ })
+    expect(within(maths).getAllByRole('cell').map((c) => c.textContent)).toEqual([
+      'Mathematics', 'Absent', '90.00 / 100.00', 'Absent', '100.00', '40.00', '—', '—', 'Absent',
+    ])
+    expect(card).toHaveTextContent('Incomplete')
+    expect(card).toHaveTextContent(/a paper was missed/)
+    // No position for an Incomplete result, even with the setting on.
+    expect(card).not.toHaveTextContent('Position in section')
+  })
+
+  it('prints the position when the school chooses to', async () => {
+    vi.mocked(api.fetchCombinedResult).mockResolvedValue({
+      ...COMBINED, showPosition: true, cards: [combinedCard('r', 'Ravi Rao', { position: 1 })],
+    })
+    renderAt(path, '/print/combined-result', <CombinedResultPrintPage />)
+    expect(await screen.findByRole('region', { name: 'Result card for Ravi Rao' })).toHaveTextContent('Position in section1 of 2')
+  })
+})
 
 describe('exam printouts', () => {
   it('prints the date sheet class by class, with day, time and room', async () => {

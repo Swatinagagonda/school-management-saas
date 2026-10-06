@@ -1,5 +1,6 @@
 package com.schoolmanagement.exams.print;
 
+import com.schoolmanagement.exams.ResultOutcome;
 import com.schoolmanagement.exams.dto.StudentResultResponse;
 import com.schoolmanagement.finance.dto.Letterhead;
 
@@ -86,5 +87,74 @@ public final class ExamPrints {
     }
 
     public record Settings(boolean showPositionOnMarksheet) {
+    }
+
+    // ------------------------------------------------ combined result card
+
+    /** An exam on a combined result card, in date order. */
+    public record CombinedExam(UUID examId, String name, String weightage) {
+    }
+
+    /**
+     * One exam's paper in a subject, as the card lists it.
+     *
+     * @param set           false when that exam had no paper in this subject
+     *                      for the class: the subject is combined over the
+     *                      exams that had it
+     * @param marksObtained null when absent or not entered
+     */
+    public record CombinedMark(UUID examId, boolean set, String marksObtained, String maxMarks, boolean absent) {
+    }
+
+    /**
+     * One subject across the chosen exams. Each exam's mark is scaled by its
+     * weightage, and the sum divided by the weightage of the exams that had a
+     * mark in it, so the combined mark is always out of 100.
+     *
+     * @param obtained the combined mark out of 100; null when a paper is
+     *                 Absent (the result is Incomplete) or nothing is entered
+     * @param minimum  the combined pass mark, worked the same way
+     * @param passed   whether {@code obtained} reaches {@code minimum}; null
+     *                 without a combined mark
+     * @param grade    and {@code remark}: from the school's grade bands
+     */
+    public record CombinedSubject(UUID subjectId, String name, List<CombinedMark> marks, String obtained,
+                                  String total, String minimum, Boolean passed, boolean absent,
+                                  String grade, String remark) {
+    }
+
+    /**
+     * One student's card.
+     *
+     * @param totalObtained the subjects' combined marks added up
+     * @param totalMarks    100 for each subject with a combined mark
+     * @param outcome       the shared rule: any Absent paper makes it Incomplete
+     * @param position      in the section by combined percentage, ties shared;
+     *                      null when the school does not print positions or
+     *                      the result is not ranked
+     */
+    public record CombinedCard(UUID studentId, String name, String admissionNumber, String rollNumber,
+                               String photoUrl, List<CombinedSubject> subjects, String totalObtained,
+                               String totalMarks, String percentage, String grade, String remark,
+                               ResultOutcome outcome, Integer position, int sectionSize,
+                               String attended, int workingDays, int recordedDays, LocalDate countedFrom) {
+    }
+
+    /** A subject some of the chosen exams did not set: it is combined over those that did. */
+    public record NotSetNote(String subjectName, List<String> examNames) {
+    }
+
+    /**
+     * The combined result for a section, or one student in it.
+     *
+     * @param weightageTotal  the chosen exams' weightages added up
+     * @param weightedAverage true when that is not 100: each subject is then
+     *                        a weighted average of the exams, and the card says so
+     * @param leftOut         chosen exams with no papers at all for the class
+     */
+    public record CombinedResult(Letterhead school, String sessionName, String className, String sectionName,
+                                 List<CombinedExam> exams, String weightageTotal, boolean weightedAverage,
+                                 List<NotSetNote> notSet, List<String> leftOut, boolean showPosition,
+                                 LocalDate attendanceFrom, LocalDate attendanceTo, List<CombinedCard> cards) {
     }
 }

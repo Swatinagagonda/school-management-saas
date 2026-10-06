@@ -78,6 +78,7 @@ const ExamTimetablePrintPage = page(() => import('@/features/exams/print/ExamPri
 const AdmitCardsPrintPage = page(() => import('@/features/exams/print/ExamPrintPages'), 'AdmitCardsPrintPage')
 const MarksheetsPrintPage = page(() => import('@/features/exams/print/ExamPrintPages'), 'MarksheetsPrintPage')
 const TabulationPrintPage = page(() => import('@/features/exams/print/ExamPrintPages'), 'TabulationPrintPage')
+const CombinedResultPrintPage = page(() => import('@/features/exams/print/ExamPrintPages'), 'CombinedResultPrintPage')
 const FinanceOverviewPage = page(() => import('@/features/finance/FinanceOverviewPage'), 'FinanceOverviewPage')
 
 const ExamsPage = page(() => import('@/features/exams/ExamsPage'), 'ExamsPage')
@@ -180,6 +181,7 @@ export const router = createBrowserRouter([
       { path: 'admit-cards/:examId', element: <AdmitCardsPrintPage /> },
       { path: 'marksheets/:examId', element: <MarksheetsPrintPage /> },
       { path: 'tabulation/:examId', element: <TabulationPrintPage /> },
+      { path: 'combined-result', element: <CombinedResultPrintPage /> },
     ],
   },
 

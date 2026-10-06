@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Award, Trophy } from 'lucide-react'
+import { Award, Layers, Trophy } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
@@ -7,12 +7,14 @@ import { fetchSections } from '@/api/endpoints/academics'
 import { fetchClassResults, fetchCorrections, fetchExams } from '@/api/endpoints/exams'
 import type { MarkCorrectionEntry, StudentResultResponse } from '@/api/types'
 import { Badge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { PrintLink } from '@/features/finance/print/PrintLink'
+import { CombinedResultDialog } from './CombinedResultDialog'
 import { CorrectionHistoryDialog, CorrectMarkDialog } from './CorrectMarkDialog'
 import { byPosition, INCOMPLETE_NOTE, OUTCOME_LABELS, OUTCOME_TONES } from './outcome'
 
@@ -45,6 +47,7 @@ export function ResultsPage() {
   const canCorrect = can('marks:correct')
   const [correcting, setCorrecting] = useState<StudentResultResponse | null>(null)
   const [history, setHistory] = useState<StudentResultResponse | null>(null)
+  const [combining, setCombining] = useState(false)
   const published = Boolean(resultsQuery.data?.published)
   const correctionsQuery = useQuery({
     queryKey: ['exams', 'corrections', examId],
@@ -215,6 +218,10 @@ export function ResultsPage() {
                 ) : (
                   <Badge tone="warning">Draft — not visible to families · prints once published</Badge>
                 )}
+                <Button variant="secondary" size="sm" onClick={() => setCombining(true)}>
+                  <Layers className="size-4" aria-hidden="true" />
+                  Combined result
+                </Button>
               </div>
             </CardBody>
           </Card>
@@ -385,6 +392,15 @@ export function ResultsPage() {
           studentName={history.studentName}
           entries={correctionsFor(history.studentId)}
           onClose={() => setHistory(null)}
+        />
+      )}
+      {combining && data && (
+        <CombinedResultDialog
+          exams={examsQuery.data ?? []}
+          sectionId={sectionId}
+          sectionLabel={`${data.className} ${data.sectionName}`}
+          students={data.results.map((r) => ({ id: r.studentId, name: r.studentName }))}
+          onClose={() => setCombining(false)}
         />
       )}
     </PageContainer>

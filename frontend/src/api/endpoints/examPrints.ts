@@ -1,5 +1,12 @@
 import { apiClient } from '../client'
-import type { AdmitCardsPrint, ExamPrintSettings, ExamTimetablePrint, MarksheetsPrint, TabulationPrint } from '../types'
+import type {
+  AdmitCardsPrint,
+  CombinedResultPrint,
+  ExamPrintSettings,
+  ExamTimetablePrint,
+  MarksheetsPrint,
+  TabulationPrint,
+} from '../types'
 
 /* The exam printouts (STEP 2F-a). */
 
@@ -31,6 +38,14 @@ export async function fetchAdmitCards(examId: string, scope: { classId?: string;
 export async function fetchMarksheets(examId: string, sectionId: string, studentId?: string): Promise<MarksheetsPrint> {
   const { data } = await apiClient.get<MarksheetsPrint>(`/exam-prints/exams/${examId}/marksheets`, {
     params: { sectionId, ...(studentId ? { studentId } : {}) },
+  })
+  return data
+}
+
+/** Several published exams of the session on one card per student, by weightage. */
+export async function fetchCombinedResult(sectionId: string, examIds: string[], studentId?: string): Promise<CombinedResultPrint> {
+  const { data } = await apiClient.get<CombinedResultPrint>('/exam-prints/combined', {
+    params: { sectionId, examIds: examIds.join(','), ...(studentId ? { studentId } : {}) },
   })
   return data
 }
