@@ -18,6 +18,10 @@ public record GuardianResponse(
         Relationship relationship,
         boolean primary,
         boolean emergencyContact,
-        boolean canPickup
+        boolean canPickup,
+        /** The parent asked not to receive SMS or WhatsApp alerts. */
+        boolean alertsOptOut,
+        /** The day the parent agreed to WhatsApp, or null. */
+        java.time.LocalDate whatsappAgreedOn
 ) {
 }

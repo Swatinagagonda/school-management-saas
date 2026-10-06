@@ -126,6 +126,16 @@ public class AudienceResolver {
     // =====================================================================
 
     /**
+     * The school's administrators: who is told when something needs their
+     * attention, such as the day's parent message limit being reached.
+     */
+    public Audience schoolAdmins() {
+        Long schoolId = TenantContext.require();
+        return Audience.staff(audiences.findActiveUserIdsWithRole(schoolId, "SCHOOL_ADMIN"),
+                "The school has no active administrator.");
+    }
+
+    /**
      * The portal-enabled guardians of particular students, and nobody else.
      *
      * <p>What an absence or an invoice is addressed to. Guardians only: a

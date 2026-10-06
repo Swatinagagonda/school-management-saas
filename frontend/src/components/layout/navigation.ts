@@ -15,7 +15,9 @@ import {
   HandCoins,
   Layers,
   LayoutDashboard,
+  BellRing,
   Megaphone,
+  MessageSquareText,
   PenLine,
   Receipt,
   ReceiptText,
@@ -130,6 +132,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Notice board', to: '/notices', icon: Megaphone, permission: 'notice:read' },
       { label: 'Manage notices', to: '/notices/manage', icon: Send, permission: 'notice:manage' },
+      { label: 'Parent messages', to: '/messages', icon: MessageSquareText, permission: 'messaging:manage' },
     ],
   },
   {
@@ -138,6 +141,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'School profile', to: '/settings/school', icon: School, permission: 'school:read' },
       { label: 'Campuses', to: '/settings/campuses', icon: Building2, permission: 'school:read' },
       { label: 'Academic sessions', to: '/settings/sessions', icon: CalendarRange, permission: 'academics:read' },
+      { label: 'Parent alerts', to: '/settings/parent-alerts', icon: BellRing, permission: 'messaging:manage' },
     ],
   },
 ]

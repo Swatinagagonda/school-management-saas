@@ -246,6 +246,10 @@ export interface GuardianResponse {
   primary: boolean
   emergencyContact: boolean
   canPickup: boolean
+  /** The parent asked not to receive SMS or WhatsApp alerts. */
+  alertsOptOut: boolean
+  /** The day the parent agreed to WhatsApp, or null. */
+  whatsappAgreedOn: string | null
 }
 
 /** A parent already on file who may be the one being entered. */
@@ -1647,6 +1651,61 @@ export interface CombinedResultPrint {
   attendanceFrom: string
   attendanceTo: string
   cards: CombinedCard[]
+}
+
+// ---------------------------------------------------------------------------
+// Parent alerts by SMS and WhatsApp (STEP 2G-a)
+// ---------------------------------------------------------------------------
+
+export type ParentAlert = 'ABSENCE' | 'FEE_DUE_SOON' | 'FEE_OVERDUE' | 'RESULTS_PUBLISHED'
+export type AlertRoute = 'WHATSAPP_THEN_SMS' | 'SMS' | 'WHATSAPP'
+export type MessageChannel = 'SMS' | 'WHATSAPP'
+export type OutboxStatus = 'QUEUED' | 'SENDING' | 'SENT' | 'TEST' | 'FAILED' | 'SKIPPED'
+
+export interface MessagingSettings {
+  absenceEnabled: boolean
+  absenceRoute: AlertRoute
+  feeRemindersEnabled: boolean
+  feeRoute: AlertRoute
+  resultsEnabled: boolean
+  resultsRoute: AlertRoute
+  reminderDaysBefore: number
+  overdueRepeatDays: number
+  overdueMax: number
+  remindLateFeeExempt: boolean
+  /** "21:00:00" */
+  quietFrom: string
+  quietUntil: string
+  dailyCap: number
+}
+
+/** One message in the log. The phone is masked: "+91 ******2345". */
+export interface MessageEntry {
+  id: string
+  createdAt: string
+  alert: ParentAlert
+  studentName: string | null
+  recipientName: string | null
+  phone: string
+  channel: MessageChannel
+  status: OutboxStatus
+  detail: string | null
+  body: string
+  attempts: number
+  handedOverAt: string | null
+  canSendAgain: boolean
+}
+
+export interface MessagingSummary {
+  /** Every channel is in test mode: nothing leaves the server. */
+  testMode: boolean
+  smsProvider: string
+  whatsAppProvider: string
+  handedToday: number
+  dailyCap: number
+  capReached: boolean
+  thisMonth: number
+  queued: number
 }
 
 export interface ExamPrintSettings {

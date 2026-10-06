@@ -141,7 +141,7 @@ evidenced elsewhere by the vendor · **B** = strongly implied · **C** = our inf
 |---|---|---|---|---|
 | 1 | Admission management | V | 3:09–3:52 | ◐ Direct admission and enrolment. The enquiry and request pipeline is missing (rows 43–46). |
 | 2 | Student information / profiles | V | 3:52–4:26 | ✅ Profiles, search and filters, edit, status, archive. The edit defect that erased nationality, religion and photo is fixed (STEP 1). |
-| 3 | Student attendance | V | 7:18–8:30 | ◐ Manual daily register with section-level authorisation. Barcode and webcam capture of the ID card are missing. The reference sends an absence SMS to the child's guardian; we send an in-app alert to that child's guardians with portal accounts. |
+| 3 | Student attendance | V | 7:18–8:30 | ◐ Manual daily register with section-level authorisation. Barcode and webcam capture of the ID card are missing. The reference sends an absence SMS to the child's guardian; we send an in-app alert to guardians with portal accounts and, since STEP 2G-a, a WhatsApp or SMS to the primary guardian (test mode until a provider is set up). |
 | 4 | Staff attendance (biometric + geo-location) | V | 8:30 | ✅ STEP 2E-a: QR check-in from the staff ID card on an administrator's phone (Present, or Late after the school's cutoff), with a network or GPS check against proxy scans, and a register by hand as the fallback. No biometric device. |
 | 5 | Fee structure & auto-generation | V | 9:18–9:44 | ✅ Per-class structures, monthly/quarterly/annual items, duplicate-safe runs. The reference stores a monthly fee on each student's admission form instead. |
 | 6 | Fee vouchers & receipts | V | 11:17–12:07 | ✅ STEP 2C: printable receipt (parent and school copy, amount in words) and fee voucher (parent, bank and school copy, with bank details, UPI ID and the amount after the due date). No barcode, by decision. Three students to a page is not done. |
@@ -161,9 +161,9 @@ evidenced elsewhere by the vendor · **B** = strongly implied · **C** = our inf
 | 20 | Certificates | V | 19:51 | ❌ |
 | 21 | Student & staff ID cards | V | 5:47–6:23 | ◐ STEP 2E-a: staff ID cards (photo, name, designation, employee number, check-in QR code), one or all active staff, ten to an A4 sheet. Student cards and card artwork are not done. |
 | 22 | Shop / stock / inventory (point of sale) | V | 18:00 | ❌ |
-| 23 | WhatsApp alerts | A | — | ❌ Not in this video (it uses SMS). A WhatsApp channel slot exists; roadmap Phase 11. |
+| 23 | WhatsApp alerts | A | — | ◐ STEP 2G-a: absence, fee and result alerts by WhatsApp to a primary guardian who agreed to it, falling back to SMS. Test mode until a provider account exists. |
 | 24 | WhatsApp virtual assistant | A | — | ⛔ Deferred until WhatsApp itself is mature. |
-| 25 | SMS alerts | V | 7:37, 13:30, 20:58–21:35 | ❌ A channel slot exists with no provider. |
+| 25 | SMS alerts | V | 7:37, 13:30, 20:58–21:35 | ◐ STEP 2G-a: absence, fee reminders and results to the primary guardian, with quiet hours and a daily limit. Test mode until a provider account exists. |
 | 26 | Email alerts | V | 21:53 | ◐ Password-reset email only. |
 | 27 | Reports | V | 15:53–16:59 | ◐ Thirteen reports. STEP 2D-b added expenses, paid invoices, discounts, salary, admissions and an accounts summary, and Excel and print beside CSV. No balance sheet per account. |
 | 28 | Multi-campus management | V | 1:47–2:06, 22:02 | ◐ Campuses with plan limits. No campus switcher, no campus-scoped users, no campus transfer. |
@@ -210,7 +210,7 @@ None of these was known when the first draft was written.
 | 62 | Study material: documents, videos, video links | 20:33–20:49 | ❌ |
 | 63 | Leave requests from parents, approved or rejected by the school | 5:27, 20:49 | ❌ |
 | 64 | Messages and complaints from parents and the public | 7:00, 0:00 frame | ❌ |
-| 65 | Editable SMS templates with name placeholders, plus send history | 21:07–21:35 | ❌ We have an in-app notification inbox. |
+| 65 | Editable SMS templates with name placeholders, plus send history | 21:07–21:35 | ◐ STEP 2G-a: send history with status and send again. Templates are fixed with fill-in fields (DLT needs them registered word for word). |
 | 66 | Mobile push notifications | 21:35–21:53 | ❌ |
 | 67 | School website management | 22:26 | ⛔ Out of scope. |
 | 68 | Register biometric devices | 22:17 | ❌ Roadmap Phase 9 (design only). |
@@ -610,7 +610,7 @@ STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
 | 21 | Parent mobile app (§5, 5:01) | ◐ | Online classes, homework diary, leave application. Our portal has due amount, children, attendance, payments, timetable, marks and notices. |
 | 22 | ID card printing (§6, 5:47) | ❌ | Roadmap Phase 3. Front: logo, school name, photo, name, roll-ID barcode. Back: campus, class, student ID, father's name, emergency contact, school address/phone/email. A whole class at once, 4 cards per A4 page. |
 | 23 | ID card settings (§6) | ❌ | Background artwork, separately for student and staff cards |
-| 24 | Manual student attendance (§7, 7:18) | ◐ | A manual/digital type choice, and an automatic SMS to the absent child's parent. We send an in-app alert to guardians with portal accounts, when enabled. |
+| 24 | Manual student attendance (§7, 7:18) | ◐ | A manual/digital type choice, and an automatic SMS to the absent child's parent. We send an in-app alert to guardians with portal accounts and a WhatsApp or SMS to the primary guardian (STEP 2G-a), when enabled. |
 | 25 | Digital (barcode) attendance (§7, 8:14) | ◐ | STEP 2E-a, staff only: a phone camera reads the QR code on the ID card, continuously, with no save button. No USB scanner. Students stay manual (owner decision) |
 | 26 | Staff attendance (§7, 8:39) | ◐ | STEP 2E-a: date; status per person (present, late, half day, absent, on leave); entry time and whether it was scanned; mark everyone not marked as absent. Campus and category filters and notifying late staff are not done |
 | 27 | Online class management (§8, 8:49) | ❌ | Topic, start time, password, class, section, date, timing, created by, join, approve, delete, add |
@@ -652,7 +652,7 @@ STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
 | 63 | Daily homework diary (§13, 20:02) | ❌ | Campus, class, section, date; one entry per subject; shown in the portal; send to the class |
 | 64 | Study materials – LMS (§13, 20:33) | ❌ | Code, title, description, subject, uploader, date, file type, file or link, view/download, delete |
 | 65 | Leave management (§13, 20:49) | ❌ | Request ID, student, requested by, reason, from, to, status, approve/reject |
-| 66 | SMS management and history (§13, 20:58) | ❌ | Send to parents, staff or numbers; history with status and resend; balance check |
+| 66 | SMS management and history (§13, 20:58) | ◐ | STEP 2G-a: history with status and send again, today against a daily limit and this month's count. Not yet: sending to any numbers, staff, or a balance check |
 | 67 | SMS templates with tags (§13) | ❌ | One template per event, with name and class placeholders |
 | 68 | Mobile app push notifications (§13, 21:35) | ❌ | We have the in-app inbox |
 | 69 | Email alerts (§13) | ❌ | We send password-reset email only |
@@ -837,7 +837,7 @@ Ours also has E for excused.
 | 4 | Monthly fee stored on the student | ⛔ By design we use class structures plus concessions (section 9); both now have a screen (STEP 1) |
 | 5 | Guardian ID as the family key | ✅ STEP 1, adapted: the family key is the parent's mobile number (last ten digits, however typed), and the clerk confirms the link. No ID number is kept (owner decision). |
 | 6 | Barcodes on ID cards and vouchers | ◐ Owner decision changed 2026-09-29: staff ID cards carry a QR code for check-in (STEP 2E-a). Student attendance stays manual; vouchers carry no barcode |
-| 7 | Event SMS templates and per-action notify toggles | ❌ The channel port exists |
+| 7 | Event SMS templates and per-action notify toggles | ◐ STEP 2G-a: a switch and a channel per alert; fixed templates |
 | 8 | Per-accountant figures and a daily cash sheet | ✅ STEP 2C and 2D-c: per collector and method, then each person's cash for the day (fees and loan repayments in, expenses out), printable with signatures |
 | 9 | Attendance drives salary; loans deducted automatically | ✅ Attendance drives salary (STEP 2E-b); loan instalments come off each slip (STEP 2E-c) |
 | 10 | Audit-style pages ("Deleted Fees") | ◐ Voids keep a reason and reversals are counter-entries; there's no audit page or log |

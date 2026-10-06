@@ -5,7 +5,8 @@ Now working through the India reference-parity steps (section 23): STEP 1, 2A, 2
 2E-a (QR staff check-in), 2E-b (staff salary), 2E-c (staff loans) and 2E-d (staff attendance
 report) complete; Phase 16 review pass 1 done and findings 1-5 fixed; 2D-a (admin dashboard)
 2D-b (six reports, Excel and print on the hub) and 2D-c (day-end cash) complete; 2F-a (exam
-printouts) and 2F-b (combined result card) complete. Next: 2F-c (certificates).
+printouts) and 2F-b (combined result card) complete; 2G-a (parent alerts by SMS and WhatsApp,
+test mode) complete. 2F-c (certificates) is on hold (owner, 2026-10-06).
 **Last updated:** 2026-10-06
 
 
@@ -1901,6 +1902,44 @@ the Half-Yearly alone for Ravi with the weighted-average note.
 Not done: showing the combined result in the parent and student portal (owner: later, as its own
 step); a school stamp.
 
+### STEP 2G-a — Parent alerts by SMS and WhatsApp — **COMPLETE** (2026-10-06, test mode)
+
+The in-app inbox reaches only parents with a portal login, and most have none. Absence, fee and
+result alerts now also go to the **primary guardian's phone** (owner decision), by WhatsApp when
+the parent has agreed to it and SMS otherwise. Every message is first a row in an outbox; a
+background sender works through it, so a slow gateway never slows the register or publishing.
+
+| Part | What it does |
+|---|---|
+| Outbox (V28 `message_outbox`) | One row per message: alert, student, guardian, number (E.164), channel, the exact text, status (Waiting, Sending, Sent, **Test — not sent**, Failed, Not sent), provider, attempts, "not before". Tenant-isolated (RLS). A unique key per alert -- `absence:<student>:<date>`, `fee-before:<invoice>`, `fee-overdue-2:<invoice>`, `results:<exam>:<student>` -- so nothing is queued twice: absent, present, absent again on one day is one message |
+| Provider switch | `app.messaging.sms.provider` and `app.messaging.whatsapp.provider`, both `test` by default: the message is written and stored as "Test — not sent", and nothing leaves the server. A name with no provider built stops the application at startup, rather than quietly sending nothing. Real providers are one class each behind `MessageProvider`, with keys only in environment variables. Numbers are masked in logs and on screen ("+91 ******2345"); message text is never logged |
+| Sender (`MessageSender`, `MessagingJob`) | Every minute, per school under its own tenant: claim due messages (SKIP LOCKED) and commit; send with no transaction open; record each outcome. A failure worth retrying goes again after 2 and 10 minutes, up to 3 attempts; a WhatsApp message that fails for good is queued again as an SMS. A message left "Sending" by a restart is requeued after 10 minutes |
+| Who and how (`ParentAlertService`) | The primary guardian only (owner decision). Route per alert: **WhatsApp, else SMS** by default (owner decision), SMS only, or WhatsApp only. Not sent, with the reason in the log: no primary guardian, the parent opted out, a number that cannot take messages (an Indian mobile in any common form becomes +91 and ten digits; a landline cannot), WhatsApp-only without agreement |
+| Absence | After the register is saved and committed. Follows the school's existing "tell guardians about absences" setting as well as its own switch |
+| Fee reminders (`FeeReminderService`) | Once a school day: **3 days before** the due date, **the day after**, then **weekly**, **at most 3** after the due date (owner decision, all settable). Never for a paid, void or draft invoice. **No overdue reminder for a student with an active late-fee exemption unless the school switches it on** (owner's addition); the reminder before the due date still goes. A missed day is caught up with the latest reminder only. Amounts in rupees, grouped the Indian way ("Rs 1,25,000.00") |
+| Results published | One message per child who sat the exam. No marks in the message, as with the correction notice |
+| Quiet hours | **9 pm to 8 am** on the school's clock by default (owner decision): a message raised then waits until 8 am; retries too |
+| Daily cap (owner's addition) | At most 500 messages a school day by default. Past it, messages are not sent ("Daily limit of 500 messages reached") and the school's administrators get one inbox notification that day; they can raise the limit and send them again |
+| Wording (`AlertTexts`) | Fixed in code with fill-in fields, because Indian SMS rules (DLT) need each template registered word for word and WhatsApp templates need Meta's approval |
+| Screens | *Settings → Parent alerts* (each alert on or off and its channel, the fee reminder days, overdue reminders to exempt students, quiet hours, the daily limit; says plainly when in test mode). *Communication → Parent messages*: the log -- when, alert, student, parent, masked number, channel, status and reason, the message -- filtered by status and alert, with today against the limit, this month, waiting, a warning when the limit was reached, and **Send again** for a failed or not-sent message (to the number on file now; refused with the reason while it still cannot go). On the student's profile, each guardian has **Opted out of alerts** and **Agreed to WhatsApp** (dated) |
+| Permissions | `messaging:manage` (V28), school admins: the settings, the log and sending again. A guardian's choices: `student:update` |
+
+Tests: `ParentAlertsTest` (16: absence to the primary guardian only, and test mode sends nothing out;
+once per day; WhatsApp with agreement, SMS only, WhatsApp only without agreement; opted out and an
+unusable number recorded as not sent; an alert switched off; results to each child who sat, no
+marks; fee reminders on exactly the right days and never twice; none once paid; the late-fee
+exemption rule both ways; the daily cap and one warning; retries and the SMS fallback; send again
+refused then allowed; the log masks numbers and the summary says test mode; a teacher and an
+accountant refused; schools kept apart; an unknown provider stops startup) and `MessagingRulesTest`
+(numbers, quiet hours, rupees). Frontend: the settings page saves what changed; the log, its
+filters, send again and the limit warning; a guardian's choices. Browser:
+`e2e/parent-alerts.spec.ts` records Lata's WhatsApp agreement, changes and saves the settings, marks
+two children absent and sees Asha's WhatsApp alert become "Test — not sent" and Ravi's landline
+recorded as not sent, with Send again refused.
+
+Not done: real SMS and WhatsApp providers (they need accounts, DLT registration and Meta template
+approval); editable templates; SMS to fee defaulters in bulk; delivery receipts; staff messages.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.**
@@ -1910,5 +1949,5 @@ step); a school stamp.
 - **F. Exams:** done: date sheet, admit cards, printable marksheet, tabulation sheet and position
   holders (2F-a); combined result card (2F-b). Next: certificates -- Transfer Certificate,
   leaving, bonafide (2F-c). Later: the combined result in the portal.
-- **G. Learning and communication.**
+- **G. Learning and communication.** Done: parent alerts by SMS and WhatsApp in test mode (2G-a). Next: real providers when the school has accounts.
 - **H. Admin list, ID cards (no barcode), stock and inventory.**
