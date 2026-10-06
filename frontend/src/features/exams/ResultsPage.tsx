@@ -1,15 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
 import { Award, Trophy } from 'lucide-react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import { fetchSections } from '@/api/endpoints/academics'
-import { fetchClassResults, fetchExams } from '@/api/endpoints/exams'
+import { fetchClassResults, fetchCorrections, fetchExams } from '@/api/endpoints/exams'
+import type { MarkCorrectionEntry, StudentResultResponse } from '@/api/types'
 import { Badge } from '@/components/ui/Badge'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
+import { useAuth } from '@/features/auth/AuthProvider'
 import { PrintLink } from '@/features/finance/print/PrintLink'
+import { CorrectionHistoryDialog, CorrectMarkDialog } from './CorrectMarkDialog'
 import { INCOMPLETE_NOTE, OUTCOME_LABELS, OUTCOME_TONES } from './outcome'
 
 /**
@@ -36,6 +40,48 @@ export function ResultsPage() {
     queryFn: () => fetchClassResults(examId, sectionId),
     enabled: Boolean(examId && sectionId),
   })
+
+  const { can } = useAuth()
+  const canCorrect = can('marks:correct')
+  const [correcting, setCorrecting] = useState<StudentResultResponse | null>(null)
+  const [history, setHistory] = useState<StudentResultResponse | null>(null)
+  const published = Boolean(resultsQuery.data?.published)
+  const correctionsQuery = useQuery({
+    queryKey: ['exams', 'corrections', examId],
+    queryFn: () => fetchCorrections(examId),
+    enabled: published,
+  })
+  const correctionsFor = (studentId: string): MarkCorrectionEntry[] =>
+    (correctionsQuery.data ?? []).filter((c) => c.studentId === studentId)
+
+  /** A published result's corrections: a quiet tag for the history, and Correct for an admin. */
+  function corrections(row: StudentResultResponse) {
+    const entries = correctionsFor(row.studentId)
+    return (
+      <>
+        {entries.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setHistory(row)}
+            className="rounded-full"
+            aria-label={`Corrections for ${row.studentName}`}
+          >
+            <Badge tone="info">Corrected</Badge>
+          </button>
+        )}
+        {canCorrect && (
+          <button
+            type="button"
+            onClick={() => setCorrecting(row)}
+            className="rounded-lg px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50"
+            aria-label={`Correct a mark for ${row.studentName}`}
+          >
+            Correct
+          </button>
+        )}
+      </>
+    )
+  }
 
   function setParam(key: string, value: string) {
     const next = new URLSearchParams(params)
@@ -226,6 +272,7 @@ export function ResultsPage() {
                       ) : (
                         <Badge tone={OUTCOME_TONES[row.outcome]}>{OUTCOME_LABELS[row.outcome]}</Badge>
                       )}
+                      {data.published && corrections(row)}
                       {data.published && (
                         <PrintLink
                           compact
@@ -304,7 +351,8 @@ export function ResultsPage() {
                           )}
                         </td>
                         {data.published && (
-                          <td className="px-4 py-3 text-right">
+                          <td className="whitespace-nowrap px-4 py-3 text-right">
+                            {corrections(row)}
                             <PrintLink
                               compact
                               to={`/print/marksheets/${examId}?sectionId=${sectionId}&studentId=${row.studentId}`}
@@ -327,6 +375,16 @@ export function ResultsPage() {
             Students with no marks at all are left unranked.
           </p>
         </>
+      )}
+      {correcting && (
+        <CorrectMarkDialog examId={examId} row={correcting} onClose={() => setCorrecting(null)} />
+      )}
+      {history && (
+        <CorrectionHistoryDialog
+          studentName={history.studentName}
+          entries={correctionsFor(history.studentId)}
+          onClose={() => setHistory(null)}
+        />
       )}
     </PageContainer>
   )

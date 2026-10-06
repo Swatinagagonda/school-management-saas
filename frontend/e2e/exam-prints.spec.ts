@@ -80,7 +80,9 @@ test('date sheet, admit cards, marksheet and tabulation sheet', async ({ page, r
     { studentId: kiran.id, marksObtained: '50', absent: false },
   ])
   await call(request, 'post', '/attendance/mark', token, {
-    sectionId: section.id, date: daysAgo(2), override: true,
+    // Two days ago, or three if that was a Sunday (not a working day): inside the exam window either way.
+    sectionId: section.id, date: new Date(now.getFullYear(), now.getMonth(), now.getDate() - 2).getDay() === 0 ? daysAgo(3) : daysAgo(2),
+    override: true,
     records: [ravi, asha, kiran].map((s) => ({ studentId: s.id, status: 'PRESENT' })),
   })
   await call(request, 'post', `/exams/${exam.id}/publish`, token)

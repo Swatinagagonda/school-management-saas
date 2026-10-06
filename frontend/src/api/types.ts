@@ -1573,6 +1573,34 @@ export interface ExamPrintSettings {
   showPositionOnMarksheet: boolean
 }
 
+/* Mark corrections on a published exam ------------------------------------ */
+
+export interface MarkCorrectionRequest {
+  scheduleId: string
+  studentId: string
+  marks: string
+  reason: string
+}
+
+export interface MarkCorrectionEntry {
+  id: string
+  studentId: string
+  studentName: string
+  subjectId: string
+  subjectName: string
+  /** "Absent", "Not entered", or the mark it was. */
+  oldValue: string
+  newMarks: string
+  reason: string
+  correctedBy?: string | null
+  correctedAt: string
+}
+
+export interface MarkCorrectionOutcome {
+  correction: MarkCorrectionEntry
+  result: StudentResultResponse
+}
+
 export interface ClassResultResponse {
   examId: string
   examName: string
@@ -1631,6 +1659,7 @@ export type NotificationType =
   | 'ATTENDANCE_ABSENCE'
   | 'INVOICE_GENERATED'
   | 'RESULT_PUBLISHED'
+  | 'RESULT_CORRECTED'
   | 'ANNOUNCEMENT'
   | 'SYSTEM'
 

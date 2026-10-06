@@ -1778,8 +1778,8 @@ switches positions on and sees "1 of 3" on the marksheet.
   among those who sat every paper, so an Incomplete result moves nobody. Entering the missing marks
   ranks the student and gives a Pass or a Fail -- **before publishing only**: publishing is terminal
   (`ExamStatus.PUBLISHED` cannot move to any other status, and its marks are read-only), so on a
-  published exam an Absent paper stays Incomplete. A controlled correction for published exams is
-  planned separately. The "left out of the total" note stays.
+  published exam an Absent paper stays Incomplete until a school admin corrects it (below). The
+  "left out of the total" note stays.
 - **Attendance wording.** With no marks in the register in the period the marksheet says
   "Attendance not recorded"; with only some days marked, "X present of Y recorded days", so a day
   nobody marked is never counted as an absence; with every working day marked, "X present of N days".
@@ -1792,6 +1792,39 @@ marksheet and tabulation row read Incomplete and he is not a position holder.
 
 Not done: the combined result across exams (2F-b), certificates (2F-c), a progress chart and a
 school stamp on the marksheet.
+
+### Correcting a mark on a published exam — **COMPLETE** (2026-10-06)
+
+Publishing stays terminal: normal marks entry is refused, and nothing else about a published exam
+can change. This is the one narrow way through.
+
+| Piece | What was built |
+|---|---|
+| What can be done | Complete a paper marked **Absent**, complete a paper **never entered**, or change an entered mark -- to a mark within 0 and the paper's maximum, at most two decimals. Not: marking someone Absent, changing remarks, papers or the exam. The same mark again is refused |
+| Who | `marks:correct` (V27), **school admins only**. An admin linked to the student as a parent or guardian is refused ("This is your own child's result; someone else must correct it"), as nobody acts on their own pay or loan (owner's addition) |
+| Reason and record | A reason of 10 to 500 characters. `mark_corrections` (V27) keeps who, when, which student and paper, the old value (a mark, Absent, or not entered) and the new mark. Append-only: the application's database role has no UPDATE or DELETE on it (`REVOKE`), the intent recorded in V5 for audit history |
+| Results | Derived on read, so the total, percentage, grade, outcome (an Incomplete becomes Pass or Fail) and positions follow at once on every screen, the portal, the printouts and the report |
+| The family | After the change commits, a `RESULT_CORRECTED` notification -- "Result updated: <exam>. A mark in <subject> was corrected." -- to exactly those told at publication, for this student: their portal-enabled guardians and their own login (`AudienceResolver.familiesOf`, the rule `familiesSittingExam` applies). The marks themselves are not in the message |
+| Screens | On *Results*, for a published exam: **Correct** on each row for an admin (paper with what it holds now, new mark, reason, and a note that the family is told); a quiet **Corrected** tag that opens the history (paper, old → new, reason, who, when). The marksheet stays plain (owner decision) |
+
+Tests: `MarkCorrectionTest` (10: completing an Absent paper turns Incomplete into a ranked Pass and
+moves the others; correcting a mark changes the total, grade and positions; a paper never entered;
+refusals -- short reason, above the maximum, the same mark, an unpublished exam; normal marks entry
+still refused after publishing; the record kept, and UPDATE and DELETE refused by the database; the
+family told at publication told again, nobody else, and the message names no marks; an admin cannot
+correct their own child's mark; a teacher and an accountant refused; schools kept apart).
+Frontend: Incomplete with no position, Correct only for those who may, the correction form and its
+reason rule, the Corrected tag and history. Browser: `e2e/mark-corrections.spec.ts` publishes with
+Kiran absent, completes his paper with a reason, sees him become a Pass and first and the history,
+and his mother -- after changing her temporary password -- finds "Result updated" in her
+notifications.
+
+Follow-ups (owner, 2026-10-06, for later):
+
+- Sort the *Ranked results* list on the Results page by position: ties together, unranked students
+  (no marks, or Incomplete) last.
+- `e2e/dashboard.spec.ts` marks attendance for today, so it fails on a Sunday (not a working day);
+  make it pick a working day, as `e2e/exam-prints.spec.ts` now does.
 
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 

@@ -1,6 +1,7 @@
 package com.schoolmanagement.exams;
 
 import com.schoolmanagement.exams.dto.ClassResultResponse;
+import com.schoolmanagement.exams.dto.MarkCorrectionDtos;
 import com.schoolmanagement.exams.dto.MarksSheetResponse;
 import com.schoolmanagement.exams.dto.SaveMarksRequest;
 import com.schoolmanagement.exams.dto.SaveMarksResponse;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -42,10 +44,13 @@ public class ResultController {
 
     private final MarksService marksService;
     private final ResultService resultService;
+    private final MarkCorrectionService corrections;
 
-    public ResultController(MarksService marksService, ResultService resultService) {
+    public ResultController(MarksService marksService, ResultService resultService,
+                            MarkCorrectionService corrections) {
         this.marksService = marksService;
         this.resultService = resultService;
+        this.corrections = corrections;
     }
 
     @GetMapping("/marks-sheet")
@@ -84,5 +89,19 @@ public class ResultController {
             @PathVariable UUID examId, @PathVariable UUID studentId) {
 
         return ResponseEntity.ok(resultService.studentResult(examId, studentId));
+    }
+
+    @PostMapping("/corrections")
+    @PreAuthorize("hasAuthority('marks:correct')")
+    @Operation(summary = "Correct one mark on a published exam, with a reason; recorded and told to the family")
+    public ResponseEntity<MarkCorrectionDtos.Outcome> correct(@Valid @RequestBody MarkCorrectionDtos.Request request) {
+        return ResponseEntity.ok(corrections.correct(request));
+    }
+
+    @GetMapping("/exams/{examId}/corrections")
+    @PreAuthorize("hasAuthority('result:read')")
+    @Operation(summary = "Every correction made to an exam after publication, oldest first")
+    public ResponseEntity<List<MarkCorrectionDtos.Entry>> corrections(@PathVariable UUID examId) {
+        return ResponseEntity.ok(corrections.history(examId));
     }
 }

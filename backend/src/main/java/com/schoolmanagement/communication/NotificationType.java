@@ -20,6 +20,8 @@ public enum NotificationType {
 
     /** Exam results were released (EXM-8, NOT-4). */
     RESULT_PUBLISHED,
+    /** A mark on a published exam was corrected, so a result changed. */
+    RESULT_CORRECTED,
 
     /** Operational message from the school, not tied to a notice. */
     ANNOUNCEMENT,

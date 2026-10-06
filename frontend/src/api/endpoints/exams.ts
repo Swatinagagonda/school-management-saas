@@ -9,6 +9,9 @@ import type {
   GradeBandRequest,
   GradeBandResponse,
   GradingPreset,
+  MarkCorrectionEntry,
+  MarkCorrectionOutcome,
+  MarkCorrectionRequest,
   MarksSheetResponse,
   SaveMarksRequest,
   SaveMarksResponse,
@@ -134,6 +137,18 @@ export async function saveMarks(
   const { data } = await apiClient.post<SaveMarksResponse>('/results/marks', payload, {
     params: { sectionId },
   })
+  return data
+}
+
+/** Correct one mark on a published exam, with a reason (marks:correct). */
+export async function correctMark(request: MarkCorrectionRequest): Promise<MarkCorrectionOutcome> {
+  const { data } = await apiClient.post<MarkCorrectionOutcome>('/results/corrections', request)
+  return data
+}
+
+/** Every correction made to an exam after publication, oldest first. */
+export async function fetchCorrections(examId: string): Promise<MarkCorrectionEntry[]> {
+  const { data } = await apiClient.get<MarkCorrectionEntry[]>(`/results/exams/${examId}/corrections`)
   return data
 }
 
