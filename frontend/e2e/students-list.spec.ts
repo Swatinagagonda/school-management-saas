@@ -82,13 +82,14 @@ test('sort by class and age, reset a parent password from the row, and fit besid
   await expect(page.getByRole('columnheader', { name: /Age/ })).toHaveAttribute('aria-sort', 'ascending')
 
   // ---------------------------------------- beside the sidebar, at 768 px
-  // Status and one Actions button sit together under each name (no Status or
-  // Actions column), and nothing scrolls sideways.
+  // The status sits under each name (no Status column), the one Actions icon
+  // button in its own last column, and nothing scrolls sideways.
   await expect(page.getByRole('columnheader', { name: 'Status' })).toHaveCount(0)
   const meeraRow = page.getByRole('row', { name: /Meera Rao/ })
   const nameCell = meeraRow.getByRole('cell').first()
   await expect(nameCell.getByText('Active')).toBeVisible()
-  await expect(nameCell.getByRole('button', { name: 'Actions for Meera Rao' })).toBeVisible()
+  await expect(page.getByRole('columnheader').last()).toHaveText('Actions')
+  await expect(meeraRow.getByRole('cell').last().getByRole('button', { name: 'Actions for Meera Rao' })).toBeVisible()
   await expect(meeraRow.getByRole('button', { name: /^Actions for / })).toHaveCount(1)
   const overflow = await page.evaluate<{ page: number; table: number }>(`(() => {
     const box = document.querySelector('table').parentElement
@@ -100,7 +101,7 @@ test('sort by class and age, reset a parent password from the row, and fit besid
   // ---------------------------------------- the row's "Actions" button
   // The last row's menu opens fully on screen.
   const lastActions = page.getByRole('button', { name: /^Actions for / }).last()
-  await expect(lastActions).toHaveText('Actions')
+  await expect(lastActions).toHaveAttribute('title', 'Actions')
   await lastActions.click()
   const menu = page.getByRole('menu')
   await expect(menu).toBeVisible()

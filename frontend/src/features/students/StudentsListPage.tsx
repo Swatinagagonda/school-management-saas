@@ -68,13 +68,10 @@ const COLUMNS: DataColumn<StudentSummary>[] = [
               {s.primaryGuardianName} · {s.primaryGuardianPhone}
             </p>
           )}
-          {/* Status and the row's one Actions button, together at every width. */}
-          <div className="mt-1.5 flex items-center gap-2">
-            <Badge tone={STATUS_TONES[s.status]} withDot>
-              {statusLabel(s.status)}
-            </Badge>
-            <StudentRowActions student={s} />
-          </div>
+          {/* The status, under the name at every width. */}
+          <Badge tone={STATUS_TONES[s.status]} withDot className="mt-1">
+            {statusLabel(s.status)}
+          </Badge>
         </div>
       </div>
     ),
@@ -119,8 +116,17 @@ const COLUMNS: DataColumn<StudentSummary>[] = [
       ),
   },
   { key: 'phone', header: 'Guardian phone', exportOnly: true, value: (s) => s.primaryGuardianPhone },
-  // On screen the status sits under the name, beside the Actions button.
+  // On screen the status sits under the name.
   { key: 'status', header: 'Status', exportOnly: true, value: (s) => statusLabel(s.status) },
+  {
+    // Its own narrow column at every width, one icon button per row.
+    key: 'actions',
+    header: 'Actions',
+    screenOnly: true,
+    align: 'right',
+    value: () => null,
+    cell: (s) => <StudentRowActions student={s} />,
+  },
 ]
 
 export function StudentsListPage() {

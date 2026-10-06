@@ -31,9 +31,9 @@ interface DataTableProps<T> {
 const HIDE_WHEN_NARROW = 'hidden @4xl:table-cell'
 /**
  * Tighter cells until the table is 64rem wide, so it fits beside the sidebar:
- * a 1280 px window leaves the table about 960 px.
+ * a 1280 px window leaves the table about 960 px; tighter still under 48rem.
  */
-const NARROW_PADDING = '@max-5xl:px-3!'
+const NARROW_PADDING = '@max-5xl:px-3! @max-3xl:px-2!'
 
 /**
  * Every paged list's body: a table from `sm` up, a list on phones, and a
