@@ -60,6 +60,10 @@ public class MessagingSettings extends TenantAware {
     @Column(name = "quiet_until", nullable = false)
     private LocalTime quietUntil = LocalTime.of(8, 0);
 
+    /** "Payment received" after an online payment; by the fee reminders' channel. */
+    @Column(name = "payment_receipts_enabled", nullable = false)
+    private boolean paymentReceiptsEnabled = true;
+
     @Column(name = "daily_cap", nullable = false)
     private int dailyCap = 500;
 
@@ -72,6 +76,7 @@ public class MessagingSettings extends TenantAware {
             case ABSENCE -> absenceEnabled;
             case FEE_DUE_SOON, FEE_OVERDUE -> feeRemindersEnabled;
             case RESULTS_PUBLISHED -> resultsEnabled;
+            case PAYMENT_RECEIVED -> paymentReceiptsEnabled;
         };
     }
 
@@ -79,7 +84,7 @@ public class MessagingSettings extends TenantAware {
     public AlertRoute route(ParentAlert alert) {
         return switch (alert) {
             case ABSENCE -> absenceRoute;
-            case FEE_DUE_SOON, FEE_OVERDUE -> feeRoute;
+            case FEE_DUE_SOON, FEE_OVERDUE, PAYMENT_RECEIVED -> feeRoute;
             case RESULTS_PUBLISHED -> resultsRoute;
         };
     }
@@ -178,6 +183,14 @@ public class MessagingSettings extends TenantAware {
 
     public void setQuietUntil(LocalTime quietUntil) {
         this.quietUntil = quietUntil;
+    }
+
+    public boolean isPaymentReceiptsEnabled() {
+        return paymentReceiptsEnabled;
+    }
+
+    public void setPaymentReceiptsEnabled(boolean paymentReceiptsEnabled) {
+        this.paymentReceiptsEnabled = paymentReceiptsEnabled;
     }
 
     public int getDailyCap() {

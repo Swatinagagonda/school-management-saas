@@ -95,6 +95,23 @@ public class PaymentService {
 
     @Transactional
     public PaymentResponse record(RecordPaymentRequest request) {
+        return record(request, currentUser.id());
+    }
+
+    /**
+     * A payment the gateway confirmed (STEP 2C-b): nobody at the school took
+     * it, so it is credited to nobody -- shown as "Online" -- whoever happens
+     * to be signed in when it is recorded, and it is never in anyone's cash.
+     */
+    @Transactional
+    public PaymentResponse recordReceivedOnline(RecordPaymentRequest request) {
+        if (request.method() != PaymentMethod.ONLINE) {
+            throw new IllegalArgumentException("A gateway payment is recorded as Online");
+        }
+        return record(request, null);
+    }
+
+    private PaymentResponse record(RecordPaymentRequest request, Long receivedBy) {
         Student student = findStudent(request.studentId());
         BigDecimal amount = request.amount();
 
@@ -130,7 +147,7 @@ public class PaymentService {
 
         payment.setReferenceNumber(request.referenceNumber());
         payment.setNotes(request.notes());
-        payment.setReceivedBy(currentUser.id());
+        payment.setReceivedBy(receivedBy);
 
         for (Allocation allocation : allocations) {
             allocation.invoice().applyPayment(allocation.amount());
@@ -481,7 +498,10 @@ public class PaymentService {
                 payment.isReversal(),
                 payment.isReversal() ? payment.getReversalOf().getReceiptNumber() : null,
                 payment.getNotes(),
-                payment.getReceivedBy() == null ? null : receiverNames.get(payment.getReceivedBy()),
+                // Paid online by the parent: nobody at the school took it.
+                payment.getReceivedBy() == null
+                        ? (payment.getMethod() == PaymentMethod.ONLINE ? "Online" : null)
+                        : receiverNames.get(payment.getReceivedBy()),
                 allocations);
     }
 }

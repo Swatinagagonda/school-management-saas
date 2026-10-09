@@ -74,6 +74,7 @@ public class MessagingService {
         s.setQuietFrom(request.quietFrom());
         s.setQuietUntil(request.quietUntil());
         s.setDailyCap(request.dailyCap());
+        s.setPaymentReceiptsEnabled(request.paymentReceiptsEnabled());
         return toDto(settingsRepository.save(s));
     }
 
@@ -81,7 +82,7 @@ public class MessagingService {
         return new MessagingDtos.Settings(s.isAbsenceEnabled(), s.getAbsenceRoute(), s.isFeeRemindersEnabled(),
                 s.getFeeRoute(), s.isResultsEnabled(), s.getResultsRoute(), s.getReminderDaysBefore(),
                 s.getOverdueRepeatDays(), s.getOverdueMax(), s.isRemindLateFeeExempt(), s.getQuietFrom(),
-                s.getQuietUntil(), s.getDailyCap());
+                s.getQuietUntil(), s.getDailyCap(), s.isPaymentReceiptsEnabled());
     }
 
     // ----------------------------------------------------------------- log

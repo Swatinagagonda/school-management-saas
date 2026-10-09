@@ -13,5 +13,8 @@ public enum ParentAlert {
     FEE_OVERDUE,
 
     /** An exam's results were published. No marks are in the message. */
-    RESULTS_PUBLISHED
+    RESULTS_PUBLISHED,
+
+    /** A fee paid online was received and recorded: the receipt number (STEP 2C-b). */
+    PAYMENT_RECEIVED
 }

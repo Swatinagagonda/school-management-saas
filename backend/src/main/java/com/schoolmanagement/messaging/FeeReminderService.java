@@ -3,6 +3,7 @@ package com.schoolmanagement.messaging;
 import com.schoolmanagement.finance.Invoice;
 import com.schoolmanagement.finance.InvoiceRepository;
 import com.schoolmanagement.finance.StudentConcessionRepository;
+import com.schoolmanagement.finance.online.PayLinkService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,12 +33,14 @@ public class FeeReminderService {
     private final InvoiceRepository invoices;
     private final StudentConcessionRepository concessions;
     private final ParentAlertService alerts;
+    private final PayLinkService payLinks;
 
     public FeeReminderService(InvoiceRepository invoices, StudentConcessionRepository concessions,
-                              ParentAlertService alerts) {
+                              ParentAlertService alerts, PayLinkService payLinks) {
         this.invoices = invoices;
         this.concessions = concessions;
         this.alerts = alerts;
+        this.payLinks = payLinks;
     }
 
     /**
@@ -53,6 +56,8 @@ public class FeeReminderService {
         }
         String school = alerts.schoolName();
         Set<Long> exempt = new HashSet<>(concessions.findLateFeeExemptStudentIds(today));
+        // With online payments on, each reminder carries its invoice's pay link.
+        boolean payOnline = payLinks.available();
         int raised = 0;
 
         for (Invoice invoice : invoices.findOpenDueBy(today.plusDays(settings.getReminderDaysBefore()))) {
@@ -63,7 +68,8 @@ public class FeeReminderService {
             if (today.isBefore(due)) {
                 if (!today.isBefore(due.minusDays(settings.getReminderDaysBefore()))) {
                     raised += alerts.raise(ParentAlert.FEE_DUE_SOON, studentId, "fee-before:" + invoice.getUuid(),
-                            AlertTexts.feeDueSoon(student, invoice.getBillingPeriod(), invoice.getBalanceAmount(), due, school))
+                            AlertTexts.feeDueSoon(student, invoice.getBillingPeriod(), invoice.getBalanceAmount(), due, school,
+                                    payOnline ? payLinks.urlFor(invoice) : null))
                             .isPresent() ? 1 : 0;
                 }
                 continue;
@@ -81,7 +87,8 @@ public class FeeReminderService {
             }
             raised += alerts.raise(ParentAlert.FEE_OVERDUE, studentId,
                     "fee-overdue-%d:%s".formatted(reminder, invoice.getUuid()),
-                    AlertTexts.feeOverdue(student, invoice.getBillingPeriod(), invoice.getBalanceAmount(), due, school))
+                    AlertTexts.feeOverdue(student, invoice.getBillingPeriod(), invoice.getBalanceAmount(), due, school,
+                            payOnline ? payLinks.urlFor(invoice) : null))
                     .isPresent() ? 1 : 0;
         }
         return raised;

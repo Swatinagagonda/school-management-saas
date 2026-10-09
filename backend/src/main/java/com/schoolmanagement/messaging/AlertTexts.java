@@ -27,14 +27,27 @@ public final class AlertTexts {
                 .formatted(student, section, date.format(DAY), school);
     }
 
-    public static String feeDueSoon(String student, String period, BigDecimal amount, LocalDate due, String school) {
-        return "Dear parent, the %s fee of %s for %s is due on %s. Please ignore this if already paid. - %s"
-                .formatted(period, rupees(amount), student, due.format(DAY), school);
+    /** @param payUrl the online pay link, or null when the school does not take payments online */
+    public static String feeDueSoon(String student, String period, BigDecimal amount, LocalDate due, String school,
+                                    String payUrl) {
+        return "Dear parent, the %s fee of %s for %s is due on %s. Please ignore this if already paid. - %s%s"
+                .formatted(period, rupees(amount), student, due.format(DAY), school, pay(payUrl));
     }
 
-    public static String feeOverdue(String student, String period, BigDecimal amount, LocalDate due, String school) {
-        return "Dear parent, the %s fee of %s for %s was due on %s and is unpaid. Please pay at the school office or contact %s."
-                .formatted(period, rupees(amount), student, due.format(DAY), school);
+    /** @param payUrl the online pay link, or null when the school does not take payments online */
+    public static String feeOverdue(String student, String period, BigDecimal amount, LocalDate due, String school,
+                                    String payUrl) {
+        return "Dear parent, the %s fee of %s for %s was due on %s and is unpaid. Please pay at the school office or contact %s.%s"
+                .formatted(period, rupees(amount), student, due.format(DAY), school, pay(payUrl));
+    }
+
+    public static String paymentReceived(String student, String period, BigDecimal amount, String receipt, String school) {
+        return "Dear parent, we received %s for %s (%s fee). Receipt %s. Thank you. - %s"
+                .formatted(rupees(amount), student, period, receipt, school);
+    }
+
+    private static String pay(String payUrl) {
+        return payUrl == null ? "" : " Pay online: " + payUrl;
     }
 
     public static String resultsPublished(String student, String exam, String school) {

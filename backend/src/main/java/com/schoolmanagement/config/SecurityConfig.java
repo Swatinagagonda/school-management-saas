@@ -59,6 +59,11 @@ public class SecurityConfig {
             "/api/v1/auth/forgot-password",
             "/api/v1/auth/reset-password",
             "/api/v1/system/info",
+            // Online fee payment (STEP 2C-b): the parent's pay page and the
+            // gateway's webhook. Rate-limited; the webhook acts only on a
+            // correctly signed message.
+            "/api/v1/public/pay/**",
+            "/api/v1/public/payments/razorpay/webhook/*",
             "/actuator/health", "/actuator/health/**"};
 
     /** API documentation, public only where it is enabled at all. */

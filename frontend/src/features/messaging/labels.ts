@@ -8,6 +8,7 @@ export const ALERT_LABELS: Record<ParentAlert, string> = {
   FEE_DUE_SOON: 'Fee due soon',
   FEE_OVERDUE: 'Fee overdue',
   RESULTS_PUBLISHED: 'Results published',
+  PAYMENT_RECEIVED: 'Payment received',
 }
 
 export const ROUTE_LABELS: Record<AlertRoute, string> = {

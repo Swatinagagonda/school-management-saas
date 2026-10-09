@@ -23,7 +23,7 @@ vi.mock('@/components/ui/ToastProvider', () => ({ useToast: () => ({ success: vi
 const SETTINGS: MessagingSettings = {
   absenceEnabled: true, absenceRoute: 'WHATSAPP_THEN_SMS', feeRemindersEnabled: true, feeRoute: 'WHATSAPP_THEN_SMS',
   resultsEnabled: true, resultsRoute: 'WHATSAPP_THEN_SMS', reminderDaysBefore: 3, overdueRepeatDays: 7, overdueMax: 3,
-  remindLateFeeExempt: false, quietFrom: '21:00:00', quietUntil: '08:00:00', dailyCap: 500,
+  remindLateFeeExempt: false, quietFrom: '21:00:00', quietUntil: '08:00:00', dailyCap: 500, paymentReceiptsEnabled: true,
 }
 
 const SUMMARY: MessagingSummary = {

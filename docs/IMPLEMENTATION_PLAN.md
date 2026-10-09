@@ -6,8 +6,9 @@ Now working through the India reference-parity steps (section 23): STEP 1, 2A, 2
 report) complete; Phase 16 review pass 1 done and findings 1-5 fixed; 2D-a (admin dashboard)
 2D-b (six reports, Excel and print on the hub) and 2D-c (day-end cash) complete; 2F-a (exam
 printouts) and 2F-b (combined result card) complete; 2G-a (parent alerts by SMS and WhatsApp,
-test mode) complete. 2F-c (certificates) is on hold (owner, 2026-10-06).
-**Last updated:** 2026-10-06
+test mode) and 2C-b (online fee payment by UPI through Razorpay, test mode) complete. 2F-c
+(certificates) is on hold (owner, 2026-10-06).
+**Last updated:** 2026-10-07
 
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
@@ -1940,10 +1941,51 @@ recorded as not sent, with Send again refused.
 Not done: real SMS and WhatsApp providers (they need accounts, DLT registration and Meta template
 approval); editable templates; SMS to fee defaulters in bulk; delivery receipts; staff messages.
 
+### STEP 2C-b — Online fee payment by UPI through Razorpay — **COMPLETE** (2026-10-07, test mode)
+
+A parent pays a fee by UPI from the link in a fee reminder or **Pay now** in the portal. Each
+school uses **its own Razorpay account** (owner decision), so the money goes straight to it. The
+payment becomes a **normal receipt**, but only when the gateway itself says the money was taken --
+**never from the browser** (owner's requirement).
+
+| Part | What it does |
+|---|---|
+| Pay link | One per invoice, `https://…/pay/<token>`: an HMAC of the invoice id with the server's key, 128 bits, the same in every reminder, nothing secret stored. Only its SHA-256 is kept, in `pay_link_index` (V29), with the school and invoice -- the one table without row-level security, because the public page has no signed-in school; it holds no names or amounts. Everything after runs under that school's tenant |
+| Pay page (public) | The school, the student shortened ("Asha R."), the fee, the invoice, and the amount due **now** (a late fee added since the reminder is included). Paid, Refund due, not payable and online-payment-off each say so. **Full balance only** (owner decision) |
+| Starting | A Razorpay Payment Link for exactly the balance in **whole paise** (owner's addition: Rs 1,234.56 is 123456; a part of a paisa is refused, never rounded), INR, UPI only, no part payment, Razorpay's own SMS/email off, 30 minutes. The same link is reused while the amount is unchanged; otherwise older links are closed (`payment_link_attempts`, V29) |
+| Confirmation | Razorpay's **webhook**, accepted only when `X-Razorpay-Signature` is the HMAC-SHA256 of the exact body with the school's webhook secret, compared in constant time; a wrong signature is 400 and nothing is done. A safety net every 10 minutes asks Razorpay's API, server to server, about links opened over 30 minutes ago and never confirmed. Back from the gateway, the page shows "Confirming…" and asks the server for two minutes; it never reads the `razorpay_*` values in the address |
+| Checks | Captured; through a link this school created; INR; exactly the paise the link asked; the invoice still owes exactly that. All true: a receipt -- next number, method **Online**, reference "UPI pay_…", received by **Online** (credited to nobody, so never in a person's day-end cash, whoever is signed in) -- the invoice paid, and the parent sent "Payment received, Receipt RCP-…" (2G-a, by the fee reminders' channel, its own switch). Any false: the **whole payment is Refund due** with the reason and the administrators are told in their inbox (owner decisions, including money taken but failing a check: kept, never ignored). Each gateway payment is handled once (`online_payments`, unique per school and gateway id; DELETE revoked) |
+| Refunds | Done in Razorpay's dashboard; **Mark refunded** here records how and by whom. Reversing an online receipt does not return the money |
+| School settings | *Settings → Online payments* (`payment_gateway:manage`, school admins): key id, key secret and webhook secret -- the secrets **encrypted (AES-256-GCM)** with `PAYMENTS_ENCRYPTION_KEY` from the environment, never shown again (only "set, ending 4321"), never logged; the webhook address to give Razorpay; **Allow live payments** needed before an `rzp_live_` key is used; **Test the connection**. The list of online payments with their receipt or reason |
+| Switch | `app.payments.gateway`: `simulated` (default; no internet, no money -- its UPI page makes the server deliver a webhook signed exactly as Razorpay's, so the real checks run) or `razorpay`. Any other name stops the application at startup. Without `PAYMENTS_ENCRYPTION_KEY`, online payments are unavailable |
+| Rate limits (owner's addition) | Per address, a minute: the pay page 60, starting a payment 10; the webhook 300 per school. In memory, per server; 429 beyond |
+| Fee reminders | Carry "Pay online: <link>" while the school takes payments online. That wording must be registered as its own DLT template when real SMS starts |
+
+Tests: `OnlinePaymentTest` (15: whole paise including 1234.56; signatures, a changed byte, another
+secret; the rate limit; secrets encrypted and never shown, live keys need permission; settings
+refused to a teacher and an accountant; the pay page and its stable link, an invalid token; the
+exact paise asked, the link reused, a new one when the balance changes; paid -- an Online receipt
+credited to nobody, the invoice paid, the parent told; the same webhook twice; a wrong signature, a
+tampered amount, another secret, no signature; Refund due for a wrong amount and an unknown link,
+nothing for an uncaptured payment, admins told; paid at the counter meanwhile, then marked
+refunded; reconciliation through the gateway's API after 30 minutes; schools kept apart; the
+reminder's pay link only while on). Frontend: the pay page, coming back without trusting the
+address, paid and refund-due states, an invalid link; the simulated checkout; settings never
+showing a secret and saving only what was typed; the payments list and Mark refunded. Browser:
+`e2e/online-payments.spec.ts` -- the admin enters test keys and turns it on, a forged webhook is
+refused, the mother presses Pay now in the portal, pays Rs 1,234.56 on the simulated UPI page and
+comes back to "Paid" with the receipt number; the receipt is Online, the payment recorded from
+the webhook, and "Payment received" queued for her.
+
+Checked by hand later against Razorpay's own test mode (needs a public address for the webhook):
+set `PAYMENTS_GATEWAY=razorpay` and `PUBLIC_API_BASE_URL`, enter `rzp_test_` keys, add the webhook
+for `payment_link.paid`, and pay with Razorpay's test UPI id. Not done: cards and netbanking,
+refunds through the API, settlement reports, a parent wallet for credit.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.**
-- **C. Fees:** done (STEP 2C); UPI/Razorpay later.
+- **C. Fees:** done (STEP 2C); online payment by UPI through Razorpay, test mode (2C-b).
 - **D. Dashboards and reports.** Done: admin dashboard (2D-a), six reports with Excel and print (2D-b), day-end cash (2D-c).
 - **E. Staff attendance, salary and loans.** Done: QR check-in (2E-a), salary (2E-b), loans (2E-c), reports (2E-d).
 - **F. Exams:** done: date sheet, admit cards, printable marksheet, tabulation sheet and position
