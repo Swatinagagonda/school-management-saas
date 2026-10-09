@@ -142,6 +142,19 @@ app:
     max-failed-login-attempts: 5
     lockout-duration: PT15M
 
+  # Online fee payment by UPI (STEP 2C-b). Each school enters its own
+  # Razorpay keys in Settings; their secrets are encrypted with
+  # PAYMENTS_ENCRYPTION_KEY (32 random bytes, base64: openssl rand -base64 32).
+  # Without it online payments are unavailable. The gateway is "simulated"
+  # (no internet, no money: development and tests) or "razorpay".
+  payments:
+    gateway: ${PAYMENTS_GATEWAY:simulated}
+    encryption-key: ${PAYMENTS_ENCRYPTION_KEY:}
+    # Where parents open pay links (the web app), and where Razorpay sends
+    # its webhook (this server, reachable from the internet in production).
+    pay-base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
+    api-base-url: ${PUBLIC_API_BASE_URL:http://localhost:8080}
+
   # Self-service password reset by email. Email is sent only when BOTH a mail
   # server (SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME,
   # SPRING_MAIL_PASSWORD) and MAIL_FROM are set; until then no link leaves the

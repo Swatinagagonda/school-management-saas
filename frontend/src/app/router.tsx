@@ -101,6 +101,9 @@ const CampusesPage = page(() => import('@/features/settings/CampusesPage'), 'Cam
 const SessionsPage = page(() => import('@/features/settings/SessionsPage'), 'SessionsPage')
 const ParentAlertsSettingsPage = page(() => import('@/features/messaging/ParentAlertsSettingsPage'), 'ParentAlertsSettingsPage')
 const MessagesPage = page(() => import('@/features/messaging/MessagesPage'), 'MessagesPage')
+const OnlinePaymentsPage = page(() => import('@/features/payments/OnlinePaymentsPage'), 'OnlinePaymentsPage')
+const PayPage = page(() => import('@/features/payments/PayPage'), 'PayPage')
+const SimulatedCheckoutPage = page(() => import('@/features/payments/PayPage'), 'SimulatedCheckoutPage')
 
 /**
  * Route tree.
@@ -122,6 +125,25 @@ export const router = createBrowserRouter([
     element: (
       <Suspense fallback={<PageSkeleton />}>
         <RegisterSchoolPage />
+      </Suspense>
+    ),
+  },
+  {
+    // Public: a parent paying a fee from a reminder's link. No sign-in; the
+    // link itself is the key, and the server shows no more than paying needs.
+    path: '/pay/:token',
+    element: (
+      <Suspense fallback={<PageSkeleton />}>
+        <PayPage />
+      </Suspense>
+    ),
+  },
+  {
+    // Public, test mode only: the simulated gateway's UPI page.
+    path: '/pay/:token/simulated/:linkId',
+    element: (
+      <Suspense fallback={<PageSkeleton />}>
+        <SimulatedCheckoutPage />
       </Suspense>
     ),
   },
@@ -278,6 +300,7 @@ export const router = createBrowserRouter([
       { path: 'settings/sessions', element: <SessionsPage /> },
       { path: 'settings/parent-alerts', element: <ParentAlertsSettingsPage /> },
       { path: 'messages', element: <MessagesPage /> },
+      { path: 'settings/online-payments', element: <OnlinePaymentsPage /> },
 
       { path: '*', element: <NotFoundPage /> },
     ],

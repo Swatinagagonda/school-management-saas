@@ -1657,7 +1657,7 @@ export interface CombinedResultPrint {
 // Parent alerts by SMS and WhatsApp (STEP 2G-a)
 // ---------------------------------------------------------------------------
 
-export type ParentAlert = 'ABSENCE' | 'FEE_DUE_SOON' | 'FEE_OVERDUE' | 'RESULTS_PUBLISHED'
+export type ParentAlert = 'ABSENCE' | 'FEE_DUE_SOON' | 'FEE_OVERDUE' | 'RESULTS_PUBLISHED' | 'PAYMENT_RECEIVED'
 export type AlertRoute = 'WHATSAPP_THEN_SMS' | 'SMS' | 'WHATSAPP'
 export type MessageChannel = 'SMS' | 'WHATSAPP'
 export type OutboxStatus = 'QUEUED' | 'SENDING' | 'SENT' | 'TEST' | 'FAILED' | 'SKIPPED'
@@ -1677,6 +1677,8 @@ export interface MessagingSettings {
   quietFrom: string
   quietUntil: string
   dailyCap: number
+  /** "Payment received" after an online payment, by the fee reminders' channel. */
+  paymentReceiptsEnabled: boolean
 }
 
 /** One message in the log. The phone is masked: "+91 ******2345". */
@@ -1706,6 +1708,67 @@ export interface MessagingSummary {
   capReached: boolean
   thisMonth: number
   queued: number
+}
+
+// ---------------------------------------------------------------------------
+// Online fee payment by UPI (STEP 2C-b)
+// ---------------------------------------------------------------------------
+
+export type PayState = 'PAYABLE' | 'PAID' | 'REFUND_DUE' | 'NOT_PAYABLE' | 'UNAVAILABLE'
+
+/** The public pay page: no more about the family than paying needs. */
+export interface PayPage {
+  state: PayState
+  schoolName: string
+  /** Shortened: "Asha R." */
+  studentName: string
+  billingPeriod: string
+  invoiceNumber: string
+  amountDue: string
+  receiptNumber: string | null
+  paidAmount: string | null
+  testMode: boolean
+}
+
+export interface OnlinePaymentSettings {
+  /** The server has its encryption key: online payments can be set up at all. */
+  available: boolean
+  gateway: string
+  enabled: boolean
+  liveAllowed: boolean
+  keyId: string | null
+  keySecretSet: boolean
+  keySecretEnding: string | null
+  webhookSecretSet: boolean
+  webhookUrl: string
+  ready: boolean
+  liveKey: boolean
+}
+
+export interface UpdateOnlinePaymentSettings {
+  enabled: boolean
+  liveAllowed: boolean
+  keyId: string | null
+  /** Blank keeps the stored secret. */
+  keySecret: string | null
+  webhookSecret: string | null
+}
+
+export type OnlinePaymentStatus = 'RECORDED' | 'REFUND_DUE' | 'REFUNDED'
+
+export interface OnlinePaymentEntry {
+  id: string
+  paidAt: string
+  studentName: string | null
+  invoiceNumber: string | null
+  amount: string
+  gatewayPaymentId: string
+  status: OnlinePaymentStatus
+  reason: string | null
+  receiptNumber: string | null
+  confirmedBy: 'WEBHOOK' | 'GATEWAY_API'
+  refundNote: string | null
+  refundedAt: string | null
 }
 
 export interface ExamPrintSettings {

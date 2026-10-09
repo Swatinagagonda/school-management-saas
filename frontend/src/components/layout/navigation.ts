@@ -8,6 +8,7 @@ import {
   CalendarRange,
   Clock,
   ClipboardCheck,
+  CreditCard,
   FileBarChart,
   FileCheck2,
   FileText,
@@ -142,6 +143,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'Campuses', to: '/settings/campuses', icon: Building2, permission: 'school:read' },
       { label: 'Academic sessions', to: '/settings/sessions', icon: CalendarRange, permission: 'academics:read' },
       { label: 'Parent alerts', to: '/settings/parent-alerts', icon: BellRing, permission: 'messaging:manage' },
+      { label: 'Online payments', to: '/settings/online-payments', icon: CreditCard, permission: 'payment_gateway:manage' },
     ],
   },
 ]

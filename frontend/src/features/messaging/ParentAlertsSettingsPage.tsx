@@ -120,6 +120,16 @@ export function ParentAlertsSettingsPage() {
                 onEnabled={(v) => change({ resultsEnabled: v })}
                 onRoute={(v) => change({ resultsRoute: v })}
               />
+              <label className="flex items-start gap-3 text-sm">
+                <input type="checkbox" className="mt-0.5 size-4 rounded border-ink-300" checked={form.paymentReceiptsEnabled}
+                  onChange={(e) => change({ paymentReceiptsEnabled: e.target.checked })} />
+                <span>
+                  <span className="font-medium text-ink-900">Payment received</span>
+                  <span className="block text-xs text-ink-500">
+                    After a fee is paid online: the amount and the receipt number. By the fee reminders' channel.
+                  </span>
+                </span>
+              </label>
             </CardBody>
           </Card>
 

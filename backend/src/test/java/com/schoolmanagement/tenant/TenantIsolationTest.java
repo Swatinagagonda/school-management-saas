@@ -1150,7 +1150,9 @@ class TenantIsolationTest {
     void everyTenantTableIsProtected() {
         // Without this, adding a table in a later phase and forgetting the
         // policy would be a silent, undetectable hole. Here it is a build
-        // failure naming the table.
+        // failure naming the table. pay_link_index is exempt on purpose
+        // (V29): the public pay page has no signed-in school and finds it
+        // from the link; the table holds only a token hash and ids.
         @SuppressWarnings("unchecked")
         List<String> unprotected = transactionTemplate.execute(status ->
                 entityManager.createNativeQuery("""
@@ -1163,14 +1165,34 @@ class TenantIsolationTest {
                           AND t.table_type = 'BASE TABLE'
                           AND c.table_name NOT IN (
                                 SELECT tablename FROM pg_policies WHERE schemaname = 'public')
-                          AND c.table_name NOT IN ('users', 'roles')
+                          AND c.table_name NOT IN ('users', 'roles', 'pay_link_index')
                         ORDER BY c.table_name
                         """).getResultList());
 
         assertThat(unprotected)
                 .as("These tables carry school_id but have no row-level security policy. "
-                        + "Add one, or add a documented exemption in V5__tenant_isolation.sql.")
+                        + "Add one, or add a documented exemption (V5__tenant_isolation.sql, V29__online_payments.sql).")
                 .isEmpty();
+    }
+
+    @Test
+    @DisplayName("pay_link_index, exempt from RLS, holds only the token hash and ids")
+    void payLinkIndexHoldsNothingElse() {
+        // The exemption above is safe only while this table holds nothing a
+        // reader of another school could use. A new column (a name, an
+        // amount, the token itself) must be a deliberate decision, made here.
+        @SuppressWarnings("unchecked")
+        List<String> columns = transactionTemplate.execute(status ->
+                entityManager.createNativeQuery("""
+                        SELECT column_name FROM information_schema.columns
+                        WHERE table_schema = 'public' AND table_name = 'pay_link_index'
+                        ORDER BY column_name
+                        """).getResultList());
+
+        assertThat(columns)
+                .as("pay_link_index has no row-level security. A new column there is visible across "
+                        + "schools: give the table a policy instead, or justify the column here and in V29.")
+                .containsExactly("created_at", "invoice_id", "school_id", "token_hash");
     }
 
     @Test

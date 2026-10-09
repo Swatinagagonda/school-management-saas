@@ -1,5 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
-import { Receipt, Wallet } from 'lucide-react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { Receipt, Smartphone, Wallet } from 'lucide-react'
+import { ApiError } from '@/api/client'
+import { fetchPortalPayAvailable, fetchPortalPayLink } from '@/api/endpoints/onlinePayments'
+import type { InvoiceSummary } from '@/api/types'
+import { Button } from '@/components/ui/Button'
 import { useParams } from 'react-router-dom'
 import { fetchChildInvoices, fetchChildPayments, scopeKey, childScope } from '@/api/endpoints/portal'
 import { Badge } from '@/components/ui/Badge'
@@ -21,6 +25,8 @@ export function InvoicesPage() {
     queryKey: [...scopeKey(childScope(childId)), 'invoices'],
     queryFn: () => fetchChildInvoices(childId),
   })
+  // Pay now only when the school takes fees online.
+  const online = useQuery({ queryKey: ['portal', 'online-payments'], queryFn: fetchPortalPayAvailable })
 
   return (
     <PortalQuery
@@ -70,12 +76,42 @@ export function InvoicesPage() {
                     <dd className="font-semibold text-ink-900">{formatMoney(invoice.balanceAmount)}</dd>
                   </div>
                 </dl>
+                {online.data?.enabled && payable(invoice) && (
+                  <PayNow childId={childId} invoice={invoice} />
+                )}
               </li>
             ))}
           </ul>
         </Card>
       )}
     </PortalQuery>
+  )
+}
+
+/** Still owing, and open to payment. */
+function payable(invoice: InvoiceSummary): boolean {
+  return isPositive(invoice.balanceAmount) && ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'].includes(invoice.status)
+}
+
+/** Opens the same pay page a reminder links to: the whole balance, by UPI. */
+function PayNow({ childId, invoice }: { childId: string; invoice: InvoiceSummary }) {
+  const go = useMutation({
+    mutationFn: () => fetchPortalPayLink(childId, invoice.id),
+    onSuccess: ({ url }) => window.location.assign(url),
+  })
+  return (
+    <div className="sm:col-span-2 sm:flex sm:items-center sm:justify-end sm:gap-3">
+      {go.isError && (
+        <p role="alert" className="text-sm text-danger-700">
+          {go.error instanceof ApiError ? go.error.message : 'The payment page could not be opened.'}
+        </p>
+      )}
+      <Button size="sm" isLoading={go.isPending} onClick={() => go.mutate()}
+        leftIcon={<Smartphone className="size-4" aria-hidden="true" />}
+        aria-label={`Pay ${formatMoney(invoice.balanceAmount)} now for ${invoice.billingPeriod}`}>
+        Pay {formatMoney(invoice.balanceAmount)} now
+      </Button>
+    </div>
   )
 }
 

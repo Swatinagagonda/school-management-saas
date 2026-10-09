@@ -146,7 +146,7 @@ evidenced elsewhere by the vendor · **B** = strongly implied · **C** = our inf
 | 5 | Fee structure & auto-generation | V | 9:18–9:44 | ✅ Per-class structures, monthly/quarterly/annual items, duplicate-safe runs. The reference stores a monthly fee on each student's admission form instead. |
 | 6 | Fee vouchers & receipts | V | 11:17–12:07 | ✅ STEP 2C: printable receipt (parent and school copy, amount in words) and fee voucher (parent, bank and school copy, with bank details, UPI ID and the amount after the due date). No barcode, by decision. Three students to a page is not done. |
 | 7 | Fee collection (counter) | V | 12:07–13:14 | ✅ Full and partial payments, oldest-invoice-first allocation, reversal by counter-entry. |
-| 8 | Online fee payment | A | — | ❌ Not shown in this video. Roadmap Phase 10 (UPI). |
+| 8 | Online fee payment | A | — | ✅ STEP 2C-b: UPI through each school's own Razorpay account, from a reminder's link or the portal; a normal receipt only on the gateway's signed confirmation. Test mode until live keys. |
 | 9 | Parent wallet / family credit | V | 9:44–10:22 | ❌ The `WALLET` payment method is reserved; the feature is deferred. |
 | 10 | Concessions, discounts, arrears | V | 11:46, 13:03 | ◐ Per-student concessions and arrears via invoices and defaulters. A discount given at the counter while taking payment is missing. STEP 2C: a late-fee rule, a one-off waiver per invoice, and concessions that exempt a student from late fees. |
 | 11 | Accounting: income, expenses | V | 13:45–14:18, 15:53–16:14 | ◐ Simple ledger: expenses plus a billed/collected/outstanding summary for any date range. No day-by-day or month-by-month profit-and-loss view. |
@@ -469,8 +469,8 @@ Raised by this analysis; status as of 2026-09-28.
    still no screen for a school to set its scale up; that is part of Phase 1.
 4. **Accounting depth — answered for v1.** A simple income/expense ledger (built in Phase
    10). The reference goes further with day-end cash balancing per accountant (row 12).
-5. **Payment gateway — still open.** Roadmap Phase 10 plans UPI; the provider and merchant
-   account are still to be chosen.
+5. **Payment gateway — answered (STEP 2C-b).** Razorpay, UPI only, each school its own
+   account and keys; built and tested in test mode.
 
 ---
 
@@ -756,7 +756,7 @@ students were already invoiced, and how many had no fee structure.
 | Row button: Print Receipt | ✅ STEP 2C: after saving, on recent receipts, and on the Receipts list |
 | Row button: Take Payment | ◐ One payment form per student, allocated oldest invoice first |
 | Payments history | ✅ The six most recent receipts, with reversals marked |
-| Take payment: total due, partial payment, method | ✅ Cash, cheque, bank transfer, card, online/UPI (recorded, not taken online) |
+| Take payment: total due, partial payment, method | ✅ Cash, cheque, bank transfer, card, online/UPI; parents can also pay by UPI online (STEP 2C-b) |
 | Take payment: late fee, discount | ◐ The late fee comes from the rule, not typed at the counter; a counter discount is not done |
 | Take payment: date | ✅ STEP 2C |
 | Take payment: SMS yes/no | ❌ |
@@ -848,7 +848,7 @@ Ours also has E for excused.
 |---|---|
 | INR with Indian grouping (1,00,000) | ✅ STEP 1: new schools default to INR; every amount shows the school's symbol, rupees in lakh/crore grouping (₹1,00,000.00) |
 | Asia/Kolkata time zone | ✅ STEP 1: the default for new schools (locale en-IN); existing schools keep theirs |
-| UPI / Razorpay | ❌ Roadmap Phase 10 |
+| UPI / Razorpay | ✅ STEP 2C-b (test mode) |
 | Transfer Certificate template | ❌ |
 | Guardian mobile or a non-Aadhaar ID instead of CNIC | ✅ Mobile number only. No ID number is recorded (owner decision, V17). |
 | English / Hindi / Kannada | ❌ Roadmap Phase 8 |

@@ -162,7 +162,7 @@ class ParentAlertsTest {
                 EnumSet.allOf(DayOfWeek.class), new BigDecimal("75.00"), true, false)));
         settings(s -> new MessagingDtos.Settings(s.absenceEnabled(), s.absenceRoute(), s.feeRemindersEnabled(),
                 s.feeRoute(), s.resultsEnabled(), s.resultsRoute(), s.reminderDaysBefore(), s.overdueRepeatDays(),
-                s.overdueMax(), s.remindLateFeeExempt(), LocalTime.MIDNIGHT, LocalTime.MIDNIGHT, s.dailyCap()));
+                s.overdueMax(), s.remindLateFeeExempt(), LocalTime.MIDNIGHT, LocalTime.MIDNIGHT, s.dailyCap(), s.paymentReceiptsEnabled()));
     }
 
     @AfterEach
@@ -259,7 +259,7 @@ class ParentAlertsTest {
     void switchedOff() {
         settings(s -> new MessagingDtos.Settings(false, s.absenceRoute(), s.feeRemindersEnabled(), s.feeRoute(),
                 s.resultsEnabled(), s.resultsRoute(), s.reminderDaysBefore(), s.overdueRepeatDays(), s.overdueMax(),
-                s.remindLateFeeExempt(), s.quietFrom(), s.quietUntil(), s.dailyCap()));
+                s.remindLateFeeExempt(), s.quietFrom(), s.quietUntil(), s.dailyCap(), s.paymentReceiptsEnabled()));
         markAbsent(asha);
         assertThat(all()).isEmpty();
     }
@@ -340,7 +340,7 @@ class ParentAlertsTest {
 
         settings(s -> new MessagingDtos.Settings(s.absenceEnabled(), s.absenceRoute(), s.feeRemindersEnabled(),
                 s.feeRoute(), s.resultsEnabled(), s.resultsRoute(), s.reminderDaysBefore(), s.overdueRepeatDays(),
-                s.overdueMax(), true, s.quietFrom(), s.quietUntil(), s.dailyCap()));
+                s.overdueMax(), true, s.quietFrom(), s.quietUntil(), s.dailyCap(), s.paymentReceiptsEnabled()));
         remind(invoice.dueDate().plusDays(2));
         assertThat(all().stream().filter(m -> m.getStudentId().equals(studentId(asha))))
                 .extracting(OutboxMessage::getAlert).containsExactlyInAnyOrder(ParentAlert.FEE_DUE_SOON, ParentAlert.FEE_OVERDUE);
@@ -353,7 +353,7 @@ class ParentAlertsTest {
     void dailyCap() {
         settings(s -> new MessagingDtos.Settings(s.absenceEnabled(), s.absenceRoute(), s.feeRemindersEnabled(),
                 s.feeRoute(), s.resultsEnabled(), s.resultsRoute(), s.reminderDaysBefore(), s.overdueRepeatDays(),
-                s.overdueMax(), s.remindLateFeeExempt(), s.quietFrom(), s.quietUntil(), 1));
+                s.overdueMax(), s.remindLateFeeExempt(), s.quietFrom(), s.quietUntil(), 1, s.paymentReceiptsEnabled()));
         for (int i = 0; i < 3; i++) {
             int n = i;
             as(() -> alerts.raise(ParentAlert.ABSENCE, studentId(asha), "cap:" + n, "Hello " + n));
@@ -518,7 +518,7 @@ class ParentAlertsTest {
     private static MessagingDtos.Settings withRoutes(MessagingDtos.Settings s, AlertRoute route) {
         return new MessagingDtos.Settings(s.absenceEnabled(), route, s.feeRemindersEnabled(), route,
                 s.resultsEnabled(), route, s.reminderDaysBefore(), s.overdueRepeatDays(), s.overdueMax(),
-                s.remindLateFeeExempt(), s.quietFrom(), s.quietUntil(), s.dailyCap());
+                s.remindLateFeeExempt(), s.quietFrom(), s.quietUntil(), s.dailyCap(), s.paymentReceiptsEnabled());
     }
 
     private List<OutboxMessage> all() {

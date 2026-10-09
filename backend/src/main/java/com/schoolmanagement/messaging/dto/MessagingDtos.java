@@ -36,7 +36,9 @@ public final class MessagingDtos {
             @NotNull LocalTime quietFrom,
             @NotNull LocalTime quietUntil,
             @Min(value = 0, message = "The daily limit cannot be negative")
-            @Max(value = 100000, message = "The daily limit is at most 100000") int dailyCap) {
+            @Max(value = 100000, message = "The daily limit is at most 100000") int dailyCap,
+            /** "Payment received" after an online payment (STEP 2C-b). */
+            boolean paymentReceiptsEnabled) {
     }
 
     /**
