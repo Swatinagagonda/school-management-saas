@@ -114,6 +114,9 @@ public class PaymentService {
     private PaymentResponse record(RecordPaymentRequest request, Long receivedBy) {
         Student student = findStudent(request.studentId());
         BigDecimal amount = request.amount();
+        // Before any balance is read: a payment for the same student at the
+        // same moment waits here, then sees what this one leaves.
+        invoiceRepository.lockForPayment(student.getId());
 
         if (amount.signum() <= 0) {
             throw new BusinessRuleException("A payment must be greater than zero");

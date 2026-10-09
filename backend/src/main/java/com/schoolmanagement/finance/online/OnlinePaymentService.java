@@ -8,6 +8,9 @@ import com.schoolmanagement.communication.NotificationDispatcher;
 import com.schoolmanagement.communication.NotificationType;
 import com.schoolmanagement.finance.Invoice;
 import com.schoolmanagement.finance.InvoiceRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import org.hibernate.Hibernate;
 import com.schoolmanagement.finance.Money;
 import com.schoolmanagement.finance.PaymentMethod;
 import com.schoolmanagement.finance.PaymentRepository;
@@ -93,6 +96,9 @@ public class OnlinePaymentService {
     private final SchoolClock clock;
     private final ObjectMapper json;
     private final TransactionTemplate transaction;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     public OnlinePaymentService(OnlinePaymentRepository onlinePayments, PaymentLinkAttemptRepository attempts,
                                 GatewaySettingsRepository settingsRepository, PayLinkService payLinks,
@@ -189,6 +195,14 @@ public class OnlinePaymentService {
         Optional<PaymentLinkAttempt> attempt = reported.linkId() == null ? Optional.empty()
                 : attempts.findByGatewayLinkId(reported.linkId());
         Invoice invoice = attempt.map(PaymentLinkAttempt::getInvoice).orElse(null);
+        if (invoice != null) {
+            // Paid at the counter at this very moment: wait for it, then check
+            // the balance it left, so this payment is Refund due, not an error.
+            invoices.lockForPaymentOn(invoice.getId());
+            if (Hibernate.isInitialized(invoice)) {
+                entityManager.refresh(invoice);
+            }
+        }
         OnlinePayment online = new OnlinePayment(gateway.name(), reported, confirmedBy,
                 invoice == null ? null : invoice.getId(), invoice == null ? null : invoice.getStudent().getId());
 

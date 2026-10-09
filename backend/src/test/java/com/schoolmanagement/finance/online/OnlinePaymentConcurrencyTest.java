@@ -11,13 +11,19 @@ import com.schoolmanagement.finance.FeeSetupService;
 import com.schoolmanagement.finance.InvoiceRepository;
 import com.schoolmanagement.finance.InvoiceService;
 import com.schoolmanagement.finance.InvoiceStatus;
+import com.schoolmanagement.common.error.BusinessRuleException;
+import com.schoolmanagement.communication.NotificationRepository;
+import com.schoolmanagement.communication.NotificationType;
+import com.schoolmanagement.finance.PaymentMethod;
 import com.schoolmanagement.finance.PaymentService;
 import com.schoolmanagement.finance.dto.FeeHeadRequest;
 import com.schoolmanagement.finance.dto.FeeStructureItemRequest;
 import com.schoolmanagement.finance.dto.FeeStructureRequest;
 import com.schoolmanagement.finance.dto.GenerateInvoicesRequest;
 import com.schoolmanagement.finance.dto.InvoiceSummary;
+import com.schoolmanagement.finance.dto.PaymentAllocationRequest;
 import com.schoolmanagement.finance.dto.PaymentResponse;
+import com.schoolmanagement.finance.dto.RecordPaymentRequest;
 import com.schoolmanagement.finance.online.OnlinePaymentService.Outcome;
 import com.schoolmanagement.finance.online.dto.OnlinePaymentDtos;
 import com.schoolmanagement.iam.role.RoleRepository;
@@ -47,6 +53,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
@@ -68,6 +75,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -109,6 +117,7 @@ class OnlinePaymentConcurrencyTest {
     @Autowired private OnlineSettingsService settingsService;
     @Autowired private OnlinePaymentRepository onlinePayments;
     @Autowired private OutboxMessageRepository outbox;
+    @Autowired private NotificationRepository notifications;
     @Autowired private InvoiceRepository invoiceRepository;
     @Autowired private InvoiceService invoices;
     @Autowired private PaymentService payments;
@@ -129,8 +138,14 @@ class OnlinePaymentConcurrencyTest {
     private UUID schoolUuid;
     /** One per student: the student, and the link opened to pay the month's invoice. */
     private final List<Payer> payers = new ArrayList<>();
+    /** The school admin, at the fee counter. */
+    private Authentication clerk;
 
-    private record Payer(StudentDetail student, String linkId) {
+    private record Payer(StudentDetail student, UUID invoiceId, String linkId) {
+    }
+
+    /** What one side of a race came to: its result, or the exception it ended with. */
+    private record Result<T>(T value, Throwable error) {
     }
 
     @BeforeEach
@@ -160,9 +175,10 @@ class OnlinePaymentConcurrencyTest {
             InvoiceSummary invoice = as(() -> invoices.forStudent(student.id())).getFirst();
             String url = as(() -> payLinks.urlFor(invoiceRepository.findByUuid(invoice.id()).orElseThrow()));
             String redirect = payLinks.start(url.substring(url.lastIndexOf('/') + 1)).redirectUrl();
-            payers.add(new Payer(student, redirect.substring(redirect.lastIndexOf('/') + 1)));
+            payers.add(new Payer(student, invoice.id(), redirect.substring(redirect.lastIndexOf('/') + 1)));
         }
         // The webhooks come from the gateway, with nobody signed in.
+        clerk = SecurityContextHolder.getContext().getAuthentication();
         SecurityContextHolder.clearContext();
     }
 
@@ -181,7 +197,7 @@ class OnlinePaymentConcurrencyTest {
             return () -> online.webhook(schoolUuid, body, WebhookSignature.sign(body, WEBHOOK_SECRET));
         }).toList();
 
-        assertThat(together(deliveries)).hasSize(PARENTS).containsOnly(Outcome.RECORDED);
+        assertThat(values(together(deliveries))).hasSize(PARENTS).containsOnly(Outcome.RECORDED);
 
         List<PaymentResponse> receipts = new ArrayList<>();
         for (Payer payer : fifty) {
@@ -216,7 +232,7 @@ class OnlinePaymentConcurrencyTest {
         Callable<Outcome> delivery = () -> online.webhook(schoolUuid, body, signature);
 
         // An error would make the gateway send it yet again; each delivery must answer cleanly.
-        assertThat(together(List.of(delivery, delivery))).containsExactlyInAnyOrder(Outcome.RECORDED, Outcome.DUPLICATE);
+        assertThat(values(together(List.of(delivery, delivery)))).containsExactlyInAnyOrder(Outcome.RECORDED, Outcome.DUPLICATE);
 
         InvoiceSummary invoice = as(() -> invoices.forStudent(payer.student().id())).getFirst();
         assertThat(invoice.status()).isEqualTo(InvoiceStatus.PAID);
@@ -228,28 +244,112 @@ class OnlinePaymentConcurrencyTest {
         assertThat(as(() -> outbox.findAll())).filteredOn(m -> m.getAlert() == ParentAlert.PAYMENT_RECEIVED).hasSize(1);
     }
 
+    @Test
+    @DisplayName("paid at the counter and online at the same moment: one applied, the online one otherwise Refund due, never overpaid")
+    void counterAndOnlineAtOnce() throws Exception {
+        // Ten invoices, each raced once. The webhook has more to do before it
+        // reaches the invoice, so the counter starts 0 to 900 ms later across
+        // the races: both orders of arrival then occur, each checked below.
+        List<Payer> raced = payers.subList(0, 10);
+        int onlineWon = 0;
+        for (int round = 0; round < raced.size(); round++) {
+            Payer payer = raced.get(round);
+            long counterLater = round * 100L;
+            String paymentId = "pay_race_" + payer.student().id();
+            byte[] body = event(payer.linkId(), paymentId);
+            Callable<Object> fromGateway = () -> online.webhook(schoolUuid, body, WebhookSignature.sign(body, WEBHOOK_SECRET));
+            Callable<Object> atCounter = () -> {
+                Thread.sleep(counterLater);
+                SecurityContextHolder.getContext().setAuthentication(clerk);
+                try {
+                    return as(() -> payments.record(new RecordPaymentRequest(payer.student().id(), new BigDecimal("1234.56"),
+                            PaymentMethod.CASH, null, null, null,
+                            List.of(new PaymentAllocationRequest(payer.invoiceId(), new BigDecimal("1234.56"))))));
+                } finally {
+                    SecurityContextHolder.clearContext();
+                }
+            };
+            List<Result<Object>> results = together(List.of(fromGateway, atCounter));
+            Result<Object> gatewayResult = results.get(0);
+            Result<Object> counterResult = results.get(1);
+
+            // The gateway's delivery always answers cleanly: an error would only make it send again.
+            assertThat(gatewayResult.error()).as("the webhook for %s", paymentId).isNull();
+            Outcome outcome = (Outcome) gatewayResult.value();
+            assertThat(outcome).isIn(Outcome.RECORDED, Outcome.REFUND_DUE);
+
+            // Exactly one applied: the invoice paid once, never past zero, by a single receipt.
+            InvoiceSummary invoice = as(() -> invoices.forStudent(payer.student().id())).getFirst();
+            assertThat(invoice.status()).isEqualTo(InvoiceStatus.PAID);
+            assertThat(new BigDecimal(invoice.paidAmount())).isEqualByComparingTo("1234.56");
+            assertThat(new BigDecimal(invoice.balanceAmount())).isEqualByComparingTo("0");
+            List<PaymentResponse> receipts = as(() -> payments.forStudent(payer.student().id()));
+            assertThat(receipts).hasSize(1);
+
+            OnlinePayment record = as(() -> onlinePayments.findAll()).stream()
+                    .filter(p -> p.getGatewayPaymentId().equals(paymentId)).findFirst().orElseThrow();
+            if (outcome == Outcome.RECORDED) {
+                onlineWon++;
+                // The counter was refused, with a reason the clerk can act on, and took nothing.
+                assertThat(counterResult.error()).as("the counter, after the online payment")
+                        .isInstanceOf(BusinessRuleException.class);
+                assertThat(receipts.getFirst().method()).isEqualTo(PaymentMethod.ONLINE);
+                assertThat(record.getStatus()).isEqualTo(OnlinePayment.Status.RECORDED);
+            } else {
+                // The counter's cash applied; the money taken online is kept to refund.
+                assertThat(counterResult.error()).as("the counter, before the online payment").isNull();
+                assertThat(receipts.getFirst().method()).isEqualTo(PaymentMethod.CASH);
+                assertThat(record.getStatus()).isEqualTo(OnlinePayment.Status.REFUND_DUE);
+                assertThat(record.getReason()).contains("already paid");
+            }
+        }
+        int refunds = raced.size() - onlineWon;
+        assertThat(onlineWon).as("races the online payment reached first").isPositive();
+        assertThat(refunds).as("races the counter reached first").isPositive();
+        // Each Refund due told the admins once.
+        assertThat(as(() -> notifications.findAll())).filteredOn(n -> n.getType() == NotificationType.SYSTEM)
+                .extracting(n -> n.getTitle()).hasSize(refunds).containsOnly("Online payment needs a refund");
+        assertThat(as(() -> online.refundsDue())).isEqualTo(refunds);
+        // One receipt per race, numbered 1 to 10: no gaps or repeats.
+        List<Integer> serials = new ArrayList<>();
+        for (Payer payer : raced) {
+            as(() -> payments.forStudent(payer.student().id())).forEach(r -> serials.add(serial(r.receiptNumber())));
+        }
+        assertThat(serials.stream().sorted().toList()).containsExactlyElementsOf(IntStream.rangeClosed(1, 10).boxed().toList());
+    }
+
     // ---------------------------------------------------------------- helpers
 
-    /** Runs every task on its own thread, all released at once; the outcomes, or the first failure. */
-    private static List<Outcome> together(List<Callable<Outcome>> tasks) throws Exception {
+    /** Runs every task on its own thread, all released at once; each one's result or exception, in order. */
+    private static <T> List<Result<T>> together(List<Callable<T>> tasks) throws Exception {
         CyclicBarrier gate = new CyclicBarrier(tasks.size());
         ExecutorService pool = Executors.newFixedThreadPool(tasks.size());
         try {
-            List<Future<Outcome>> futures = new ArrayList<>();
-            for (Callable<Outcome> task : tasks) {
+            List<Future<T>> futures = new ArrayList<>();
+            for (Callable<T> task : tasks) {
                 futures.add(pool.submit(() -> {
                     gate.await(30, TimeUnit.SECONDS);
                     return task.call();
                 }));
             }
-            List<Outcome> outcomes = new ArrayList<>();
-            for (Future<Outcome> future : futures) {
-                outcomes.add(future.get(2, TimeUnit.MINUTES));
+            List<Result<T>> results = new ArrayList<>();
+            for (Future<T> future : futures) {
+                try {
+                    results.add(new Result<>(future.get(2, TimeUnit.MINUTES), null));
+                } catch (ExecutionException failed) {
+                    results.add(new Result<>(null, failed.getCause()));
+                }
             }
-            return outcomes;
+            return results;
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    /** The values, failing on the first task that ended in an exception. */
+    private static <T> List<T> values(List<Result<T>> results) {
+        results.forEach(r -> assertThat(r.error()).as("a task failed").isNull());
+        return results.stream().map(Result::value).toList();
     }
 
     /** RCP-2026-000042 is 42. */

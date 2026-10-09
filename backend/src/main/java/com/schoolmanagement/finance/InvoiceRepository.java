@@ -18,6 +18,21 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
 
     Optional<Invoice> findByUuid(UUID uuid);
 
+    /**
+     * Locks every invoice of the student, in id order, until the transaction
+     * ends: taken before a payment reads any balance, so a payment arriving at
+     * the same moment (the counter and the parent online) waits, then reads
+     * what the first left. Always the student's whole set and always in id
+     * order, so two payers cannot each hold an invoice the other needs.
+     */
+    @Query(value = "SELECT id FROM invoices WHERE student_id = :studentId ORDER BY id FOR UPDATE", nativeQuery = true)
+    List<Long> lockForPayment(@Param("studentId") Long studentId);
+
+    /** {@link #lockForPayment}, for the student whose invoice this is. */
+    @Query(value = "SELECT id FROM invoices WHERE student_id = "
+            + "(SELECT student_id FROM invoices WHERE id = :invoiceId) ORDER BY id FOR UPDATE", nativeQuery = true)
+    List<Long> lockForPaymentOn(@Param("invoiceId") Long invoiceId);
+
     @Query("SELECT i FROM Invoice i LEFT JOIN FETCH i.items WHERE i.uuid = :uuid")
     Optional<Invoice> findByUuidWithItems(@Param("uuid") UUID uuid);
 
