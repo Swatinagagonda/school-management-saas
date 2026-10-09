@@ -1973,7 +1973,11 @@ reminder's pay link only while on); `OnlinePaymentConcurrencyTest` (50 invoices 
 moment: receipts numbered exactly 1 to 50, each invoice paid once by one receipt, one record and
 one "Payment received" each; the same message delivered twice at once: one receipt, the other
 answered Duplicate -- before a per-payment lock was added it failed on the unique key, which the
-gateway would have retried). Frontend: the pay page, coming back without trusting the
+gateway would have retried; paid at the counter and online at the same moment, ten times, both
+orders: exactly one applied, the invoice never past zero, the online one otherwise Refund due with
+the admins told, a refused counter payment told why -- before every payment locked the student's
+invoices first, the online side failed on the invoice's version instead of becoming Refund due).
+Frontend: the pay page, coming back without trusting the
 address, paid and refund-due states, an invalid link; the simulated checkout; settings never
 showing a secret and saving only what was typed; the payments list and Mark refunded. Browser:
 `e2e/online-payments.spec.ts` -- the admin enters test keys and turns it on, a forged webhook is
