@@ -1969,7 +1969,11 @@ credited to nobody, the invoice paid, the parent told; the same webhook twice; a
 tampered amount, another secret, no signature; Refund due for a wrong amount and an unknown link,
 nothing for an uncaptured payment, admins told; paid at the counter meanwhile, then marked
 refunded; reconciliation through the gateway's API after 30 minutes; schools kept apart; the
-reminder's pay link only while on). Frontend: the pay page, coming back without trusting the
+reminder's pay link only while on); `OnlinePaymentConcurrencyTest` (50 invoices paid at the same
+moment: receipts numbered exactly 1 to 50, each invoice paid once by one receipt, one record and
+one "Payment received" each; the same message delivered twice at once: one receipt, the other
+answered Duplicate -- before a per-payment lock was added it failed on the unique key, which the
+gateway would have retried). Frontend: the pay page, coming back without trusting the
 address, paid and refund-due states, an invalid link; the simulated checkout; settings never
 showing a secret and saving only what was typed; the payments list and Mark refunded. Browser:
 `e2e/online-payments.spec.ts` -- the admin enters test keys and turns it on, a forged webhook is
