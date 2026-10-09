@@ -1977,6 +1977,8 @@ gateway would have retried; paid at the counter and online at the same moment, t
 orders: exactly one applied, the invoice never past zero, the online one otherwise Refund due with
 the admins told, a refused counter payment told why -- before every payment locked the student's
 invoices first, the online side failed on the invoice's version instead of becoming Refund due).
+V30 then makes the database refuse an invoice balance below zero too (`ck_invoices_balance_not_negative`;
+no existing row broke it), tested in `FeeServiceTest` with a write that goes around the services.
 Frontend: the pay page, coming back without trusting the
 address, paid and refund-due states, an invalid link; the simulated checkout; settings never
 showing a secret and saving only what was typed; the payments list and Mark refunded. Browser:
