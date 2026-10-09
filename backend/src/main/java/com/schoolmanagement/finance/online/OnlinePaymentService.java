@@ -176,6 +176,9 @@ public class OnlinePaymentService {
 
     /** In the payment's school and transaction: the checks, then a receipt or Refund due. */
     Outcome settle(GatewayPayment reported, OnlinePayment.ConfirmedBy confirmedBy) {
+        // One delivery of a payment at a time, so the check below sees an
+        // earlier delivery's record once it has committed.
+        onlinePayments.lockGatewayPayment(TenantContext.require(), gateway.name(), reported.paymentId());
         if (onlinePayments.existsByGatewayAndGatewayPaymentId(gateway.name(), reported.paymentId())) {
             return Outcome.DUPLICATE;
         }

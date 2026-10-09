@@ -17,16 +17,18 @@ import java.time.Year;
  * looks like lost records to anyone auditing a fee book.
  *
  * <p><strong>Why this is concurrency-safe.</strong> The allocation is a single
- * {@code UPDATE ... RETURNING}, which takes a row lock for the duration of the
- * statement. Two fee counters allocating at the same instant are serialised by
- * the database, so they cannot receive the same number. A read-then-write in
- * Java would not be safe: both would read the same value before either wrote.
+ * {@code UPDATE ... RETURNING}, which locks the school's sequence row until the
+ * caller's transaction ends. Two fee counters allocating at the same instant
+ * are serialised by the database, so they cannot receive the same number. A
+ * read-then-write in Java would not be safe: both would read the same value
+ * before either wrote.
  *
- * <p><strong>Trade-off, stated plainly.</strong> The number is consumed inside
- * the caller's transaction, so a rollback leaves a gap. That is deliberate:
- * gapless numbering would require serialising every allocation until commit,
- * which a busy fee counter cannot afford. If an auditor ever requires gapless
- * sequences, this needs a different design, not a tweak.
+ * <p><strong>Gaps, stated plainly.</strong> Because the increment is part of
+ * the caller's transaction, a rollback undoes it too, and the next caller --
+ * who was waiting on the row lock -- gets the same number: no gap
+ * (OnlinePaymentConcurrencyTest checks 50 at once). The cost is that numbering
+ * in one school is serialised until each caller commits, so keep the work
+ * after {@link #next} short.
  */
 @Service
 public class NumberSequenceService {
