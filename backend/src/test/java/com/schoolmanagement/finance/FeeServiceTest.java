@@ -83,6 +83,7 @@ class FeeServiceTest {
     @Autowired private PlanRepository planRepository;
     @Autowired private AcademicSessionRepository sessionRepository;
     @Autowired private TransactionTemplate transactionTemplate;
+    @Autowired private jakarta.persistence.EntityManager entityManager;
     @Autowired private com.schoolmanagement.iam.user.UserRepository userRepository;
     @Autowired private com.schoolmanagement.iam.role.RoleRepository roleRepository;
     @Autowired private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
@@ -587,6 +588,25 @@ class FeeServiceTest {
                     null, null, null, List.of()))))
                     .isInstanceOf(BusinessRuleException.class)
                     .hasMessageContaining("owes");
+        }
+
+        @Test
+        @DisplayName("the database itself refuses an invoice paid past zero, whatever writes it (V30)")
+        void balanceNeverBelowZeroInTheDatabase() {
+            UUID invoiceId = onlyInvoiceFor(ayesha).id();
+
+            // Around the services, as a careless script would: paid 1 more than
+            // owed, the balance kept consistent with it, so only V30 objects.
+            assertThatThrownBy(() -> as(() -> entityManager.createNativeQuery("""
+                            UPDATE invoices
+                               SET paid_amount = net_amount + 1, balance_amount = -1
+                             WHERE uuid = :id
+                            """).setParameter("id", invoiceId).executeUpdate()))
+                    .hasStackTraceContaining("ck_invoices_balance_not_negative");
+
+            InvoiceSummary unchanged = onlyInvoiceFor(ayesha);
+            assertThat(unchanged.balanceAmount()).isEqualTo("5000.00");
+            assertThat(unchanged.paidAmount()).isEqualTo("0.00");
         }
 
         @Test
