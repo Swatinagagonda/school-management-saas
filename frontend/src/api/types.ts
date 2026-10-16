@@ -2471,3 +2471,72 @@ export interface LoanRepaymentRequest {
   method: PaymentMethod
   reference?: string
 }
+
+// ---------------------------------------------------------------------------
+// Bulk admission from an Excel file (STEP 2B-b)
+// ---------------------------------------------------------------------------
+
+/** `column` is the spreadsheet's header, or null when it is about the whole row. */
+export interface BulkProblem {
+  column: string | null
+  message: string
+}
+
+export interface BulkRow {
+  /** The row number in the spreadsheet, as Excel shows it. */
+  row: number
+  studentName: string | null
+  gender: string | null
+  dateOfBirth: string | null
+  rollNumber: string | null
+  parent1: string | null
+  parent2: string | null
+  errors: BulkProblem[]
+  warnings: BulkProblem[]
+}
+
+/** A parent already on file with the same phone number. */
+export interface BulkParentMatch {
+  guardianId: string
+  name: string
+  phone: string
+  children: string[]
+  /** Also the same name: ticked "same parent" to begin with. */
+  sameName: boolean
+}
+
+/** A parent in the file, once, by phone number. */
+export interface BulkParent {
+  key: string
+  name: string
+  phone: string
+  rows: number[]
+  matches: BulkParentMatch[]
+}
+
+export interface BulkPreview {
+  fileHash: string
+  sectionName: string
+  studentCount: number
+  fileProblems: string[]
+  ignoredColumns: string[]
+  rows: BulkRow[]
+  parents: BulkParent[]
+  errorCount: number
+  warningCount: number
+  canImport: boolean
+}
+
+export interface BulkAdmitted {
+  row: number
+  studentId: string
+  name: string
+  admissionNumber: string
+}
+
+export interface BulkResult {
+  sectionId: string
+  sectionName: string
+  admitted: number
+  students: BulkAdmitted[]
+}

@@ -37,6 +37,9 @@ public interface StudentRepository
 
     boolean existsByAdmissionNumber(String admissionNumber);
 
+    /** Children born on these days: the bulk admission's "already in the school?" check. */
+    List<Student> findByDateOfBirthInAndDeletedAtIsNull(java.util.Collection<java.time.LocalDate> datesOfBirth);
+
     /**
      * Paged search.
      *

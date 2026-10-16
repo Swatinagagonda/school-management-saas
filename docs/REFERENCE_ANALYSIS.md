@@ -188,7 +188,7 @@ None of these was known when the first draft was written.
 |---|---|---|---|
 | 41 | Global student search in the top bar, with quick actions | 1:20–1:37 | ◐ STEP 2A: search in the top bar by name, admission number or a parent's phone, opening the profile. No quick actions yet. |
 | 42 | Interface language selector | 1:47 | ❌ Roadmap Phase 8. |
-| 43 | Bulk admission of a whole class from a spreadsheet | 3:18 | ❌ |
+| 43 | Bulk admission of a whole class from a spreadsheet | 3:18 | ✅ STEP 2B-b: one section per Excel file, a sample to download, a preview of every problem by row and column before anything is saved, siblings and parents on file matched by phone, all or nothing. |
 | 44 | Admission requests submitted by parents from the app or website | 3:26 | ❌ |
 | 45 | Admission enquiries, converted to admissions in one step | 3:34 | ❌ |
 | 46 | Print blank admission forms per class | 3:44 | ❌ |
@@ -596,7 +596,7 @@ STEP 1 closed the rows marked **✅ STEP 1**; the rest remain.
 | 7 | Accountant dashboard (§1, 6:32) | ◐ | Figures per accountant, today's income and expense, charts. Our figures are school-wide. |
 | 8 | Global student search results (§2, 1:28) | ❌ | The whole screen: roll, photo, name, parent, class, section, campus, parent phone; Generate ID, Dues & Payments, View Profile, Actions |
 | 9 | Admit student (§3, 3:18) | ◐ | Detail in 12.5.2 |
-| 10 | Admit bulk students (§3, 3:26) | ❌ | Class and section, file upload, "create parent accounts?", import, sample file, instructions |
+| 10 | Admit bulk students (§3, 3:26) | ✅ | STEP 2B-b: class and section, file upload, sample file with instructions, a preview, import. Parent portal logins are not created in bulk (owner decision). |
 | 11 | Admission requests (§3) | ❌ | Requests from the app or website, approved here, with a count badge |
 | 12 | Admission inquiries (§3) | ❌ | Saved enquiries, converted to an admission in one step, SMS to enquirers |
 | 13 | Print admission forms (§3) | ❌ | Bulk print by campus, class, section and range |

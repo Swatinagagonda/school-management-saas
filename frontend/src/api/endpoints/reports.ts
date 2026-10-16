@@ -61,7 +61,7 @@ function prune(parameters: Record<string, string>): Record<string, string> {
  * The header is the authority: it carries the date the report actually ran,
  * which matters for a file that will sit in somebody's downloads folder.
  */
-function filenameFrom(disposition: unknown, id: string): string {
+export function filenameFrom(disposition: unknown, id: string): string {
   if (typeof disposition === 'string') {
     const match = /filename="?([^"]+)"?/.exec(disposition)
     if (match?.[1]) {
@@ -77,7 +77,7 @@ function filenameFrom(disposition: unknown, id: string): string {
  * The object URL is revoked afterwards; without it the blob is held for the
  * life of the document, and this is a screen somebody runs repeatedly.
  */
-function saveBlob(blob: Blob, filename: string): void {
+export function saveBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
 

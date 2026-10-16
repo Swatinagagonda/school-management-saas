@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { GraduationCap, Plus, Search } from 'lucide-react'
+import { FileSpreadsheet, GraduationCap, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError } from '@/api/client'
@@ -204,6 +204,15 @@ export function StudentsListPage() {
         action={
           <div className="flex flex-wrap gap-2">
             <ExportMenu build={buildExport} disabled={!data || data.totalElements === 0} />
+            {can('student:create') && (
+              <Button
+                variant="secondary"
+                onClick={() => navigate('/students/bulk')}
+                leftIcon={<FileSpreadsheet className="size-4" aria-hidden="true" />}
+              >
+                Admit from Excel
+              </Button>
+            )}
             {can('student:create') && (
               <Button
                 onClick={() => navigate('/students/new')}

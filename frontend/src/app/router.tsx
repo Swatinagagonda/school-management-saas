@@ -44,6 +44,7 @@ const StudentsListPage = page(() => import('@/features/students/StudentsListPage
 const StudentFormPage = page(() => import('@/features/students/StudentFormPage'), 'StudentFormPage')
 const StudentDetailPage = page(() => import('@/features/students/StudentDetailPage'), 'StudentDetailPage')
 const AddGuardianPage = page(() => import('@/features/students/AddGuardianPage'), 'AddGuardianPage')
+const BulkAdmissionPage = page(() => import('@/features/students/BulkAdmissionPage'), 'BulkAdmissionPage')
 
 const StaffListPage = page(() => import('@/features/staff/StaffListPage'), 'StaffListPage')
 const StaffFormPage = page(() => import('@/features/staff/StaffFormPage'), 'StaffFormPage')
@@ -238,6 +239,7 @@ export const router = createBrowserRouter([
       // per-permission checks live on the endpoints they call.
       { path: 'students', element: <StudentsListPage /> },
       { path: 'students/new', element: <StudentFormPage /> },
+      { path: 'students/bulk', element: <BulkAdmissionPage /> },
       { path: 'students/:id', element: <StudentDetailPage /> },
       { path: 'students/:id/edit', element: <StudentFormPage /> },
       { path: 'students/:id/guardians/new', element: <AddGuardianPage /> },
