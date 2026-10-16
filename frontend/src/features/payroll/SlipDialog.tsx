@@ -162,7 +162,7 @@ export function SlipDialog({
       {canManage && draft && (
         <>
           <Button
-            variant="ghost"
+            variant="dangerGhost"
             onClick={async () => {
               if (await confirm({ title: 'Delete this draft?', description: 'Generating the month again makes a new one.', tone: 'danger', confirmLabel: 'Delete draft' })) {
                 setError(null)

@@ -15,6 +15,7 @@ import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useToast } from '@/components/ui/ToastProvider'
 import { ALERT_LABELS, CHANNEL_LABELS, STATUS_LABELS, STATUS_TONES } from './labels'
+import { showPhone } from '@/lib/phone'
 
 function when(iso: string): string {
   return new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
@@ -117,8 +118,11 @@ export function MessagesPage() {
         title="Parent messages"
         description="SMS and WhatsApp alerts to primary guardians, and what became of each."
         action={
-          <Link to="/settings/parent-alerts" className="text-sm font-medium text-brand-700 hover:text-brand-800">
-            Settings
+          <Link
+            to="/settings/parent-alerts"
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-ink-200 bg-white px-4 py-2 text-sm font-medium text-ink-800 shadow-xs transition-colors hover:bg-ink-50"
+          >
+            Alert settings
           </Link>
         }
       />
@@ -136,7 +140,7 @@ export function MessagesPage() {
             {s.testMode && <Badge tone="info">Test mode — nothing is sent to any phone</Badge>}
             <span>Today: <strong className="text-ink-900">{s.handedToday}</strong> of {s.dailyCap}</span>
             <span>This month: <strong className="text-ink-900">{s.thisMonth}</strong></span>
-            <span>Waiting: <strong className="text-ink-900">{s.queued}</strong></span>
+            <span>Waiting to send: <strong className="text-ink-900">{s.queued}</strong></span>
           </div>
         </div>
       )}
@@ -191,7 +195,7 @@ export function MessagesPage() {
                     <p className="font-medium text-ink-900">{ALERT_LABELS[m.alert]} · {m.studentName ?? '—'}</p>
                     <Badge tone={STATUS_TONES[m.status]}>{STATUS_LABELS[m.status]}</Badge>
                   </div>
-                  <p className="mt-0.5 text-xs text-ink-500">{m.recipientName} · {m.phone} · {CHANNEL_LABELS[m.channel]} · {when(m.createdAt)}</p>
+                  <p className="mt-0.5 text-xs text-ink-500">{m.recipientName} · {showPhone(m.phone)} · {CHANNEL_LABELS[m.channel]} · {when(m.createdAt)}</p>
                   {m.canSendAgain && (
                     <Button className="mt-2" size="sm" variant="secondary" onClick={() => again.mutate(m.id)}>
                       Send again

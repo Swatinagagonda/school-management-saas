@@ -115,7 +115,7 @@ describe('StudentsListPage', () => {
     expect(headers.at(-1)).toHaveTextContent('Actions')
     expect(screen.getByRole('columnheader', { name: 'Primary guardian' })).toHaveClass('hidden', '@4xl:table-cell')
     // ...and the parent shows under the name only then.
-    expect(within(row).getByText('Lata Rao · +919845000001')).toHaveClass('@4xl:hidden')
+    expect(within(row).getByText('Lata Rao · +91 98450 00001')).toHaveClass('@4xl:hidden')
 
     // The status sits in the name cell; the one button sits in the last cell, an icon with a tooltip.
     const cells = within(row).getAllByRole('cell')

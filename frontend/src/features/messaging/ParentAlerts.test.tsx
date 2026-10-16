@@ -147,7 +147,7 @@ describe("A guardian's alert choices", () => {
 
     await user.click(screen.getByRole('checkbox', { name: 'Agreed to WhatsApp' }))
     expect(api.setGuardianAlerts).toHaveBeenLastCalledWith('s1', 'g1', { alertsOptOut: false, whatsappAgreed: true })
-    await user.click(screen.getByRole('checkbox', { name: 'Opted out of alerts' }))
+    await user.click(screen.getByRole('checkbox', { name: 'No SMS or WhatsApp alerts' }))
     expect(api.setGuardianAlerts).toHaveBeenLastCalledWith('s1', 'g1', { alertsOptOut: true, whatsappAgreed: false })
   })
 

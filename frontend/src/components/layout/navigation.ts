@@ -100,7 +100,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Section timetable', to: '/timetable', icon: CalendarRange, permission: 'timetable:read' },
       { label: 'Teacher timetable', to: '/timetable/teacher', icon: UserRound, permission: 'timetable:read' },
-      { label: 'Bell schedule', to: '/timetable/periods', icon: Clock, permission: 'timetable:manage' },
+      { label: 'Period timings', to: '/timetable/periods', icon: Clock, permission: 'timetable:manage' },
     ],
   },
   {

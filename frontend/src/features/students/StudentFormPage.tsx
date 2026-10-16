@@ -448,7 +448,7 @@ export function StudentFormPage() {
                     <p className="text-sm font-medium text-ink-700">Guardian {index + 1}</p>
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="dangerGhost"
                       size="sm"
                       onClick={() => {
                         unlinkGuardian(field.id, index)

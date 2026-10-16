@@ -57,6 +57,7 @@ export function GuardianAlertChoices({
   return (
     <fieldset className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-600">
       <legend className="sr-only">{`Alerts for ${guardian.fullName}`}</legend>
+      <p className="w-full text-ink-500">Fee reminders, absence and results by text message:</p>
       <label className="inline-flex items-center gap-1.5">
         <input
           type="checkbox"
@@ -64,7 +65,7 @@ export function GuardianAlertChoices({
           checked={shown.alertsOptOut}
           onChange={(e) => choose({ alertsOptOut: e.target.checked, whatsappAgreed: shown.whatsappAgreed })}
         />
-        Opted out of alerts
+        No SMS or WhatsApp alerts
       </label>
       <label className="inline-flex items-center gap-1.5">
         <input

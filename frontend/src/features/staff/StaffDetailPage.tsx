@@ -1,5 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Activity, Archive, BriefcaseBusiness, History, KeyRound, Pencil, Phone } from 'lucide-react'
+import { formatMoney } from '@/features/finance/money'
+import { showDate, showDateTime } from '@/lib/dates'
+import { showPhone } from '@/lib/phone'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
@@ -165,16 +168,15 @@ export function StaffDetailPage() {
           <div className="flex gap-2">
             {can('staff:update') && (
               <Button
-                variant="secondary"
                 onClick={() => navigate(`/staff/${data.id}/edit`)}
                 leftIcon={<Pencil className="size-4" aria-hidden="true" />}
               >
-                Edit
+                Edit profile
               </Button>
             )}
             {can('staff:delete') && (
               <Button
-                variant="ghost"
+                variant="dangerOutline"
                 onClick={() => void onArchive()}
                 leftIcon={<Archive className="size-4" aria-hidden="true" />}
               >
@@ -203,7 +205,7 @@ export function StaffDetailPage() {
                 <Field label="Designation" value={data.designation} />
                 <Field label="Department" value={data.department} />
                 <Field label="Type" value={TYPE_LABELS[data.staffType]} />
-                <Field label="Joined" value={data.joiningDate} />
+                <Field label="Joined" value={showDate(data.joiningDate)} />
                 <Field label="Years of service" value={String(data.yearsOfService)} />
                 <Field label="Qualification" value={data.qualification} />
                 <Field
@@ -211,7 +213,7 @@ export function StaffDetailPage() {
                   value={data.experienceYears != null ? `${data.experienceYears} years` : undefined}
                 />
                 {/* Salary lives on this page only, never on the browsable list. */}
-                <Field label="Basic salary (monthly)" value={data.basicSalary} mono />
+                <Field label="Basic salary (monthly)" value={data.basicSalary ? formatMoney(data.basicSalary) : undefined} />
                 <Field label="Campus" value={data.campusName} />
               </dl>
             </CardBody>
@@ -229,12 +231,12 @@ export function StaffDetailPage() {
                       className="inline-flex items-center gap-1 text-sm text-brand-600 hover:text-brand-700"
                     >
                       <Phone className="size-3.5" aria-hidden="true" />
-                      {data.phone}
+                      {showPhone(data.phone)}
                     </a>
                   </dd>
                 </div>
                 <Field label="Email" value={data.email} />
-                <Field label="Date of birth" value={data.dateOfBirth} />
+                <Field label="Date of birth" value={showDate(data.dateOfBirth)} />
                 <Field label="Age" value={data.age != null ? String(data.age) : undefined} />
                 <Field label="City" value={data.city} />
                 <div className="sm:col-span-2">
@@ -313,7 +315,8 @@ export function StaffDetailPage() {
                 {ALL_STATUSES.filter((s) => s !== data.status).map((status) => (
                   <Button
                     key={status}
-                    variant="secondary"
+                    // Ending someone's employment is not like noting a leave.
+                    variant={status === 'TERMINATED' || status === 'SUSPENDED' ? 'dangerOutline' : 'secondary'}
                     fullWidth
                     isLoading={statusMutation.isPending}
                     onClick={() => void onChangeStatus(status)}
@@ -329,8 +332,8 @@ export function StaffDetailPage() {
             <CardHeader title="Record" icon={<History className="size-[18px]" aria-hidden="true" />} />
             <CardBody>
               <dl className="space-y-3">
-                <Field label="Created" value={new Date(data.createdAt).toLocaleString()} />
-                <Field label="Last updated" value={new Date(data.updatedAt).toLocaleString()} />
+                <Field label="Created" value={showDateTime(data.createdAt)} />
+                <Field label="Last updated" value={showDateTime(data.updatedAt)} />
               </dl>
             </CardBody>
           </Card>

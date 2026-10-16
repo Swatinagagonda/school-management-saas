@@ -10,8 +10,9 @@ import {
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Card, CardBody, CardHeader } from '@/components/ui/Card'
+import { Card, CardBody } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
+import { Modal } from '@/components/ui/Modal'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { useAuth } from '@/features/auth/AuthProvider'
 
@@ -84,12 +85,12 @@ export function PeriodSlotsPage() {
   return (
     <PageContainer>
       <PageHeader
-        title="Bell schedule"
-        description="The periods every timetable is built from. Breaks count as periods."
+        title="Period timings"
+        description="When each period starts and ends; every timetable is built from these. Breaks are numbered too, so Period 1, Period 2, Break, Period 4."
         action={
           canManage ? (
             <Button
-              onClick={() => setShowForm((open) => !open)}
+              onClick={() => setShowForm(true)}
               leftIcon={<Plus className="size-4" aria-hidden="true" />}
             >
               Add period
@@ -98,9 +99,9 @@ export function PeriodSlotsPage() {
         }
       />
 
-      {error && (
+      {error && !showForm && (
         <div
-          className="mb-4 rounded-lg border border-danger-100 bg-danger-50 px-4 py-3 text-sm text-danger-600"
+          className="mb-4 rounded-lg border border-danger-100 bg-danger-50 px-4 py-3 text-sm text-danger-700"
           role="alert"
         >
           {error}
@@ -108,9 +109,31 @@ export function PeriodSlotsPage() {
       )}
 
       {showForm && canManage && (
-        <Card className="mb-6">
-          <CardHeader title="Add a period" description="Times may touch but not overlap." />
-          <CardBody className="space-y-4">
+        <Modal
+          open
+          onClose={() => setShowForm(false)}
+          title="Add a period"
+          description="Times may touch but not overlap."
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setShowForm(false)}>
+                Cancel
+              </Button>
+              <Button
+                isLoading={save.isPending}
+                onClick={() => void run(() => save.mutateAsync(), 'Could not add the period')}
+              >
+                Add period
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            {error && (
+              <div className="rounded-lg border border-danger-100 bg-danger-50 px-4 py-3 text-sm text-danger-700" role="alert">
+                {error}
+              </div>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <Input
                 label="Period number"
@@ -125,7 +148,7 @@ export function PeriodSlotsPage() {
                 value={label}
                 onChange={(event) => setLabel(event.target.value)}
                 maxLength={40}
-                hint='Optional. Blank reads as "Period N".'
+                hint='Optional, such as "Lunch". Blank reads as "Period 3".'
               />
               <Input
                 label="Starts"
@@ -150,20 +173,8 @@ export function PeriodSlotsPage() {
               />
               This is a break, not a teaching period
             </label>
-
-            <div className="flex gap-2">
-              <Button
-                isLoading={save.isPending}
-                onClick={() => void run(() => save.mutateAsync(), 'Could not add the period')}
-              >
-                Add period
-              </Button>
-              <Button variant="secondary" onClick={() => setShowForm(false)}>
-                Cancel
-              </Button>
-            </div>
-          </CardBody>
-        </Card>
+          </div>
+        </Modal>
       )}
 
       <Card>
@@ -172,7 +183,7 @@ export function PeriodSlotsPage() {
 
           {slotsQuery.isError && (
             <ErrorState
-              message="The bell schedule could not be loaded."
+              message="The period timings could not be loaded."
               onRetry={() => void slotsQuery.refetch()}
             />
           )}
@@ -202,8 +213,8 @@ export function PeriodSlotsPage() {
                       <span className="text-sm font-medium text-ink-900">
                         {slot.displayName}
                       </span>
-                      {slot.breakSlot && <Badge tone="neutral">break</Badge>}
-                      {slot.inUse && <Badge tone="info">in use</Badge>}
+                      {slot.breakSlot && <Badge tone="warning">Break</Badge>}
+                      {slot.inUse && <Badge tone="info">in the timetable</Badge>}
                     </div>
                     <p className="mt-0.5 text-sm text-ink-500">
                       {time(slot.startTime)} &ndash; {time(slot.endTime)}
@@ -214,7 +225,7 @@ export function PeriodSlotsPage() {
                   {canManage && (
                     <Button
                       size="sm"
-                      variant="ghost"
+                      variant="dangerGhost"
                       onClick={() =>
                         void run(
                           () => remove.mutateAsync(slot.id),

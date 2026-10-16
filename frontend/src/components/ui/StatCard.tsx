@@ -6,13 +6,24 @@ import { Skeleton } from './States'
 
 export type StatTone = 'brand' | 'success' | 'warning' | 'danger' | 'info' | 'neutral'
 
+/** A solid tile in the card's colour, so the meaning reads before the number. */
 const TILES: Record<StatTone, string> = {
-  brand: 'bg-brand-50 text-brand-600 ring-brand-100',
-  success: 'bg-success-50 text-success-600 ring-success-100',
-  warning: 'bg-warning-50 text-warning-600 ring-warning-100',
-  danger: 'bg-danger-50 text-danger-600 ring-danger-100',
-  info: 'bg-info-50 text-info-600 ring-info-100',
-  neutral: 'bg-ink-100 text-ink-600 ring-ink-200',
+  brand: 'bg-brand-600 text-white ring-brand-600/20',
+  success: 'bg-success-600 text-white ring-success-600/20',
+  warning: 'bg-warning-500 text-white ring-warning-500/20',
+  danger: 'bg-danger-600 text-white ring-danger-600/20',
+  info: 'bg-info-600 text-white ring-info-600/20',
+  neutral: 'bg-ink-600 text-white ring-ink-600/20',
+}
+
+/** The card itself is tinted by what it means: money in green, owed amber, spent red. */
+const SURFACES: Record<StatTone, string> = {
+  brand: 'border-brand-100 bg-linear-to-br from-brand-50 to-white',
+  success: 'border-success-100 bg-linear-to-br from-success-50 to-white',
+  warning: 'border-warning-100 bg-linear-to-br from-warning-50 to-white',
+  danger: 'border-danger-100 bg-linear-to-br from-danger-50 to-white',
+  info: 'border-info-100 bg-linear-to-br from-info-50 to-white',
+  neutral: 'border-ink-200/80 bg-linear-to-br from-ink-50 to-white',
 }
 
 interface StatCardProps {
@@ -48,7 +59,7 @@ export function StatCard({
   const body = (
     <>
       <div className="flex items-start justify-between gap-3">
-        <p className="text-sm font-medium text-ink-500">{label}</p>
+        <p className="text-sm font-medium text-ink-600">{label}</p>
         {icon && (
           <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg ring-1', TILES[tone])}>
             {icon}
@@ -79,7 +90,8 @@ export function StatCard({
   )
 
   const surface = cn(
-    'relative block rounded-xl border border-ink-200/80 bg-white p-5 shadow-card',
+    'relative block rounded-xl border p-5 shadow-card',
+    SURFACES[tone],
     to && 'group transition-[box-shadow,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-raised',
     className,
   )

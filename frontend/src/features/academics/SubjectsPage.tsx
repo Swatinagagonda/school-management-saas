@@ -245,7 +245,7 @@ export function SubjectsPage() {
                       <Button variant="secondary" size="sm" onClick={() => openEdit(subject)}>
                         Edit
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => void onDelete(subject)}>
+                      <Button variant="dangerGhost" size="sm" onClick={() => void onDelete(subject)}>
                         Delete
                       </Button>
                     </div>

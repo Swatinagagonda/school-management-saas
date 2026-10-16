@@ -28,14 +28,14 @@ const grid: TimetableGridResponse = {
 describe('TimetableGrid', () => {
   it('flags a lesson with no teacher to whoever edits the timetable', () => {
     render(<TimetableGrid grid={grid} onCellClick={() => {}} />)
-    expect(screen.getAllByText('unstaffed').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('needs a teacher').length).toBeGreaterThan(0)
     expect(screen.getAllByText('No teacher yet').length).toBeGreaterThan(0)
   })
 
   it('keeps that to-do out of a read-only grid, such as the portal', () => {
     render(<TimetableGrid grid={grid} />)
     expect(screen.getAllByText('Mathematics').length).toBeGreaterThan(0)
-    expect(screen.queryByText('unstaffed')).not.toBeInTheDocument()
+    expect(screen.queryByText('needs a teacher')).not.toBeInTheDocument()
     expect(screen.queryByText('No teacher yet')).not.toBeInTheDocument()
   })
 })

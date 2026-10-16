@@ -1,9 +1,15 @@
-import { chromium, expect, test, type APIRequestContext } from '@playwright/test'
+import { chromium, expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
 import { crc32 } from 'node:zlib'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import QRCode from 'qrcode'
+
+/** Menu groups fold on a long menu: open this one, as a person would, unless it is open already. */
+async function openMenuGroup(page: Page, group: string) {
+  const heading = page.getByRole('button', { name: group, exact: true }).locator('visible=true').first()
+  if ((await heading.getAttribute('aria-expanded')) === 'false') await heading.click()
+}
 
 /**
  * STEP 2E: staff check-in by QR card, the real flow.
@@ -150,6 +156,7 @@ test('an administrator marks twenty staff present in well under a minute, withou
   // One tap from the menu; the camera opens straight away.
   await page.goto('/')
   await page.getByRole('button', { name: 'Open navigation' }).click()
+  await openMenuGroup(page, 'People')
   await page.getByRole('link', { name: 'Scan attendance' }).first().click()
   await expect(page).toHaveURL(/\/scan$/)
   const started = Date.now()

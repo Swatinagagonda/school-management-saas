@@ -395,7 +395,7 @@ function RowActions({
       </Button>
       <Button
         size="sm"
-        variant="ghost"
+        variant="dangerGhost"
         aria-label={`Remove grade ${band.grade}`}
         onClick={() => void onRemove(band)}
         leftIcon={<Trash2 className="size-4" aria-hidden="true" />}

@@ -1,8 +1,32 @@
-import { GraduationCap, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { ChevronDown, GraduationCap, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { cn } from '@/lib/cn'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { locate, visibleGroups } from './navigation'
+import { groupTone } from './pageIdentity'
+
+const OPEN_GROUPS_KEY = 'sidebar.openGroups'
+/** More menu items than this, and the groups fold. */
+const FOLD_FROM_ITEMS = 12
+
+/** The groups this person opened, remembered on this device only. */
+function readOpenGroups(): string[] {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(OPEN_GROUPS_KEY) ?? '[]')
+    return Array.isArray(stored) ? stored.filter((g): g is string => typeof g === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function writeOpenGroups(groups: string[]) {
+  try {
+    window.localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify(groups))
+  } catch {
+    // Storage blocked or full: the menu still works, it just forgets.
+  }
+}
 
 interface SidebarProps {
   onNavigate?: () => void
@@ -23,7 +47,22 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: Si
   const groups = visibleGroups(can)
   // One active item: the longest match. prefix matching alone would light up
   // both "Fee collection" (/fees) and "Invoices" (/fees/invoices).
-  const current = locate(useLocation().pathname)?.item.to
+  const located = locate(useLocation().pathname)
+  const current = located?.item.to
+  // Groups fold, so every group's name fits on a laptop screen without
+  // scrolling (owner request, 2026-10-16). The current page's group is
+  // always open; others open when their name is clicked, and stay open.
+  const [openGroups, setOpenGroups] = useState<string[]>(readOpenGroups)
+  // A short menu -- a gatekeeper's, a teacher's -- already fits: folding it
+  // would only add a tap before their one or two screens.
+  const longMenu = groups.reduce((n, group) => n + group.items.length, 0) > FOLD_FROM_ITEMS
+  function toggle(label: string) {
+    setOpenGroups((open) => {
+      const next = open.includes(label) ? open.filter((g) => g !== label) : [...open, label]
+      writeOpenGroups(next)
+      return next
+    })
+  }
 
   return (
     <div className="flex h-full flex-col bg-navy-950 bg-linear-to-b from-navy-900 to-navy-950 text-white">
@@ -46,16 +85,43 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: Si
         aria-label="Main"
         className={cn('scroll-thin-dark flex-1 overflow-y-auto overscroll-contain py-4', collapsed ? 'px-2' : 'px-3')}
       >
-        {groups.map((group, index) => (
-          <div key={group.label} className={cn(index > 0 && (collapsed ? 'mt-3 border-t border-white/[0.07] pt-3' : 'mt-5'))}>
+        {groups.map((group, index) => {
+          const foldable = longMenu && !collapsed && group.items.length > 1
+          const holdsCurrent = group.label === located?.group
+          const open = !foldable || holdsCurrent || openGroups.includes(group.label)
+          const listId = `nav-group-${index}`
+          return (
+          <div key={group.label} className={cn(index > 0 && (collapsed ? 'mt-3 border-t border-white/[0.07] pt-3' : 'mt-2'))}>
             {collapsed ? (
               <p className="sr-only">{group.label}</p>
+            ) : foldable ? (
+              <button
+                type="button"
+                onClick={() => toggle(group.label)}
+                aria-expanded={open}
+                aria-controls={listId}
+                disabled={holdsCurrent}
+                className={cn(
+                  'flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] transition-colors',
+                  'focus-visible:outline-brand-300',
+                  open ? 'text-white/70' : 'text-white/45 hover:bg-white/[0.04] hover:text-white/80',
+                  holdsCurrent && 'cursor-default',
+                )}
+              >
+                <span className={cn('size-2 shrink-0 rounded-full', groupTone(group.label).dot)} aria-hidden="true" />
+                <span className="flex-1 text-left">{group.label}</span>
+                {!holdsCurrent && (
+                  <ChevronDown className={cn('size-3.5 transition-transform', !open && '-rotate-90')} aria-hidden="true" />
+                )}
+              </button>
             ) : (
-              <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-white/40">
+              <p className="mb-1 flex items-center gap-2 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-white/45">
+                <span className={cn('size-2 shrink-0 rounded-full', groupTone(group.label).dot)} aria-hidden="true" />
                 {group.label}
               </p>
             )}
-            <ul className="space-y-0.5">
+            {open && (
+            <ul id={listId} className="mb-2 mt-0.5 space-y-0.5">
               {group.items.map((item) => (
                 <li key={item.to}>
                   <Link
@@ -90,8 +156,10 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: Si
                 </li>
               ))}
             </ul>
+            )}
           </div>
-        ))}
+          )
+        })}
       </nav>
 
       {onToggleCollapsed && (

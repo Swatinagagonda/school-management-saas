@@ -1,4 +1,10 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+
+/** Menu groups fold on a long menu: open this one, as a person would, unless it is open already. */
+async function openMenuGroup(page: Page, group: string) {
+  const heading = page.getByRole('button', { name: group, exact: true }).locator('visible=true').first()
+  if ((await heading.getAttribute('aria-expanded')) === 'false') await heading.click()
+}
 
 /**
  * STEP 2E-c: a staff loan, the real flow.
@@ -60,6 +66,7 @@ test('record, approve, repay by hand with a receipt, and repay the rest from sal
   await expect(page).not.toHaveURL(/\/login/)
 
   // ------------------------------------------------------------ the loan
+  await openMenuGroup(page, 'Finance')
   await page.getByRole('link', { name: 'Staff loans' }).first().click()
   await expect(page).toHaveURL(/\/payroll\/loans$/)
   await page.getByRole('button', { name: 'New loan' }).click()
@@ -99,6 +106,7 @@ test('record, approve, repay by hand with a receipt, and repay the rest from sal
   await page.keyboard.press('Escape')
 
   // ------------------------------------------------------------ two months of salary
+  await openMenuGroup(page, 'Finance')
   await page.getByRole('link', { name: 'Staff salary' }).first().click()
   for (const [month, net, left] of [[first, '₹27,000.00', '₹2,000.00'], [second, '₹28,000.00', '₹0.00']] as const) {
     await page.getByLabel('Month', { exact: true }).fill(month.period)
@@ -112,6 +120,7 @@ test('record, approve, repay by hand with a receipt, and repay the rest from sal
   }
 
   // ------------------------------------------------------------ repaid
+  await openMenuGroup(page, 'Finance')
   await page.getByRole('link', { name: 'Staff loans' }).first().click()
   await page.getByRole('button', { name: 'Repaid', exact: true }).click()
   await page.getByRole('button', { name: /Priya Nair, LN-.*, Repaid, ₹0.00 left/ }).click()

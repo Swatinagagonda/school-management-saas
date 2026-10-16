@@ -21,6 +21,8 @@ import { ExportMenu } from '@/components/data/ExportMenu'
 import { FilterBar } from '@/components/data/FilterBar'
 import { useCampusScope } from '@/features/scope/useCampusScope'
 import { localToday } from '@/lib/dates'
+import { StaffRowActions } from './StaffRowActions'
+import { showPhone } from '@/lib/phone'
 
 const STATUS_TONES: Record<StaffStatus, BadgeTone> = {
   ACTIVE: 'success',
@@ -93,7 +95,7 @@ const COLUMNS: DataColumn<StaffSummary>[] = [
     value: (m) => m.phone,
     cell: (m) => (
       <>
-        {m.phone}
+        {showPhone(m.phone)}
         {m.email && <p className="text-xs text-ink-500">{m.email}</p>}
       </>
     ),
@@ -108,6 +110,15 @@ const COLUMNS: DataColumn<StaffSummary>[] = [
         {humanise(m.status)}
       </Badge>
     ),
+  },
+  {
+    key: 'actions',
+    header: 'Actions',
+    screenOnly: true,
+    align: 'right',
+    width: 56,
+    value: () => null,
+    cell: (m) => <StaffRowActions member={m} />,
   },
 ]
 

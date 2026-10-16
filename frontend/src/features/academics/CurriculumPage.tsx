@@ -262,7 +262,7 @@ export function CurriculumPage() {
 
                   {canManage && (
                     <Button
-                      variant="ghost"
+                      variant="dangerGhost"
                       size="sm"
                       onClick={() =>
                         void run(
@@ -380,7 +380,7 @@ export function CurriculumPage() {
                         <p className="text-xs text-ink-500">{assignment.employeeNumber}</p>
                       </div>
                       <Button
-                        variant="ghost"
+                        variant="dangerGhost"
                         size="sm"
                         onClick={() =>
                           void run(

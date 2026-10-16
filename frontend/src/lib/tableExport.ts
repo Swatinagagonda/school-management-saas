@@ -126,7 +126,7 @@ export function printableHtml<T>(request: ExportRequest<T>): string {
     : ''
 }
 <table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
-<footer>${request.rows.length} rows · printed ${escapeHtml(new Date().toLocaleString())}</footer>
+<footer>${request.rows.length} rows · printed ${escapeHtml(new Date().toLocaleString('en-IN'))}</footer>
 </body></html>`
 }
 

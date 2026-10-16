@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Award, Layers, Trophy } from 'lucide-react'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import { fetchSections } from '@/api/endpoints/academics'
 import { fetchClassResults, fetchCorrections, fetchExams } from '@/api/endpoints/exams'
@@ -79,7 +79,7 @@ export function ResultsPage() {
             className="rounded-lg px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50"
             aria-label={`Correct a mark for ${row.studentName}`}
           >
-            Correct
+            Correct a mark
           </button>
         )}
       </>
@@ -377,6 +377,13 @@ export function ResultsPage() {
             </CardBody>
           </Card>
 
+          {ranked.length > 0 && ranked.every((row) => !row.grade) && (
+            // An empty Grade column otherwise looks like something went wrong.
+            <p className="mt-4 rounded-lg border border-info-100 bg-info-50 px-3 py-2 text-sm text-info-700">
+              No grades yet: they appear once a grading scale is set up under{' '}
+              <Link to="/exams/grading" className="font-medium underline">Grading scale</Link>.
+            </p>
+          )}
           <p className="mt-4 text-xs text-ink-500">
             A student who failed any single subject is marked Fail regardless of percentage.
             Absent papers are excluded from the total rather than scored zero. {INCOMPLETE_NOTE}{' '}

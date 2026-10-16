@@ -136,9 +136,10 @@ function SheetView({ sheet }: { sheet: DailyCollectionSheet }) {
   return (
     <div className="space-y-6">
       <div className="grid gap-3 sm:grid-cols-3">
-        <Stat label="Total collected" value={formatMoney(sheet.total)} strong />
-        <Stat label="Receipts" value={String(sheet.receiptCount)} />
+        <Stat label="Total collected" value={formatMoney(sheet.total)} strong tint="success" />
+        <Stat label="Receipts" value={String(sheet.receiptCount)} strong tint="brand" />
         <Stat
+          tint="info"
           label="By method"
           value={methods.map((m) => `${methodLabel(m)} ${formatMoney(sheet.byMethod[m])}`).join(' · ')}
         />
@@ -222,11 +223,22 @@ function SheetView({ sheet }: { sheet: DailyCollectionSheet }) {
   )
 }
 
-function Stat({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+const STAT_TINTS = {
+  success: 'border-success-100! bg-linear-to-br from-success-50 to-white',
+  brand: 'border-brand-100! bg-linear-to-br from-brand-50 to-white',
+  info: 'border-info-100! bg-linear-to-br from-info-50 to-white',
+}
+
+function Stat({ label, value, strong = false, tint }: {
+  label: string
+  value: string
+  strong?: boolean
+  tint: keyof typeof STAT_TINTS
+}) {
   return (
-    <Card>
+    <Card className={STAT_TINTS[tint]}>
       <CardBody>
-        <p className="text-xs font-medium text-ink-500">{label}</p>
+        <p className="text-xs font-medium text-ink-600">{label}</p>
         <p className={cn('mt-1 text-ink-900', strong ? 'text-xl font-semibold tabular-nums' : 'text-sm')}>{value}</p>
       </CardBody>
     </Card>

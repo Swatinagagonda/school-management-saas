@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { Coffee, Plus } from 'lucide-react'
 import type { TimetableEntryResponse, TimetableGridResponse } from '@/api/types'
 import { Badge } from '@/components/ui/Badge'
 import { cn } from '@/lib/cn'
@@ -6,6 +6,25 @@ import { cn } from '@/lib/cn'
 /** ISO-8601 weekday names, indexed 1-7 to match the API and DayOfWeek. */
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const DAY_SHORT = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
+/**
+ * Each subject keeps one soft colour across the week, so Maths on Monday and
+ * Maths on Thursday read as the same thing at a glance.
+ */
+const SUBJECT_COLOURS = [
+  'border-brand-400 bg-brand-50',
+  'border-violet-400 bg-violet-50',
+  'border-teal-400 bg-teal-50',
+  'border-amber-400 bg-amber-50',
+  'border-pink-400 bg-pink-50',
+  'border-success-500 bg-success-50',
+]
+
+function subjectColour(subjectId: string): string {
+  let hash = 0
+  for (const char of subjectId) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
+  return SUBJECT_COLOURS[hash % SUBJECT_COLOURS.length]!
+}
 
 /** "08:00:00" -> "08:00". The API sends a LocalTime; only hours matter here. */
 function time(value: string): string {
@@ -116,7 +135,7 @@ export function TimetableGrid({ grid, onCellClick, onEntryClick }: TimetableGrid
           </thead>
           <tbody>
             {grid.slots.map((slot) => (
-              <tr key={slot.id} className={cn(slot.breakSlot && 'bg-ink-50/60')}>
+              <tr key={slot.id} className={cn(slot.breakSlot && 'bg-amber-50/60')}>
                 <th
                   scope="row"
                   className="border border-ink-200 px-2 py-2 text-left align-top text-xs font-medium text-ink-700"
@@ -195,9 +214,12 @@ function CellButton({
       )}
 
       {isBreak ? (
-        <span className="text-xs italic text-ink-400">Break</span>
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700">
+          <Coffee className="size-3.5" aria-hidden="true" />
+          Break
+        </span>
       ) : entry ? (
-        <>
+        <span className={cn('block rounded-lg border-l-4 px-2.5 py-1.5', subjectColour(entry.subjectId))}>
           <span className="block text-sm font-medium text-ink-900">{entry.subjectName}</span>
           {/* On a teacher's grid the class is the useful second line; on a
               section's grid it is the teacher. Same record, different question. */}
@@ -210,30 +232,29 @@ function CellButton({
           )}
           {entry.staffName == null && scope === 'SECTION' && editable && (
             <Badge tone="warning" className="mt-1.5">
-              unstaffed
+              needs a teacher
             </Badge>
           )}
           {entry.room && (
-            <span className="mt-0.5 block text-xs text-ink-400">Room {entry.room}</span>
-          )}
-        </>
-      ) : (
-        <span className="text-xs text-ink-400">
-          {editable ? (
-            <span className="inline-flex items-center gap-1 text-brand-600">
-              <Plus className="size-3.5" aria-hidden="true" />
-              Add
-            </span>
-          ) : (
-            'Free'
+            <span className="mt-0.5 block text-xs text-ink-500">Room {entry.room}</span>
           )}
         </span>
+      ) : editable ? (
+        // An empty cell that can be filled: plainly a place to click.
+        <span className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-teal-200 bg-teal-50/40 text-xs font-medium text-teal-700 transition-colors group-hover:border-teal-400 group-hover:bg-teal-50">
+          <span className="flex size-5 items-center justify-center rounded-full bg-teal-600 text-white">
+            <Plus className="size-3.5" aria-hidden="true" />
+          </span>
+          Add
+        </span>
+      ) : (
+        <span className="text-xs text-ink-400">Free</span>
       )}
     </>
   )
 
   if (!interactive) {
-    return <div className="block px-3 py-2.5 text-left">{body}</div>
+    return <div className="block p-1.5 text-left">{body}</div>
   }
 
   return (
@@ -241,7 +262,7 @@ function CellButton({
       type="button"
       onClick={onClick}
       aria-label={entry ? `${entry.subjectName}, ${label}` : `Add a lesson, ${label}`}
-      className="block w-full px-3 py-2.5 text-left transition-colors hover:bg-brand-50/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500"
+      className="group block w-full p-1.5 text-left transition-colors hover:bg-ink-50/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-500"
     >
       {body}
     </button>

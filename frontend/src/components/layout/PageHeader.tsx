@@ -1,7 +1,8 @@
-import { ArrowLeft, ChevronRight } from 'lucide-react'
+import { ArrowLeft, ChevronRight, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { cn } from '@/lib/cn'
+import { pageIdentity } from './pageIdentity'
 
 export interface Crumb {
   label: string
@@ -21,23 +22,52 @@ export function PageHeader({
   action,
   breadcrumbs,
   eyebrow,
+  icon,
 }: {
   title: ReactNode
   description?: ReactNode
   action?: ReactNode
   breadcrumbs?: Crumb[]
   eyebrow?: ReactNode
+  /** Instead of the menu item's icon. */
+  icon?: LucideIcon
 }) {
+  const { pathname } = useLocation()
+  const identity = pageIdentity(pathname)
+  const Icon: LucideIcon | undefined = icon ?? identity?.icon
+
+  // Every page wears its menu group's colour and its menu icon, found from
+  // the address, so no page has to remember to (owner decision, 2026-10-16).
   return (
     <div className="mb-6 lg:mb-8">
       {breadcrumbs && breadcrumbs.length > 0 && <Breadcrumbs items={breadcrumbs} />}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          {eyebrow && (
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-brand-600">{eyebrow}</p>
+      <div
+        className={cn(
+          'flex flex-col gap-4 rounded-2xl border bg-linear-to-r px-5 py-4 shadow-xs sm:flex-row sm:items-center sm:justify-between',
+          identity ? identity.tone.band : 'from-brand-50 via-white to-white border-brand-100',
+        )}
+      >
+        <div className="flex min-w-0 items-center gap-4">
+          {Icon && (
+            <span
+              className={cn(
+                'flex size-11 shrink-0 items-center justify-center rounded-xl shadow-md',
+                identity ? identity.tone.tile : 'bg-brand-600 text-white shadow-brand-600/30',
+              )}
+              aria-hidden="true"
+            >
+              <Icon className="size-5" />
+            </span>
           )}
-          <h1 className="text-2xl font-semibold tracking-tight text-ink-950">{title}</h1>
-          {description && <p className="mt-1 text-sm text-ink-500">{description}</p>}
+          <div className="min-w-0">
+            {(eyebrow ?? identity?.group) && (
+              <p className={cn('mb-0.5 text-xs font-semibold uppercase tracking-wider', identity?.tone.eyebrow ?? 'text-brand-700')}>
+                {eyebrow ?? identity?.group}
+              </p>
+            )}
+            <h1 className="text-2xl font-semibold tracking-tight text-ink-950">{title}</h1>
+            {description && <p className="mt-1 text-sm text-ink-600">{description}</p>}
+          </div>
         </div>
         {action && <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>}
       </div>

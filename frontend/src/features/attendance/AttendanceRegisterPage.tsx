@@ -12,7 +12,7 @@ import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
 import { STATUS_LABELS, STATUS_ORDER } from './statusLabels'
-import { localMonth } from '@/lib/dates'
+import { localMonth, showDate } from '@/lib/dates'
 
 /**
  * Short letters, because a month grid has no room for words.
@@ -254,7 +254,7 @@ export function AttendanceRegisterPage() {
                             )}
                             title={
                               cell.holiday
-                                ? `${cell.date} — holiday`
+                                ? `${showDate(cell.date)} — holiday`
                                 : !cell.working
                                   ? `${cell.date} — non-working day`
                                   : cell.date

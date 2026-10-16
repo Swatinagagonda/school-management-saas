@@ -23,6 +23,7 @@ import { FilterBar } from '@/components/data/FilterBar'
 import { useCampusScope } from '@/features/scope/useCampusScope'
 import { localToday } from '@/lib/dates'
 import { StudentRowActions } from './StudentRowActions'
+import { showPhone } from '@/lib/phone'
 
 const STATUS_TONES: Record<StudentStatus, BadgeTone> = {
   ACTIVE: 'success',
@@ -65,7 +66,7 @@ const COLUMNS: DataColumn<StudentSummary>[] = [
               it on screen, and the parent rides here instead. */}
           {s.primaryGuardianName && (
             <p className="truncate text-xs text-ink-500 @4xl:hidden">
-              {s.primaryGuardianName} · {s.primaryGuardianPhone}
+              {s.primaryGuardianName} · {showPhone(s.primaryGuardianPhone)}
             </p>
           )}
           {/* The status, under the name at every width. */}
@@ -112,7 +113,7 @@ const COLUMNS: DataColumn<StudentSummary>[] = [
       s.primaryGuardianName ? (
         <>
           <p className="text-ink-800">{s.primaryGuardianName}</p>
-          <p className="text-xs text-ink-500">{s.primaryGuardianPhone}</p>
+          <p className="text-xs text-ink-500">{showPhone(s.primaryGuardianPhone)}</p>
         </>
       ) : (
         <span className="text-xs text-ink-400">Not recorded</span>

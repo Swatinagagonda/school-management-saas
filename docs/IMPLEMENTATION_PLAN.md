@@ -1941,6 +1941,23 @@ recorded as not sent, with Send again refused.
 Not done: real SMS and WhatsApp providers (they need accounts, DLT registration and Meta template
 approval); editable templates; SMS to fee defaulters in bulk; delivery receipts; staff messages.
 
+### UI polish — friendly and colourful, no new features (2026-10-16)
+
+From an audit of every menu page, photographed before and after on a demo school (owner request).
+
+| Part | What changed |
+|---|---|
+| Page headers | Every page wears its menu group's colour and menu icon, found from its address (`pageIdentity.ts`): People violet, Academics blue, Timetable teal, Finance green, Reports amber, Communication pink, Administration slate; the group's name above the title. The portal pages in the school's blue |
+| Menu | Groups fold on a long menu (more than 12 items), so every group's name fits a laptop screen; the current page's group is always open; groups opened are remembered on this device. A short menu (a gatekeeper's) never folds |
+| Buttons and cards | Red for what cannot easily be undone (Delete, Remove, Archive, Unlink, Stop using, Withdraw, Terminate, Suspend): `dangerOutline` and `dangerGhost`. Summary cards tinted by meaning: collected green, owed amber, spent red, billed blue. Invoice status colours the same in the office and the portal |
+| Staff | The students list's coloured row actions: View, Edit profile and, for staff who can sign in, Reset password. Edit profile a main button on the staff and student profiles |
+| Timetable | "+ Add lesson" opens a popup (class and section, day, period, subject, teacher, room); empty boxes are a dashed teal "+" that opens the same popup filled in; lessons tinted by subject; breaks marked. "Bell schedule" is now "Period timings", and adding one is a popup |
+| Display only | Dates day first (28-10-2026), moments as 16-10-2026, 12:56 pm, months by name (Oct 2026, Sept 2026 in Indian English); phone numbers spaced (+91 98450 20111); salary in rupees; "Rows per page" on one line; plain words (Not taken, Make this month's invoices, Alert settings, Waiting to send, No SMS or WhatsApp alerts, Correct a mark, needs a teacher, the finance and check-in notes); an empty Grade column explained |
+
+Tests: helpers (dates, phones), the folding menu (short menus never fold, nothing stored still works),
+page colours, staff row actions, the lesson and period popups; existing tests updated for the new words.
+The browser journeys open a folded menu group as a person would.
+
 ### STEP 2B-b — Bulk admission from an Excel file — **COMPLETE** (2026-10-16)
 
 The office admits a whole section from one Excel file: *Students → Admit from Excel*, for

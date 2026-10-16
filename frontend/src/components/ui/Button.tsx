@@ -14,7 +14,12 @@ import { cn } from '@/lib/cn'
  * - `success`   -- completes a positive, committing flow (Record payment,
  *                  Publish). Used sparingly, so it keeps its meaning.
  */
-export type ButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'ghost' | 'danger' | 'success'
+/**
+ * `danger` is the red button for confirming a destructive act; `dangerOutline`
+ * and `dangerGhost` are the quieter red buttons that start one (Delete,
+ * Remove, Archive, Unlink), so they never look like an ordinary action.
+ */
+export type ButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'ghost' | 'danger' | 'dangerOutline' | 'dangerGhost' | 'success'
 export type ButtonSize = 'sm' | 'md' | 'lg'
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -37,6 +42,9 @@ const VARIANTS: Record<ButtonVariant, string> = {
   danger:
     'bg-danger-600 text-white hover:bg-danger-700 active:bg-danger-700 ' +
     'shadow-[inset_0_1px_0_0_rgb(255_255_255/0.12),0_1px_2px_0_rgb(15_23_42/0.08)]',
+  dangerOutline:
+    'bg-white text-danger-700 border border-danger-200 shadow-xs hover:bg-danger-50 hover:border-danger-500/50 active:bg-danger-100',
+  dangerGhost: 'bg-transparent text-danger-600 hover:bg-danger-50 hover:text-danger-700 active:bg-danger-100',
   success:
     'bg-success-600 text-white hover:bg-success-700 active:bg-success-700 ' +
     'shadow-[inset_0_1px_0_0_rgb(255_255_255/0.12),0_1px_2px_0_rgb(15_23_42/0.08)]',

@@ -142,10 +142,12 @@ export function DataTable<T>({
       </ul>
 
       <div className="flex flex-wrap items-center gap-x-3 border-t border-ink-100 pl-5">
-        <label className="flex items-center gap-2 pt-3 text-sm text-ink-500 sm:pt-0">
+        {/* On one line: the shared field style is full width, which squeezed
+            "Rows per page" onto three. */}
+        <label className="flex shrink-0 items-center gap-2 whitespace-nowrap pt-3 text-sm text-ink-500 sm:pt-0">
           Rows per page
           <select
-            className={cn(fieldStyles, 'w-20 py-1.5')}
+            className={cn(fieldStyles, 'w-20! py-1.5')}
             value={pageSize}
             onChange={(e) => onPageSizeChange(Number(e.target.value))}
           >

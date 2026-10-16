@@ -18,7 +18,7 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { useDebounced } from '@/hooks/useDebounced'
 import { formatMoney } from '../money'
 import { CONCESSION_LABELS, isAmount } from './labels'
-import { localToday } from '@/lib/dates'
+import { localToday, showDate } from '@/lib/dates'
 
 function today(): string {
   return localToday()
@@ -298,11 +298,11 @@ export function ConcessionsSection() {
                         {c.exemptLateFee && <Badge tone="info">No late fee</Badge>}
                       </p>
                       <p className="mt-0.5 text-xs text-ink-500">
-                        {c.reason} · from {c.validFrom}{c.validTo ? ` until ${c.validTo}` : ''}
+                        {c.reason} · from {showDate(c.validFrom)}{c.validTo ? ` until ${showDate(c.validTo)}` : ''}
                       </p>
                     </div>
                     {canGrant && (
-                      <Button size="sm" variant="ghost" onClick={() => void onRevoke(c)}>Remove</Button>
+                      <Button size="sm" variant="dangerGhost" onClick={() => void onRevoke(c)}>Remove</Button>
                     )}
                   </li>
                 ))}

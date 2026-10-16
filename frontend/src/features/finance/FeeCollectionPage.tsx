@@ -16,7 +16,7 @@ import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useDebounced } from '@/hooks/useDebounced'
-import { localToday } from '@/lib/dates'
+import { localToday, showDate, showMonth } from '@/lib/dates'
 import { compareMoney, formatMoney, isPositive } from './money'
 import { PrintLink } from './print/PrintLink'
 
@@ -272,7 +272,7 @@ export function FeeCollectionPage() {
                             </Badge>
                           </div>
                           <p className="mt-0.5 text-xs text-ink-500">
-                            {invoice.billingPeriod} · due {invoice.dueDate}
+                            {showMonth(invoice.billingPeriod)} · due {showDate(invoice.dueDate)}
                             {isPositive(invoice.fineAmount) ? ` · late fee ${formatMoney(invoice.fineAmount)}` : ''}
                             {invoice.fineWaived ? ' · late fee waived' : ''}
                           </p>
@@ -302,7 +302,7 @@ export function FeeCollectionPage() {
                         <div className="min-w-0 flex-1">
                           <p className="text-sm text-ink-900">{payment.receiptNumber}</p>
                           <p className="text-xs text-ink-500">
-                            {payment.paymentDate} · {payment.method.replace('_', ' ').toLowerCase()}
+                            {showDate(payment.paymentDate)} · {payment.method.replace('_', ' ').toLowerCase()}
                             {payment.reversal ? ` · reverses ${payment.reversalOfReceipt}` : ''}
                             {payment.receivedByName ? ` · received by ${payment.receivedByName}` : ''}
                           </p>

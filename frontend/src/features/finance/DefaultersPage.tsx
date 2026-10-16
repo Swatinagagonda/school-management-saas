@@ -16,6 +16,7 @@ import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useCampusScope } from '@/features/scope/useCampusScope'
 import { formatMoney, isPositive } from './money'
 import { localToday } from '@/lib/dates'
+import { showPhone } from '@/lib/phone'
 
 function today(): string {
   return localToday()
@@ -53,7 +54,7 @@ const COLUMNS: DataColumn<DefaulterRow>[] = [
             className="mt-1 inline-flex items-center gap-1 text-xs text-brand-700 hover:underline"
           >
             <Phone className="size-3" aria-hidden="true" />
-            {row.guardianPhone}
+            {showPhone(row.guardianPhone)}
           </a>
         )}
       </>
@@ -200,7 +201,7 @@ export function DefaultersPage() {
                         className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs text-brand-700 hover:underline"
                       >
                         <Phone className="size-3" aria-hidden="true" />
-                        {row.guardianPhone}
+                        {showPhone(row.guardianPhone)}
                       </a>
                     )}
                   </div>

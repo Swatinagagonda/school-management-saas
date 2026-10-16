@@ -21,6 +21,8 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { GuardianAlertChoices } from './GuardianAlertChoices'
 import { PortalAccessPanel } from './PortalAccessPanel'
 import { StudentPhotoCard } from './StudentPhotoCard'
+import { showDate, showDateTime } from '@/lib/dates'
+import { showPhone } from '@/lib/phone'
 
 const STATUS_TONES: Record<StudentStatus, BadgeTone> = {
   ACTIVE: 'success',
@@ -142,8 +144,7 @@ export function StudentDetailPage() {
           <div className="flex gap-2">
             {can('student:update') && (
               <Button
-                variant="secondary"
-                onClick={() => navigate(`/students/${data.id}/edit`)}
+                                onClick={() => navigate(`/students/${data.id}/edit`)}
                 leftIcon={<Pencil className="size-4" aria-hidden="true" />}
               >
                 Edit
@@ -151,7 +152,7 @@ export function StudentDetailPage() {
             )}
             {can('student:delete') && (
               <Button
-                variant="ghost"
+                variant="dangerOutline"
                 onClick={() => void onArchive()}
                 leftIcon={<Archive className="size-4" aria-hidden="true" />}
               >
@@ -175,17 +176,17 @@ export function StudentDetailPage() {
             <CardBody>
               <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
                 <Field label="Admission number" value={data.admissionNumber} mono />
-                <Field label="Date of birth" value={data.dateOfBirth} />
+                <Field label="Date of birth" value={showDate(data.dateOfBirth)} />
                 <Field
                   label="Gender"
                   value={data.gender.charAt(0) + data.gender.slice(1).toLowerCase()}
                 />
-                <Field label="Admission date" value={data.admissionDate} />
+                <Field label="Admission date" value={showDate(data.admissionDate)} />
                 <Field label="Blood group" value={data.bloodGroup} />
                 <Field label="Nationality" value={data.nationality} />
                 <Field label="Religion" value={data.religion} />
                 <Field label="Previous school" value={data.previousSchool} />
-                <Field label="Phone" value={data.phone} />
+                <Field label="Phone" value={showPhone(data.phone)} />
                 <Field label="Email" value={data.email} />
                 <Field label="City" value={data.city} />
                 <div className="sm:col-span-2">
@@ -248,7 +249,7 @@ export function StudentDetailPage() {
                           className="mt-1 inline-flex items-center gap-1 text-xs text-brand-600 hover:text-brand-700"
                         >
                           <Phone className="size-3" aria-hidden="true" />
-                          {guardian.phone}
+                          {showPhone(guardian.phone)}
                         </a>
                         {/* Only what is on file: a missing detail is simply not shown. */}
                         {(guardian.alternatePhone || guardian.email || guardian.address) && (
@@ -269,7 +270,7 @@ export function StudentDetailPage() {
 
                       {can('student:update') && (
                         <Button
-                          variant="ghost"
+                          variant="dangerGhost"
                           size="sm"
                           onClick={() => void onRemoveGuardian(guardian.id, guardian.fullName)}
                           leftIcon={<Trash2 className="size-4" aria-hidden="true" />}
@@ -299,7 +300,7 @@ export function StudentDetailPage() {
                   .map((status) => (
                     <Button
                       key={status}
-                      variant="secondary"
+                      variant={status === 'WITHDRAWN' ? 'dangerOutline' : 'secondary'}
                       fullWidth
                       isLoading={statusMutation.isPending}
                       onClick={() => statusMutation.mutate(status)}
@@ -315,8 +316,8 @@ export function StudentDetailPage() {
             <CardHeader title="Record" icon={<History className="size-[18px]" aria-hidden="true" />} />
             <CardBody>
               <dl className="space-y-3">
-                <Field label="Created" value={new Date(data.createdAt).toLocaleString()} />
-                <Field label="Last updated" value={new Date(data.updatedAt).toLocaleString()} />
+                <Field label="Created" value={showDateTime(data.createdAt)} />
+                <Field label="Last updated" value={showDateTime(data.updatedAt)} />
               </dl>
             </CardBody>
           </Card>

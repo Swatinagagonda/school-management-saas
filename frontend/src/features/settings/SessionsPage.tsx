@@ -15,6 +15,7 @@ import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
+import { showDate } from '@/lib/dates'
 
 const schema = z
   .object({
@@ -191,7 +192,7 @@ export function SessionsPage() {
                       )}
                     </div>
                     <p className="mt-0.5 text-xs text-ink-500">
-                      {session.startDate} to {session.endDate}
+                      {showDate(session.startDate)} to {showDate(session.endDate)}
                     </p>
                   </div>
 

@@ -111,7 +111,7 @@ describe('CheckinSettingsCard', () => {
     mocked.fetchCheckinSettings.mockResolvedValue({ ...settings, yourAddress: '10.0.0.5' })
     renderCard()
 
-    expect(await screen.findByRole('note')).toHaveTextContent('10.0.0.5, a private address')
+    expect(await screen.findByRole('note')).toHaveTextContent('(10.0.0.5), a private address')
     expect(screen.queryByRole('button', { name: /Add this connection/ })).not.toBeInTheDocument()
   }, 20_000)
 })
