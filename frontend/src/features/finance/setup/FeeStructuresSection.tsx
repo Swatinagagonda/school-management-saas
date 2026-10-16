@@ -235,7 +235,7 @@ export function FeeStructuresSection({ onNeedHeads }: { onNeedHeads: () => void 
                     leftIcon={<Pencil className="size-4" aria-hidden="true" />}>
                     Edit
                   </Button>
-                  <Button size="sm" variant="ghost" aria-label={`Stop using ${structure.name}`}
+                  <Button size="sm" variant="dangerGhost" aria-label={`Stop using ${structure.name}`}
                     onClick={() => void onDeactivate(structure)}
                     leftIcon={<PowerOff className="size-4" aria-hidden="true" />}>
                     Stop using
@@ -372,7 +372,7 @@ export function FeeStructuresSection({ onNeedHeads }: { onNeedHeads: () => void 
                 <Button
                   type="button"
                   size="sm"
-                  variant="ghost"
+                  variant="dangerGhost"
                   aria-label={`Remove fee line ${index + 1}`}
                   disabled={form.items.length === 1}
                   onClick={() => setForm({ ...form, items: form.items.filter((_, i) => i !== index) })}

@@ -116,7 +116,7 @@ export function AttendanceOverviewPage() {
                       {section.marked ? (
                         <Badge tone="success">Taken</Badge>
                       ) : (
-                        <Badge tone="warning">Outstanding</Badge>
+                        <Badge tone="warning">Not taken</Badge>
                       )}
                     </div>
                     <p className="mt-0.5 text-xs text-ink-500">
@@ -127,11 +127,15 @@ export function AttendanceOverviewPage() {
                   </div>
 
                   <div className="flex gap-2">
-                    <Link to={`/attendance/mark?sectionId=${section.sectionId}&date=${date}`}>
-                      <Button variant={section.marked ? 'secondary' : 'primary'} size="sm">
-                        {section.marked ? 'Edit' : 'Take'}
-                      </Button>
-                    </Link>
+                    {section.enrolledStudents === 0 && !section.marked ? (
+                      <span className="text-xs text-ink-500">No students yet</span>
+                    ) : (
+                      <Link to={`/attendance/mark?sectionId=${section.sectionId}&date=${date}`}>
+                        <Button variant={section.marked ? 'secondary' : 'primary'} size="sm">
+                          {section.marked ? 'Edit' : 'Take'}
+                        </Button>
+                      </Link>
+                    )}
                   </div>
                 </li>
               ))}

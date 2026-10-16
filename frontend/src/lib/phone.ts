@@ -15,3 +15,21 @@ export function isPhoneNumber(value: string): boolean {
 }
 
 export const PHONE_MESSAGE = 'Enter a valid phone number (7 to 15 digits)'
+
+/**
+ * A phone number as people read one: "+919845020111" is "+91 98450 20111",
+ * "9845011111" is "98450 11111". Anything else -- a landline, a number from
+ * abroad -- is shown as it was typed.
+ */
+export function showPhone(value: string | null | undefined): string {
+  if (!value) return ''
+  const digits = value.replace(/\D/g, '')
+  const mobile = (ten: string) => `${ten.slice(0, 5)} ${ten.slice(5)}`
+  if (/^\+?91\d{10}$/.test(value.replace(/[\s-]/g, '')) && digits.length === 12) {
+    return `+91 ${mobile(digits.slice(2))}`
+  }
+  if (/^[6-9]\d{9}$/.test(value.replace(/[\s-]/g, ''))) {
+    return mobile(digits)
+  }
+  return value
+}

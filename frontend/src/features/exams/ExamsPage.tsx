@@ -25,7 +25,7 @@ import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { PrintLink } from '@/features/finance/print/PrintLink'
 import { cn } from '@/lib/cn'
-import { localToday } from '@/lib/dates'
+import { localToday, showDate } from '@/lib/dates'
 import { MarksheetSettingsCard } from './MarksheetSettingsCard'
 
 const STATUS_TONES: Record<ExamStatus, BadgeTone> = {
@@ -318,7 +318,7 @@ export function ExamsPage() {
                       </Badge>
                     </div>
                     <p className="mt-0.5 text-xs text-ink-500">
-                      {exam.examType.toLowerCase()} · {exam.startDate} to {exam.endDate} ·{' '}
+                      {exam.examType.toLowerCase()} · {showDate(exam.startDate)} to {showDate(exam.endDate)} ·{' '}
                       {exam.paperCount} paper{exam.paperCount === 1 ? '' : 's'} ·{' '}
                       {exam.marksEntered} of {exam.marksExpected} marks entered
                     </p>
@@ -348,7 +348,7 @@ export function ExamsPage() {
                     )}
                     {canManage && !exam.published && (
                       <Button
-                        variant="ghost"
+                        variant="dangerGhost"
                         size="sm"
                         onClick={() => {
                           void (async () => {
@@ -506,7 +506,7 @@ export function ExamsPage() {
                               {paper.className} — {paper.subjectName}
                             </p>
                             <p className="text-xs text-ink-500">
-                              {paper.examDate}
+                              {showDate(paper.examDate)}
                               {paper.startTime ? ` ${paper.startTime.slice(0, 5)}` : ''}
                               {paper.endTime ? `–${paper.endTime.slice(0, 5)}` : ''}
                               {paper.room ? ` · ${paper.room}` : ''} · out of {paper.maxMarks}, pass at{' '}
@@ -522,7 +522,7 @@ export function ExamsPage() {
                           </Link>
                           {canManage && !exam.published && (
                             <Button
-                              variant="ghost"
+                              variant="dangerGhost"
                               size="sm"
                               onClick={() =>
                                 void run(

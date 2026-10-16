@@ -7,7 +7,7 @@ export function formatDate(value: string | null | undefined): string {
   // A bare date is parsed as local midnight, not UTC, so it never shows as
   // the previous day west of Greenwich.
   const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value)
-  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 /** "PARTIALLY_PAID" -> "Partially paid". For enum values shown as text. */
@@ -17,18 +17,20 @@ export function humanize(value: string | null | undefined): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
+/** The same colours as the office's invoice list, so a parent and the office see one status alike. */
 export function invoiceTone(status: InvoiceStatus): BadgeTone {
   switch (status) {
     case 'PAID':
       return 'success'
     case 'PARTIALLY_PAID':
-      return 'info'
+      return 'warning'
     case 'OVERDUE':
       return 'danger'
     case 'VOID':
+    case 'DRAFT':
       return 'neutral'
     default:
-      return 'warning'
+      return 'info'
   }
 }
 

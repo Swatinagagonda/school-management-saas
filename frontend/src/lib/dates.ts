@@ -18,3 +18,45 @@ export function localToday(now: Date = new Date()): string {
 export function localMonth(now: Date = new Date()): string {
   return localToday(now).slice(0, 7)
 }
+
+/** A bare date is read as local midnight, so it never shows as the day before west of Greenwich. */
+function parse(value: string): Date {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value)
+}
+
+/**
+ * A date as Indian schools write it: "28-10-2026". Empty for none; anything
+ * that is not a date is shown as it came.
+ */
+export function showDate(value: string | null | undefined): string {
+  if (!value) return ''
+  const date = parse(value)
+  if (Number.isNaN(date.getTime())) return value
+  return `${pad(date.getDate())}-${pad(date.getMonth() + 1)}-${date.getFullYear()}`
+}
+
+/** A moment: "16-10-2026, 12:56 pm", in the user's own time. */
+export function showDateTime(value: string | null | undefined): string {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  const time = date.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true })
+  return `${showDate(value)}, ${time.replace(/\s?(AM|PM)$/i, (m) => ' ' + m.trim().toLowerCase())}`
+}
+
+/** A billing month: "2026-10" is "Oct 2026". */
+export function showMonth(value: string | null | undefined): string {
+  if (!value) return ''
+  const match = /^(\d{4})-(\d{2})$/.exec(value)
+  if (!match) return value
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, 1)
+  return date.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
+}
+
+/** "16 Oct 2026": for headings and lists where a friendlier date reads better. */
+export function showDay(value: string | null | undefined): string {
+  if (!value) return ''
+  const date = parse(value)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+}

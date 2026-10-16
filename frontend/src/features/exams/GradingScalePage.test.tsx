@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/client'
 import * as examsApi from '@/api/endpoints/exams'
@@ -47,7 +48,9 @@ function renderPage() {
     <QueryClientProvider client={client}>
       <ToastProvider>
         <ConfirmProvider>
-          <GradingScalePage />
+          <MemoryRouter>
+            <GradingScalePage />
+          </MemoryRouter>
         </ConfirmProvider>
       </ToastProvider>
     </QueryClientProvider>,

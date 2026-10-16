@@ -23,6 +23,7 @@ import { useToast } from '@/components/ui/ToastProvider'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { PromoteDialog } from './PromoteDialog'
+import { showDate } from '@/lib/dates'
 
 /**
  * The register for one section: who is in it, and the actions on that list.
@@ -334,7 +335,7 @@ export function SectionRosterPage() {
                       {entry.rollNumber && <Badge tone="neutral">Roll {entry.rollNumber}</Badge>}
                     </div>
                     <p className="mt-0.5 text-xs text-ink-500">
-                      {entry.admissionNumber} · enrolled {entry.enrolledOn}
+                      {entry.admissionNumber} · enrolled {showDate(entry.enrolledOn)}
                     </p>
                   </div>
 
@@ -350,7 +351,7 @@ export function SectionRosterPage() {
                       >
                         Transfer
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => void onWithdraw(entry)}>
+                      <Button variant="dangerGhost" size="sm" onClick={() => void onWithdraw(entry)}>
                         Withdraw
                       </Button>
                     </div>

@@ -428,7 +428,7 @@ export function ClassesPage() {
                           Edit
                         </Button>
                         <Button
-                          variant="ghost"
+                          variant="dangerGhost"
                           size="sm"
                           onClick={() => void onDeleteClass(schoolClass)}
                         >
@@ -487,7 +487,7 @@ export function ClassesPage() {
                                   Edit
                                 </Button>
                                 <Button
-                                  variant="ghost"
+                                  variant="dangerGhost"
                                   size="sm"
                                   onClick={() => void onDeleteSection(section)}
                                 >

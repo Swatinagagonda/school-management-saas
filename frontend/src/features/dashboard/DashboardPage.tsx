@@ -48,6 +48,7 @@ import { compareMoney, formatMoney } from '@/features/finance/money'
 import { cn } from '@/lib/cn'
 import { MonthBars, Ring } from './charts'
 import { ClassTable } from './ClassTable'
+import { showDate } from '@/lib/dates'
 
 /** Today in the browser's own calendar, as the API's yyyy-MM-dd. */
 function localDate(date = new Date()): string {
@@ -130,7 +131,7 @@ export function DashboardPage() {
 
   const totals = board.data?.totals
   const notTaken = board.data?.rows.filter((r) => r.strength > 0 && r.notMarked === r.strength).length ?? 0
-  const monthName = new Date().toLocaleDateString(undefined, { month: 'long' })
+  const monthName = new Date().toLocaleDateString('en-IN', { month: 'long' })
 
   const actions = [
     can('attendance:mark') && { label: 'Mark attendance', to: '/attendance/mark', icon: ClipboardCheck },
@@ -158,7 +159,7 @@ export function DashboardPage() {
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
             <p className="text-sm font-medium text-brand-100">
-              {new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+              {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
             </p>
             <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
               {greeting()}, {user?.firstName}
@@ -225,7 +226,7 @@ export function DashboardPage() {
             value={students.data?.parents ?? 0}
             isLoading={students.isPending}
             detail={students.data ? `${students.data.parentsWithLogin} with a portal login` : null}
-            tone="neutral"
+            tone="brand"
           />
         )}
         {canStaff && !staff.isError && (
@@ -477,7 +478,7 @@ export function DashboardPage() {
                         <p className="truncate text-sm font-medium text-ink-900">{payment.studentName}</p>
                         <p className="truncate text-xs text-ink-500">
                           {payment.receiptNumber} · {humanize(payment.method)} ·{' '}
-                          {new Date(payment.paymentDate).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                          {new Date(payment.paymentDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
                         </p>
                       </div>
                       <span
@@ -568,7 +569,7 @@ export function DashboardPage() {
                       <p className="mt-1.5 text-xs text-ink-400">
                         {notice.audienceLabel}
                         {notice.publishedAt &&
-                          ` · ${new Date(notice.publishedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`}
+                          ` · ${new Date(notice.publishedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`}
                       </p>
                     </li>
                   ))}
@@ -786,7 +787,7 @@ function SchoolPlan({ data }: { data: Dashboard }) {
               <dd className="font-medium text-ink-900">
                 {currentSession.name}{' '}
                 <span className="font-normal text-ink-500">
-                  ({currentSession.startDate} to {currentSession.endDate})
+                  ({showDate(currentSession.startDate)} to {showDate(currentSession.endDate)})
                 </span>
               </dd>
             </div>

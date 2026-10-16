@@ -216,7 +216,7 @@ test('a new school sets up fees, admits siblings and collects its first payment'
     await page.goto('/fees/invoices')
     await page.locator('#period').fill('2026-09')
     await page.getByRole('button', { name: 'Generate' }).click()
-    await expect(page.getByText(/2 invoice\(s\) generated for 2026-09/)).toBeVisible()
+    await expect(page.getByText(/2 invoice\(s\) generated for Sept 2026/)).toBeVisible()
     await expect(page.getByText('₹2,50,000.00').first()).toBeVisible()
   })
 
@@ -271,7 +271,7 @@ test('a new school sets up fees, admits siblings and collects its first payment'
     await page.locator('#class').selectOption({ label: 'Class 5' })
     await page.locator('#section').selectOption({ label: 'A' })
     await page.getByRole('button', { name: 'Generate' }).click()
-    await expect(page.getByText(/2 invoice\(s\) generated for 2026-08/)).toBeVisible()
+    await expect(page.getByText(/2 invoice\(s\) generated for Aug 2026/)).toBeVisible()
 
     // Diya's family is exempt from late fees, through a concession with no discount.
     await page.goto('/fees/setup')
@@ -300,8 +300,8 @@ test('a new school sets up fees, admits siblings and collects its first payment'
 
     // Asha's August invoice now carries the fine; Diya's does not.
     await page.goto('/fees/invoices')
-    const ashaAugust = page.getByRole('row').filter({ hasText: 'Asha Rao' }).filter({ hasText: '2026-08' })
-    const diyaAugust = page.getByRole('row').filter({ hasText: 'Diya Rao' }).filter({ hasText: '2026-08' })
+    const ashaAugust = page.getByRole('row').filter({ hasText: 'Asha Rao' }).filter({ hasText: 'Aug 2026' })
+    const diyaAugust = page.getByRole('row').filter({ hasText: 'Diya Rao' }).filter({ hasText: 'Aug 2026' })
     await expect(ashaAugust.getByRole('cell', { name: '₹500.00' })).toBeVisible()
     await expect(diyaAugust.getByRole('cell', { name: '₹500.00' })).toHaveCount(0)
 

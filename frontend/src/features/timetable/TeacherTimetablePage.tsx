@@ -95,7 +95,7 @@ export function TeacherTimetablePage() {
           <CardBody>
             <EmptyState
               title="No periods defined yet"
-              description="A timetable needs a bell schedule first."
+              description="A timetable needs its period timings first."
               icon={<UserRound className="size-6" aria-hidden="true" />}
             />
           </CardBody>

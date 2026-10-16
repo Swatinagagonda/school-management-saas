@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { localMonth, localToday } from './dates'
+import { localMonth, localToday, showDate, showDateTime, showMonth } from './dates'
 
 describe('localToday', () => {
   it('uses the local calendar day, not the UTC one', () => {
@@ -11,5 +11,25 @@ describe('localToday', () => {
 
   it('pads single-digit months and days', () => {
     expect(localToday(new Date(2027, 0, 5, 12))).toBe('2027-01-05')
+  })
+})
+
+describe('dates as people read them', () => {
+  it('shows a date day first, as Indian schools write it', () => {
+    expect(showDate('2026-10-28')).toBe('28-10-2026')
+    expect(showDate('2015-01-05')).toBe('05-01-2015')
+    expect(showDate(null)).toBe('')
+    expect(showDate('not a date')).toBe('not a date')
+  })
+
+  it('shows a moment with the time in am and pm, never the American month first', () => {
+    const moment = new Date(2026, 9, 16, 12, 56).toISOString()
+    expect(showDateTime(moment)).toBe('16-10-2026, 12:56 pm')
+    expect(showDateTime(new Date(2026, 9, 16, 9, 5).toISOString())).toBe('16-10-2026, 9:05 am')
+  })
+
+  it('shows a billing month by name', () => {
+    expect(showMonth('2026-10')).toBe('Oct 2026')
+    expect(showMonth('Term 1')).toBe('Term 1')
   })
 })

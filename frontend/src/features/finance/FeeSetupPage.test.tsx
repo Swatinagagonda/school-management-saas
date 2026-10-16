@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as academicsApi from '@/api/endpoints/academics'
 import * as financeApi from '@/api/endpoints/finance'
@@ -59,7 +60,9 @@ function renderPage() {
     <QueryClientProvider client={client}>
       <ToastProvider>
         <ConfirmProvider>
-          <FeeSetupPage />
+          <MemoryRouter>
+            <FeeSetupPage />
+          </MemoryRouter>
         </ConfirmProvider>
       </ToastProvider>
     </QueryClientProvider>,

@@ -279,7 +279,7 @@ function HeadActions({
         leftIcon={<Pencil className="size-4" aria-hidden="true" />}>
         Edit
       </Button>
-      <Button size="sm" variant="ghost" aria-label={`Archive ${head.name}`} onClick={() => void onArchive(head)}
+      <Button size="sm" variant="dangerGhost" aria-label={`Archive ${head.name}`} onClick={() => void onArchive(head)}
         leftIcon={<Archive className="size-4" aria-hidden="true" />}>
         Archive
       </Button>

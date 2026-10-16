@@ -27,6 +27,7 @@ import { useToast } from '@/components/ui/ToastProvider'
 import { TemporaryPasswordDialog } from '@/features/auth/TemporaryPasswordDialog'
 import { cn } from '@/lib/cn'
 import { generateTemporaryPassword } from '@/lib/password'
+import { showDateTime } from '@/lib/dates'
 
 /** Who a login is being created for, and in which shapes. */
 type CreateTarget =
@@ -317,7 +318,7 @@ function AccountDetails({ account }: { account: PortalAccountView | null }) {
       <div>
         <dt className="text-xs text-ink-500">Last signed in</dt>
         <dd className="mt-0.5 text-ink-900">
-          {account.lastLoginAt ? new Date(account.lastLoginAt).toLocaleString() : 'Never'}
+          {account.lastLoginAt ? showDateTime(account.lastLoginAt) : 'Never'}
         </dd>
       </div>
       {account.alsoStaff && (

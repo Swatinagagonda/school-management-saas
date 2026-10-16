@@ -109,7 +109,7 @@ export function SchoolLogoCard({ logoUrl, canEdit }: { logoUrl: string | null | 
               {logoUrl && (
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="dangerGhost"
                   isLoading={remove.isPending}
                   onClick={() => void onRemove()}
                   leftIcon={<Trash2 className="size-4" aria-hidden="true" />}

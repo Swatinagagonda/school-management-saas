@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/States'
 import { formatMoney } from '@/features/finance/money'
+import { showMonth } from '@/lib/dates'
 
 /** How long the page keeps asking the server after the parent comes back. */
 const CONFIRM_FOR_MS = 120_000
@@ -90,7 +91,7 @@ export function PayPage() {
         <dt className="text-ink-500">Student</dt>
         <dd className="text-right font-medium text-ink-900">{page.studentName}</dd>
         <dt className="text-ink-500">Fee</dt>
-        <dd className="text-right text-ink-900">{page.billingPeriod}</dd>
+        <dd className="text-right text-ink-900">{showMonth(page.billingPeriod)}</dd>
         <dt className="text-ink-500">Invoice</dt>
         <dd className="text-right font-mono text-xs text-ink-700">{page.invoiceNumber}</dd>
       </dl>

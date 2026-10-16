@@ -21,7 +21,7 @@ import { useCampusScope } from '@/features/scope/useCampusScope'
 import { formatMoney, isPositive } from './money'
 import { PrintLink } from './print/PrintLink'
 import { WaiveFineDialog } from './WaiveFineDialog'
-import { localToday, localMonth } from '@/lib/dates'
+import { localMonth, localToday, showDate, showMonth } from '@/lib/dates'
 
 const STATUS_TONES: Record<InvoiceStatus, BadgeTone> = {
   DRAFT: 'neutral',
@@ -45,14 +45,15 @@ const COLUMNS: DataColumn<InvoiceSummary>[] = [
     cell: (i) => (
       <>
         <p className="font-medium text-ink-900">{i.studentName}</p>
-        <p className="text-xs text-ink-500">{i.invoiceNumber} · {i.billingPeriod}</p>
+        <p className="text-xs text-ink-500">{i.invoiceNumber} · {showMonth(i.billingPeriod)}</p>
       </>
     ),
   },
   { key: 'admission', header: 'Admission no.', exportOnly: true, value: (i) => i.admissionNumber },
   { key: 'number', header: 'Invoice no.', exportOnly: true, value: (i) => i.invoiceNumber },
   { key: 'period', header: 'Period', exportOnly: true, value: (i) => i.billingPeriod },
-  { key: 'due', header: 'Due', value: (i) => i.dueDate },
+  { key: 'due', header: 'Due', value: (i) => i.dueDate,
+    cell: (i) => <span className="whitespace-nowrap">{showDate(i.dueDate)}</span> },
   { key: 'net', header: 'Amount', kind: 'money', value: (i) => i.netAmount },
   { key: 'discount', header: 'Discount', kind: 'money', value: (i) => i.discountAmount },
   { key: 'fine', header: 'Late fee', kind: 'money', value: (i) => i.fineAmount },
@@ -227,10 +228,12 @@ export function InvoicesPage() {
       )}
 
       {canGenerate && (
-        <Card className="mb-6">
+        // Tinted, with its own icon, so it is not mistaken for the filters below.
+        <Card className="mb-6 border-brand-100! bg-linear-to-br from-brand-50/70 to-white">
           <CardHeader
-            title="Generate invoices"
-            description="Re-running the same period is safe: nobody is billed twice."
+            title="Make this month's invoices"
+            icon={<Play className="size-[18px]" aria-hidden="true" />}
+            description="Bills every student for the month chosen. Doing it twice is safe: nobody is billed twice."
           />
           <CardBody>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -318,7 +321,7 @@ export function InvoicesPage() {
             {result && (
               <div className="mt-4 rounded-md border border-ink-200 bg-ink-50 px-4 py-3 text-sm">
                 <p className="font-medium text-ink-900">
-                  {result.generated} invoice(s) generated for {result.billingPeriod} ·{' '}
+                  {result.generated} invoice(s) generated for {showMonth(result.billingPeriod)} ·{' '}
                   {formatMoney(result.totalBilled)}
                 </p>
                 <p className="mt-1 text-ink-600">
@@ -440,7 +443,7 @@ export function InvoicesPage() {
                       <Badge tone={STATUS_TONES[invoice.status]}>{statusLabel(invoice.status)}</Badge>
                     </div>
                     <p className="mt-0.5 text-xs text-ink-500">
-                      {invoice.invoiceNumber} · {invoice.billingPeriod} · due {invoice.dueDate}
+                      {invoice.invoiceNumber} · {showMonth(invoice.billingPeriod)} · due {showDate(invoice.dueDate)}
                     </p>
                     <InvoiceBreakdown invoice={invoice} />
                   </div>

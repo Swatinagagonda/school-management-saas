@@ -16,7 +16,7 @@ import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useCampusScope } from '@/features/scope/useCampusScope'
 import { cn } from '@/lib/cn'
 import { compareMoney, formatMoney } from './money'
-import { localToday } from '@/lib/dates'
+import { localToday, showDate } from '@/lib/dates'
 import { PrintLink } from './print/PrintLink'
 
 function methodLabel(method: string): string {
@@ -204,7 +204,7 @@ export function ReceiptsPage() {
                   <div className="min-w-0">
                     <p className="font-medium text-ink-900">{p.studentName}</p>
                     <p className="mt-0.5 text-xs text-ink-500">
-                      {p.receiptNumber} · {p.paymentDate} · {methodLabel(p.method)}
+                      {p.receiptNumber} · {showDate(p.paymentDate)} · {methodLabel(p.method)}
                     </p>
                     {p.receivedByName && <p className="text-xs text-ink-500">Received by {p.receivedByName}</p>}
                   </div>

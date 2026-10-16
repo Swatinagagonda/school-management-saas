@@ -1,4 +1,10 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+
+/** Menu groups fold on a long menu: open this one, as a person would, unless it is open already. */
+async function openMenuGroup(page: Page, group: string) {
+  const heading = page.getByRole('button', { name: group, exact: true }).locator('visible=true').first()
+  if ((await heading.getAttribute('aria-expanded')) === 'false') await heading.click()
+}
 
 /**
  * STEP 2E-b: staff salary, the real flow.
@@ -77,6 +83,7 @@ test('generate last month, add a bonus, issue, pay and print', async ({ page, re
   await page.getByRole('button', { name: /sign in/i }).click()
   await expect(page).not.toHaveURL(/\/login/)
 
+  await openMenuGroup(page, 'Finance')
   await page.getByRole('link', { name: 'Staff salary' }).first().click()
   await expect(page).toHaveURL(/\/payroll$/)
   await page.getByLabel('Month', { exact: true }).fill(period)

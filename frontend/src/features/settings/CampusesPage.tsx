@@ -20,6 +20,7 @@ import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
+import { showPhone } from '@/lib/phone'
 
 const schema = z.object({
   name: z.string().min(1, 'Campus name is required').max(120),
@@ -246,7 +247,7 @@ export function CampusesPage() {
                     <p className="mt-0.5 text-xs text-ink-500">
                       {campus.code}
                       {campus.city ? ` · ${campus.city}` : ''}
-                      {campus.phone ? ` · ${campus.phone}` : ''}
+                      {campus.phone ? ` · ${showPhone(campus.phone)}` : ''}
                     </p>
                   </div>
 

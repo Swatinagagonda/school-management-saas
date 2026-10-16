@@ -20,6 +20,7 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { StatCard, type StatTone } from '@/components/ui/StatCard'
 import { compareMoney, formatMoney } from './money'
 import { localToday } from '@/lib/dates'
+import { methodLabel } from '@/features/finance/print/format'
 
 function monthStart(): string {
   const now = new Date()
@@ -280,7 +281,7 @@ export function FinanceOverviewPage() {
             <StatTile label="Billed" value={summary.billed} icon={Banknote} tone="brand" />
             <StatTile label="Collected" value={summary.collected} icon={TrendingUp} tone="success" />
             <StatTile label="Outstanding" value={summary.outstanding} icon={Wallet} tone="warning" />
-            <StatTile label="Expenses" value={summary.expenses} icon={TrendingDown} tone="neutral" />
+            <StatTile label="Expenses" value={summary.expenses} icon={TrendingDown} tone="danger" />
           </div>
 
           <Card className="mb-6">
@@ -294,8 +295,8 @@ export function FinanceOverviewPage() {
                 {formatMoney(summary.netPosition)}
               </p>
               <p className="mt-1 text-xs text-ink-500">
-                Cash in and out over the selected range. Not profit — this ledger has no
-                accruals.
+                Money collected minus money spent between these dates. It is not profit: fees still owed are not
+                counted until they are paid.
               </p>
             </CardBody>
           </Card>
@@ -313,7 +314,7 @@ export function FinanceOverviewPage() {
                     {Object.entries(summary.collectedByMethod).map(([key, value]) => (
                       <li key={key} className="flex items-center justify-between px-5 py-2.5">
                         <span className="text-sm text-ink-700">
-                          {key.replace('_', ' ').toLowerCase()}
+                          {methodLabel(key)}
                         </span>
                         <span className="text-sm font-medium text-ink-900">
                           {formatMoney(value)}
@@ -375,14 +376,14 @@ export function FinanceOverviewPage() {
                       </p>
                       <p className="mt-0.5 text-xs text-ink-500">
                         {expense.category} · {expense.expenseDate} ·{' '}
-                        {expense.paymentMethod.replace('_', ' ').toLowerCase()}
+                        {methodLabel(expense.paymentMethod)}
                       </p>
                     </div>
                     <span className="text-sm font-medium text-ink-900">
                       {formatMoney(expense.amount)}
                     </span>
                     <Button
-                      variant="ghost"
+                      variant="dangerGhost"
                       size="sm"
                       onClick={() => {
                         void (async () => {

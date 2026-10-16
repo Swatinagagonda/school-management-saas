@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/ui/States'
 import { formatMoney, isPositive } from '@/features/finance/money'
 import { formatDate, humanize, invoiceTone, paymentTone } from './format'
 import { PortalQuery } from './PortalQuery'
+import { showMonth } from '@/lib/dates'
 
 /*
  * Fees are a parent's view only (D1). These routes sit behind portal:fees
@@ -48,7 +49,7 @@ export function InvoicesPage() {
               <li key={invoice.id} className="grid gap-2 px-5 py-4 sm:grid-cols-[1fr_auto] sm:items-center">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-medium text-ink-900">{invoice.billingPeriod}</p>
+                    <p className="font-medium text-ink-900">{showMonth(invoice.billingPeriod)}</p>
                     <Badge tone={invoiceTone(invoice.status)}>{humanize(invoice.status)}</Badge>
                   </div>
                   <p className="text-sm text-ink-500">

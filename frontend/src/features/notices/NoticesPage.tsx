@@ -49,7 +49,7 @@ const AUDIENCES: Array<{ value: NoticeAudience; label: string }> = [
 
 function formatDate(value: string | null): string {
   if (!value) return '--'
-  return new Date(value).toLocaleDateString(undefined, {
+  return new Date(value).toLocaleDateString('en-IN', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -461,7 +461,7 @@ function NoticeRow({
         {notice.status === 'PUBLISHED' && (
           <Button
             size="sm"
-            variant="secondary"
+            variant="dangerOutline"
             onClick={onArchive}
             leftIcon={<Archive className="size-4" aria-hidden="true" />}
           >

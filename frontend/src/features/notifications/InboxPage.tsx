@@ -35,7 +35,7 @@ const ICONS: Record<NotificationType, ReactNode> = {
 }
 
 function formatWhen(value: string): string {
-  return new Date(value).toLocaleString(undefined, {
+  return new Date(value).toLocaleString('en-IN', {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',

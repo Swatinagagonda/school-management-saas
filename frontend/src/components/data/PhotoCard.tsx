@@ -111,7 +111,7 @@ export function PhotoCard({ name, firstName, photoUrl, canEdit, inputId, upload,
                 <Button
                   type="button"
                   size="sm"
-                  variant="ghost"
+                  variant="dangerGhost"
                   isLoading={removing.isPending}
                   onClick={() => void onRemove()}
                   leftIcon={<Trash2 className="size-4" aria-hidden="true" />}

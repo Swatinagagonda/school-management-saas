@@ -27,7 +27,7 @@ export function PrintLink({
       title={compact ? label : undefined}
       className={cn(
         'inline-flex min-h-9 items-center gap-1.5 rounded-lg text-sm font-medium text-brand-700 hover:bg-brand-50',
-        compact ? 'justify-center px-2' : 'px-3',
+        compact ? 'justify-center px-2' : 'min-h-10 border border-brand-200 bg-white px-4 shadow-xs',
         className,
       )}
     >
