@@ -6,9 +6,9 @@ Now working through the India reference-parity steps (section 23): STEP 1, 2A, 2
 report) complete; Phase 16 review pass 1 done and findings 1-5 fixed; 2D-a (admin dashboard)
 2D-b (six reports, Excel and print on the hub) and 2D-c (day-end cash) complete; 2F-a (exam
 printouts) and 2F-b (combined result card) complete; 2G-a (parent alerts by SMS and WhatsApp,
-test mode) and 2C-b (online fee payment by UPI through Razorpay, test mode) complete. 2F-c
-(certificates) is on hold (owner, 2026-10-06).
-**Last updated:** 2026-10-07
+test mode) and 2C-b (online fee payment by UPI through Razorpay, test mode) complete; 2B-b
+(bulk admission from an Excel file) complete. 2F-c (certificates) is on hold (owner, 2026-10-06).
+**Last updated:** 2026-10-16
 
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
@@ -1941,6 +1941,44 @@ recorded as not sent, with Send again refused.
 Not done: real SMS and WhatsApp providers (they need accounts, DLT registration and Meta template
 approval); editable templates; SMS to fee defaulters in bulk; delivery receipts; staff messages.
 
+### STEP 2B-b — Bulk admission from an Excel file — **COMPLETE** (2026-10-16)
+
+The office admits a whole section from one Excel file: *Students → Admit from Excel*, for
+whoever may admit a student (`student:create`). Upload shows a **preview of every problem
+before anything is saved**; Import admits every row or none (owner decision).
+
+| Part | What it does |
+|---|---|
+| Sample file | `bulk-admission-sample.xlsx`: a Students sheet (headers, required ones marked *, one example row) and an Instructions sheet. Gender and relationship have dropdowns that still let M or F be typed. **The phone and roll no. columns are formatted as text** all the way down (owner's addition), so Excel keeps a leading 0, a +91 and long numbers as typed. Built from the same column list the reader reads (`AdmissionColumn`), so the two cannot drift |
+| The screen | The class and section (one file is one section, as in the reference), the admission date (today by default, never in the future), the file. "Check the file" previews; any change to them makes the preview stale |
+| Reading | The first sheet of an `.xlsx`; the header found by its text in the first five rows, columns in any order, in any case, with or without the *; other columns listed as ignored; blank rows skipped; row numbers are Excel's. Dates as an Excel date or DD-MM-YYYY, DD/MM/YYYY, DD.MM.YYYY or YYYY-MM-DD, **never month first**, the year in full. **Gender: M, F, Male, Female or Other in any case** (owner's addition). Relationship: the six, plus grandfather, sister and the like |
+| Phone numbers typed as Excel numbers (owner's addition) | Read as the exact digits Excel stored: never 9.845012345E9, never 9845012345.0. 91 and ten digits becomes +91. Ten digits starting 1 to 5 can only be a landline that lost its 0, which is put back; starting 6 to 8 it cannot be told from a mobile number, which is why the sample's phone columns are text. Text that Excel already shortened (9.84501E+09) is refused: digits may be lost |
+| The preview | Per row and column, every reason it cannot be admitted, with the rules of a single admission (the same validation): needed columns, bad dates, gender, phone or email, born after the admission date, Parent 2 half filled, the same phone for both parents, a roll no. twice in the file or already taken in the section, the sample's example row left in. For the file: not enough seats in the section, past the plan's student limit. Warnings that do not stop it: the same child twice in the file, a child already in the school with the same name and birthday |
+| Parents | **Children sharing a parent's phone number share one new parent** (siblings); one phone number with two different names is an error to fix. **A parent already on file with that number** is shown with their children, and the clerk chooses "the same person" or "someone else"; same name is chosen to begin with (owner decision 2a). Only this school's parents are ever shown or linked |
+| Import | Only the file previewed (its SHA-256 must match) and only with no problems left: everything is checked again first. Every row through the single admission (`StudentService.admit`): the plan limit, **admission numbers from the school's sequence in row order** (owner decision 1a), the parents, the enrolment and roll no., in **one transaction** -- a row refused undoes all (owner decision 4a). Parent 1 is the primary contact, for emergencies and pick-up; Parent 2 may pick up. **No portal logins** (owner decision 3a) |
+| The file | `.xlsx` only, up to 2 MB and 500 students. An old `.xls` or password-protected workbook, a CSV or a damaged file is refused saying so. A file that unpacks to over 30 MB (a compressed-file bomb) is refused, counting what really unpacks. Formulas are never calculated: the value Excel saved is read. XML DTDs and external entities are off in the reader |
+| Library | `fastexcel` and `fastexcel-reader` 0.20.2 (Apache 2.0): small and streaming. `commons-compress` (the version the reader brings) for the bomb check: Java's own zip stream refuses parts the Excel writer legally stores with a trailing size |
+
+Tests: `AdmissionSheetReaderTest` (17: phone numbers as Excel numbers and as text, +91, the lost
+0, shortened text; gender in any case; relationship; dates, never month first, a year is not a
+date; a roll no. as a number; a formula's saved value; columns in any order under a title; blank
+rows; a missing or doubled column, no header; 500 rows and 501; not an xlsx, an old xls, empty,
+damaged; over 2 MB, a bomb; the sample reads back; the sample's phone and roll no. columns are
+text all the way down). `BulkAdmissionTest` (10: a clean file previewed with nothing saved, then
+admitted in row order with siblings sharing one mother and Parent 2 not primary; every row
+problem by row and column, the import refused, nothing saved; a child already in the school as a
+warning; seats and the plan limit; a parent on file linked only where chosen; another school's
+parent never shown nor linkable; a changed file refused; the section filling up after the
+preview; the screen's choices; a teacher and an accountant refused). Frontend:
+`BulkAdmission.test.tsx` (6). Browser: `e2e/bulk-admission.spec.ts` -- the sample downloaded,
+four children with one phone typed as an Excel number, an impossible date shown by row and
+column, fixed, the mother on file kept, all four admitted; siblings share one new mother and
+Rohan's is the one on file.
+
+Not done: a row that passes every check and then fails while being saved is not tested; every
+check is repeated at import and the import is one transaction. Portal logins in bulk; files
+other than `.xlsx`; more than one section per file.
+
 ### STEP 2C-b — Online fee payment by UPI through Razorpay — **COMPLETE** (2026-10-07, test mode)
 
 A parent pays a fee by UPI from the link in a fee reminder or **Pay now** in the portal. Each
@@ -1994,7 +2032,8 @@ refunds through the API, settlement reports, a parent wallet for credit.
 
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
-- **B. Admissions and students.**
+- **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b). Next:
+  admission requests and enquiries, printable admission forms.
 - **C. Fees:** done (STEP 2C); online payment by UPI through Razorpay, test mode (2C-b).
 - **D. Dashboards and reports.** Done: admin dashboard (2D-a), six reports with Excel and print (2D-b), day-end cash (2D-c).
 - **E. Staff attendance, salary and loans.** Done: QR check-in (2E-a), salary (2E-b), loans (2E-c), reports (2E-d).
