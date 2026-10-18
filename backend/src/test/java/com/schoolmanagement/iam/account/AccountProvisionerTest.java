@@ -70,11 +70,18 @@ class AccountProvisionerTest {
     // The allow-lists themselves
     // =====================================================================
 
+    /**
+     * Deliberately exact, so adding a role to the list is a decision somebody
+     * makes rather than something that happens. It caught V31: PRINCIPAL and
+     * OFFICE_CLERK were added here, and this test failed until the change was
+     * stated as intended.
+     */
     @Test
-    @DisplayName("the staff list is exactly the four staff roles")
+    @DisplayName("the staff list is exactly the six staff roles")
     void staffList() {
         assertThat(RoleAllowList.STAFF.roleCodes())
-                .containsExactlyInAnyOrder("SCHOOL_ADMIN", "TEACHER", "ACCOUNTANT", "STAFF");
+                .containsExactlyInAnyOrder("SCHOOL_ADMIN", "PRINCIPAL", "TEACHER",
+                        "ACCOUNTANT", "OFFICE_CLERK", "STAFF");
     }
 
     @Test

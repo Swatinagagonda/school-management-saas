@@ -1,9 +1,9 @@
-import { ChevronDown, GraduationCap, KeyRound, LogOut, Menu as MenuIcon, UsersRound, X } from 'lucide-react'
+import { ChevronDown, KeyRound, LogOut, Menu as MenuIcon, UsersRound, X } from 'lucide-react'
 import { Suspense, useEffect, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { OfflineBanner } from '@/components/OfflineBanner'
-import { Avatar } from '@/components/ui/Avatar'
+import { MyPhoto } from '@/components/ui/MyPhoto'
 import { Menu, type MenuItem } from '@/components/ui/Menu'
 import { PageSkeleton } from '@/components/ui/States'
 import { hasPortal } from '@/features/auth/access'
@@ -12,9 +12,12 @@ import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { CampusScopeProvider } from '@/features/scope/CampusScope'
 import { cn } from '@/lib/cn'
 import { locate, roleLabel } from './navigation'
-import { GlobalStudentSearch } from './GlobalStudentSearch'
+import { GlobalSearch } from './GlobalSearch'
 import { HeaderCampusPicker, HeaderSessionPicker } from './HeaderScopePickers'
+import { NewMenu } from './NewMenu'
 import { Sidebar } from './Sidebar'
+import { TrialBadge } from './TrialBadge'
+import { SchoolMark } from './SchoolMark'
 
 const COLLAPSED_KEY = 'sm.sidebarCollapsed'
 
@@ -140,25 +143,29 @@ export function AppShell() {
 
           {/* Phones: the product mark, since the rail is hidden. */}
           <Link to="/" className="flex min-w-0 items-center gap-2.5 lg:hidden" aria-label="Dashboard">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-linear-to-br from-brand-500 to-brand-700 text-white">
-              <GraduationCap className="size-4" aria-hidden="true" />
-            </span>
+            <SchoolMark size="sm" />
             <span className="truncate text-sm font-semibold text-ink-900">{user?.schoolName ?? 'School Management'}</span>
           </Link>
 
-          {/* Desktop: where you are. */}
+          {/* Desktop: where you are. Shown from xl, not lg: the bar also
+              carries the trial badge and "+ New" now, and at 1366 this was
+              clipping to "Dashb...". A hidden breadcrumb beats a truncated
+              one, and the menu already shows where you are. */}
           {here && (
-            <p className="hidden min-w-0 items-center gap-2 text-sm lg:flex">
+            <p className="hidden shrink-0 items-center gap-2 text-sm lg:flex">
               <span className="text-ink-400">{here.group}</span>
               <span className="text-ink-300" aria-hidden="true">/</span>
-              <span className="truncate font-medium text-ink-800">{here.item.label}</span>
+              <span className="font-medium text-ink-800">{here.item.label}</span>
             </p>
           )}
 
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
-            {can('student:read') && <GlobalStudentSearch />}
+            {(can('student:read') || can('staff:read')) && <GlobalSearch />}
             <HeaderCampusPicker />
             <HeaderSessionPicker />
+            {/* Beside the session, where the rest of "which school, which
+                year" already lives. */}
+            <TrialBadge />
             {/* A teacher whose child is at the school holds one account with
                 both roles (D2); this is their way across. */}
             {hasPortal(user) && (
@@ -172,6 +179,9 @@ export function AppShell() {
             )}
             <NotificationBell />
 
+            {/* Starting a job should never require going home first. */}
+            <NewMenu />
+
             <span className="mx-1 hidden h-6 w-px bg-ink-200 sm:block" aria-hidden="true" />
 
             <Menu
@@ -179,7 +189,7 @@ export function AppShell() {
               triggerClassName="flex items-center gap-2.5 rounded-lg py-1 pl-1 pr-1 transition-colors hover:bg-ink-100 sm:pr-2"
               trigger={
                 <>
-                  <Avatar name={user?.fullName ?? '?'} size="sm" />
+                  <MyPhoto name={user?.fullName ?? '?'} size="sm" />
                   <span className="hidden min-w-0 text-left md:block">
                     <span className="block max-w-40 truncate text-sm font-medium leading-5 text-ink-900">
                       {user?.fullName}
@@ -191,7 +201,7 @@ export function AppShell() {
               }
               header={
                 <div className="flex items-center gap-3">
-                  <Avatar name={user?.fullName ?? '?'} />
+                  <MyPhoto name={user?.fullName ?? '?'} />
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-ink-900">{user?.fullName}</p>
                     <p className="truncate text-xs text-ink-500">{user?.email}</p>

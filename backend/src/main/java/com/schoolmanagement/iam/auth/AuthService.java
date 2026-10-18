@@ -351,7 +351,9 @@ public class AuthService {
                 school == null ? null : school.getName(),
                 school == null ? null : school.getCurrency(),
                 user.isPlatformUser(),
-                user.isMustChangePassword());
+                user.isMustChangePassword(),
+                school == null ? null
+                        : com.schoolmanagement.common.storage.ImageUpload.apiPath("/settings/school/logo", school.getLogoUrl()));
     }
 
     // =====================================================================

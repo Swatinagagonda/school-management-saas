@@ -3,21 +3,23 @@ import {
   ArrowRight,
   Banknote,
   CalendarCheck2,
+  CalendarDays,
   CalendarRange,
   CheckCircle2,
+  CloudSun,
   ClipboardCheck,
   GraduationCap,
   HeartHandshake,
   LayoutList,
+  HandCoins,
   Megaphone,
-  PenLine,
+  Moon,
   Pin,
   Receipt,
-  Send,
   Sparkles,
+  Sun,
   TrendingUp,
   UserCheck,
-  UserPlus,
   Users,
   Wallet,
 } from 'lucide-react'
@@ -33,16 +35,18 @@ import {
 } from '@/api/endpoints/dashboard'
 import { fetchCollectionSummary, fetchPayments } from '@/api/endpoints/finance'
 import { fetchNoticeBoard } from '@/api/endpoints/notices'
+import { fetchLoans } from '@/api/endpoints/payroll'
 import { fetchDashboard } from '@/api/endpoints/schoolAdmin'
 import { fetchStaffDay } from '@/api/endpoints/staffAttendance'
-import type { Dashboard, MoneyFigures, SetupTask, StaffDayBoard } from '@/api/types'
+import type { ClassBoard, Dashboard, MoneyFigures, SetupTask, StaffDayBoard } from '@/api/types'
 import { PageContainer } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/Alert'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Progress } from '@/components/ui/Progress'
-import { StatCard } from '@/components/ui/StatCard'
 import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States'
+import { SchoolMark } from '@/components/layout/SchoolMark'
+import { QUICK_LINK_LIMIT, visibleShortcuts } from '@/components/layout/shortcuts'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { compareMoney, formatMoney } from '@/features/finance/money'
 import { cn } from '@/lib/cn'
@@ -128,176 +132,261 @@ export function DashboardPage() {
     ...live,
   })
   const notices = useQuery({ queryKey: ['dashboard', 'notices'], queryFn: fetchNoticeBoard, enabled: canNotices })
+  // The only genuine approval queue in the system today. Asked for only by
+  // someone who can actually approve one.
+  const canApproveLoans = can('loan:approve')
+  const loans = useQuery({
+    queryKey: ['dashboard', 'loans-requested'],
+    queryFn: () => fetchLoans('REQUESTED'),
+    enabled: canApproveLoans,
+    ...live,
+  })
 
   const totals = board.data?.totals
   const notTaken = board.data?.rows.filter((r) => r.strength > 0 && r.notMarked === r.strength).length ?? 0
   const monthName = new Date().toLocaleDateString('en-IN', { month: 'long' })
 
-  const actions = [
-    can('attendance:mark') && { label: 'Mark attendance', to: '/attendance/mark', icon: ClipboardCheck },
-    can('fee:collect') && { label: 'Collect fees', to: '/fees', icon: Receipt },
-    can('student:create') && { label: 'Admit student', to: '/students/new', icon: UserPlus },
-    can('marks:enter') && { label: 'Enter marks', to: '/exams/marks', icon: PenLine },
-    can('notice:manage') && { label: 'Post a notice', to: '/notices/manage', icon: Send },
-  ].filter(Boolean) as { label: string; to: string; icon: typeof ClipboardCheck }[]
-
   const setupTasks = admin.data?.setupTasks.filter((task) => task.available) ?? []
   const setupIncomplete = setupTasks.some((task) => !task.done)
 
+  const shortcuts = visibleShortcuts(can)
+  // At most six, in the order declared: whoever holds the everyday jobs
+  // sees those, and a principal who holds none of them sees the approvals
+  // that are theirs instead of a panel with one tile in it.
+  const quickLinks = shortcuts.filter((shortcut) => shortcut.quick).slice(0, QUICK_LINK_LIMIT)
+
+  // A line of live figures under the greeting. Each is included only if its
+  // data was actually fetched for this reader, so the banner never states a
+  // number nobody asked the server for.
+  const facts = [
+    canStudents && students.data ? `${students.data.total} ${students.data.total === 1 ? 'student' : 'students'}` : null,
+    canStaff && staff.data ? `${staff.data.total} staff` : null,
+    canAttendance && board.data
+      ? notTaken === 0
+        ? 'every register taken'
+        : `${notTaken} ${notTaken === 1 ? 'class' : 'classes'} still to mark`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' \u00b7 ') || 'Your school at a glance'
+
+  const attention = attentionItems({
+    loansToApprove: canApproveLoans ? (loans.data?.length ?? 0) : 0,
+    unpaidInvoices: canFinance ? (money.data?.unpaidInvoices ?? 0) : 0,
+    outstanding: canFinance ? money.data?.outstanding : undefined,
+    setupTasks,
+  })
+
   return (
     <PageContainer width="wide">
-      {/* ------------------------------------------------------------ hero */}
-      <section className="relative mb-6 overflow-hidden rounded-2xl bg-linear-to-br from-brand-700 via-brand-600 to-brand-500 px-5 py-6 text-white shadow-raised sm:px-8 sm:py-7">
-        <div
-          className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-white/10 blur-2xl"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute -bottom-28 right-40 size-64 rounded-full bg-brand-300/20 blur-2xl"
-          aria-hidden="true"
-        />
-        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-brand-100">
-              {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-            </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-              {greeting()}, {user?.firstName}
-            </h1>
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-              <span className="font-medium text-white/90">{user?.schoolName}</span>
-              {admin.data?.currentSession && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-medium ring-1 ring-white/20">
-                  <CalendarRange className="size-3.5" aria-hidden="true" />
-                  Session {admin.data.currentSession.name}
-                </span>
-              )}
+      {/* ---------------------------------------------------------- banner */}
+      {/* The facts line is the reason this is worth its height: a banner that
+          only says the date and your own name is decoration, and was cut once
+          already for exactly that. Everything in it is live and permission
+          -checked, so a teacher is never shown a staff count. */}
+      <section className="relative mb-2.5 overflow-hidden rounded-2xl bg-linear-to-br from-brand-800 via-brand-600 to-teal-600 px-5 py-5 text-white shadow-raised sm:px-6 sm:py-6">
+        {/* Glow and shapes: decoration only, and never over the text column. */}
+        <div className="pointer-events-none absolute -right-12 -top-20 size-56 rounded-full bg-white/15 blur-2xl" aria-hidden="true" />
+        <div className="pointer-events-none absolute -bottom-24 right-24 size-48 rounded-full bg-teal-200/20 blur-2xl" aria-hidden="true" />
+        <div className="pointer-events-none absolute right-8 top-5 hidden size-16 rotate-12 rounded-2xl border border-white/20 sm:block" aria-hidden="true" />
+        <div className="pointer-events-none absolute right-28 -bottom-6 hidden size-20 rounded-full border border-white/15 sm:block" aria-hidden="true" />
+
+        <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+          {/* Phone: the mark sits above the greeting. From sm, beside it. */}
+          <div className="flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4">
+            <SchoolMark size="lg" onColour label={user?.schoolName ?? 'School'} />
+            <div className="min-w-0">
+              <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight sm:text-2xl">
+                <TimeOfDayIcon />
+                {greeting()}, {user?.firstName}
+              </h1>
+              {/* text-white, not white/80: this line carries real figures and
+                  sits on the lighter end of the gradient at phone width. */}
+              <p className="mt-0.5 text-sm text-white">{facts}</p>
             </div>
           </div>
-          {actions.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {actions.slice(0, 4).map((action, index) => (
-                <Link
-                  key={action.to}
-                  to={action.to}
-                  className={cn(
-                    'inline-flex min-h-10 items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors',
-                    'focus-visible:outline-white',
-                    index === 0
-                      ? 'bg-white text-brand-700 shadow-xs hover:bg-brand-50'
-                      : 'bg-white/12 text-white ring-1 ring-white/25 hover:bg-white/20',
-                  )}
-                >
-                  <action.icon className="size-4" aria-hidden="true" />
-                  {action.label}
-                </Link>
-              ))}
-            </div>
-          )}
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-black/20 px-2.5 py-1 text-xs font-medium ring-1 ring-white/30 backdrop-blur-sm">
+              <CalendarDays className="size-3.5" aria-hidden="true" />
+              {new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
+            </span>
+            {admin.data?.currentSession && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-black/20 px-2.5 py-1 text-xs font-medium ring-1 ring-white/30 backdrop-blur-sm">
+                <CalendarRange className="size-3.5" aria-hidden="true" />
+                {admin.data.currentSession.name}
+              </span>
+            )}
+          </div>
         </div>
       </section>
 
-      {admin.data && <TrialNotice data={admin.data} />}
-
       {admin.isError && (
-        <Alert tone="danger" className="mb-6" title="Could not load school summary">
+        <Alert tone="danger" className="mb-4" title="Could not load school summary">
           {errorMessage(admin.error)}
         </Alert>
       )}
 
       {/* ------------------------------------------------------------ KPIs */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">
+      {/* Five across on a laptop, two across on a phone, and never a second
+          row on either: a figure that wraps out of sight is not a KPI. */}
+      <div className="mb-2.5 grid grid-cols-2 gap-3 lg:grid-cols-5">
         {canStudents && !students.isError && (
-          <StatCard
-            label="Active students"
-            icon={<GraduationCap className="size-[18px]" aria-hidden="true" />}
+          <MiniStat
+            label="Students"
+            icon={<GraduationCap className="size-3.5" aria-hidden="true" />}
             value={students.data?.total ?? 0}
             isLoading={students.isPending}
             detail={students.data ? splitLine([
               [students.data.boys, 'boy', 'boys'], [students.data.girls, 'girl', 'girls'], [students.data.other, 'other', 'other'],
             ]) : null}
+            tone="brand"
             to="/students"
           />
         )}
         {canStudents && !students.isError && (
-          <StatCard
+          <MiniStat
             label="Parents"
-            icon={<HeartHandshake className="size-[18px]" aria-hidden="true" />}
+            icon={<HeartHandshake className="size-3.5" aria-hidden="true" />}
             value={students.data?.parents ?? 0}
             isLoading={students.isPending}
-            detail={students.data ? `${students.data.parentsWithLogin} with a portal login` : null}
-            tone="brand"
+            detail={students.data ? `${students.data.parentsWithLogin} with a login` : null}
+            tone="info"
           />
         )}
         {canStaff && !staff.isError && (
-          <StatCard
-            label="Teachers & staff"
-            icon={<Users className="size-[18px]" aria-hidden="true" />}
+          <MiniStat
+            label="Staff"
+            icon={<Users className="size-3.5" aria-hidden="true" />}
             value={staff.data?.total ?? 0}
             isLoading={staff.isPending}
             detail={staff.data ? splitLine([
               [staff.data.male, 'male', 'male'], [staff.data.female, 'female', 'female'], [staff.data.other, 'other', 'other'],
             ]) : null}
-            tone="info"
+            tone="neutral"
             to="/staff"
           />
         )}
         {canAttendance && !board.isError && (
-          <StatCard
+          <MiniStat
             label="Present today"
-            icon={<CalendarCheck2 className="size-[18px]" aria-hidden="true" />}
-            value={totals?.strength ? `${totals.present} / ${totals.strength}` : '—'}
+            icon={<CalendarCheck2 className="size-3.5" aria-hidden="true" />}
+            value={totals?.strength ? `${totals.present}/${totals.strength}` : '\u2014'}
             isLoading={board.isPending}
             detail={
               !totals?.strength
-                ? 'No students in a section yet'
-                : `${percent(totals.present, totals.strength)}% · ${
-                    notTaken === 0 ? 'every register taken' : `${notTaken} ${notTaken === 1 ? 'class' : 'classes'} not taken`
-                  }`
+                ? 'No students in a section'
+                : `${percent(totals.present, totals.strength)}%${notTaken === 0 ? '' : ` \u00b7 ${notTaken} not taken`}`
             }
             tone={totals?.strength && notTaken === 0 ? 'success' : 'warning'}
             to="/attendance"
-          >
-            {totals != null && totals.strength > 0 && (
-              <Progress
-                value={totals.present}
-                max={totals.strength}
-                tone={notTaken === 0 ? 'success' : 'brand'}
-                label="Students present today"
-                size="sm"
-              />
-            )}
-          </StatCard>
+          />
         )}
         {canFinance && !finance.isError && (
-          <StatCard
-            label={`Collected in ${monthName}`}
-            icon={<Wallet className="size-[18px]" aria-hidden="true" />}
+          <MiniStat
+            label="Collected"
+            icon={<Wallet className="size-3.5" aria-hidden="true" />}
             value={formatMoney(finance.data?.collected)}
             isLoading={finance.isPending}
-            detail={finance.data ? <>of {formatMoney(finance.data.billed)} billed this month</> : null}
+            detail={finance.data ? `${monthName} \u00b7 of ${formatMoney(finance.data.billed)} billed` : null}
             tone="success"
             to="/finance"
-          >
-            {finance.data && amount(finance.data.billed) > 0 && (
-              <Progress
-                value={amount(finance.data.collected)}
-                max={amount(finance.data.billed)}
-                tone="success"
-                label="Collected against billed this month"
-                size="sm"
-              />
-            )}
-          </StatCard>
-        )}
-        {isAdmin && admin.data && !canStaff && (
-          <StatCard
-            label="Active users"
-            icon={<Users className="size-[18px]" aria-hidden="true" />}
-            value={admin.data.usage.activeUsers}
-            detail="People who can sign in"
-            tone="info"
           />
+        )}
+      </div>
+
+      {/* ------------------------------------------- rings, attention, links */}
+      {/* items-start: without it the Quick links card stretches to match the
+          taller left column, which is the opposite of compact. */}
+      <div className="mb-4 grid items-start gap-3 lg:grid-cols-3">
+        <div className="min-w-0 space-y-3 lg:col-span-2">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {canAttendance && (
+              <Card className="min-w-0">
+                <CardHeader
+                  icon={<CalendarCheck2 className="size-[18px]" aria-hidden="true" />}
+                  title="Students today"
+                />
+                {board.isPending ? (
+                  <PanelSkeleton rows={2} />
+                ) : board.isError ? (
+                  <ErrorState message={errorMessage(board.error)} onRetry={() => void board.refetch()} />
+                ) : totals == null || totals.strength === 0 ? (
+                  <EmptyState
+                    icon={<CalendarCheck2 className="size-6" aria-hidden="true" />}
+                    title="No students in a section"
+                    description="The register appears here once children are enrolled."
+                  />
+                ) : (
+                  <CardBody className="py-2.5">
+                    <StudentRing totals={totals} />
+                    {/* Under the ring, not beside the title: CardHeader lets a
+                        wide action squeeze the heading, and "Students today"
+                        was being truncated to "Students to...". */}
+                    <CardAction
+                      to={can('attendance:mark') ? '/attendance/mark' : '/attendance'}
+                      icon={<ClipboardCheck className="size-3.5" aria-hidden="true" />}
+                      label={can('attendance:mark') ? 'Take attendance' : 'Open registers'}
+                    />
+                  </CardBody>
+                )}
+              </Card>
+            )}
+            {canStaffAttendance && (
+              <Card className="min-w-0">
+                <CardHeader
+                  icon={<UserCheck className="size-[18px]" aria-hidden="true" />}
+                  title="Staff today"
+                />
+                {staffToday.isPending ? (
+                  <PanelSkeleton rows={2} />
+                ) : staffToday.isError ? (
+                  <ErrorState message={errorMessage(staffToday.error)} onRetry={() => void staffToday.refetch()} />
+                ) : staffToday.data.staff.length === 0 ? (
+                  <EmptyState
+                    icon={<UserCheck className="size-6" aria-hidden="true" />}
+                    title="No staff yet"
+                    description="Staff attendance appears here once staff are added."
+                  />
+                ) : (
+                  <CardBody className="py-2.5">
+                    <StaffRing day={staffToday.data} />
+                    {/* A principal holds staff_attendance:read and not
+                        :mark, so they get the register to look at rather
+                        than a button that would refuse them. */}
+                    <CardAction
+                      to="/staff/attendance"
+                      icon={<UserCheck className="size-3.5" aria-hidden="true" />}
+                      label={can('staff_attendance:mark') ? 'Mark staff attendance' : 'Open staff register'}
+                    />
+                  </CardBody>
+                )}
+              </Card>
+            )}
+          </div>
+
+          <Attention items={attention} />
+        </div>
+
+        {quickLinks.length > 0 && (
+          <Card className="min-w-0">
+            <CardHeader icon={<Sparkles className="size-[18px]" aria-hidden="true" />} title="Quick links" />
+            {/* Three across, so six tiles are two rows rather than four. */}
+            <CardBody className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 lg:grid-cols-3">
+              {quickLinks.map((shortcut) => (
+                <Link
+                  key={shortcut.to}
+                  to={shortcut.to}
+                  className="flex flex-col items-center gap-1 rounded-lg border border-ink-200/80 px-1 py-2 text-center transition-colors hover:border-brand-200 hover:bg-brand-50"
+                >
+                  <span className="flex size-7 items-center justify-center rounded-md bg-brand-50 text-brand-700">
+                    <shortcut.icon className="size-3.5" aria-hidden="true" />
+                  </span>
+                  <span className="text-[10px] font-medium leading-tight text-ink-700">{shortcut.label}</span>
+                </Link>
+              ))}
+            </CardBody>
+          </Card>
         )}
       </div>
 
@@ -505,36 +594,6 @@ export function DashboardPage() {
           )}
           {isAdmin && admin.data && setupIncomplete && <SetupProgress tasks={setupTasks} />}
 
-          {canStaffAttendance && (
-            <Card>
-              <CardHeader
-                icon={<UserCheck className="size-[18px]" aria-hidden="true" />}
-                title="Staff today"
-                action={
-                  <Link to="/staff/attendance" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800">
-                    Register
-                    <ArrowRight className="size-3.5" aria-hidden="true" />
-                  </Link>
-                }
-              />
-              {staffToday.isPending ? (
-                <PanelSkeleton rows={2} />
-              ) : staffToday.isError ? (
-                <ErrorState message={errorMessage(staffToday.error)} onRetry={() => void staffToday.refetch()} />
-              ) : staffToday.data.staff.length === 0 ? (
-                <EmptyState
-                  icon={<UserCheck className="size-6" aria-hidden="true" />}
-                  title="No staff yet"
-                  description="Staff attendance appears here once staff are added."
-                />
-              ) : (
-                <CardBody>
-                  <StaffRing day={staffToday.data} />
-                </CardBody>
-              )}
-            </Card>
-          )}
-
           {canNotices && (
             <Card>
               <CardHeader
@@ -610,6 +669,198 @@ export function DashboardPage() {
 
 /* -------------------------------------------------------------------------- */
 
+/** The one action a ring card offers, full width under the chart. */
+function CardAction({ to, icon, label }: { to: string; icon: ReactNode; label: string }) {
+  return (
+    <Link
+      to={to}
+      className="mt-3 flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-3 text-xs font-medium text-white transition-colors hover:bg-brand-700"
+    >
+      {icon}
+      {label}
+    </Link>
+  )
+}
+
+/**
+ * Sun, cloud-sun or moon, matching the greeting beside it.
+ *
+ * Decorative: the greeting already says morning, afternoon or evening in
+ * words, so the icon is hidden from assistive technology rather than
+ * repeating it.
+ */
+function TimeOfDayIcon() {
+  const hour = new Date().getHours()
+  const Icon = hour < 12 ? Sun : hour < 17 ? CloudSun : Moon
+  return <Icon className="size-5 shrink-0 text-white/90" aria-hidden="true" />
+}
+
+/** The tile colour on a compact stat, by what the figure means. */
+const MINI_TONES: Record<string, string> = {
+  brand: 'bg-brand-50 text-brand-700',
+  success: 'bg-success-50 text-success-700',
+  warning: 'bg-warning-50 text-warning-700',
+  danger: 'bg-danger-50 text-danger-700',
+  info: 'bg-info-50 text-info-700',
+  neutral: 'bg-ink-100 text-ink-600',
+}
+
+/**
+ * A headline figure in about 80px, so five fit one laptop row.
+ *
+ * The full StatCard is three times the height for the same number: it carries
+ * a solid tile, a tinted surface and room for a progress bar. Up here the job
+ * is to be read in a glance and leave the screen for the work, so the detail
+ * line is one short phrase and anything longer belongs on the page the card
+ * links to.
+ */
+function MiniStat({ label, value, icon, detail, tone = 'brand', to, isLoading = false }: {
+  label: string
+  value: ReactNode
+  icon: ReactNode
+  detail?: ReactNode
+  tone?: keyof typeof MINI_TONES
+  to?: string
+  isLoading?: boolean
+}) {
+  const body = (
+    <>
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 truncate text-xs font-medium text-ink-500">{label}</p>
+        <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-md', MINI_TONES[tone])}>
+          {icon}
+        </span>
+      </div>
+      {isLoading ? (
+        <Skeleton className="mt-1.5 h-6 w-16" />
+      ) : (
+        <p className="mt-0.5 truncate text-xl font-semibold leading-tight text-ink-900 tabular">{value}</p>
+      )}
+      {detail != null && detail !== '' && (
+        <p className="truncate text-[11px] leading-tight text-ink-500">{detail}</p>
+      )}
+    </>
+  )
+  const shell = 'min-w-0 rounded-xl border border-ink-200/70 bg-white px-3 py-2.5 shadow-xs'
+  return to ? (
+    <Link to={to} className={cn(shell, 'transition-colors hover:border-brand-200 hover:bg-brand-50/40')}>
+      {body}
+    </Link>
+  ) : (
+    <div className={shell}>{body}</div>
+  )
+}
+
+interface AttentionItem {
+  key: string
+  label: string
+  detail: string
+  to: string
+  tone: 'danger' | 'warning' | 'info'
+  icon: typeof ClipboardCheck
+}
+
+/**
+ * The five things most worth doing something about, worst first.
+ *
+ * Every row is derived from a figure already on this page -- nothing is
+ * invented, and an item appears only when its count is real and its data was
+ * actually fetched. An empty list is a good day, and says so, rather than
+ * padding itself to five.
+ */
+function attentionItems({ loansToApprove, unpaidInvoices, outstanding, setupTasks }: {
+  loansToApprove: number
+  unpaidInvoices: number
+  outstanding?: string
+  setupTasks: SetupTask[]
+}): AttentionItem[] {
+  const items: AttentionItem[] = []
+
+  // First, because somebody is waiting on it rather than merely owing it.
+  if (loansToApprove > 0) {
+    items.push({
+      key: 'loans',
+      label: `${loansToApprove} staff ${loansToApprove === 1 ? 'loan' : 'loans'} awaiting approval`,
+      detail: 'Requested and not yet decided',
+      to: '/payroll/loans',
+      tone: 'warning',
+      icon: HandCoins,
+    })
+  }
+
+  if (unpaidInvoices > 0) {
+    items.push({
+      key: 'dues',
+      // The amount leads, not the count: a principal acts on money owed, and
+      // the finance panel below already states the invoice count.
+      label: outstanding ? `${formatMoney(outstanding)} still owed` : 'Fees still owed',
+      detail: `Across ${unpaidInvoices} unpaid ${unpaidInvoices === 1 ? 'invoice' : 'invoices'}`,
+      to: '/fees/defaulters',
+      tone: 'danger',
+      icon: Receipt,
+    })
+  }
+  // Deliberately NOT here: unmarked student and staff registers. Each has a
+  // ring a few hundred pixels above that states the same count and carries a
+  // button to act on it, and the "Present today" tile says it a third time.
+  // A list of what needs attention should not be where the page repeats
+  // itself.
+  for (const task of setupTasks.filter((t) => !t.done)) {
+    items.push({
+      key: `setup-${task.key}`,
+      label: task.label,
+      detail: task.description,
+      to: task.actionPath,
+      tone: 'info',
+      icon: Sparkles,
+    })
+  }
+  return items.slice(0, 5)
+}
+
+const ATTENTION_TONES: Record<AttentionItem['tone'], string> = {
+  danger: 'bg-danger-50 text-danger-700',
+  warning: 'bg-warning-50 text-warning-700',
+  info: 'bg-info-50 text-info-700',
+}
+
+function Attention({ items }: { items: AttentionItem[] }) {
+  return (
+    <Card className="min-w-0">
+      <CardHeader
+        icon={<TrendingUp className="size-[18px]" aria-hidden="true" />}
+        title="Needs your attention"
+      />
+      {items.length === 0 ? (
+        <CardBody className="flex items-center gap-2.5 py-4 text-sm text-ink-600">
+          <CheckCircle2 className="size-4 shrink-0 text-success-600" aria-hidden="true" />
+          Nothing is waiting on you.
+        </CardBody>
+      ) : (
+        <ul className="divide-y divide-ink-100">
+          {items.map((item) => (
+            <li key={item.key}>
+              {/* One line from sm, two on a phone. Five two-line rows pushed
+                  this card past the fold once the banner came back, and the
+                  detail reads perfectly well beside the label on a wide card. */}
+              <Link to={item.to} className="flex min-h-9 items-center gap-3 px-5 py-1.5 transition-colors hover:bg-brand-50/50">
+                <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-md', ATTENTION_TONES[item.tone])}>
+                  <item.icon className="size-3.5" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1 sm:truncate">
+                  <span className="block text-sm font-medium leading-tight text-ink-900 sm:inline">{item.label}</span>
+                  <span className="block text-xs leading-tight text-ink-500 sm:ml-2 sm:inline">{item.detail}</span>
+                </span>
+                <ArrowRight className="size-4 shrink-0 text-ink-300" aria-hidden="true" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  )
+}
+
 /** "12 boys · 1 girl", leaving out a zero "other". */
 function splitLine(parts: [count: number, one: string, many: string][]): string {
   return parts
@@ -675,6 +926,35 @@ function MoneyTable({ money }: { money: MoneyFigures }) {
   )
 }
 
+/**
+ * Today's student register as a ring.
+ *
+ * The "Present today" tile above states the one number that matters; this says
+ * what the rest of the school is doing, which that tile's single bar cannot:
+ * an absence and a register nobody has taken yet look identical in a
+ * present-out-of-strength figure, and they mean very different things.
+ *
+ * Leave is blue rather than amber on purpose. Authorised leave is not a
+ * warning, and amber sat close enough to the absent red that the two were
+ * hard to tell apart -- for anyone, before colour-blindness is considered.
+ */
+function StudentRing({ totals }: { totals: ClassBoard['totals'] }) {
+  const parts = [
+    { label: 'Present', value: totals.present, stroke: 'stroke-success-600', swatch: 'bg-success-600' },
+    { label: 'Absent', value: totals.absent, stroke: 'stroke-danger-600', swatch: 'bg-danger-600' },
+    { label: 'On leave', value: totals.leave, stroke: 'stroke-brand-600', swatch: 'bg-brand-600' },
+    { label: 'Not marked', value: totals.notMarked, stroke: 'stroke-ink-300', swatch: 'bg-ink-300' },
+  ]
+  return (
+    <Ring
+      title="Student attendance today"
+      parts={parts}
+      centre={`${percent(totals.present, totals.strength)}%`}
+      centreLabel="present"
+    />
+  )
+}
+
 /** Today's staff register as a ring: who is in, who is not, and who is not marked yet. */
 function StaffRing({ day }: { day: StaffDayBoard }) {
   const count = (status: string) => day.staff.filter((s) => s.status === status).length
@@ -692,24 +972,11 @@ function StaffRing({ day }: { day: StaffDayBoard }) {
       parts={parts}
       centre={`${day.atSchool}/${day.staff.length}`}
       centreLabel="at school"
+      hideZeroParts
     />
   )
 }
 
-function TrialNotice({ data }: { data: Dashboard }) {
-  const days = data.subscription.daysRemainingInTrial
-  if (data.school.status !== 'TRIAL' || days == null) return null
-  // Urgency escalates as the trial runs out, but the copy never nags.
-  const tone = days <= 3 ? 'danger' : days <= 7 ? 'warning' : 'info'
-  return (
-    <Alert tone={tone} className="mb-6">
-      <strong className="font-semibold">
-        {days === 0 ? 'Your trial ends today' : `${days} day${days === 1 ? '' : 's'} left in your trial`}
-      </strong>{' '}
-      on the {data.subscription.planName} plan.
-    </Alert>
-  )
-}
 
 /**
  * Onboarding, compact: one progress bar, the pending steps as actions, and

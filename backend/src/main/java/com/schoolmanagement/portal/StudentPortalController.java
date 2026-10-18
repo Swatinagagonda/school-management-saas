@@ -8,6 +8,8 @@ import com.schoolmanagement.timetable.dto.TimetableGridResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -45,6 +48,18 @@ public class StudentPortalController {
     @Operation(summary = "My profile")
     public ResponseEntity<PortalProfile> me() {
         return ResponseEntity.ok(portal.me());
+    }
+
+    @GetMapping("/photo")
+    @Operation(summary = "My photo")
+    public ResponseEntity<byte[]> photo() {
+        return portal.myPhoto()
+                .map(photo -> ResponseEntity.ok()
+                        .contentType(MediaType.parseMediaType(photo.contentType()))
+                        .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate())
+                        .header("X-Content-Type-Options", "nosniff")
+                        .body(photo.content()))
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @GetMapping("/attendance")

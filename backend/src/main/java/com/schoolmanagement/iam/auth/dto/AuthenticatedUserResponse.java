@@ -24,6 +24,12 @@ public record AuthenticatedUserResponse(
         /** ISO 4217 code the school keeps its books in; the client formats money with it. */
         String schoolCurrency,
         boolean platformUser,
-        boolean mustChangePassword
+        boolean mustChangePassword,
+        /**
+         * Where to fetch the school's logo, for the menu and portal headers:
+         * {@code GET /settings/school/logo?v=…}, the version changing with each
+         * upload so an old logo is never shown from cache. Null without one.
+         */
+        String schoolLogoUrl
 ) {
 }

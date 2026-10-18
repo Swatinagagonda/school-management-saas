@@ -30,7 +30,9 @@ public record PortalDashboard(
             String attendancePercentage,
             boolean belowMinimum,
             int publishedResults,
-            String balanceDue
+            String balanceDue,
+            /** The portal's photo route for this child, versioned; null without a photo. */
+            String photoUrl
     ) {
     }
 }

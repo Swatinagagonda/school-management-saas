@@ -2,7 +2,6 @@ import {
   ArrowLeftRight,
   Bell,
   ChevronDown,
-  GraduationCap,
   Home,
   KeyRound,
   LogOut,
@@ -15,13 +14,14 @@ import { Suspense } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { OfflineBanner } from '@/components/OfflineBanner'
-import { Avatar } from '@/components/ui/Avatar'
+import { MyPhoto } from '@/components/ui/MyPhoto'
 import { Menu, type MenuItem } from '@/components/ui/Menu'
 import { PageSkeleton } from '@/components/ui/States'
 import { isPortalOnly, PARENT_PERMISSION, STUDENT_PERMISSION } from '@/features/auth/access'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { cn } from '@/lib/cn'
+import { SchoolMark } from '@/components/layout/SchoolMark'
 
 interface PortalNavItem {
   label: string
@@ -83,9 +83,7 @@ export function PortalShell() {
         <div className="bg-linear-to-r from-navy-950 via-navy-900 to-brand-900 text-white">
           <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6 lg:px-8">
             <Link to="/portal" className="flex min-w-0 items-center gap-3 rounded-lg" aria-label={`${product} home`}>
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-brand-400 to-brand-600 shadow-[0_4px_12px_-2px_rgb(37_99_235/0.5)]">
-                <GraduationCap className="size-5" aria-hidden="true" />
-              </span>
+              <SchoolMark />
               <span className="min-w-0">
                 <span className="block truncate text-sm font-semibold leading-5">{product}</span>
                 <span className="block truncate text-xs leading-4 text-white/60">{user?.schoolName}</span>
@@ -110,14 +108,14 @@ export function PortalShell() {
                 triggerClassName="flex items-center gap-2 rounded-lg py-1 pl-1 pr-1 text-white transition-colors hover:bg-white/10 sm:pr-2 focus-visible:outline-white"
                 trigger={
                   <>
-                    <Avatar name={user?.fullName ?? '?'} size="sm" tone="light" />
+                    <MyPhoto name={user?.fullName ?? '?'} size="sm" tone="light" />
                     <span className="hidden max-w-36 truncate text-sm font-medium md:block">{user?.fullName}</span>
                     <ChevronDown className="hidden size-4 text-white/60 md:block" aria-hidden="true" />
                   </>
                 }
                 header={
                   <div className="flex items-center gap-3">
-                    <Avatar name={user?.fullName ?? '?'} />
+                    <MyPhoto name={user?.fullName ?? '?'} />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-ink-900">{user?.fullName}</p>
                       <p className="truncate text-xs text-ink-500">{user?.email}</p>

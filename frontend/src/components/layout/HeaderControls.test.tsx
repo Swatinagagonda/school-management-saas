@@ -5,11 +5,12 @@ import type { ReactNode } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as schoolApi from '@/api/endpoints/schoolAdmin'
+import * as staffApi from '@/api/endpoints/staff'
 import * as studentsApi from '@/api/endpoints/students'
-import type { AcademicSession, PageResponse, StudentSummary } from '@/api/types'
+import type { AcademicSession, PageResponse, StaffSummary, StudentSummary } from '@/api/types'
 import { ConfirmProvider } from '@/components/ui/ConfirmProvider'
 import { ToastProvider } from '@/components/ui/ToastProvider'
-import { GlobalStudentSearch } from './GlobalStudentSearch'
+import { GlobalSearch } from './GlobalSearch'
 import { HeaderSessionPicker } from './HeaderScopePickers'
 
 const auth = vi.hoisted(() => ({ permissions: [] as string[] }))
@@ -21,9 +22,10 @@ vi.mock('@/features/auth/AuthProvider', () => ({
   }),
 }))
 vi.mock('@/api/endpoints/students', () => ({ fetchStudents: vi.fn() }))
+vi.mock('@/api/endpoints/staff', () => ({ fetchStaff: vi.fn() }))
 vi.mock('@/api/endpoints/schoolAdmin', () => ({ fetchSessions: vi.fn(), setCurrentSession: vi.fn() }))
 
-function page(content: StudentSummary[]): PageResponse<StudentSummary> {
+function page<T>(content: T[]): PageResponse<T> {
   return { content, page: 0, size: 8, totalElements: content.length, totalPages: 1, first: true, last: true }
 }
 
@@ -33,12 +35,19 @@ const ASHA = {
   primaryGuardianName: 'Ravi Rao', primaryGuardianPhone: '+91 98450 12345',
 } as StudentSummary
 
+const PRIYA = {
+  id: 't-1', employeeNumber: 'EMP-0003', firstName: 'Priya', lastName: 'Nair', fullName: 'Priya Nair',
+  designation: 'Class teacher', staffType: 'TEACHING', status: 'ACTIVE',
+  phone: '+91 98450 12399', hasLogin: true,
+} as StaffSummary
+
 function renderAt(ui: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter(
     [
       { path: '/', element: ui },
       { path: '/students/:id', element: <p>Profile page</p> },
+      { path: '/staff/:id', element: <p>Staff profile page</p> },
     ],
     { initialEntries: ['/'] },
   )
@@ -53,12 +62,16 @@ function renderAt(ui: ReactNode) {
   )
 }
 
-describe('GlobalStudentSearch', () => {
-  beforeEach(() => vi.resetAllMocks())
+describe('GlobalSearch', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    auth.permissions = ['student:read', 'staff:read']
+  })
 
   it('finds a student by a parent phone and opens the profile with Enter', async () => {
     vi.mocked(studentsApi.fetchStudents).mockResolvedValue(page([ASHA]))
-    renderAt(<GlobalStudentSearch />)
+    vi.mocked(staffApi.fetchStaff).mockResolvedValue(page<StaffSummary>([]))
+    renderAt(<GlobalSearch />)
 
     await userEvent.type(screen.getByRole('combobox'), '98450')
     expect(await screen.findByRole('option', { name: /Asha Rao/ }, { timeout: 3000 })).toBeInTheDocument()
@@ -68,11 +81,49 @@ describe('GlobalStudentSearch', () => {
     expect(await screen.findByText('Profile page')).toBeInTheDocument()
   })
 
+  it('finds a member of staff and opens the staff profile', async () => {
+    vi.mocked(studentsApi.fetchStudents).mockResolvedValue(page<StudentSummary>([]))
+    vi.mocked(staffApi.fetchStaff).mockResolvedValue(page([PRIYA]))
+    renderAt(<GlobalSearch />)
+
+    await userEvent.type(screen.getByRole('combobox'), 'Priya')
+    const match = await screen.findByRole('option', { name: /Priya Nair/ }, { timeout: 3000 })
+    expect(match).toBeInTheDocument()
+    expect(staffApi.fetchStaff).toHaveBeenCalledWith(expect.objectContaining({ search: 'Priya' }))
+
+    await userEvent.click(match)
+    expect(await screen.findByText('Staff profile page')).toBeInTheDocument()
+  })
+
+  it('shows both kinds under their own headings', async () => {
+    vi.mocked(studentsApi.fetchStudents).mockResolvedValue(page([ASHA]))
+    vi.mocked(staffApi.fetchStaff).mockResolvedValue(page([PRIYA]))
+    renderAt(<GlobalSearch />)
+
+    await userEvent.type(screen.getByRole('combobox'), 'Ra')
+    expect(await screen.findByRole('option', { name: /Asha Rao/ }, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.getByText('Students')).toBeInTheDocument()
+    expect(screen.getByText('Teachers & staff')).toBeInTheDocument()
+  })
+
+  it('never searches staff for someone who may not read them', async () => {
+    auth.permissions = ['student:read']
+    vi.mocked(studentsApi.fetchStudents).mockResolvedValue(page([ASHA]))
+    renderAt(<GlobalSearch />)
+
+    await userEvent.type(screen.getByRole('combobox'), 'Priya')
+    expect(await screen.findByRole('option', { name: /Asha Rao/ }, { timeout: 3000 })).toBeInTheDocument()
+    expect(staffApi.fetchStaff).not.toHaveBeenCalled()
+    // The box must not offer what this person cannot be shown.
+    expect(screen.getByRole('combobox')).toHaveAttribute('placeholder', 'Search students')
+  })
+
   it('does not search on a single character', async () => {
-    renderAt(<GlobalStudentSearch />)
+    renderAt(<GlobalSearch />)
     await userEvent.type(screen.getByRole('combobox'), 'A')
     await new Promise((r) => setTimeout(r, 400))
     expect(studentsApi.fetchStudents).not.toHaveBeenCalled()
+    expect(staffApi.fetchStaff).not.toHaveBeenCalled()
   })
 })
 

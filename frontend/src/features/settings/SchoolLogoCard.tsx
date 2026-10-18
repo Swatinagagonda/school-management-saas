@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
+import { useAuth } from '@/features/auth/AuthProvider'
 
 const MAX_BYTES = 2 * 1024 * 1024
 const ACCEPTED = ['image/png', 'image/jpeg', 'image/webp']
@@ -33,7 +34,13 @@ export function SchoolLogoCard({ logoUrl, canEdit }: { logoUrl: string | null | 
   })
   const preview = logoUrl ? (logoQuery.data ?? null) : null
 
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: ['settings', 'school'] })
+  const { refreshUser } = useAuth()
+  // The menu and portal headers show the logo from the signed-in user, so
+  // they change as soon as it does.
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ['settings', 'school'] })
+    void refreshUser().catch(() => undefined)
+  }
   const upload = useMutation({ mutationFn: uploadSchoolLogo, onSuccess: refresh })
   const remove = useMutation({ mutationFn: removeSchoolLogo, onSuccess: refresh })
 

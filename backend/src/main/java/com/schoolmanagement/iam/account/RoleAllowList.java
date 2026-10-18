@@ -23,11 +23,35 @@ import java.util.Set;
  */
 public enum RoleAllowList {
 
-    /** What a school administrator may grant through the staff screens. */
-    STAFF(Set.of("SCHOOL_ADMIN", "TEACHER", "ACCOUNTANT", "STAFF")),
+    /**
+     * What a school administrator may grant through the staff screens.
+     *
+     * <p>PRINCIPAL and OFFICE_CLERK (V31) belong here: a role the database
+     * knows about but no provisioning path may grant is not a role anybody
+     * can hold. SUPER_ADMIN stays out, as it always has -- a school
+     * administrator must not be able to mint a platform operator.
+     */
+    STAFF(Set.of("SCHOOL_ADMIN", "PRINCIPAL", "TEACHER", "ACCOUNTANT", "OFFICE_CLERK", "STAFF")),
 
     /** What portal provisioning may grant. */
     PORTAL(Set.of("PARENT", "STUDENT"));
+
+    /**
+     * The same list as {@link #STAFF}, as a Bean Validation pattern.
+     *
+     * <p>An annotation needs a compile-time constant, so this cannot be
+     * built from the set above. It lives here rather than in the DTO so the
+     * two are at least in one file, and
+     * {@code RoleBoundaryTest.theValidationPatternMatchesTheAllowList} fails
+     * if they ever disagree -- which they did when V31 added two roles to
+     * the set and left the pattern behind, making the roles ungrantable.
+     */
+    public static final String STAFF_PATTERN =
+            "^(SCHOOL_ADMIN|PRINCIPAL|TEACHER|ACCOUNTANT|OFFICE_CLERK|STAFF)$";
+
+    /** The same list again, for a message a person has to read. */
+    public static final String STAFF_MESSAGE =
+            "Role must be one of SCHOOL_ADMIN, PRINCIPAL, TEACHER, ACCOUNTANT, OFFICE_CLERK or STAFF";
 
     private final Set<String> roleCodes;
 

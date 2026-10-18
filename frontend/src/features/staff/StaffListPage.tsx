@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import { fetchStaff } from '@/api/endpoints/staff'
 import type { StaffStatus, StaffSummary, StaffType } from '@/api/types'
-import { Avatar } from '@/components/ui/Avatar'
+import { PersonPhoto } from '@/components/ui/PersonPhoto'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody } from '@/components/ui/Card'
@@ -51,7 +51,7 @@ const COLUMNS: DataColumn<StaffSummary>[] = [
     value: (m) => m.fullName,
     cell: (member) => (
       <div className="flex items-center gap-3">
-        <Avatar name={member.fullName} size="sm" />
+        <PersonPhoto name={member.fullName} photoUrl={member.photoUrl} size="sm" />
         <div className="min-w-0">
           <Link to={`/staff/${member.id}`} className="font-medium text-ink-900 hover:text-brand-700">
             {member.fullName}

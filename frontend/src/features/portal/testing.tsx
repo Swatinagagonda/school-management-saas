@@ -64,6 +64,9 @@ export function renderPortal(path: string) {
       portalRoute,
       { path: '/', element: <Where label="Staff home" /> },
       { path: '/login', element: <Where label="Login page" /> },
+      // Public, exactly as in the real route table: without it the portal
+      // tree would swallow /portal/login and the guard would loop.
+      { path: '/portal/login', element: <Where label="Portal login page" /> },
       { path: '/change-password', element: <Where label="Change password" /> },
     ],
     { initialEntries: [path] },

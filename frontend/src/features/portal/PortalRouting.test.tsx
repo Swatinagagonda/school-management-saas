@@ -39,10 +39,16 @@ beforeEach(() => {
 })
 
 describe('Getting into the portal', () => {
-  it('sends a signed-out visitor to the login page', async () => {
+  it('sends a signed-out visitor to the portal door, not the staff one', async () => {
     auth.current = null
     renderPortal('/portal')
-    expect(await screen.findByText('Login page at /login')).toBeInTheDocument()
+    expect(await screen.findByText('Portal login page at /portal/login')).toBeInTheDocument()
+  })
+
+  it('does not loop when the portal door itself is reached signed out', async () => {
+    auth.current = null
+    renderPortal('/portal/login')
+    expect(await screen.findByText('Portal login page at /portal/login')).toBeInTheDocument()
   })
 
   it('sends an account with a temporary password to change it first', async () => {

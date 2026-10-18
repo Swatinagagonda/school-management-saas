@@ -9,6 +9,7 @@ import { changePassword } from '@/api/endpoints/auth'
 import { AuthLayout } from '@/components/layout/AuthLayout'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { isPortalOnly } from './access'
 import { useAuth } from './AuthProvider'
 
 /** Mirrors the server's rule: length only, 10 to 200 characters. */
@@ -76,9 +77,12 @@ export function ChangePasswordPage() {
       await signIn(user?.email ?? '', values.newPassword)
       navigate(from === '/change-password' ? '/' : from, { replace: true })
     } catch {
-      // The password did change; only the automatic sign-in failed.
+      // The password did change; only the automatic sign-in failed. Send them
+      // back to their own door while we still know which one it is -- after
+      // signOut there is no user left to ask.
+      const door = isPortalOnly(user) ? '/portal/login' : '/login'
       await signOut()
-      navigate('/login', { replace: true })
+      navigate(door, { replace: true })
     }
   }
 

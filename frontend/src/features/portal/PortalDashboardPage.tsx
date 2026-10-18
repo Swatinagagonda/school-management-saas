@@ -14,7 +14,7 @@ import { Link } from 'react-router-dom'
 import { fetchPortalDashboard } from '@/api/endpoints/portal'
 import type { PortalChildCard } from '@/api/types'
 import { PageContainer } from '@/components/layout/PageHeader'
-import { Avatar } from '@/components/ui/Avatar'
+import { PersonPhoto } from '@/components/ui/PersonPhoto'
 import { Badge } from '@/components/ui/Badge'
 import { Card, CardBody } from '@/components/ui/Card'
 import { Progress } from '@/components/ui/Progress'
@@ -123,7 +123,7 @@ function ChildSummaryCard({ card, student }: { card: PortalChildCard; student: b
   return (
     <Card className="h-full overflow-hidden">
       <div className="flex items-center gap-4 border-b border-ink-100 px-5 py-4">
-        <Avatar name={card.fullName} size="lg" />
+        <PersonPhoto name={card.fullName} photoUrl={card.photoUrl} size="lg" />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-semibold text-ink-900">{card.fullName}</h2>
           <p className="truncate text-sm text-ink-500">{placement || 'Not placed in a class this session'}</p>

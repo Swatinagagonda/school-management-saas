@@ -84,6 +84,8 @@ export interface AuthenticatedUser {
   schoolCurrency?: string
   platformUser: boolean
   mustChangePassword: boolean
+  /** The school's logo, "/settings/school/logo?v=…"; absent without one. */
+  schoolLogoUrl?: string | null
 }
 
 export interface LoginResponse {
@@ -2181,6 +2183,8 @@ export interface PortalChildCard {
   publishedResults: number
   /** Present only for readers holding portal:fees. */
   balanceDue?: string | null
+  /** The portal's photo route for this child, versioned; absent without a photo. */
+  photoUrl?: string | null
 }
 
 /** GET /portal/dashboard */
