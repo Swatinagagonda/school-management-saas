@@ -78,16 +78,18 @@ export function AuthLayout({
   const panel = PANELS[audience]
   return (
     <div className="flex min-h-dvh bg-canvas">
-      <aside className="relative hidden w-[44%] max-w-xl shrink-0 overflow-hidden bg-linear-to-br from-navy-950 via-navy-900 to-brand-800 px-12 py-12 text-white lg:flex lg:flex-col">
-        <div className="pointer-events-none absolute -right-24 top-1/4 size-96 rounded-full bg-brand-500/25 blur-3xl" aria-hidden="true" />
-        <div className="pointer-events-none absolute -bottom-32 -left-16 size-80 rounded-full bg-brand-400/15 blur-3xl" aria-hidden="true" />
+      {/* The landing page's look: deep navy, slowly drifting lights, a faint grid. */}
+      <aside className="relative isolate hidden w-[44%] max-w-xl shrink-0 overflow-hidden bg-navy-950 px-12 py-12 text-white lg:flex lg:flex-col">
+        <div className="pointer-events-none absolute -left-24 -top-24 -z-10 size-96 rounded-full bg-brand-600/45 blur-[110px] motion-safe:animate-drift" aria-hidden="true" />
+        <div className="pointer-events-none absolute -right-24 top-1/3 -z-10 size-80 rounded-full bg-teal-500/30 blur-[110px] motion-safe:animate-drift [animation-delay:-6s]" aria-hidden="true" />
+        <div className="pointer-events-none absolute -bottom-32 left-1/4 -z-10 size-96 rounded-full bg-violet-600/35 blur-[110px] motion-safe:animate-drift [animation-delay:-12s]" aria-hidden="true" />
         <div
-          className="pointer-events-none absolute inset-0 opacity-[0.07] [background-image:radial-gradient(white_1px,transparent_1px)] [background-size:22px_22px]"
+          className="pointer-events-none absolute inset-0 -z-10 opacity-[0.07] [background-image:linear-gradient(white_1px,transparent_1px),linear-gradient(90deg,white_1px,transparent_1px)] [background-size:48px_48px] [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]"
           aria-hidden="true"
         />
 
         <div className="relative flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-linear-to-br from-brand-400 to-brand-600 shadow-[0_6px_20px_-4px_rgb(37_99_235/0.6)]">
+          <span className="flex size-10 items-center justify-center rounded-full bg-linear-to-br from-brand-500 to-teal-500 shadow-[0_6px_20px_-4px_rgb(20_184_166/0.5)]">
             <GraduationCap className="size-5" aria-hidden="true" />
           </span>
           <span className="text-base font-semibold tracking-tight">
@@ -96,14 +98,14 @@ export function AuthLayout({
         </div>
 
         <div className="relative my-auto py-12">
-          <h2 className="max-w-md text-3xl font-semibold leading-tight tracking-tight">
+          <h2 className="max-w-md bg-linear-to-br from-white via-white to-teal-200 bg-clip-text text-3xl font-semibold leading-tight tracking-tight text-transparent">
             {panel.headline}
           </h2>
           <ul className="mt-8 space-y-4">
             {panel.features.map((feature) => (
-              <li key={feature.text} className="flex items-center gap-3 text-sm text-white/80">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/15">
-                  <feature.icon className="size-4 text-brand-200" aria-hidden="true" />
+              <li key={feature.text} className="flex items-center gap-3 text-sm text-white/85">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-teal-400/15 ring-1 ring-teal-300/25">
+                  <feature.icon className="size-4 text-teal-200" aria-hidden="true" />
                 </span>
                 {feature.text}
               </li>
@@ -111,24 +113,27 @@ export function AuthLayout({
           </ul>
         </div>
 
-        <p className="relative text-xs text-white/40">{panel.note}</p>
+        <p className="relative text-xs text-white/60">{panel.note}</p>
       </aside>
 
-      <main className="flex flex-1 items-center justify-center px-4 py-10 sm:px-8">
-        <div className={wide ? 'w-full max-w-xl' : 'w-full max-w-sm'}>
+      {/* The form in a white card, on a softly lit background. */}
+      <main className="relative flex flex-1 items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_top_right,var(--color-brand-50),transparent_55%),radial-gradient(ellipse_at_bottom_left,oklch(0.96_0.03_180),transparent_50%)] px-4 py-10 sm:px-8">
+        <div className={cn('w-full rounded-3xl bg-white p-6 shadow-[0_24px_60px_-20px_rgb(15_23_42/0.25)] ring-1 ring-ink-200/60 sm:p-8', wide ? 'max-w-xl' : 'max-w-md')}>
           <div className="mb-8 animate-rise-in">
             {back && <div className="mb-5">{back}</div>}
-            <div className="mb-5 flex size-12 items-center justify-center rounded-2xl bg-linear-to-br from-brand-500 to-brand-700 text-white shadow-[0_8px_20px_-6px_rgb(37_99_235/0.55)] lg:hidden">
-              {icon ?? <GraduationCap className="size-6" aria-hidden="true" />}
-            </div>
-            {icon && (
+            {/* One icon tile at every size, in the colour of the card that opened the page. */}
+            {icon ? (
               <div
                 className={cn(
-                  'mb-5 hidden size-12 items-center justify-center rounded-2xl lg:flex',
+                  'mb-5 flex size-12 items-center justify-center rounded-full',
                   iconClassName ?? 'bg-brand-50 text-brand-600 ring-1 ring-brand-100',
                 )}
               >
                 {icon}
+              </div>
+            ) : (
+              <div className="mb-5 flex size-12 items-center justify-center rounded-full bg-linear-to-br from-brand-500 to-teal-500 text-white shadow-[0_8px_20px_-6px_rgb(20_184_166/0.5)] lg:hidden">
+                <GraduationCap className="size-6" aria-hidden="true" />
               </div>
             )}
             <h1 className="text-2xl font-semibold tracking-tight text-ink-950">{title}</h1>

@@ -60,6 +60,7 @@ export function PortalLoginPage() {
         emailLabel="Email"
         emailPlaceholder="parent@example.com"
         submitLabel="Sign in to the portal"
+        submitClassName={portal?.submit}
       />
     </AuthLayout>
   )

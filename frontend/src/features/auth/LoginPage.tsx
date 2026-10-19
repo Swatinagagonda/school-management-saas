@@ -52,7 +52,7 @@ export function LoginPage() {
         </div>
       }
     >
-      <SignInForm emailPlaceholder="you@school.edu" />
+      <SignInForm emailPlaceholder="you@school.edu" submitClassName={portal?.submit} />
     </AuthLayout>
   )
 }
