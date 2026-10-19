@@ -8,6 +8,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { cn } from '@/lib/cn'
 
 /**
  * What the side panel says, per audience.
@@ -56,6 +57,8 @@ export function AuthLayout({
   footer,
   wide = false,
   audience = 'staff',
+  back,
+  iconClassName,
 }: {
   title: ReactNode
   description?: ReactNode
@@ -67,6 +70,10 @@ export function AuthLayout({
   wide?: boolean
   /** Who this page is for; chooses the side panel's words. */
   audience?: AuthAudience
+  /** A way back, shown above the title when this page was opened from one. */
+  back?: ReactNode
+  /** Colours the icon tile to match the card that opened this page. */
+  iconClassName?: string
 }) {
   const panel = PANELS[audience]
   return (
@@ -110,11 +117,17 @@ export function AuthLayout({
       <main className="flex flex-1 items-center justify-center px-4 py-10 sm:px-8">
         <div className={wide ? 'w-full max-w-xl' : 'w-full max-w-sm'}>
           <div className="mb-8 animate-rise-in">
+            {back && <div className="mb-5">{back}</div>}
             <div className="mb-5 flex size-12 items-center justify-center rounded-2xl bg-linear-to-br from-brand-500 to-brand-700 text-white shadow-[0_8px_20px_-6px_rgb(37_99_235/0.55)] lg:hidden">
               {icon ?? <GraduationCap className="size-6" aria-hidden="true" />}
             </div>
             {icon && (
-              <div className="mb-5 hidden size-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-brand-100 lg:flex">
+              <div
+                className={cn(
+                  'mb-5 hidden size-12 items-center justify-center rounded-2xl lg:flex',
+                  iconClassName ?? 'bg-brand-50 text-brand-600 ring-1 ring-brand-100',
+                )}
+              >
                 {icon}
               </div>
             )}

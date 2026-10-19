@@ -64,7 +64,23 @@ public class AttendanceService {
     private static final Logger log = LoggerFactory.getLogger(AttendanceService.class);
 
     /** A register spanning more than a term is a mistake or an export, not a screen. */
-    private static final int MAX_RANGE_DAYS = 200;
+    /**
+     * The longest range a single attendance query may cover.
+     *
+     * <p>366, not 200, and the extra day is for a leap year: the longest
+     * legitimate question is "this whole academic session", and an Indian
+     * session runs April to March.
+     *
+     * <p>200 was chosen for ad-hoc report ranges and never reconciled with
+     * the portal, which asks for session-start-to-today on every dashboard.
+     * That request grows by a day each day, so it passed all spring and
+     * summer and began failing on day 201 -- the 18th of October for a
+     * session starting on 1 April. Every parent and student dashboard would
+     * then have stayed broken until the next session began in April. The
+     * cap is still here to refuse someone asking for a decade of registers;
+     * it is no longer shorter than the year the product is built around.
+     */
+    private static final int MAX_RANGE_DAYS = 366;
 
     private final AttendanceRecordRepository attendanceRepository;
     private final EnrollmentRepository enrollmentRepository;

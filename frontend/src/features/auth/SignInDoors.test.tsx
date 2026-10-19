@@ -99,3 +99,53 @@ describe('Separate sign-in pages', () => {
     },
   )
 })
+
+/**
+ * The landing page's four cards open these same two pages with `?as=`.
+ *
+ * <p>It dresses the page -- heading, sub-heading, icon colour -- and must do
+ * nothing else. A card that changed what was sent, or what came back, would
+ * turn a cosmetic choice into a way of asking the server which kind of
+ * account an address is.
+ */
+describe('A door opened from a landing card', () => {
+  it.each([
+    ['/login?as=principal', 'Principal sign-in'],
+    ['/login?as=staff', 'Staff sign-in'],
+    ['/portal/login?as=parent', 'Parent sign-in'],
+    ['/portal/login?as=student', 'Student sign-in'],
+  ])('%s is headed "%s" and offers a way back', (path, heading) => {
+    renderAt(path)
+    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Back to all portals/ })).toHaveAttribute('href', '/')
+  })
+
+  it.each([
+    ['/login?as=principal'],
+    ['/login?as=staff'],
+    ['/portal/login?as=parent'],
+    ['/portal/login?as=student'],
+  ])('%s sends exactly what an undressed door sends', async (path) => {
+    signIn.mockResolvedValue(undefined)
+    renderAt(path)
+
+    await userEvent.type(screen.getByLabelText('Email'), 'someone@example.com')
+    await userEvent.type(screen.getByLabelText('Password'), 'Correct-Horse-2026')
+    await userEvent.click(screen.getByRole('button', { name: /sign in/i }))
+
+    // Two arguments, the same two, whichever card was chosen. The key never
+    // reaches the server.
+    expect(signIn).toHaveBeenCalledWith('someone@example.com', 'Correct-Horse-2026')
+  })
+
+  it.each([
+    ['a parent key on the staff door', '/login?as=parent', 'Welcome back'],
+    ['a staff key on the family door', '/portal/login?as=staff', 'Parent & Student Portal'],
+    ['a key that is not one', '/login?as=headmaster', 'Welcome back'],
+  ])('%s is ignored: the page keeps its own words', (_case, path, heading) => {
+    renderAt(path)
+    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
+    // Nothing to go back to, because nothing sent them here.
+    expect(screen.queryByRole('link', { name: /Back to all portals/ })).not.toBeInTheDocument()
+  })
+})

@@ -2544,3 +2544,23 @@ export interface BulkResult {
   admitted: number
   students: BulkAdmitted[]
 }
+
+/* -------------------------------------------------------------------------- */
+/* Demo requests (public landing page)                                        */
+/* -------------------------------------------------------------------------- */
+
+/** POST /public/demo-requests. Sent as a body; none of it ever goes in a URL. */
+export interface DemoRequestPayload {
+  fullName: string
+  schoolName: string
+  city: string
+  phone: string
+  email: string
+  /** The consent tick. The server refuses the form without it. */
+  consent: boolean
+}
+
+/** The reply: a thank-you, with nothing the sender typed echoed back. */
+export interface DemoRequestResult {
+  message: string
+}

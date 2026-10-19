@@ -1,5 +1,7 @@
-import { Link } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { AuthLayout } from '@/components/layout/AuthLayout'
+import { portalFor } from '@/features/landing/portals'
 import { SignInForm } from './SignInForm'
 
 /**
@@ -12,11 +14,27 @@ import { SignInForm } from './SignInForm'
  * address exists and what it is.
  */
 export function LoginPage() {
+  const [params] = useSearchParams()
+  // Which card on the landing page opened this. Wording and colour only: the
+  // request below is identical whichever it is, and an unrecognised value
+  // falls back to the page's own words rather than being trusted.
+  const portal = portalFor(params.get('as'), '/login')
+
   return (
     <AuthLayout
       audience="staff"
-      title="Welcome back"
-      description="Sign in to your school workspace."
+      title={portal?.heading ?? 'Welcome back'}
+      description={portal?.subheading ?? 'Sign in to your school workspace.'}
+      icon={portal ? <portal.icon className="size-6" aria-hidden="true" /> : undefined}
+      iconClassName={portal?.accent}
+      back={
+        portal ? (
+          <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-800">
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Back to all portals
+          </Link>
+        ) : undefined
+      }
       footer={
         <div className="space-y-3">
           <p>

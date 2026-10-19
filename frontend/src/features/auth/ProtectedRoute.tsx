@@ -1,11 +1,21 @@
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { Skeleton } from '@/components/ui/States'
+import { PageSkeleton, Skeleton } from '@/components/ui/States'
 import { isPortalOnly } from './access'
 import { useAuth } from './AuthProvider'
 
 /** The one screen a user with a temporary password may use. */
 export const CHANGE_PASSWORD_PATH = '/change-password'
+
+/**
+ * The public first page, shown at "/" to anyone not signed in.
+ *
+ * <p>Lazy, so the marketing page is not in the bundle every signed-in person
+ * downloads to reach their dashboard.
+ */
+const LandingPage = lazy(() =>
+  import('@/features/landing/LandingPage').then((m) => ({ default: m.LandingPage })),
+)
 
 /** Where a signed-out visitor to the portal is sent. Public; never guarded. */
 export const PORTAL_LOGIN_PATH = '/portal/login'
@@ -62,6 +72,18 @@ export function ProtectedRoute({
   }
 
   if (!isAuthenticated) {
+    // "/" is the public first page, not a guarded screen. A visitor who has
+    // never signed in gets the landing page rather than being bounced
+    // straight to a login form that assumes they already have an account.
+    // Every other path under the shell stays guarded.
+    if (location.pathname === '/') {
+      return (
+        <Suspense fallback={<PageSkeleton />}>
+          <LandingPage />
+        </Suspense>
+      )
+    }
+
     // Remember where they were going, so login can send them back -- and send
     // them to the door they came in by. A parent whose session expires on a
     // portal page should not be asked to "sign in to your school workspace".

@@ -772,6 +772,29 @@ rather than a path that 404s. Portal responses return the portal's own route
 portal headers render the school's mark from the signed-in user, so it updates the moment
 the logo is replaced.
 
+### 5.12a Public landing page
+
+`POST /public/demo-requests` — the landing page's book-a-demo form. No sign-in.
+
+**A POST with a body, never a GET with query parameters.** The form carries a name, a phone
+number and an email; in a URL those reach browser history, server logs and every proxy in
+between. The reply is a fixed thank-you and echoes none of them, so a logged response body is
+not a copy of the form.
+
+Validated (all fields required, a real email, 7–15 digits of phone) and **rate limited to 5 a
+minute per address**. The consent tick is `@AssertTrue`, not `@NotNull`: an unticked box is
+a present value and it is not consent. A refused form writes nothing.
+
+`429` when rate limited — which it genuinely answers now. It had been `500`, because
+`ResponseStatusException` has no handler and fell to the catch-all; `TooManyRequestsException`
+uses the long-declared `RATE_LIMIT_EXCEEDED` code instead, and the pay endpoints were fixed
+with it.
+
+The four landing cards add `?as=principal|staff|parent|student` to `/login` and
+`/portal/login`. **The server never sees it.** It selects a heading and a colour in the
+client; the request, the check and the refusal are identical whichever card was used, so no
+card can be used to learn whether an address exists or what role it holds.
+
 ### 5.13 Platform (SUPER_ADMIN only)
 `GET /platform/schools` · `GET /platform/schools/{id}` ·
 `PATCH /platform/schools/{id}/status` · `PATCH /platform/schools/{id}/plan` ·

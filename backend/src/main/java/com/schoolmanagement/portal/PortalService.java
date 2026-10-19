@@ -21,6 +21,7 @@ import com.schoolmanagement.people.guardian.StudentGuardian;
 import com.schoolmanagement.people.student.Student;
 import com.schoolmanagement.people.student.StudentService;
 import com.schoolmanagement.platform.session.AcademicSession;
+import com.schoolmanagement.platform.school.SchoolClock;
 import com.schoolmanagement.platform.session.AcademicSessionRepository;
 import com.schoolmanagement.portal.dto.PortalChild;
 import com.schoolmanagement.portal.dto.PortalDashboard;
@@ -83,6 +84,7 @@ public class PortalService {
     private final NoticeService noticeService;
     private final CurrentUser currentUser;
     private final StudentService studentService;
+    private final SchoolClock schoolClock;
 
     public PortalService(PortalAccessResolver access,
                          AcademicSessionRepository sessions,
@@ -95,7 +97,8 @@ public class PortalService {
                          TimetableService timetableService,
                          NoticeService noticeService,
                          CurrentUser currentUser,
-                         StudentService studentService) {
+                         StudentService studentService,
+                         SchoolClock schoolClock) {
         this.access = access;
         this.sessions = sessions;
         this.enrollments = enrollments;
@@ -108,6 +111,7 @@ public class PortalService {
         this.noticeService = noticeService;
         this.currentUser = currentUser;
         this.studentService = studentService;
+        this.schoolClock = schoolClock;
     }
 
     // =====================================================================
@@ -359,7 +363,12 @@ public class PortalService {
 
     /** This session from its first day to today, within its dates; else the last 30 days. */
     private LocalDate[] defaultWindow() {
-        LocalDate today = LocalDate.now();
+        // The school's today, not the server's: between midnight and 05:30
+        // IST the server in UTC is still on yesterday. It also gives a test
+        // somewhere to stand -- this window is session-start-to-today, so
+        // without a clock to pin there is no way to test what it does deep
+        // into a session.
+        LocalDate today = schoolClock.today();
         return sessions.findByCurrentTrue()
                 .map(session -> {
                     LocalDate end = today.isAfter(session.getEndDate()) ? session.getEndDate() : today;

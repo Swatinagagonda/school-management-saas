@@ -10,8 +10,9 @@ test mode) and 2C-b (online fee payment by UPI through Razorpay, test mode) comp
 (bulk admission from an Excel file) complete; Round pictures (photos in the top bar, the
 portal and the school's mark), Office polish (staff search, two sign-in doors, the
 attendance ring), the Compact dashboard and the Principal/Office clerk roles complete.
-2F-c (certificates) is on hold (owner, 2026-10-06); the super-admin panel is specified
-but deliberately not built (owner, 2026-10-17).
+The public landing page with its four portal doors and the book-a-demo form (V32) is
+complete. 2F-c (certificates) is on hold (owner, 2026-10-06); the super-admin panel is
+specified but deliberately not built (owner, 2026-10-17).
 **Last updated:** 2026-10-17
 
 
@@ -2344,6 +2345,95 @@ and with the cap an administrator still sees the original six.
 - **Admission requests and enquiries**, with an approval step.
 - **User management** (`/settings/users`, `/settings/roles`) so a role can be changed without
   re-hiring.
+
+### Public landing page and the four portal doors (2026-10-19)
+
+The first page a school sees. Business landing above, a sign-in chooser below, and a
+book-a-demo form that writes to the one table in this database that belongs to nobody.
+
+| Part | What it is |
+|---|---|
+| Top bar | Logo, "Book a demo", "Sign in" (an anchor to the cards) |
+| Hero | Blue-to-teal gradient, "Run your whole school from one place", two buttons, and a dashboard drawn in CSS and SVG |
+| Portals | Four cards -- Principal (violet), Staff (blue), Parent (emerald), Student (orange) -- two per row on a phone, four across from `lg` |
+| Features | Attendance, Fees & receipts, Results, Parent alerts |
+| Footer | Contact, Privacy and Terms as plain text until there is a page behind each |
+
+#### The preview is drawn, not photographed
+
+`DashboardPreview` is divs and SVG paths: no screenshot to go stale when the real dashboard
+changes, and no image request on a page whose whole job is to open quickly on a school's
+connection. The landing page is a lazy chunk -- **13.8 kB, 4.2 kB gzipped** -- so nobody
+signing in to work downloads the marketing page to get there.
+
+#### Choosing a card changes wording and colour, nothing else
+
+`features/landing/portals.ts` is one table read by the cards *and* by the two sign-in pages,
+so a card and the page it opens cannot disagree about their heading. The card passes
+`?as=principal|staff|parent|student`; the page reads it for a heading, a sub-heading, an icon
+colour and a Back link.
+
+> **This is the part that could quietly become a security hole.** If a card changed what was
+> sent, or what came back, then picking one would be a way of asking the server which kind of
+> account an address is -- undoing the identical-error rule the two doors were built on.
+> `SignInDoors.test.tsx` asserts all four cards call `signIn` with exactly the same two
+> arguments, and that a parent key on the staff door, a staff key on the family door, and a
+> key that is not one are each ignored in favour of the page's own words.
+
+Picking the wrong card still signs you in; `ProtectedRoute` then sends you where you belong.
+
+#### "/" is public now
+
+`/` was the authenticated dashboard. Rather than move it and churn every `navigate('/')`,
+`ProtectedRoute` renders the landing page when an anonymous visitor asks for exactly `/`.
+Every other path under the shell stays guarded, and a signed-in person still lands on their
+dashboard. A deliberate trade: one special case in the guard against renaming the app's home.
+
+#### demo_requests (V32), the table that belongs to nobody
+
+Every other table carries `school_id` and an RLS policy. This one is filled in by somebody
+with no school -- that is the point of the form -- so there is no tenant to scope it to.
+
+> **The exemption is by construction, not by a list.** `TenantIsolationTest` looks for tables
+> that carry `school_id` and lack a policy. This table has none, so it is out of scope
+> automatically, and adding that column later would put it straight back under the guard. An
+> exemption that cannot rot.
+
+`consent_at` is `NOT NULL`: a row cannot exist without the moment its subject agreed to be
+contacted, where a boolean can be true with nobody able to say when. Nothing personal travels
+in a URL -- the form POSTs a body and the reply is a fixed thank-you repeating none of it --
+and there is no index on email or phone, because nothing looks a person up by them and an
+index is an invitation to start.
+
+`POST /api/v1/public/demo-requests`: public, validated, 5 per minute per address. Eight tests,
+including that a refused form leaves no row behind.
+
+#### A rate limit that had been answering 500 since Phase 2C-b
+
+The new endpoint's rate-limit test failed with **500, not 429**, and the cause was not new:
+`PublicPaymentController` threw Spring's `ResponseStatusException(TOO_MANY_REQUESTS)`, and
+`GlobalExceptionHandler` has no case for that type. It fell to the catch-all, so every
+rate-limited caller on the pay endpoints was told the server had broken and handed a
+correlation id for a fault that had not happened.
+
+Nothing caught it because `ErrorCode.RATE_LIMIT_EXCEEDED` had been declared in Phase 3 and
+never used, and **no test anywhere asserted 429**. `TooManyRequestsException` now uses that
+code, both controllers throw it, and the new test asserts the status.
+
+#### One of my own, found in a screenshot
+
+The hero's "Book a free demo" button rendered as a blank white box: it was `Button`'s
+`primary` variant with `bg-white text-brand-700` bolted on, and this project's `cn()` joins
+classes without resolving conflicts, so `primary`'s own `text-white` survived. White on white.
+It is the `secondary` variant now, which is white with dark text by design. Unit tests passed
+throughout -- they assert the label exists, not that anybody can see it.
+
+**Verified:** backend `DemoRequestTest` 8/8; frontend `LandingPage.test.tsx` 10 and
+`SignInDoors.test.tsx` 17; browser `e2e/landing.spec.ts` 5 -- each card reaches its door with
+the right heading and a working Back link, a wrong card still signs in with a refusal that
+names nothing, booking a demo returns 201 with none of the sender's words echoed, the demo
+school says it is not ready, and at 390px the four cards sit on two rows with no horizontal
+overflow.
 
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 

@@ -1,6 +1,7 @@
-import { HeartHandshake } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { ArrowLeft, HeartHandshake } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { AuthLayout } from '@/components/layout/AuthLayout'
+import { portalFor } from '@/features/landing/portals'
 import { SignInForm } from './SignInForm'
 
 /**
@@ -16,12 +17,30 @@ import { SignInForm } from './SignInForm'
  * the reason given in {@link SignInForm}.
  */
 export function PortalLoginPage() {
+  const [params] = useSearchParams()
+  // Parent or Student, from the card that opened this. Wording and colour
+  // only -- see portals.ts.
+  const portal = portalFor(params.get('as'), '/portal/login')
+
   return (
     <AuthLayout
       audience="family"
-      icon={<HeartHandshake className="size-6" aria-hidden="true" />}
-      title="Parent & Student Portal"
-      description="Sign in to see attendance, results, fees and school notices."
+      icon={
+        portal
+          ? <portal.icon className="size-6" aria-hidden="true" />
+          : <HeartHandshake className="size-6" aria-hidden="true" />
+      }
+      iconClassName={portal?.accent}
+      title={portal?.heading ?? 'Parent & Student Portal'}
+      description={portal?.subheading ?? 'Sign in to see attendance, results, fees and school notices.'}
+      back={
+        portal ? (
+          <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-800">
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Back to all portals
+          </Link>
+        ) : undefined
+      }
       footer={
         <div className="space-y-3">
           <p>

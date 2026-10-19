@@ -64,6 +64,9 @@ public class SecurityConfig {
             // correctly signed message.
             "/api/v1/public/pay/**",
             "/api/v1/public/payments/razorpay/webhook/*",
+            // The landing page's book-a-demo form. Rate limited per address,
+            // validated, and it answers with a fixed thank-you.
+            "/api/v1/public/demo-requests",
             "/actuator/health", "/actuator/health/**"};
 
     /** API documentation, public only where it is enabled at all. */
