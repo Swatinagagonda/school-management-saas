@@ -22,6 +22,7 @@ export function LoginPage() {
 
   return (
     <AuthLayout
+      illustrated
       audience="staff"
       title={portal?.heading ?? 'Welcome back'}
       description={portal?.subheading ?? 'Sign in to your school workspace.'}

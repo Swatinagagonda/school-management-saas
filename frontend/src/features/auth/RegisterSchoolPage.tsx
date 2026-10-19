@@ -80,6 +80,7 @@ export function RegisterSchoolPage() {
   if (registeredEmail) {
     return (
       <AuthLayout
+        illustrated
         icon={<CheckCircle2 className="size-6" aria-hidden="true" />}
         title="School created"
         description={
@@ -97,6 +98,7 @@ export function RegisterSchoolPage() {
 
   return (
     <AuthLayout
+      illustrated
       wide
       icon={<Building2 className="size-6" aria-hidden="true" />}
       title="Register your school"

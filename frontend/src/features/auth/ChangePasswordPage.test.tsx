@@ -52,6 +52,11 @@ describe('ChangePasswordPage', () => {
     expect(screen.getByRole('heading', { name: 'Choose your own password' })).toBeInTheDocument()
   })
 
+  it('stays plain: the artwork belongs to the doors in, not to a signed-in screen', () => {
+    renderPage()
+    expect(document.querySelector('[data-illustration]')).toBeNull()
+  })
+
   it('changes the password, then signs back in with the new one', async () => {
     api.changePassword.mockResolvedValue()
     auth.signIn.mockResolvedValue(undefined)
