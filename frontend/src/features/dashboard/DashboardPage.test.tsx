@@ -131,8 +131,8 @@ describe('Dashboard', () => {
     renderDashboard()
 
     expect(await screen.findByRole('heading', { name: /Nadia/ })).toBeInTheDocument()
-    expect(await screen.findByText('2 / 5')).toBeInTheDocument()
-    expect(screen.getByText('40% · 1 class not taken')).toBeInTheDocument()
+    expect(await screen.findByText('2/5')).toBeInTheDocument()
+    expect(screen.getByText('40% · 1 not taken')).toBeInTheDocument()
 
     const table = screen.getByRole('table')
     expect(within(table).getByRole('columnheader', { name: 'Not marked' })).toBeInTheDocument()
@@ -142,7 +142,27 @@ describe('Dashboard', () => {
     expect(within(table).getByRole('rowheader', { name: 'Total' })).toBeInTheDocument()
 
     expect(screen.getByText('7 boys · 5 girls')).toBeInTheDocument()
+    // Offered once, under Quick links. The strip used to repeat the same
+    // icons; that made three copies of one list on screen at once, counting
+    // "+ New" in the top bar.
     expect(screen.getByRole('link', { name: /Mark attendance/ })).toHaveAttribute('href', '/attendance/mark')
+
+    // The banner greets, then states live figures -- and only the ones this
+    // reader may see. A teacher has no staff:read, so the staff count is
+    // absent rather than zero. "1 class still to mark" is Grade 6 B, the one
+    // section whose register is entirely unmarked.
+    const facts = await screen.findByText('12 students · 1 class still to mark')
+    const banner = facts.closest('section')!
+    expect(banner).toHaveTextContent(/Good (morning|afternoon|evening), Nadia/)
+    expect(banner).not.toHaveTextContent(/staff/i)
+    // The school names the mark for a screen reader; the sidebar prints it.
+    expect(within(banner).getByRole('img', { name: 'Green Valley' })).toBeInTheDocument()
+    // No shortcut row: that list lives in the top bar and Quick links.
+    expect(within(banner).queryAllByRole('link')).toHaveLength(0)
+
+    // The register is one click from the figure that reports it.
+    const studentCard = screen.getByRole('figure', { name: 'Student attendance today' }).closest('[class*="rounded"]') as HTMLElement
+    expect(within(studentCard).getByRole('link', { name: /Take attendance/ })).toHaveAttribute('href', '/attendance/mark')
 
     expect(schoolApi.fetchDashboard).not.toHaveBeenCalled()
     expect(dashboardApi.fetchMoneyFigures).not.toHaveBeenCalled()
@@ -157,15 +177,38 @@ describe('Dashboard', () => {
   it('gives an administrator people, money, charts, class fees and the staff ring', async () => {
     auth.permissions = [
       'dashboard:admin', 'student:read', 'staff:read', 'attendance:read', 'report:financial', 'invoice:read',
-      'notice:read', 'fee:collect', 'staff_attendance:read',
+      'notice:read', 'fee:collect', 'staff_attendance:read', 'staff_attendance:mark',
     ]
 
     renderDashboard()
 
     // People, split.
     expect(await screen.findByText('7 boys · 5 girls')).toBeInTheDocument()
-    expect(screen.getByText('4 with a portal login')).toBeInTheDocument()
+    expect(screen.getByText('4 with a login')).toBeInTheDocument()
     expect(await screen.findByText('1 male · 2 female')).toBeInTheDocument()
+
+    // The same banner for an administrator, who may also see staff.
+    expect(await screen.findByText('12 students · 3 staff · 1 class still to mark')).toBeInTheDocument()
+
+    // Quick links is a chosen six, not everything this reader may reach.
+    // They hold staff_attendance:read and invoice:read, yet neither Staff
+    // attendance nor Daily collection is in the panel -- both stay in the
+    // "+ New" menu and the navigation.
+    const quick = screen.getByRole('heading', { name: 'Quick links' }).closest('[class*="rounded"]') as HTMLElement
+    expect(within(quick).getByRole('link', { name: 'Reports' })).toBeInTheDocument()
+    expect(within(quick).getByRole('link', { name: 'Collect fee' })).toBeInTheDocument()
+    expect(within(quick).queryByRole('link', { name: /Staff attendance/ })).not.toBeInTheDocument()
+    expect(within(quick).queryByRole('link', { name: /Daily collection/ })).not.toBeInTheDocument()
+
+    // The staff ring carries its own action, because this reader may mark.
+    const staffCard = screen.getByRole('figure', { name: 'Staff attendance today' }).closest('[class*="rounded"]') as HTMLElement
+    expect(within(staffCard).getByRole('link', { name: /Mark staff attendance/ })).toHaveAttribute('href', '/staff/attendance')
+    expect(within(staffCard).queryByRole('link', { name: /Open staff register/ })).not.toBeInTheDocument()
+
+    // Needs your attention does not restate what those two rings already say.
+    const attention = screen.getByRole('heading', { name: 'Needs your attention' }).closest('[class*="rounded"]') as HTMLElement
+    expect(attention).not.toHaveTextContent(/no register today/i)
+    expect(attention).not.toHaveTextContent(/staff not marked/i)
 
     // Money: today, month and year; net and dues.
     const collected = await screen.findByRole('row', { name: /^Collected/ })
@@ -190,10 +233,22 @@ describe('Dashboard', () => {
     const feesChart = screen.getByRole('table', { name: "Each month's fees, paid and unpaid" })
     expect(within(feesChart).getByRole('row', { name: /October 2026/ })).toHaveTextContent('₹3,000.00₹12,000.00')
 
+    // Two rings now, so each assertion names the one it means.
+    // Students today: the ring says what a single present-out-of-strength
+    // figure cannot -- an absence and an untaken register are not the same.
+    // totals: 5 children -- 2 present, 1 on leave, 2 in registers nobody took.
+    const studentRing = await screen.findByRole('figure', { name: 'Student attendance today' })
+    expect(within(studentRing).getByText('Present').closest('li')).toHaveTextContent('40%')
+    expect(within(studentRing).getByText('On leave').closest('li')).toHaveTextContent('20%')
+    // Only 40% present, yet nobody is absent: two registers are simply untaken.
+    // The old present-out-of-strength bar could not tell those apart.
+    expect(within(studentRing).getByText('Absent').closest('li')).toHaveTextContent('0')
+    expect(within(studentRing).getByText('Not marked').closest('li')).toHaveTextContent('40%')
+
     // Staff today.
     expect(await screen.findByText('2/3')).toBeInTheDocument()
-    const notMarked = screen.getByText('Not marked', { selector: 'li span' }).closest('li')!
-    expect(notMarked).toHaveTextContent('1')
+    const staffRing = screen.getByRole('figure', { name: 'Staff attendance today' })
+    expect(within(staffRing).getByText('Not marked').closest('li')).toHaveTextContent('1')
 
     expect(screen.getByText('Finish setting up')).toBeInTheDocument()
     expect(screen.queryByText('Create classes')).not.toBeInTheDocument()

@@ -182,28 +182,64 @@ export interface RingPart {
   swatch: string
 }
 
-/** A ring of counts with a legend: today's staff attendance. */
-export function Ring({ title, parts, centre, centreLabel }: {
+/**
+ * A ring of counts with a legend: a part-to-whole at a glance.
+ *
+ * Deliberately a ring, and only for three to six parts that sum to a
+ * meaningful whole. Two parts are a ratio, which a Progress meter states
+ * better -- which is why the fee split on the dashboard stays a meter rather
+ * than becoming a two-slice pie.
+ *
+ * Each slice is parted from the next by a hairline of the surface, so
+ * neighbouring colours never touch. Where two hues sit close together under
+ * colour-blindness, that gap and the named, counted legend carry the
+ * difference instead of the hue alone.
+ */
+export function Ring({ title, parts, centre, centreLabel, hideZeroParts = false }: {
   title: string
   parts: RingPart[]
   centre: string
   centreLabel: string
+  /**
+   * Leave out parts that are zero.
+   *
+   * For a register with six possible statuses, five rows reading "0 · 0%"
+   * are noise that push the chart off a laptop screen. The ring itself is
+   * unaffected -- a zero draws no arc either way -- and the full list is on
+   * the register the card links to.
+   */
+  hideZeroParts?: boolean
 }) {
   const total = parts.reduce((sum, p) => sum + p.value, 0)
+  // Never hide everything: an all-zero register still has to say so.
+  const shown = hideZeroParts && total > 0 ? parts.filter((p) => p.value > 0) : parts
   const radius = 40
   const circumference = 2 * Math.PI * radius
+  /** A hairline of surface between slices, dropped when a slice cannot spare it. */
+  const GAP = 2
   let offset = 0
 
   return (
-    <figure className="flex flex-col items-center gap-5 sm:flex-row sm:items-center">
+    // Named explicitly: a figcaption alone does not reliably name a figure for
+    // assistive technology, and this page now carries more than one ring.
+    // A container query, not a viewport one: this ring sits in a wide column on
+    // one dashboard and a narrow side column on another, and the viewport says
+    // nothing about which. Measured against the viewport, the legend went
+    // side-by-side in a 290px column and truncated "Not marked" to "Not m...".
+    <figure aria-label={title} className="@container">
       <figcaption className="sr-only">{title}</figcaption>
-      <div className="relative size-32 shrink-0" aria-hidden="true">
+      {/* Side by side from 288px of container: stacked, this card was taller
+          than half a laptop screen on its own. */}
+      <div className="flex flex-col items-center gap-4 @2xs:flex-row @2xs:items-center">
+      <div className="relative size-20 shrink-0" aria-hidden="true">
         <svg viewBox="0 0 100 100" className="size-full -rotate-90">
           <circle cx="50" cy="50" r={radius} fill="none" strokeWidth="14" className="stroke-ink-100" />
           {total > 0 &&
             parts.map((p) => {
               if (p.value === 0) return null
               const length = (p.value / total) * circumference
+              // A single slice filling the ring has no neighbour to be parted from.
+              const drawn = length >= GAP * 2 && p.value < total ? length - GAP : length
               const arc = (
                 <circle
                   key={p.label}
@@ -213,28 +249,39 @@ export function Ring({ title, parts, centre, centreLabel }: {
                   fill="none"
                   strokeWidth="14"
                   className={p.stroke}
-                  strokeDasharray={`${length} ${circumference - length}`}
+                  strokeDasharray={`${drawn} ${circumference - drawn}`}
                   strokeDashoffset={-offset}
-                />
+                >
+                  <title>{`${p.label}: ${p.value} of ${total}`}</title>
+                </circle>
               )
               offset += length
               return arc
             })}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-xl font-semibold text-ink-900 tabular">{centre}</span>
-          <span className="text-[11px] text-ink-500">{centreLabel}</span>
+          <span className="text-lg font-semibold leading-tight text-ink-900 tabular">{centre}</span>
+          <span className="text-[10px] leading-tight text-ink-500">{centreLabel}</span>
         </div>
       </div>
-      <ul className="grid w-full grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-1">
-        {parts.map((p) => (
+        {/* One column, always. Two columns saved a little height and cost the
+            ends of the longest labels -- "Not marked" became "Not m...". Six
+            rows is not enough height to be worth a word nobody can read. */}
+        <ul className="grid w-full gap-y-1 text-xs">
+        {shown.map((p) => (
           <li key={p.label} className="flex items-center gap-2">
-            <span className={cn('size-2.5 shrink-0 rounded-xs', p.swatch)} aria-hidden="true" />
-            <span className="min-w-0 flex-1 truncate text-ink-600">{p.label}</span>
+            <span className={cn('size-2 shrink-0 rounded-xs', p.swatch)} aria-hidden="true" />
+            <span className="min-w-0 flex-1 text-ink-600">{p.label}</span>
             <span className="font-medium text-ink-900 tabular">{p.value}</span>
+            {total > 0 && (
+              <span className="w-9 shrink-0 text-right text-[11px] text-ink-400 tabular">
+                {Math.round((p.value / total) * 100)}%
+              </span>
+            )}
           </li>
         ))}
-      </ul>
+        </ul>
+      </div>
     </figure>
   )
 }

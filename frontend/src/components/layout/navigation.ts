@@ -141,7 +141,10 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'School profile', to: '/settings/school', icon: School, permission: 'school:read' },
       { label: 'Campuses', to: '/settings/campuses', icon: Building2, permission: 'school:read' },
-      { label: 'Academic sessions', to: '/settings/sessions', icon: CalendarRange, permission: 'academics:read' },
+      // academics:manage, not academics:read: a principal needs the read
+      // permission to monitor, and it would otherwise put this settings page
+      // in their menu. Nobody who cannot change a session needs the screen.
+      { label: 'Academic sessions', to: '/settings/sessions', icon: CalendarRange, permission: 'academics:manage' },
       { label: 'Parent alerts', to: '/settings/parent-alerts', icon: BellRing, permission: 'messaging:manage' },
       { label: 'Online payments', to: '/settings/online-payments', icon: CreditCard, permission: 'payment_gateway:manage' },
     ],

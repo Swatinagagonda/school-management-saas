@@ -23,6 +23,8 @@ interface AuthContextValue {
   /** Permission check. Mirrors, but never replaces, the backend check. */
   can: (permission: string) => boolean
   hasRole: (role: string) => boolean
+  /** Reads the signed-in user again, after a change to them or their school (a new logo). */
+  refreshUser: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -113,6 +115,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const refreshUser = useCallback(async () => {
+    setUser(await authApi.fetchCurrentUser())
+  }, [])
+
   const can = useCallback(
     (permission: string) => user?.permissions.includes(permission) ?? false,
     [user],
@@ -129,8 +135,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
       can,
       hasRole,
+      refreshUser,
     }),
-    [user, isInitialising, signIn, signOut, can, hasRole],
+    [user, isInitialising, signIn, signOut, can, hasRole, refreshUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

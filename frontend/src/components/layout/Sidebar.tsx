@@ -1,10 +1,11 @@
-import { ChevronDown, GraduationCap, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { ChevronDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { cn } from '@/lib/cn'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { locate, visibleGroups } from './navigation'
 import { groupTone } from './pageIdentity'
+import { SchoolMark } from './SchoolMark'
 
 const OPEN_GROUPS_KEY = 'sidebar.openGroups'
 /** More menu items than this, and the groups fold. */
@@ -68,9 +69,7 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: Si
     <div className="flex h-full flex-col bg-navy-950 bg-linear-to-b from-navy-900 to-navy-950 text-white">
       {/* Identity */}
       <div className={cn('flex h-16 shrink-0 items-center gap-3 border-b border-white/[0.07]', collapsed ? 'justify-center px-2' : 'px-5', onNavigate && 'pr-14')}>
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-brand-400 to-brand-600 shadow-[0_4px_12px_-2px_rgb(37_99_235/0.5)]">
-          <GraduationCap className="size-5 text-white" aria-hidden="true" />
-        </span>
+        <SchoolMark label={collapsed ? (user?.schoolName ?? 'School') : undefined} />
         {!collapsed && (
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold leading-5 text-white" title={user?.schoolName}>

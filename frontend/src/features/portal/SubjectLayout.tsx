@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { NavLink, Outlet } from 'react-router-dom'
 import { fetchProfile, scopeKey } from '@/api/endpoints/portal'
 import { BackLink, PageContainer } from '@/components/layout/PageHeader'
-import { Avatar } from '@/components/ui/Avatar'
+import { PersonPhoto } from '@/components/ui/PersonPhoto'
 import { Badge } from '@/components/ui/Badge'
 import { Skeleton } from '@/components/ui/States'
 import { FEES_PERMISSION } from '@/features/auth/access'
@@ -59,7 +59,7 @@ export function SubjectLayout() {
         {(profile) => (
           <>
             <div className="mb-5 flex items-center gap-4">
-              <Avatar name={profile.fullName} size="lg" />
+              <PersonPhoto name={profile.fullName} photoUrl={profile.photoUrl} size="lg" />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-2xl font-semibold tracking-tight text-ink-950">{profile.fullName}</h1>

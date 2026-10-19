@@ -165,6 +165,14 @@ Request:
 
 Request: `{ "email": "...", "password": "..." }`
 
+**One endpoint, two front doors.** The client offers `/login` for staff and `/portal/login`
+for parents and students, differing only in wording and artwork. They post the same request
+here and render the same reply, including the same refusal, so neither page can be used to
+discover whether an address exists or what kind of account it is. The server does not know
+or care which page a request came from; a parent who signs in at the staff door is routed to
+the portal by the client, because refusing them *by account type* is precisely the leak the
+identical error message exists to prevent.
+
 `200`:
 ```json
 {
@@ -714,7 +722,7 @@ Arabic script as the local code page.
 Each accepts `format=json|csv` (`pdf` in v1.1).
 
 ### 5.11 Settings
-`GET|PUT /settings/school` · `POST /settings/school/logo` ·
+`GET|PUT /settings/school` · `GET|POST|DELETE /settings/school/logo` ·
 `GET|POST /settings/campuses` · `GET|PUT|DELETE /settings/campuses/{id}` ·
 `GET|POST /settings/users` · `GET|PUT /settings/users/{id}` ·
 `PATCH /settings/users/{id}/status` · `POST /settings/users/{id}/reset-password` ·
@@ -722,22 +730,70 @@ Each accepts `format=json|csv` (`pdf` in v1.1).
 `GET /settings/permissions` · `GET|PUT /settings/grade-bands` ·
 `GET|PUT /settings/numbering` · `GET|PUT /profile` · `GET /audit-log`
 
-### 5.12 Parent / student portal — **DEFERRED**
+### 5.12 Parent / student portal — **IMPLEMENTED**
 
-> Not in the current build. `PARENT` and `STUDENT` roles are deferred (ADR-010), so these
-> endpoints are specified but not implemented. Kept here because the design constraint below
-> shapes how `student_guardian` is modelled in Phase 6.
+> This section previously said "DEFERRED -- not in the current build". That stopped being
+> true once the portal shipped, and the note is corrected here rather than left to mislead.
 
 Separate paths, because the authorisation model differs fundamentally: these endpoints
 resolve the subject from the token rather than from a parameter.
 
-`GET /portal/children` · `GET /portal/children/{id}/attendance` ·
-`GET /portal/children/{id}/invoices` · `GET /portal/children/{id}/results` ·
-`GET /portal/children/{id}/timetable` · `POST /portal/payments/initiate` (v1.1) ·
-`GET /portal/notices`
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/portal/dashboard`, `/portal/notices` | `portal:parent` or `portal:student` |
+| GET | `/portal/children`, `/portal/children/{childId}` | `portal:parent` |
+| GET | `/portal/children/{childId}/photo` | `portal:parent` |
+| GET | `/portal/children/{childId}/attendance`, `/results`, `/results/{examId}`, `/timetable` | `portal:parent` |
+| GET | `/portal/children/{childId}/invoices`, `/payments` | `portal:parent` **and** `portal:fees` |
+| GET | `/portal/me`, `/portal/me/photo` | `portal:student` |
+| GET | `/portal/me/attendance`, `/results`, `/results/{examId}`, `/timetable` | `portal:student` |
 
-Every `{id}` here is verified against the caller's linked children. A parent requesting
-another family's child gets `404`.
+Every `{childId}` is verified against the caller's linked children. A parent requesting
+another family's child, a child since removed, or another school's child gets `404` --
+the same answer in every case, so the response cannot be used to probe who exists.
+
+**Fees are a separate permission from the portal itself.** A school that does not want
+balances visible to families grants `portal:parent` without `portal:fees`, and the invoice
+and payment routes disappear rather than returning an empty list.
+
+#### Photos
+
+`GET /me/photo` returns the **signed-in person's own** photo -- their staff photo, or a
+student's own. There is no id parameter, so it cannot be pointed at anyone else. `404` when
+there is none, which is the ordinary answer for a parent and is not treated as an error by
+the client.
+
+Photo addresses are **versioned**: `?v=` carries the storage key's version segment, so a
+replaced photo is never served from cache, and a person without one has `photoUrl: null`
+rather than a path that 404s. Portal responses return the portal's own route
+(`/portal/me/photo` or `/portal/children/{childId}/photo`), never the storage key.
+
+`AuthenticatedUserResponse` carries `schoolLogoUrl` for the same reason -- the shell and
+portal headers render the school's mark from the signed-in user, so it updates the moment
+the logo is replaced.
+
+### 5.12a Public landing page
+
+`POST /public/demo-requests` — the landing page's book-a-demo form. No sign-in.
+
+**A POST with a body, never a GET with query parameters.** The form carries a name, a phone
+number and an email; in a URL those reach browser history, server logs and every proxy in
+between. The reply is a fixed thank-you and echoes none of them, so a logged response body is
+not a copy of the form.
+
+Validated (all fields required, a real email, 7–15 digits of phone) and **rate limited to 5 a
+minute per address**. The consent tick is `@AssertTrue`, not `@NotNull`: an unticked box is
+a present value and it is not consent. A refused form writes nothing.
+
+`429` when rate limited — which it genuinely answers now. It had been `500`, because
+`ResponseStatusException` has no handler and fell to the catch-all; `TooManyRequestsException`
+uses the long-declared `RATE_LIMIT_EXCEEDED` code instead, and the pay endpoints were fixed
+with it.
+
+The four landing cards add `?as=principal|staff|parent|student` to `/login` and
+`/portal/login`. **The server never sees it.** It selects a heading and a colour in the
+client; the request, the check and the refusal are identical whichever card was used, so no
+card can be used to learn whether an address exists or what role it holds.
 
 ### 5.13 Platform (SUPER_ADMIN only)
 `GET /platform/schools` · `GET /platform/schools/{id}` ·

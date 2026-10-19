@@ -7,8 +7,13 @@ report) complete; Phase 16 review pass 1 done and findings 1-5 fixed; 2D-a (admi
 2D-b (six reports, Excel and print on the hub) and 2D-c (day-end cash) complete; 2F-a (exam
 printouts) and 2F-b (combined result card) complete; 2G-a (parent alerts by SMS and WhatsApp,
 test mode) and 2C-b (online fee payment by UPI through Razorpay, test mode) complete; 2B-b
-(bulk admission from an Excel file) complete. 2F-c (certificates) is on hold (owner, 2026-10-06).
-**Last updated:** 2026-10-16
+(bulk admission from an Excel file) complete; Round pictures (photos in the top bar, the
+portal and the school's mark), Office polish (staff search, two sign-in doors, the
+attendance ring), the Compact dashboard and the Principal/Office clerk roles complete.
+The public landing page with its four portal doors and the book-a-demo form (V32) is
+complete. 2F-c (certificates) is on hold (owner, 2026-10-06); the super-admin panel is
+specified but deliberately not built (owner, 2026-10-17).
+**Last updated:** 2026-10-17
 
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
@@ -1546,7 +1551,7 @@ page while the sidebar was still sliding away after the window narrowed (now pol
 
 | Piece | What was built |
 |---|---|
-| Photo | Upload, replace and remove on the student profile (PNG/JPEG/WebP by content, 2 MB, `FileStorage`); shown in the student list. `photoUrl` is no longer accepted in the student form request -- only the upload sets it. Staff-only for now (`student:read`); the parent portal shows none yet |
+| Photo | Upload, replace and remove on the student profile (PNG/JPEG/WebP by content, 2 MB, `FileStorage`); shown in the student list. `photoUrl` is no longer accepted in the student form request -- only the upload sets it. Staff-only at the time (`student:read`); the portal gained its own photo routes in Round pictures |
 | Admit into a section | Class, section and roll number on the admission form; the enrolment happens in the same transaction, so a full section refuses the admission rather than leaving the child unplaced |
 | Class in the list | Class and section columns (current session) on the student list and its export, loaded in one query per page |
 | Admission details | Previous school (V18), and emergency-contact and may-collect flags per guardian |
@@ -1556,7 +1561,8 @@ page while the sidebar was still sliding away after the window narrowed (now pol
 Dev data: the doubled "RaviRavi RaoRao" guardian (and its portal login) in *Demo Public
 School* was corrected to "Ravi Rao", +91 98450 12345.
 
-Not done: a portal route for the child's photo; photos for staff.
+Both of this step's gaps -- a portal route for the child's photo, and photos for staff --
+were closed later: staff photos in STEP 2E-a, the portal's photo routes in Round pictures.
 
 ### STEP 2C — Fees — **COMPLETE**
 
@@ -2046,6 +2052,388 @@ Checked by hand later against Razorpay's own test mode (needs a public address f
 set `PAYMENTS_GATEWAY=razorpay` and `PUBLIC_API_BASE_URL`, enter `rzp_test_` keys, add the webhook
 for `payment_link.paid`, and pay with Razorpay's test UPI id. Not done: cards and netbanking,
 refunds through the API, settlement reports, a parent wallet for credit.
+
+### Round pictures — photos everywhere, always circular (2026-10-17)
+
+Pictures were already uploaded and stored; what was missing was that they looked right
+wherever they appeared, and that the portal could show them at all.
+
+| Part | What was built |
+|---|---|
+| A circle that crops, not an image that stretches | `PersonPhoto` now puts the picture inside a fixed round `<span>` that hides the overflow, and the `<img>` fills it from the centre. Before, a wide or tall upload could be squashed into the frame instead of cropped by it. `SchoolMark` does the opposite on purpose: `object-contain` inside a white circle, because a logo must never be cropped |
+| My own photo in the top bar | `GET /me/photo` -- the signed-in person's staff photo, or a student's own. **No id parameter**, so it cannot be pointed at anyone else; `404` when there is none, which is the ordinary answer for a parent and is shown as initials, not an error |
+| The school's mark | `SchoolMark` replaces the hardcoded graduation cap in the menu and on phones. The logo comes from `schoolLogoUrl` on the signed-in user, so replacing it updates the shell at once; the cap remains the fallback while it loads, without a logo, or if the fetch fails |
+| The portal | `GET /portal/me/photo` and `GET /portal/children/{childId}/photo`, through the same check as every other child page. Profiles and dashboard cards carry the versioned address instead of the `null` left as a placeholder when the portal shipped |
+| Cache correctness | Photo addresses carry `?v=` from the storage key, so a replaced picture is never served from a stale cache. `/me/photo` has no version to key on and is therefore `no-cache, private` -- revalidated on each visit rather than pinned. Uploading through `PhotoCard` also invalidates the top bar's own query, since it may be a picture of you |
+
+Tests: backend `PortalPhotoTest` (4) -- a parent gets their child's photo from the versioned
+address the profile and dashboard give; **another family's child, a child since removed and
+another school's child are all equally not found**; a student gets their own; `/me/photo` is
+only ever the caller's own. Frontend `RoundPictures.test.tsx` and `SchoolMark.test.tsx` (26
+with the two shell suites) -- square, wide and tall uploads all fill a fixed circle, initials
+stay round, the logo is fitted and named for a screen reader in the collapsed menu. Browser:
+`e2e/round-pictures.spec.ts` measures the frames as actually drawn, with a square, a wide and
+a tall upload, rather than asserting on class names.
+
+### Office polish — staff search, two sign-in doors, the attendance ring (2026-10-17)
+
+Four things the owner asked for in one pass. Two were built as asked; two were built
+differently, with the reason recorded here rather than in a commit message nobody re-reads.
+
+| Part | What was built |
+|---|---|
+| Search finds staff too | The header box is now `GlobalSearch`, not `GlobalStudentSearch`: students by name, admission number or a parent's phone, **and** staff by name, employee number, phone or designation, under separate headings, with one keyboard path through both. Each kind is queried **only if the viewer may read it** — a teacher without `staff:read` never sees staff matches, and the placeholder says "Search students" rather than promising what it will not return |
+| Two sign-in doors | `/login` for the office, `/portal/login` for families, each with its own wording, artwork and cross-link. A signed-out visitor to a portal page now returns to the portal door, and an automatic sign-in that fails after a password change returns a portal account there too |
+| Students today, as a ring | The dashboard's "Present today" tile states one number; the new ring says what that number hides. **An absence and a register nobody has taken are not the same thing**, and a present-out-of-strength bar cannot tell them apart |
+| Pie charts | Used where a part-to-whole with three to six parts is the actual shape of the data, and **not** used for the fee split, which is one ratio against a total — a two-slice pie. That stays a Progress meter |
+
+#### The doors are separate; the check is not
+
+`SignInForm` is one component used by both pages. The request, the validation and the error
+handling live there, so neither page can add a message of its own about who an account
+belongs to.
+
+> **The obvious version of this feature is a security bug.** A staff page that refuses a
+> parent with "this is a parent account, use the portal" is friendlier and tells an attacker
+> that the address exists and what it is — undoing the identical-error rule Phase 3 built and
+> tested. A parent who signs in at the staff door is therefore accepted and routed onward by
+> `ProtectedRoute`, which is a client-side convenience; the server never varies its answer.
+
+`SignInDoors.test.tsx` asserts the non-negotiable part: both pages call the same function
+with the same arguments, and both render the server's refusal verbatim with nothing added
+matching `/parent|staff|portal|wrong page|account type/`.
+
+#### A redirect that hung the browser
+
+Sending portal visitors to `/portal/login` looped: the portal route tree swallowed
+`/portal/login`, the guard found no session, and sent it to itself. `PortalRouting.test.tsx`
+did not fail — it **hung**, which is why a green-looking suite was quietly reporting 54 of 55
+files. The guard now falls back to `/login`, which is public and ends the chain, and a test
+covers reaching the portal door signed out.
+
+#### No charting library
+
+Recharts was installed and then removed. The dashboard already draws its charts as plain SVG,
+with a comment explaining that two bar charts and a ring do not justify a library in every
+visitor's download — and a `Ring` component that already did everything a pie chart needs.
+Adding a dependency to duplicate working code would have broken the project's own rule
+against dependencies without a reason. `Ring` was extended instead: hairline gaps between
+slices, a share per legend row, and a hover title per slice.
+
+#### Two things found by looking at the rendering, not the tests
+
+**Leave was amber and sat too close to the absent red** — measured ΔE 14.0 against a floor of
+15, meaning the two were hard to tell apart before colour-blindness is even considered. Leave
+is now blue, which is also more honest: authorised leave is not a warning. Green/blue/red
+measure clear on every check.
+
+**The legend truncated "Not marked" to "Not m..."** because the ring used a *viewport*
+breakpoint to decide a *container* question. The same component sits in a wide column on one
+dashboard and a 290px side column on another, and the viewport says nothing about which. It
+now uses a container query, and the legend is a single column so nothing is ever clipped.
+
+### Compact dashboard (2026-10-17)
+
+The dashboard spent its first screen on decoration. A ~180px gradient banner restated the
+date and the reader's own name; a full-width trial banner restated one number every day; five
+stat cards wrapped onto two rows. Owner's brief: make it compact, and make everything that
+matters fit a 1366x768 laptop without scrolling.
+
+| Part | What it is now |
+|---|---|
+| Banner | 112px: the school mark, a greeting with a sun/cloud-sun/moon icon, a line of live figures, and date and session as chips |
+| Trial | A small amber badge beside the session in the top bar, opening a popup with the plan, the end date, campuses and active users. Replaces a full-width banner on the dashboard |
+| Stat cards | `MiniStat`, about 80px: five across a laptop, two across a phone, never a second row on either |
+| Below, left | The two rings side by side, then **Needs your attention** -- the five things most worth acting on, worst first |
+| Below, right | **Quick links**: six labelled icon tiles, three across, two rows |
+| Every page | **"+ New"** in the top bar, the same shortcuts, creating actions first |
+
+#### One list, two places
+
+`components/layout/shortcuts.ts` holds the eight jobs people come here to do. The Quick links
+grid and the "+ New" menu both read it, so they cannot drift into offering different things.
+A `quick` flag picks the six the panel shows; **Staff attendance and Daily collection are not
+among them and have lost nothing** -- both are still in "+ New" and in the menu, and the staff
+register additionally has its own button inside the staff ring. The test proves the
+distinction rather than asserting a count: an administrator holding `staff_attendance:read`
+and `invoice:read` still sees neither in the panel.
+
+> **The strip carried them too, at first.** That put three copies of one list on screen at
+> once, and the owner cut the strip's row (2026-10-17). The shortcuts module stayed: the
+> point of it was never the third copy.
+
+#### The banner came back, and had to earn its height (2026-10-17)
+
+The greeting went banner -> two-line strip -> one 38px line -> banner again, at the owner's
+request: blue-to-teal, 110-130px, with the school mark, a time-of-day icon and chips.
+
+**What makes this one different from the banner that was cut is the facts line.** The first
+banner said the date and the reader's own name, which they already knew; this one states
+students, staff and how many registers are still unmarked, each included only when that
+figure was actually fetched for this reader. A teacher has no `staff:read`, so the staff
+count is absent rather than zero, and `DashboardPage.test.tsx` asserts both halves of that:
+the teacher's banner matches `not.toHaveTextContent(/staff/i)`, the administrator's shows
+the full line.
+
+The mark reuses `SchoolMark`, which already resolves the logo, versions its URL and falls
+back to the cap. It gained an `lg` size and an `onColour` variant -- on a blue banner the
+old fallback, a blue gradient circle, would have all but vanished.
+
+**Contrast was measured, not assumed.** The page was screenshotted, the gradient sampled
+where the text actually sits, and white-on-it computed: **5.32:1** behind the facts line.
+The chips first came out at **3.69:1** -- below AA for 12px text, because a `bg-white/15`
+pill *lightens* what is behind it. Swapping to `bg-black/20` took them to **6.08:1**.
+
+#### The rings carry the action; the list below stopped repeating it
+
+Each ring card ends in a full-width button -- **Take attendance**, **Mark staff attendance**.
+With those in place, the two attention rows that said "1 class has no register today" and
+"1 staff not marked today" were a second copy of a count already stated by the ring above
+them and a third by the "Present today" tile, so they were removed. `attentionItems` now
+takes only what it still uses; the unused parameters went with the rows.
+
+> **The buttons started in the card header and had to move.** `CardHeader` gives its action
+> `shrink-0` and its title `truncate`, so a wide action wins: "Students today" rendered as
+> "Students to...". Under the chart there is nothing to compete with.
+
+Quick links also stopped stretching (`items-start` on the row). It had been growing to match
+the taller column beside it, which is the opposite of compact -- 338px of card for 234px of
+tiles.
+
+#### What the banner cost, and where it came from
+
+112px of banner pushed the five-item attention case to **808px** against a 768 fold. Rather
+than shrink the banner the owner had just specified, the list below gave the height back:
+the attention detail moved onto the same line as its label from `sm` (two lines on a phone,
+one on a laptop), the icon tile went from 28px to 24px, and four gaps dropped a step. That
+put the worst case at **753px**, measured the same way as before -- a real row, times five. Each entry carries the permission guarding its screen, so no tile leads to
+a 403 -- a convenience, not a control; the server still refuses the route on its own.
+
+#### Needs your attention is derived, never invented
+
+Every row comes from a figure already fetched for this page: unpaid invoices and the amount
+outstanding, classes with no register today, staff not marked, and the setup steps still
+pending. An item appears only when its count is real **and** its data was actually fetched
+for this reader, so a teacher never sees a money row. With nothing wrong it says so in one
+line rather than padding itself to five.
+
+> The dues row leads with the **amount**, not the invoice count. A principal acts on money
+> owed, and the finance panel below already states the count -- the first draft had "4 unpaid
+> invoices" twice on one screen.
+
+#### Fitting 768px was measured, not estimated
+
+The browser reported the bottom of each panel. First attempt: the Quick links card ended at
+**951px**, well past the fold, because each ring card was ~410px -- a 128px ring above a
+six-row legend.
+
+Three changes, each measured: the legend moved beside the ring (a container query at 288px,
+not a viewport one); the ring shrank to 80px; and the staff ring stopped spending five rows
+saying "0 \u00b7 0%" when only one status had anyone in it (`hideZeroParts`; the arc is
+unaffected, since a zero draws nothing either way).
+
+**The five-row case was projected, not assumed.** The test school raises only three attention
+items, so the run measures a real row and adds the two missing: 46px each, giving a worst
+case of **754px** against a 768px viewport. Without that projection the layout would have
+looked fine in the screenshot and broken on the first school with five problems.
+
+#### Two things the busier top bar broke
+
+Adding the trial badge and "+ New" pushed the header past its width: "Session 2026-2027"
+wrapped onto two lines, and the breadcrumb clipped to "Dashb...". The session label is now
+`whitespace-nowrap`, and the breadcrumb stopped truncating while the search box gave up
+24px -- a search field is readable at 256px, a half-written word is not.
+
+### Principal and office clerk (2026-10-17)
+
+Two system roles (`V31__principal_and_clerk.sql`), defined mostly by what they may **not**
+do, plus the dashboards and menus that follow from that.
+
+| Role | Holds | Never holds |
+|---|---|---|
+| `PRINCIPAL` | Reads: students, staff, academics, attendance, results, timetable, invoices, payroll, notices, staff attendance. Both reports. `loan:approve`, `marks:correct`, `dashboard:principal` | Any create/update/delete, any fee operation, `attendance:mark`, `marks:enter`, `marks:publish`, every settings/user/role permission, `dashboard:admin` |
+| `OFFICE_CLERK` | `student:read/create/update`, `academics:read`, `notice:read/manage`, `dashboard:clerk` | All finance, all payroll, `staff:read`, `student:delete`, `portal:manage`, every settings/user/role permission |
+
+`dashboard:admin` is withheld from the principal on purpose: it carries subscription, trial
+and setup data, which is settings by another name. Their view is composed from the reads.
+
+#### Two approvals, not four
+
+The owner asked for leave, admissions, mark corrections and loans. Only **loans** is a real
+approval workflow (`REQUESTED → APPROVED/REJECTED`, V22). There is no leave application —
+"leave" is an attendance status and a payroll rule — and admission is immediate rather than
+requested. Both were dropped from the role (owner decision) and scheduled as their own
+workflows; when they exist they bring their own permissions and this role is revisited.
+
+`marks:correct` is granted but is **not** an approval: V27 makes it a direct, append-only
+audited change. Correcting a result a family has already seen is a head's decision, which is
+why it is the single exception to "no data entry".
+
+#### Three ways a role can exist and still be unusable
+
+Writing the migration was the easy half. Each of these would have shipped a role nobody
+could hold, and the first two passed every test that existed at the time:
+
+1. **`RoleAllowList.STAFF` did not list them.** That enum decides which roles the staff
+   hiring path may grant. The roles existed in the database and no provisioning path could
+   assign them.
+2. **`CreateLoginRequest` carried a second copy of the list** as a `@Pattern` regex with its
+   own hardcoded message. Validation runs before the service, so the stale copy refused
+   `PRINCIPAL` while the enum permitted it. The regex and message now live on `RoleAllowList`
+   as constants, and a test walks the enum asserting the pattern accepts every role in it and
+   still rejects `SUPER_ADMIN`, `PARENT` and `STUDENT`.
+3. **There is no `/settings/users` controller.** User management was never built, so the only
+   way to give someone one of these roles today is to hire them through `/staff` with a
+   `login.roleCode`. **No screen changes an existing person's role.** This is a real
+   limitation, not a decision.
+
+#### RoleBoundaryTest
+
+26 tests. The boundaries are asserted twice -- in the grant table and over HTTP against the
+real filter chain -- because a refusal that exists only because nobody got round to granting
+something is one careless migration from disappearing.
+
+> **The test that matters over time** is
+> `everyPermissionIsDecidedForEverySystemRole`. SCHOOL_ADMIN's grant in V3 is a wildcard
+> (`p.code <> 'platform:manage'`) so it absorbs new permissions on its own; every other role
+> is an explicit list that a new permission silently misses. The test fails when a permission
+> exists that its matrix does not mention, naming it. Verified by removing `school:read` from
+> the withheld list: `Expecting empty but was: ["school:read"]`.
+
+#### What the two dashboards actually render
+
+Measured in the browser, not asserted from the code:
+
+| | Principal | Clerk |
+|---|---|---|
+| Banner facts | `5 students · 3 staff · 1 class still to mark` | `5 students` |
+| Stat cards | Students, Parents, Staff, Present today, Collected | Students, Parents |
+| Quick links | Reports, Approve loans, Results | Admit student, Post a notice |
+| Attention | `1 staff loan awaiting approval` | `Nothing is waiting on you.` |
+| Ring buttons | **Open registers**, **Open staff register** | none (no `attendance:read`) |
+| Menu groups | People, Academics, Timetable, Finance, Reports, Communication | People, Academics, Communication |
+
+Neither menu shows Administration. The ring buttons read **Open…** rather than **Take
+attendance** / **Mark staff attendance** because those are gated on the marking permissions,
+which a principal does not hold -- a button that would refuse them is worse than a link that
+works. *Academic sessions* moved from `academics:read` to `academics:manage` (owner decision)
+so a principal's monitoring permission stops putting a settings page in their menu.
+
+Quick links is capped at six in declared order, with **Approve loans** and **Results**
+appended to the list: without them a principal's panel would have held a single Reports tile,
+and with the cap an administrator still sees the original six.
+
+#### Super-admin panel — specified, not built (owner: not now)
+
+- **No controller exists.** `platform:manage` is seeded and `SUPER_ADMIN` holds it alone, but
+  `/platform/**` is specified in `API_DESIGN.md` 5.13 and unimplemented -- which is why
+  `RoleBoundaryTest` accepts 403 **or** 404 on those paths.
+- **Cross-tenant reads without weakening RLS.** The hard part: every query is filtered by
+  `@TenantId` and a PostgreSQL policy, and a platform operator must read across schools. This
+  needs an explicit, audited bypass, never a loosened policy.
+- **Time-boxed support access** (`POST /platform/support-access`, `PRODUCT_REQUIREMENTS.md`
+  3.3) recording who entered which tenant, when, and why.
+- **Subscription and plan enforcement** beyond today's trial badge.
+- **A tenant-less shell.** A platform operator has no `school_id`, so `TenantContext` is
+  unset and the current shell assumes a school.
+- **Tests** that a super-admin manages tenants and still cannot read a school's student
+  records -- the promise `V3__iam.sql` already makes in a comment.
+
+#### Scheduled, not done
+
+- A **leave workflow** (request, approve, reflect in attendance and payroll).
+- **Admission requests and enquiries**, with an approval step.
+- **User management** (`/settings/users`, `/settings/roles`) so a role can be changed without
+  re-hiring.
+
+### Public landing page and the four portal doors (2026-10-19)
+
+The first page a school sees. Business landing above, a sign-in chooser below, and a
+book-a-demo form that writes to the one table in this database that belongs to nobody.
+
+| Part | What it is |
+|---|---|
+| Top bar | Logo, "Book a demo", "Sign in" (an anchor to the cards) |
+| Hero | Blue-to-teal gradient, "Run your whole school from one place", two buttons, and a dashboard drawn in CSS and SVG |
+| Portals | Four cards -- Principal (violet), Staff (blue), Parent (emerald), Student (orange) -- two per row on a phone, four across from `lg` |
+| Features | Attendance, Fees & receipts, Results, Parent alerts |
+| Footer | Contact, Privacy and Terms as plain text until there is a page behind each |
+
+#### The preview is drawn, not photographed
+
+`DashboardPreview` is divs and SVG paths: no screenshot to go stale when the real dashboard
+changes, and no image request on a page whose whole job is to open quickly on a school's
+connection. The landing page is a lazy chunk -- **13.8 kB, 4.2 kB gzipped** -- so nobody
+signing in to work downloads the marketing page to get there.
+
+#### Choosing a card changes wording and colour, nothing else
+
+`features/landing/portals.ts` is one table read by the cards *and* by the two sign-in pages,
+so a card and the page it opens cannot disagree about their heading. The card passes
+`?as=principal|staff|parent|student`; the page reads it for a heading, a sub-heading, an icon
+colour and a Back link.
+
+> **This is the part that could quietly become a security hole.** If a card changed what was
+> sent, or what came back, then picking one would be a way of asking the server which kind of
+> account an address is -- undoing the identical-error rule the two doors were built on.
+> `SignInDoors.test.tsx` asserts all four cards call `signIn` with exactly the same two
+> arguments, and that a parent key on the staff door, a staff key on the family door, and a
+> key that is not one are each ignored in favour of the page's own words.
+
+Picking the wrong card still signs you in; `ProtectedRoute` then sends you where you belong.
+
+#### "/" is public now
+
+`/` was the authenticated dashboard. Rather than move it and churn every `navigate('/')`,
+`ProtectedRoute` renders the landing page when an anonymous visitor asks for exactly `/`.
+Every other path under the shell stays guarded, and a signed-in person still lands on their
+dashboard. A deliberate trade: one special case in the guard against renaming the app's home.
+
+#### demo_requests (V32), the table that belongs to nobody
+
+Every other table carries `school_id` and an RLS policy. This one is filled in by somebody
+with no school -- that is the point of the form -- so there is no tenant to scope it to.
+
+> **The exemption is by construction, not by a list.** `TenantIsolationTest` looks for tables
+> that carry `school_id` and lack a policy. This table has none, so it is out of scope
+> automatically, and adding that column later would put it straight back under the guard. An
+> exemption that cannot rot.
+
+`consent_at` is `NOT NULL`: a row cannot exist without the moment its subject agreed to be
+contacted, where a boolean can be true with nobody able to say when. Nothing personal travels
+in a URL -- the form POSTs a body and the reply is a fixed thank-you repeating none of it --
+and there is no index on email or phone, because nothing looks a person up by them and an
+index is an invitation to start.
+
+`POST /api/v1/public/demo-requests`: public, validated, 5 per minute per address. Eight tests,
+including that a refused form leaves no row behind.
+
+#### A rate limit that had been answering 500 since Phase 2C-b
+
+The new endpoint's rate-limit test failed with **500, not 429**, and the cause was not new:
+`PublicPaymentController` threw Spring's `ResponseStatusException(TOO_MANY_REQUESTS)`, and
+`GlobalExceptionHandler` has no case for that type. It fell to the catch-all, so every
+rate-limited caller on the pay endpoints was told the server had broken and handed a
+correlation id for a fault that had not happened.
+
+Nothing caught it because `ErrorCode.RATE_LIMIT_EXCEEDED` had been declared in Phase 3 and
+never used, and **no test anywhere asserted 429**. `TooManyRequestsException` now uses that
+code, both controllers throw it, and the new test asserts the status.
+
+#### One of my own, found in a screenshot
+
+The hero's "Book a free demo" button rendered as a blank white box: it was `Button`'s
+`primary` variant with `bg-white text-brand-700` bolted on, and this project's `cn()` joins
+classes without resolving conflicts, so `primary`'s own `text-white` survived. White on white.
+It is the `secondary` variant now, which is white with dark text by design. Unit tests passed
+throughout -- they assert the label exists, not that anybody can see it.
+
+**Verified:** backend `DemoRequestTest` 8/8; frontend `LandingPage.test.tsx` 10 and
+`SignInDoors.test.tsx` 17; browser `e2e/landing.spec.ts` 5 -- each card reaches its door with
+the right heading and a working Back link, a wrong card still signs in with a refusal that
+names nothing, booking a demo returns 201 with none of the sender's words echoed, the demo
+school says it is not ready, and at 390px the four cards sit on two rows with no horizontal
+overflow.
 
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 

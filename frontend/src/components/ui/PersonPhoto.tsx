@@ -46,11 +46,11 @@ export function PersonPhoto({
       />
     )
   }
+  // A full circle whatever the upload's shape: the picture fills it from the
+  // centre (object-cover) and the circle crops what does not fit.
   return (
-    <img
-      src={src}
-      alt=""
-      className={cn('shrink-0 rounded-full bg-ink-100 object-cover', SIZES[size], className)}
-    />
+    <span className={cn('inline-block shrink-0 overflow-hidden rounded-full bg-ink-100', SIZES[size], className)}>
+      <img src={src} alt="" className="size-full object-cover object-center" data-testid="person-photo" />
+    </span>
   )
 }

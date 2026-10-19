@@ -77,6 +77,19 @@ class AuthServiceIntegrationTest {
     // =====================================================================
 
     @Test
+    @DisplayName("the signed-in user carries the school's logo address for the menu, versioned; none without a logo")
+    void carriesTheSchoolLogo() {
+        assertThat(authService.login(login(PASSWORD), "127.0.0.1", "test").user().schoolLogoUrl()).isNull();
+
+        school.setLogoUrl("schools/" + school.getId() + "/logo/7f3a9c.png");
+        schoolRepository.saveAndFlush(school);
+
+        // A new upload changes the version, so a cached old logo is never shown.
+        assertThat(authService.login(login(PASSWORD), "127.0.0.1", "test").user().schoolLogoUrl())
+                .isEqualTo("/settings/school/logo?v=7f3a9c");
+    }
+
+    @Test
     @DisplayName("valid credentials return an access and refresh token pair")
     void validLoginReturnsTokens() {
         LoginResponse response = authService.login(login(PASSWORD), "127.0.0.1", "test");

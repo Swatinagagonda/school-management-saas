@@ -8,6 +8,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { PersonPhoto } from '@/components/ui/PersonPhoto'
 import { useToast } from '@/components/ui/ToastProvider'
+import { MY_PHOTO_KEY } from '@/components/ui/myPhotoKey'
 
 const MAX_BYTES = 2 * 1024 * 1024
 const ACCEPTED = ['image/png', 'image/jpeg', 'image/webp']
@@ -40,7 +41,11 @@ export function PhotoCard({ name, firstName, photoUrl, canEdit, inputId, upload,
   const input = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: invalidate })
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: invalidate })
+    // It may be the signed-in person's own photo, shown in the top bar.
+    void queryClient.invalidateQueries({ queryKey: MY_PHOTO_KEY })
+  }
   const uploading = useMutation({ mutationFn: upload, onSuccess: refresh })
   const removing = useMutation({ mutationFn: remove, onSuccess: refresh })
 

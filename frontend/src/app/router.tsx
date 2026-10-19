@@ -3,6 +3,7 @@ import { createBrowserRouter, Outlet } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
 import { NotFoundPage } from '@/components/layout/NotFoundPage'
 import { LoginPage } from '@/features/auth/LoginPage'
+import { PortalLoginPage } from '@/features/auth/PortalLoginPage'
 import { CHANGE_PASSWORD_PATH, ProtectedRoute } from '@/features/auth/ProtectedRoute'
 import { portalRoute } from '@/features/portal/routes'
 import { PageSkeleton } from '@/components/ui/States'
@@ -118,7 +119,11 @@ const SimulatedCheckoutPage = page(() => import('@/features/payments/PayPage'), 
  * boundary these lazy children need, so neither is repeated per route.
  */
 export const router = createBrowserRouter([
+  // Two sign-in doors, one check behind them: the office and a family are
+  // met in their own words. See SignInForm for why neither refuses the
+  // other's accounts.
   { path: '/login', element: <LoginPage /> },
+  { path: '/portal/login', element: <PortalLoginPage /> },
   {
     // Its own Suspense: this route sits outside the shell, which is where the
     // shared boundary lives.

@@ -19,7 +19,9 @@ import com.schoolmanagement.people.enrollment.EnrollmentStatus;
 import com.schoolmanagement.people.guardian.Relationship;
 import com.schoolmanagement.people.guardian.StudentGuardian;
 import com.schoolmanagement.people.student.Student;
+import com.schoolmanagement.people.student.StudentService;
 import com.schoolmanagement.platform.session.AcademicSession;
+import com.schoolmanagement.platform.school.SchoolClock;
 import com.schoolmanagement.platform.session.AcademicSessionRepository;
 import com.schoolmanagement.portal.dto.PortalChild;
 import com.schoolmanagement.portal.dto.PortalDashboard;
@@ -81,6 +83,8 @@ public class PortalService {
     private final TimetableService timetableService;
     private final NoticeService noticeService;
     private final CurrentUser currentUser;
+    private final StudentService studentService;
+    private final SchoolClock schoolClock;
 
     public PortalService(PortalAccessResolver access,
                          AcademicSessionRepository sessions,
@@ -92,7 +96,9 @@ public class PortalService {
                          PaymentService paymentService,
                          TimetableService timetableService,
                          NoticeService noticeService,
-                         CurrentUser currentUser) {
+                         CurrentUser currentUser,
+                         StudentService studentService,
+                         SchoolClock schoolClock) {
         this.access = access;
         this.sessions = sessions;
         this.enrollments = enrollments;
@@ -104,6 +110,8 @@ public class PortalService {
         this.timetableService = timetableService;
         this.noticeService = noticeService;
         this.currentUser = currentUser;
+        this.studentService = studentService;
+        this.schoolClock = schoolClock;
     }
 
     // =====================================================================
@@ -194,7 +202,7 @@ public class PortalService {
                 : List.of(access.self());
 
         List<PortalDashboard.ChildCard> cards = subjects.stream()
-                .map(student -> card(student, fees))
+                .map(student -> card(student, fees, !parent))
                 .toList();
 
         return new PortalDashboard(parent ? "PARENT" : "STUDENT", cards, notices().size());
@@ -233,14 +241,39 @@ public class PortalService {
     // Reads on a verified student
     // =====================================================================
 
+    /**
+     * A child's photo, for a parent who may see the child (the same check as
+     * every other child page); not found otherwise, indistinguishably.
+     */
+    @Transactional(readOnly = true)
+    public Optional<StudentService.Photo> childPhoto(UUID childId) {
+        return studentService.photo(access.child(childId).getStudent().getUuid());
+    }
+
+    /** The signed-in student's own photo. */
+    @Transactional(readOnly = true)
+    public Optional<StudentService.Photo> myPhoto() {
+        return studentService.photo(access.self().getUuid());
+    }
+
+    /**
+     * Where the caller fetches this student's photo: a parent through the
+     * child's route, the student through their own. Versioned, so a new photo
+     * is never hidden by a cached old one. Null without a photo.
+     */
+    private static String photoPath(Student student, boolean self) {
+        return com.schoolmanagement.common.storage.ImageUpload.apiPath(
+                self ? "/portal/me/photo" : "/portal/children/" + student.getUuid() + "/photo", student.getPhotoUrl());
+    }
+
     private PortalProfile profile(Student student, Relationship relationship) {
         Optional<AcademicSession> session = sessions.findByCurrentTrue();
         Optional<Enrollment> enrollment = enrollmentOf(student, session);
         return new PortalProfile(student.getUuid(), student.getAdmissionNumber(),
                 student.getFirstName(), student.getLastName(), student.fullName(),
                 student.getDateOfBirth(), student.getGender(), student.getStatus(),
-                // Not the storage key: the portal photo route comes later.
-                null,
+                // The portal's own route, never the storage key.
+                photoPath(student, relationship == null),
                 session.map(AcademicSession::getName).orElse(null),
                 enrollment.map(e -> e.getSchoolClass().getName()).orElse(null),
                 enrollment.map(e -> e.getSection().getName()).orElse(null),
@@ -297,7 +330,7 @@ public class PortalService {
         return timetableService.forSection(enrollment.getSection().getUuid());
     }
 
-    private PortalDashboard.ChildCard card(Student student, boolean fees) {
+    private PortalDashboard.ChildCard card(Student student, boolean fees, boolean self) {
         Optional<Enrollment> enrollment = enrollmentOf(student, sessions.findByCurrentTrue());
         AttendanceSummaryResponse attendance = attendance(student, null, null);
 
@@ -316,7 +349,8 @@ public class PortalService {
                 attendance.countedDays() == 0 ? null : attendance.percentage(),
                 attendance.belowMinimum(),
                 publishedExams(student).size(),
-                balance);
+                balance,
+                photoPath(student, self));
     }
 
     // =====================================================================
@@ -329,7 +363,12 @@ public class PortalService {
 
     /** This session from its first day to today, within its dates; else the last 30 days. */
     private LocalDate[] defaultWindow() {
-        LocalDate today = LocalDate.now();
+        // The school's today, not the server's: between midnight and 05:30
+        // IST the server in UTC is still on yesterday. It also gives a test
+        // somewhere to stand -- this window is session-start-to-today, so
+        // without a clock to pin there is no way to test what it does deep
+        // into a session.
+        LocalDate today = schoolClock.today();
         return sessions.findByCurrentTrue()
                 .map(session -> {
                     LocalDate end = today.isAfter(session.getEndDate()) ? session.getEndDate() : today;

@@ -84,6 +84,8 @@ export interface AuthenticatedUser {
   schoolCurrency?: string
   platformUser: boolean
   mustChangePassword: boolean
+  /** The school's logo, "/settings/school/logo?v=…"; absent without one. */
+  schoolLogoUrl?: string | null
 }
 
 export interface LoginResponse {
@@ -2181,6 +2183,8 @@ export interface PortalChildCard {
   publishedResults: number
   /** Present only for readers holding portal:fees. */
   balanceDue?: string | null
+  /** The portal's photo route for this child, versioned; absent without a photo. */
+  photoUrl?: string | null
 }
 
 /** GET /portal/dashboard */
@@ -2539,4 +2543,24 @@ export interface BulkResult {
   sectionName: string
   admitted: number
   students: BulkAdmitted[]
+}
+
+/* -------------------------------------------------------------------------- */
+/* Demo requests (public landing page)                                        */
+/* -------------------------------------------------------------------------- */
+
+/** POST /public/demo-requests. Sent as a body; none of it ever goes in a URL. */
+export interface DemoRequestPayload {
+  fullName: string
+  schoolName: string
+  city: string
+  phone: string
+  email: string
+  /** The consent tick. The server refuses the form without it. */
+  consent: boolean
+}
+
+/** The reply: a thank-you, with nothing the sender typed echoed back. */
+export interface DemoRequestResult {
+  message: string
 }

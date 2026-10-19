@@ -28,10 +28,18 @@ public class SchoolClock {
     static final ZoneId FALLBACK_ZONE = ZoneId.of("Asia/Kolkata");
 
     private final SchoolRepository schools;
-    private final Clock clock = Clock.systemUTC();
+    private final Clock clock;
 
+    // The constructor Spring uses: with two, it cannot tell which to call.
+    @org.springframework.beans.factory.annotation.Autowired
     public SchoolClock(SchoolRepository schools) {
+        this(schools, Clock.systemUTC());
+    }
+
+    /** For tests that need to stand on a particular day. */
+    public SchoolClock(SchoolRepository schools, Clock clock) {
         this.schools = schools;
+        this.clock = clock;
     }
 
     /** Today at the current tenant's school. */

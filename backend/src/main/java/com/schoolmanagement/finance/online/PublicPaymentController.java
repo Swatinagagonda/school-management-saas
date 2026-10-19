@@ -1,6 +1,7 @@
 package com.schoolmanagement.finance.online;
 
 import com.schoolmanagement.finance.online.dto.OnlinePaymentDtos;
+import com.schoolmanagement.common.error.TooManyRequestsException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -89,9 +90,15 @@ public class PublicPaymentController {
         return ResponseEntity.ok(Map.of("outcome", simulated.pay(token, linkId).name()));
     }
 
+    /**
+     * Was throwing {@code ResponseStatusException}, which GlobalExceptionHandler
+     * has no case for: every rate-limited caller got 500 INTERNAL_ERROR and a
+     * correlation id for a fault that had not happened. Nothing caught it
+     * because no test asserted 429.
+     */
     private void limit(String bucket, String key, int perMinute) {
         if (!limiter.allow(bucket, key, perMinute)) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many requests. Please wait a minute.");
+            throw TooManyRequestsException.slowDown();
         }
     }
 }

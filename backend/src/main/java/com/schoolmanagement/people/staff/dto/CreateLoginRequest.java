@@ -1,5 +1,6 @@
 package com.schoolmanagement.people.staff.dto;
 
+import com.schoolmanagement.iam.account.RoleAllowList;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -39,8 +40,7 @@ public record CreateLoginRequest(
          * mint a platform operator.
          */
         @NotBlank(message = "Role is required")
-        @Pattern(regexp = "^(SCHOOL_ADMIN|TEACHER|ACCOUNTANT|STAFF)$",
-                message = "Role must be one of SCHOOL_ADMIN, TEACHER, ACCOUNTANT or STAFF")
+        @Pattern(regexp = RoleAllowList.STAFF_PATTERN, message = RoleAllowList.STAFF_MESSAGE)
         String roleCode
 ) {
 }

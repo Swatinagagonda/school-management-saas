@@ -1,11 +1,24 @@
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { Skeleton } from '@/components/ui/States'
+import { PageSkeleton, Skeleton } from '@/components/ui/States'
 import { isPortalOnly } from './access'
 import { useAuth } from './AuthProvider'
 
 /** The one screen a user with a temporary password may use. */
 export const CHANGE_PASSWORD_PATH = '/change-password'
+
+/**
+ * The public first page, shown at "/" to anyone not signed in.
+ *
+ * <p>Lazy, so the marketing page is not in the bundle every signed-in person
+ * downloads to reach their dashboard.
+ */
+const LandingPage = lazy(() =>
+  import('@/features/landing/LandingPage').then((m) => ({ default: m.LandingPage })),
+)
+
+/** Where a signed-out visitor to the portal is sent. Public; never guarded. */
+export const PORTAL_LOGIN_PATH = '/portal/login'
 
 interface ProtectedRouteProps {
   children: ReactNode
@@ -59,8 +72,31 @@ export function ProtectedRoute({
   }
 
   if (!isAuthenticated) {
-    // Remember where they were going, so login can send them back.
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+    // "/" is the public first page, not a guarded screen. A visitor who has
+    // never signed in gets the landing page rather than being bounced
+    // straight to a login form that assumes they already have an account.
+    // Every other path under the shell stays guarded.
+    if (location.pathname === '/') {
+      return (
+        <Suspense fallback={<PageSkeleton />}>
+          <LandingPage />
+        </Suspense>
+      )
+    }
+
+    // Remember where they were going, so login can send them back -- and send
+    // them to the door they came in by. A parent whose session expires on a
+    // portal page should not be asked to "sign in to your school workspace".
+    //
+    // A login page must never sit behind this guard. If one ever does, sending
+    // it to itself spins the browser instead of showing anything, so the
+    // portal door is used only when we are not already standing at it; /login
+    // is public in the route table and is the end of the chain.
+    const door =
+      location.pathname.startsWith('/portal') && location.pathname !== PORTAL_LOGIN_PATH
+        ? PORTAL_LOGIN_PATH
+        : '/login'
+    return <Navigate to={door} replace state={{ from: location.pathname }} />
   }
 
   if (user?.mustChangePassword && location.pathname !== CHANGE_PASSWORD_PATH) {

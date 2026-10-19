@@ -56,8 +56,10 @@ export function HeaderSessionPicker() {
   if (!current) return null
 
   const label = (
-    <span className="inline-flex items-center gap-1.5">
-      <CalendarRange className="size-4 text-ink-400" aria-hidden="true" />
+    // whitespace-nowrap: the top bar now also carries the trial badge and
+    // "+ New", and without this the year broke across two lines at 1366.
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+      <CalendarRange className="size-4 shrink-0 text-ink-400" aria-hidden="true" />
       <span className="text-ink-500">Session</span>
       <span className="font-medium text-ink-800">{current.name}</span>
     </span>
