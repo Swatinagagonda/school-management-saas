@@ -24,6 +24,7 @@ export function PortalLoginPage() {
 
   return (
     <AuthLayout
+      illustrated
       audience="family"
       icon={
         portal

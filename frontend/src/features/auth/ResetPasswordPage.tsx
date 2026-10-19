@@ -75,6 +75,7 @@ export function ResetPasswordPage() {
   if (done) {
     return (
       <AuthLayout
+        illustrated
         icon={<CircleCheck className="size-6" aria-hidden="true" />}
         title="Password changed"
         description="Your new password is set, and every device you were signed in on has been signed out."
@@ -89,6 +90,7 @@ export function ResetPasswordPage() {
   if (!token || linkInvalid) {
     return (
       <AuthLayout
+        illustrated
         icon={<Link2Off className="size-6" aria-hidden="true" />}
         title="This link can't be used"
         description="Reset links work once and expire after a short time. Ask for a new one and use it straight away."
@@ -107,6 +109,7 @@ export function ResetPasswordPage() {
 
   return (
     <AuthLayout
+      illustrated
       icon={<KeyRound className="size-6" aria-hidden="true" />}
       title="Choose a new password"
       description="Use at least 10 characters. A few unrelated words are easy to remember and hard to guess."

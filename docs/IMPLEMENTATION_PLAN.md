@@ -11,9 +11,9 @@ test mode) and 2C-b (online fee payment by UPI through Razorpay, test mode) comp
 portal and the school's mark), Office polish (staff search, two sign-in doors, the
 attendance ring), the Compact dashboard and the Principal/Office clerk roles complete.
 The public landing page with its four portal doors and the book-a-demo form (V32) is
-complete. 2F-c (certificates) is on hold (owner, 2026-10-06); the super-admin panel is
+complete, and the landing and sign-in pages now carry drawn artwork (inside the app stays plain). 2F-c (certificates) is on hold (owner, 2026-10-06); the super-admin panel is
 specified but deliberately not built (owner, 2026-10-17).
-**Last updated:** 2026-10-17
+**Last updated:** 2026-10-19
 
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
@@ -2434,6 +2434,57 @@ the right heading and a working Back link, a wrong card still signs in with a re
 names nothing, booking a demo returns 201 with none of the sender's words echoed, the demo
 school says it is not ready, and at 390px the four cards sit on two rows with no horizontal
 overflow.
+
+### Drawn artwork on the landing page and the sign-in pages (2026-10-19)
+
+The landing page's hero and its closing box moved from deep navy to light paper with drawings:
+the brand blue in two corners, the subjects of a school as grey bubbles joined by lines,
+a stack of books, an open book with a pencil, and a desk lamp. The sign-in frame's side panel
+wears the same, from `lg` up. All of it is original SVG in
+`components/layout/SchoolScene.tsx`: nothing to license, no image to download.
+
+| Page | Artwork |
+|---|---|
+| Landing page, staff sign-in, family sign-in, register, forgot password, reset password | Yes |
+| Change password, including "Choose your own password" after a temporary one | No (owner, 2026-10-19) |
+| Everything inside the app and the portal | No |
+
+#### The artwork is opt-in
+
+`AuthLayout` takes `illustrated`, off by default, and the five public pages turn it on.
+A page added later stays plain unless someone decides otherwise, which is the design rule:
+pictures on the doors in, a plain background where people work. Without `illustrated` the
+panel is exactly as it was. On a phone the panel is hidden, so the form stands alone.
+
+Every piece carries `data-illustration` and `aria-hidden`. `e2e/illustration.spec.ts` counts
+the visible pieces: more than none on the six public pages; none on the dashboard (the same
+address `/` once signed in), students, staff, change password, a parent's forced password
+change, and the portal home; none on the staff sign-in at 390px.
+
+#### Contrast, measured on the rendered page
+
+Each line of text in an area holding artwork was measured against the darkest and lightest
+pixels really painted behind it (text hidden, page photographed), at 1366px and 390px. Four
+problems were found and fixed:
+
+- The scrolling strip's fade also faded its white background, so the words at its ends sat on
+  the blue corner (2.4:1). The white now sits outside the fade.
+- "Book a free demo" ended its gradient on `brand-500`: white on it is 4.29:1. Now `brand-600`.
+- On a phone the blue corner reached behind the paragraph (4.04:1). The paper oval widens below
+  `md` (`max-md:w-[320%]`), keeping the blue in the corners.
+- "· Portal" in `ink-500` on paper was 4.18:1. Now `ink-600`.
+
+After the fixes, all text meets AA; the closest is the large gradient "from one place" at
+3.22:1 against the 3:1 large-text minimum.
+
+**Verified:** frontend 353/353 (new `AuthLayout.test.tsx` 2, plus one each in
+`SignInDoors.test.tsx` and `ChangePasswordPage.test.tsx`); backend 493/493; browser
+`illustration.spec.ts` 2/2 and `landing.spec.ts` 5/5. In the full browser run, 18 of 22
+pass. Four fail on the last commit too, without this change: `dashboard.spec.ts` (looks for
+"0 with a portal login", wording the compact dashboard removed), `round-pictures.spec.ts`
+(the school logo now appears twice), `students-list.spec.ts` (the page scrolls 85px sideways
+at 1024px), and `bulk-admission.spec.ts` (waits for a download that never starts). These are
+still to fix.
 
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 

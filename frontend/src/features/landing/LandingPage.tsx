@@ -26,6 +26,7 @@ import { Modal } from '@/components/ui/Modal'
 import { BookDemoDialog } from './BookDemoDialog'
 import { DashboardPreview } from './DashboardPreview'
 import { PORTALS } from './portals'
+import { BookStack, DeskLamp, OpenBooks, PaperBackdrop, SubjectNetwork } from '@/components/layout/SchoolScene'
 
 /** What the product does today -- nothing here is a promise of later. */
 const FEATURES: { icon: LucideIcon; title: string; blurb: string; tint: string; glow: string }[] = [
@@ -93,7 +94,7 @@ export function LandingPage() {
   return (
     <div className="min-h-dvh bg-white">
       {/* ----------------------------------------------------------- top bar */}
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-navy-950/95 text-white backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-ink-200/70 bg-white/85 text-ink-900 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
           <Link to="/" className="flex items-center gap-2.5" aria-label="School Management, home">
             <span className="flex size-9 items-center justify-center rounded-full bg-linear-to-br from-brand-500 to-teal-500 text-white shadow-sm">
@@ -102,23 +103,23 @@ export function LandingPage() {
             <span className="text-base font-semibold tracking-tight">School Management</span>
           </Link>
 
-          <nav aria-label="Sections" className="ml-6 hidden items-center gap-1 text-sm font-medium text-white/70 md:flex">
-            <a href="#features" className="rounded-lg px-3 py-2 transition-colors hover:bg-white/10 hover:text-white">Features</a>
-            <a href="#how" className="rounded-lg px-3 py-2 transition-colors hover:bg-white/10 hover:text-white">How it works</a>
-            <a href="#faq" className="rounded-lg px-3 py-2 transition-colors hover:bg-white/10 hover:text-white">FAQ</a>
+          <nav aria-label="Sections" className="ml-6 hidden items-center gap-1 text-sm font-medium text-ink-600 md:flex">
+            <a href="#features" className="rounded-lg px-3 py-2 transition-colors hover:bg-ink-100 hover:text-ink-900">Features</a>
+            <a href="#how" className="rounded-lg px-3 py-2 transition-colors hover:bg-ink-100 hover:text-ink-900">How it works</a>
+            <a href="#faq" className="rounded-lg px-3 py-2 transition-colors hover:bg-ink-100 hover:text-ink-900">FAQ</a>
           </nav>
 
           <div className="ml-auto flex items-center gap-2">
             <button
               type="button"
               onClick={() => setDemoOpen(true)}
-              className="hidden h-10 items-center rounded-lg px-3 text-sm font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:inline-flex"
+              className="hidden h-10 items-center rounded-lg px-3 text-sm font-medium text-ink-700 transition-colors hover:bg-ink-100 hover:text-ink-900 sm:inline-flex"
             >
               Book a demo
             </button>
             <Menu
               label="Sign in"
-              triggerClassName="inline-flex h-10 items-center gap-1.5 rounded-lg bg-white px-4 text-sm font-semibold text-navy-950 shadow-sm transition-colors hover:bg-teal-50"
+              triggerClassName="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-800"
               trigger={
                 <>
                   Sign in
@@ -137,45 +138,45 @@ export function LandingPage() {
       </header>
 
       {/* -------------------------------------------------------------- hero */}
-      <section className="relative isolate overflow-hidden bg-navy-950 text-white">
-        {/* Aurora: three soft lights drifting slowly behind everything. */}
-        <div className="pointer-events-none absolute -left-32 -top-40 -z-10 size-[34rem] rounded-full bg-brand-600/40 blur-[120px] motion-safe:animate-drift" aria-hidden="true" />
-        <div className="pointer-events-none absolute -right-24 top-10 -z-10 size-[30rem] rounded-full bg-teal-500/30 blur-[120px] motion-safe:animate-drift [animation-delay:-6s]" aria-hidden="true" />
-        <div className="pointer-events-none absolute bottom-[-12rem] left-1/3 -z-10 size-[30rem] rounded-full bg-violet-600/35 blur-[120px] motion-safe:animate-drift [animation-delay:-12s]" aria-hidden="true" />
-        {/* A faint grid, fading out towards the edges. */}
+      <section className="relative isolate overflow-hidden text-ink-900">
+        {/* Paper, the subjects of a school joined in a network, and books at the edges. */}
+        <PaperBackdrop />
+        {/* From a tablet up: on a phone the bubbles would sit right behind the words. */}
+        <SubjectNetwork className="hidden opacity-70 md:block" />
+        {/* The paper shows through clean behind the words, so they read easily. */}
         <div
-          className="pointer-events-none absolute inset-0 -z-10 opacity-[0.08] [background-image:linear-gradient(white_1px,transparent_1px),linear-gradient(90deg,white_1px,transparent_1px)] [background-size:56px_56px] [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]"
           aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 -z-10 w-full bg-[radial-gradient(ellipse_45%_60%_at_25%_50%,#f4f5f8_55%,transparent_100%)]"
         />
+        {/* Books peeking in from the margins, never under the text. */}
+        <BookStack className="absolute -left-16 bottom-20 -z-10 hidden w-36 lg:block" />
+        <OpenBooks className="absolute -right-16 bottom-4 -z-10 hidden w-56 lg:block" />
 
         <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 py-14 sm:px-6 sm:py-16 lg:grid-cols-[1.05fr_1fr] lg:py-24">
           <div className="min-w-0">
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-teal-100 ring-1 ring-white/20 backdrop-blur">
+            <span className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-medium text-brand-700 shadow-sm ring-1 ring-brand-100">
               <span className="relative flex size-2" aria-hidden="true">
-                <span className="absolute inline-flex size-full rounded-full bg-teal-300 opacity-75 motion-safe:animate-ping" />
-                <span className="relative inline-flex size-2 rounded-full bg-teal-300" />
+                <span className="absolute inline-flex size-full rounded-full bg-teal-400 opacity-75 motion-safe:animate-ping" />
+                <span className="relative inline-flex size-2 rounded-full bg-teal-500" />
               </span>
               Built for Indian schools
             </span>
-            <h1 className="mt-5 text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.6rem]">
+            <h1 className="mt-5 text-4xl font-bold leading-[1.08] tracking-tight text-ink-950 sm:text-5xl lg:text-[3.6rem]">
               Run your whole school{' '}
-              <span className="bg-linear-to-r from-teal-300 via-sky-300 to-violet-300 bg-clip-text text-transparent">
+              <span className="bg-linear-to-r from-brand-700 via-sky-600 to-teal-600 bg-clip-text text-transparent">
                 from one place
               </span>
             </h1>
-            <p className="mt-5 max-w-xl text-base text-white/75 sm:text-lg">
+            <p className="mt-5 max-w-xl text-base text-ink-600 sm:text-lg">
               Admissions, attendance, fees, exams and parent messages — one system for the office,
               the staff room and every family.
             </p>
 
             <div className="mt-8 flex flex-wrap gap-3">
-              {/* secondary, not primary with white classes bolted on: cn()
-                  joins without resolving conflicts, so primary's text-white
-                  survived and the label vanished against the white fill. */}
               <button
                 type="button"
                 onClick={() => setDemoOpen(true)}
-                className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-linear-to-r from-teal-400 to-sky-400 px-6 text-sm font-semibold text-navy-950 shadow-lg shadow-teal-500/30 transition-transform hover:-translate-y-0.5"
+                className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-linear-to-r from-brand-700 to-brand-600 px-6 text-sm font-semibold text-white shadow-lg shadow-brand-600/30 transition-transform hover:-translate-y-0.5"
               >
                 Book a free demo
                 <ArrowRight className="size-4" aria-hidden="true" />
@@ -183,16 +184,16 @@ export function LandingPage() {
               <button
                 type="button"
                 onClick={() => setComingSoon(true)}
-                className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-white/10 px-6 text-sm font-medium text-white ring-1 ring-white/25 backdrop-blur transition-colors hover:bg-white/20"
+                className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-6 text-sm font-medium text-ink-800 shadow-sm ring-1 ring-ink-200 transition-colors hover:bg-ink-50"
               >
                 Try demo school
               </button>
             </div>
 
-            <ul className="mt-8 grid max-w-lg grid-cols-2 gap-x-4 gap-y-2.5 text-sm text-white/80">
+            <ul className="mt-8 grid max-w-lg grid-cols-2 gap-x-4 gap-y-2.5 text-sm font-medium text-ink-700">
               {HIGHLIGHTS.map((h) => (
                 <li key={h} className="flex items-center gap-2">
-                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-teal-400/20 text-[11px] text-teal-200 ring-1 ring-teal-300/30" aria-hidden="true">✓</span>
+                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-teal-500 text-[11px] text-white" aria-hidden="true">✓</span>
                   {h}
                 </li>
               ))}
@@ -204,20 +205,23 @@ export function LandingPage() {
           </div>
         </div>
 
-        {/* What a school gets, scrolling by; pauses under the pointer. Doubled for a seamless loop. */}
-        <div className="relative border-t border-white/10 bg-white/[0.03] py-4 [mask-image:linear-gradient(90deg,transparent,black_10%,black_90%,transparent)]">
-          <ul className="flex w-max gap-3 motion-safe:animate-marquee hover:[animation-play-state:paused]">
-            {[...STRIP, ...STRIP].map((item, i) => (
-              <li
-                key={i}
-                aria-hidden={i >= STRIP.length ? true : undefined}
-                className="flex items-center gap-2 whitespace-nowrap rounded-full bg-white/[0.06] px-4 py-1.5 text-sm text-white/80 ring-1 ring-white/10"
-              >
-                <span className="size-1.5 rounded-full bg-linear-to-r from-teal-300 to-violet-300" aria-hidden="true" />
-                {item}
-              </li>
-            ))}
-          </ul>
+        {/* What a school gets, scrolling by; pauses under the pointer. Doubled for a seamless loop.
+            The white sits outside the fade, so the words fade into white, never onto the blue corner. */}
+        <div className="relative border-y border-ink-200/70 bg-white">
+          <div className="py-4 [mask-image:linear-gradient(90deg,transparent,black_10%,black_90%,transparent)]">
+            <ul className="flex w-max gap-3 motion-safe:animate-marquee hover:[animation-play-state:paused]">
+              {[...STRIP, ...STRIP].map((item, i) => (
+                <li
+                  key={i}
+                  aria-hidden={i >= STRIP.length ? true : undefined}
+                  className="flex items-center gap-2 whitespace-nowrap rounded-full bg-brand-50 px-4 py-1.5 text-sm font-medium text-brand-800 ring-1 ring-brand-100"
+                >
+                  <span className="size-1.5 rounded-full bg-linear-to-r from-brand-500 to-teal-500" aria-hidden="true" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </section>
 
@@ -257,13 +261,13 @@ export function LandingPage() {
 
       {/* ------------------------------------------------------------- facts */}
       <section className="mx-auto max-w-6xl px-4 pb-4 sm:px-6">
-        <dl className="grid grid-cols-2 gap-3 rounded-3xl bg-linear-to-br from-navy-950 via-navy-900 to-brand-900 p-6 text-white shadow-xl sm:p-8 lg:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-3 rounded-3xl bg-linear-to-br from-brand-800 via-brand-700 to-brand-600 p-6 text-white shadow-xl shadow-brand-700/20 sm:p-8 lg:grid-cols-4">
           {FACTS.map((fact) => (
             <div key={fact.label} className="rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10">
               <dt className="sr-only">{fact.label}</dt>
               <dd>
-                <p className="bg-linear-to-r from-teal-300 to-sky-300 bg-clip-text text-2xl font-bold text-transparent sm:text-3xl">{fact.value}</p>
-                <p className="mt-1 text-sm text-white/70">{fact.label}</p>
+                <p className="text-2xl font-bold text-white sm:text-3xl">{fact.value}</p>
+                <p className="mt-1 text-sm text-white/80">{fact.label}</p>
               </dd>
             </div>
           ))}
@@ -349,24 +353,27 @@ export function LandingPage() {
 
       {/* ------------------------------------------------------- last word */}
       <section className="px-4 pb-16 sm:px-6">
-        <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-linear-to-r from-navy-950 via-brand-700 to-teal-600 bg-[length:200%_200%] px-6 py-14 text-center text-white shadow-2xl motion-safe:animate-gradient-pan sm:px-12">
-          <div className="pointer-events-none absolute -right-16 -top-16 size-72 rounded-full bg-teal-300/25 blur-3xl" aria-hidden="true" />
-          <Megaphone className="mx-auto size-8 text-teal-200" aria-hidden="true" />
-          <h2 className="mt-4 text-2xl font-semibold tracking-tight sm:text-3xl">See it with your own school</h2>
-          <p className="mx-auto mt-3 max-w-xl text-white/85">
+        <div className="relative isolate mx-auto max-w-6xl overflow-hidden rounded-3xl px-6 py-16 text-center text-ink-900 shadow-2xl ring-1 ring-ink-200/60 sm:px-12">
+          <PaperBackdrop shape="h-[300%] w-[118%] rotate-[6deg]" />
+          <SubjectNetwork className="hidden opacity-35 md:block" />
+          <DeskLamp className="absolute left-6 top-0 -z-10 hidden w-24 sm:block md:left-16 md:w-28" />
+          <BookStack className="absolute -bottom-6 right-4 -z-10 hidden w-32 md:block lg:right-16" />
+          <Megaphone className="mx-auto size-8 text-brand-600" aria-hidden="true" />
+          <h2 className="mt-4 text-2xl font-semibold tracking-tight text-ink-950 sm:text-3xl">See it with your own school</h2>
+          <p className="mx-auto mt-3 max-w-xl text-ink-600">
             A short call, your own classes and fees, and every question answered.
           </p>
           <div className="mt-7 flex flex-wrap justify-center gap-3">
             <button
               type="button"
               onClick={() => setDemoOpen(true)}
-              className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-6 text-sm font-semibold text-navy-950 shadow-lg transition-transform hover:-translate-y-0.5"
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-linear-to-r from-brand-700 to-brand-600 px-6 text-sm font-semibold text-white shadow-lg shadow-brand-600/30 transition-transform hover:-translate-y-0.5"
             >
               Book a free demo
             </button>
             <Link
               to="/register"
-              className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-white/15 px-5 text-sm font-medium text-white ring-1 ring-white/30 transition-colors hover:bg-white/25"
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-5 text-sm font-medium text-ink-800 shadow-sm ring-1 ring-ink-200 transition-colors hover:bg-ink-50"
             >
               Register your school
               <ArrowRight className="size-4" aria-hidden="true" />

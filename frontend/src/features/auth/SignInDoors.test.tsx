@@ -37,6 +37,11 @@ beforeEach(() => vi.clearAllMocks())
  * addresses exist and what kind of account they are.
  */
 describe('Separate sign-in pages', () => {
+  it.each(['/login', '/portal/login'])('%s wears the landing page artwork', (path) => {
+    renderAt(path)
+    expect(document.querySelectorAll('[data-illustration]').length).toBeGreaterThan(0)
+  })
+
   it('the staff door speaks to the office and points families across', () => {
     renderAt('/login')
     expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()

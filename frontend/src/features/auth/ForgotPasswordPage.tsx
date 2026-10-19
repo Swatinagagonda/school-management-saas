@@ -57,6 +57,7 @@ export function ForgotPasswordPage() {
   if (sentTo) {
     return (
       <AuthLayout
+        illustrated
         icon={<MailCheck className="size-6" aria-hidden="true" />}
         title="Check your email"
         description={message}
@@ -81,6 +82,7 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthLayout
+      illustrated
       icon={<KeyRound className="size-6" aria-hidden="true" />}
       title="Forgot your password?"
       description="Enter the email you sign in with and we'll send you a link to choose a new password."
