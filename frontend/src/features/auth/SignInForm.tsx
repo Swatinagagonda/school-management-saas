@@ -45,10 +45,13 @@ export function SignInForm({
   emailLabel = 'Email',
   emailPlaceholder = 'you@school.edu',
   submitLabel = 'Sign in',
+  submitClassName,
 }: {
   emailLabel?: string
   emailPlaceholder?: string
   submitLabel?: string
+  /** The portal's own colour, from the card that opened the page. */
+  submitClassName?: string
 }) {
   const { signIn } = useAuth()
   const navigate = useNavigate()
@@ -120,7 +123,7 @@ export function SignInForm({
         </Link>
       </div>
 
-      <Button type="submit" fullWidth size="lg" isLoading={isSubmitting}>
+      <Button type="submit" fullWidth size="lg" isLoading={isSubmitting} className={submitClassName}>
         {isSubmitting ? 'Signing in' : submitLabel}
       </Button>
     </form>

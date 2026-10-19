@@ -110,7 +110,8 @@ export function RegisterSchoolPage() {
         </>
       }
     >
-        <div className="rounded-xl border border-ink-200/80 bg-white p-5 shadow-card sm:p-6">
+        {/* The frame already puts the form in a card; a second box inside it only adds weight. */}
+        <div>
           <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
             {formError && (
               <div
