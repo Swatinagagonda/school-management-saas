@@ -2501,7 +2501,9 @@ the next step.
 **Verified:** backend 978/978 (977 plus `sampleOverHttp`); frontend 353/353; browser 21 of
 22. The one left, `india-step1`, is a race in the test, not the app: it asserts "Ravi Rao" is
 on the student page while the portal-access panel, which also names him, may or may not
-have loaded. It passed alone and failed under load. Still to fix.
+have loaded. It passed alone and failed under load. Fixed the same day, test only: the check
+looks inside the Guardians card. Under the load that had failed it 3 times in 3 it passed 3 in
+3, and the full browser suite passed 22/22.
 
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
