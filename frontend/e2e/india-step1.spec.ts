@@ -144,8 +144,10 @@ test('a new school sets up fees, admits siblings and collects its first payment'
     await expect(page.getByText('Nationality')).toBeVisible()
     await expect(page.getByText('ID number')).toHaveCount(0)
     await admit(page, 'Diya', 'link')
-    // One parent record, shared.
-    await expect(page.getByText('Ravi Rao', { exact: true })).toBeVisible()
+    // One parent record, shared. Looked for in the Guardians card only: the
+    // portal-access panel names him too, once it has loaded.
+    const guardians = page.getByRole('heading', { name: 'Guardians' }).locator('xpath=ancestor::div[contains(@class, "rounded-xl")][1]')
+    await expect(guardians.getByText('Ravi Rao', { exact: true })).toBeVisible()
   })
 
   await test.step('editing a student keeps nationality and religion', async () => {
