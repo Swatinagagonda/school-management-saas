@@ -11,9 +11,11 @@ test mode) and 2C-b (online fee payment by UPI through Razorpay, test mode) comp
 portal and the school's mark), Office polish (staff search, two sign-in doors, the
 attendance ring), the Compact dashboard and the Principal/Office clerk roles complete.
 The public landing page with its four portal doors and the book-a-demo form (V32) is
-complete, and the landing and sign-in pages now carry drawn artwork (inside the app stays plain). 2F-c (certificates) is on hold (owner, 2026-10-06); the super-admin panel is
+complete, and the landing and sign-in pages now carry drawn artwork (inside the app stays plain).
+2B-c (admission enquiries, admitted from in one step, V33) is complete; 2B-d (printable
+admission form) is next. 2F-c (certificates) is on hold (owner, 2026-10-06); the super-admin panel is
 specified but deliberately not built (owner, 2026-10-17).
-**Last updated:** 2026-10-19
+**Last updated:** 2026-10-20
 
 
 This plan follows the 17-phase structure you specified. It replaces an earlier 21-phase
@@ -2505,10 +2507,49 @@ have loaded. It passed alone and failed under load. Fixed the same day, test onl
 looks inside the Guardians card. Under the load that had failed it 3 times in 3 it passed 3 in
 3, and the full browser suite passed 22/22.
 
+### STEP 2B-c — Admission enquiries — **COMPLETE** (2026-10-20)
+
+A family asking about a place, followed by the office from the first call to admission.
+
+| Piece | What was built |
+|---|---|
+| Table (V33) | `admission_enquiries`: child (name; date of birth, gender and class wanted optional), one parent (name, relationship, phone, email), source, notes, status, visit day and time, closing reason, the student it became. Numbered `ENQ-2026-000001` by the school's own sequence. RLS like every tenant table |
+| Status | New → Contacted → Visit booked → Admitted, or Closed from any open status; a closed one is reopened as New. A booked visit has a day (not one that has passed) and an optional time; Closed needs a reason |
+| Admit | The enquiry's **Admit** opens the normal admission form at `/students/new?enquiry=<id>`, filled in: the child, the class and the parent as Guardian 1. The office adds the section and the admission date. Saving is `POST /students?enquiryId=`, which admits through the unchanged `StudentService.admit` and marks the enquiry admitted in the same transaction |
+| Screens | **Enquiries** under People: status chips with counts, search (child, parent, phone however typed, enquiry number), class filter; a dialog per enquiry with its next steps; **New enquiry** in "+ New". Plain background, as everywhere inside the app |
+| Permissions | `enquiry:read`, `enquiry:manage` (owner, 2026-10-20): school admin and office clerk both; principal read only; teacher and accountant neither. Admitting from an enquiry also needs `student:create` |
+
+#### "Admitted" cannot be claimed, only done
+
+Admitted is never chosen by hand: the status endpoint refuses it, and the database ties it to
+a student (`(status = 'ADMITTED') = (student_id IS NOT NULL)`). An admission that fails -- a full
+or unknown section, say -- rolls back the enquiry's change with it, so there is never an
+"admitted" enquiry without a child behind it, or a child admitted twice from one enquiry: the
+enquiry row is locked for the admit (`findByUuidForUpdate`), and `student_id` is unique.
+
+#### The admission itself did not change
+
+The enquiry id rides on the existing endpoint as a query parameter rather than a new field
+on `StudentRequest`, so the admission's body, its validation and every caller -- the form, bulk
+admission, the tests -- stayed exactly as they were. `@PreAuthorize` adds `enquiry:manage` only
+when `enquiryId` is present.
+
+The form fills in only once both the enquiry and the class list have arrived: a select
+cannot show a class whose option is not there yet. The parent's phone triggers the usual
+"already on file" check, so a sibling is still linked to the parent on record.
+
+**Verified:** backend 989/989 (new `EnquiryTest` 11: numbering, filters and counts, every
+status move allowed and refused, admit links the student, a failed admission leaves nothing,
+a second admit refused, the three CHECK constraints, a teacher 403 / principal read-only /
+clerk admits over HTTP, another school 404, a bad phone 400; `RoleBoundaryTest` updated for the
+two permissions); frontend 359/359 (new `Enquiries.test.tsx` 6); browser 23/23 (new
+`enquiries.spec.ts`: recorded from "+ New", contacted, visit booked, admitted from the
+pre-filled form adding only section and date, enquiry and student linked both ways, no artwork).
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
-- **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b). Next:
-  admission requests and enquiries, printable admission forms.
+- **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
+  admission enquiries (2B-c). Next: the printable admission form (2B-d).
 - **C. Fees:** done (STEP 2C); online payment by UPI through Razorpay, test mode (2C-b).
 - **D. Dashboards and reports.** Done: admin dashboard (2D-a), six reports with Excel and print (2D-b), day-end cash (2D-c).
 - **E. Staff attendance, salary and loans.** Done: QR check-in (2E-a), salary (2E-b), loans (2E-c), reports (2E-d).

@@ -2564,3 +2564,68 @@ export interface DemoRequestPayload {
 export interface DemoRequestResult {
   message: string
 }
+
+// ---------------------------------------------------------------- enquiries
+
+export type EnquiryStatus = 'NEW' | 'CONTACTED' | 'VISIT_BOOKED' | 'ADMITTED' | 'CLOSED'
+
+export type EnquirySource = 'WALK_IN' | 'PHONE' | 'WEBSITE' | 'REFERRAL' | 'NEWSPAPER' | 'SOCIAL_MEDIA' | 'OTHER'
+
+/** A family asking about a place. Mirrors EnquiryResponse. */
+export interface Enquiry {
+  id: string
+  enquiryNumber: string
+  status: EnquiryStatus
+  source: EnquirySource
+  childFirstName: string
+  childLastName: string
+  dateOfBirth: string | null
+  gender: Gender | null
+  classId: string | null
+  className: string | null
+  parentFirstName: string
+  parentLastName: string
+  relationship: Relationship
+  phone: string
+  email: string | null
+  notes: string | null
+  /** With VISIT_BOOKED. */
+  visitOn: string | null
+  /** "10:30:00", optional. */
+  visitTime: string | null
+  /** With CLOSED. */
+  closedReason: string | null
+  /** The student it became, once admitted. */
+  studentId: string | null
+  studentAdmissionNumber: string | null
+  createdAt: string
+  statusChangedAt: string
+}
+
+/** Recording or correcting an enquiry. No status: that has its own request. */
+export interface EnquiryRequest {
+  childFirstName: string
+  childLastName: string
+  dateOfBirth?: string
+  gender?: Gender
+  classId?: string
+  parentFirstName: string
+  parentLastName: string
+  relationship: Relationship
+  phone: string
+  email?: string
+  source: EnquirySource
+  notes?: string
+}
+
+export interface EnquiryStatusRequest {
+  status: Exclude<EnquiryStatus, 'ADMITTED'>
+  visitOn?: string
+  visitTime?: string
+  reason?: string
+}
+
+export interface EnquiryCounts {
+  byStatus: Record<EnquiryStatus, number>
+  open: number
+}

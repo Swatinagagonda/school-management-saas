@@ -35,8 +35,11 @@ export async function fetchStudent(id: string): Promise<StudentDetail> {
   return data
 }
 
-export async function admitStudent(payload: StudentRequest): Promise<StudentDetail> {
-  const { data } = await apiClient.post<StudentDetail>('/students', payload)
+/** With enquiryId, the same admission also marks that enquiry admitted. */
+export async function admitStudent(payload: StudentRequest, enquiryId?: string): Promise<StudentDetail> {
+  const { data } = await apiClient.post<StudentDetail>('/students', payload, {
+    params: enquiryId ? { enquiryId } : {},
+  })
   return data
 }
 

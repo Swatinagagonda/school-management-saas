@@ -1,6 +1,7 @@
 package com.schoolmanagement.people.student;
 
 import com.schoolmanagement.common.dto.PageResponse;
+import com.schoolmanagement.people.enquiry.EnquiryService;
 import com.schoolmanagement.people.enrollment.ClassScope;
 import com.schoolmanagement.people.guardian.dto.GuardianMatch;
 import com.schoolmanagement.people.guardian.dto.GuardianRequest;
@@ -67,9 +68,11 @@ public class StudentController {
                     "dateOfBirth", "name", "class");
 
     private final StudentService studentService;
+    private final EnquiryService enquiryService;
 
-    public StudentController(StudentService studentService) {
+    public StudentController(StudentService studentService, EnquiryService enquiryService) {
         this.studentService = studentService;
+        this.enquiryService = enquiryService;
     }
 
     @GetMapping
@@ -115,11 +118,18 @@ public class StudentController {
         return ResponseEntity.ok(studentService.get(id));
     }
 
+    /**
+     * With {@code enquiryId}, the admission also marks that enquiry admitted,
+     * in the same transaction -- which is also why it needs enquiry:manage.
+     */
     @PostMapping
-    @PreAuthorize("hasAuthority('student:create')")
+    @PreAuthorize("hasAuthority('student:create') and (#enquiryId == null or hasAuthority('enquiry:manage'))")
     @Operation(summary = "Admit a student; the admission number is generated server-side")
-    public ResponseEntity<StudentDetail> admit(@Valid @RequestBody StudentRequest request) {
-        StudentDetail created = studentService.admit(request);
+    public ResponseEntity<StudentDetail> admit(@Valid @RequestBody StudentRequest request,
+                                               @RequestParam(required = false) UUID enquiryId) {
+        StudentDetail created = enquiryId == null
+                ? studentService.admit(request)
+                : enquiryService.admit(enquiryId, request);
         return ResponseEntity.created(URI.create("/api/v1/students/" + created.id())).body(created);
     }
 
