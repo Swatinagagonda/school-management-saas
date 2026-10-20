@@ -13,6 +13,7 @@ import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { BackLink, PageContainer, PageHeader } from '@/components/layout/PageHeader'
+import { PrintLink } from '@/features/finance/print/PrintLink'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
@@ -141,7 +142,8 @@ export function StudentDetailPage() {
           data.campusName ? ` · ${data.campusName}` : ''
         }`}
         action={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <PrintLink to={`/print/admission-form/${data.id}`} label="Print admission form" />
             {can('student:update') && (
               <Button
                                 onClick={() => navigate(`/students/${data.id}/edit`)}

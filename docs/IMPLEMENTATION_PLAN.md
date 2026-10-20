@@ -12,8 +12,8 @@ portal and the school's mark), Office polish (staff search, two sign-in doors, t
 attendance ring), the Compact dashboard and the Principal/Office clerk roles complete.
 The public landing page with its four portal doors and the book-a-demo form (V32) is
 complete, and the landing and sign-in pages now carry drawn artwork (inside the app stays plain).
-2B-c (admission enquiries, admitted from in one step, V33) is complete; 2B-d (printable
-admission form) is next. 2F-c (certificates) is on hold (owner, 2026-10-06); the super-admin panel is
+2B-c (admission enquiries, admitted from in one step, V33) and 2B-d (the printable
+admission form) are complete. 2F-c (certificates) is on hold (owner, 2026-10-06); the super-admin panel is
 specified but deliberately not built (owner, 2026-10-17).
 **Last updated:** 2026-10-20
 
@@ -2546,10 +2546,37 @@ two permissions); frontend 359/359 (new `Enquiries.test.tsx` 6); browser 23/23 (
 `enquiries.spec.ts`: recorded from "+ New", contacted, visit booked, admitted from the
 pre-filled form adding only section and date, enquiry and student linked both ways, no artwork).
 
+### STEP 2B-d — The printable admission form — **COMPLETE** (2026-10-20)
+
+**Print admission form** on a student's page opens `/print/admission-form/:id` in a new tab: one
+A4 page in the receipts' print style. It shows:
+
+- the school's header and logo, and the admission number
+- the child's details, with their photo or a box to paste one in
+- the class, section and roll number this session
+- the address
+- every parent or guardian, with who is the primary and emergency contact and who may collect
+- a declaration, and signature lines for the parent, the principal and the date
+
+Dates print dd/mm/yyyy, as on the receipts. A missing detail prints as a dash, so a blank on
+paper is never a gap in the record.
+
+`GET /students/{id}/admission-form` (`student:read`) returns all of it in one response, built from
+the same `StudentService.get` the student page uses, so the form and the screen cannot disagree
+and another school's student is a 404 here as there. The header comes from
+`FeePrintService.letterhead`, like every other printout, so a clerk can print without access to
+the school's settings. A student not yet placed prints "Not yet placed" rather than failing.
+
+**Verified:** backend 992/992 (new `AdmissionFormTest` 3: a placed student with roll and both
+parents, one not yet placed, and over HTTP the clerk 200 / another school 404 / nobody 401);
+frontend 361/361 (new `AdmissionFormPrintPage.test.tsx` 2); browser 24/24 (new
+`admission-form.spec.ts`: from the student's page to a new tab, logo and photo loaded, both
+parents, no menu or artwork, and the toolbar hidden on paper).
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
-  admission enquiries (2B-c). Next: the printable admission form (2B-d).
+  admission enquiries (2B-c), the printable admission form (2B-d).
 - **C. Fees:** done (STEP 2C); online payment by UPI through Razorpay, test mode (2C-b).
 - **D. Dashboards and reports.** Done: admin dashboard (2D-a), six reports with Excel and print (2D-b), day-end cash (2D-c).
 - **E. Staff attendance, salary and loans.** Done: QR check-in (2E-a), salary (2E-b), loans (2E-c), reports (2E-d).

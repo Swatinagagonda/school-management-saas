@@ -47,6 +47,7 @@ const StudentDetailPage = page(() => import('@/features/students/StudentDetailPa
 const AddGuardianPage = page(() => import('@/features/students/AddGuardianPage'), 'AddGuardianPage')
 const BulkAdmissionPage = page(() => import('@/features/students/BulkAdmissionPage'), 'BulkAdmissionPage')
 const EnquiriesPage = page(() => import('@/features/enquiries/EnquiriesPage'), 'EnquiriesPage')
+const AdmissionFormPrintPage = page(() => import('@/features/students/print/AdmissionFormPrintPage'), 'AdmissionFormPrintPage')
 
 const StaffListPage = page(() => import('@/features/staff/StaffListPage'), 'StaffListPage')
 const StaffFormPage = page(() => import('@/features/staff/StaffFormPage'), 'StaffFormPage')
@@ -200,6 +201,7 @@ export const router = createBrowserRouter([
     ),
     children: [
       { path: 'receipt/:id', element: <ReceiptPrintPage /> },
+      { path: 'admission-form/:id', element: <AdmissionFormPrintPage /> },
       { path: 'voucher/:id', element: <VoucherPrintPage /> },
       { path: 'vouchers', element: <VoucherPrintPage /> },
       { path: 'daily', element: <DailySheetPrintPage /> },
