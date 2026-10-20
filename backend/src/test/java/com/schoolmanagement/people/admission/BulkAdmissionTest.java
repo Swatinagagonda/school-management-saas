@@ -35,6 +35,7 @@ import com.schoolmanagement.platform.school.SchoolRepository;
 import com.schoolmanagement.platform.session.AcademicSession;
 import com.schoolmanagement.platform.session.AcademicSessionRepository;
 import com.schoolmanagement.security.UserPrincipal;
+import com.schoolmanagement.security.jwt.JwtService;
 import com.schoolmanagement.tenant.TenantContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +43,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.access.AccessDeniedException;
@@ -49,6 +51,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
@@ -68,6 +72,7 @@ import static com.schoolmanagement.people.admission.AdmissionColumn.PARENT2_RELA
 import static com.schoolmanagement.people.admission.AdmissionColumn.ROLL_NUMBER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 /**
  * Admitting a section from an Excel file (STEP 2B-b): the preview saves
@@ -77,6 +82,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * <p>Grade 5 A, room for 40, in the current session. Signed in as a school admin.
  */
 @SpringBootTest
+@AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DisplayName("Bulk admission")
 class BulkAdmissionTest {
@@ -96,6 +102,8 @@ class BulkAdmissionTest {
     @Autowired private RoleRepository roleRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private TransactionTemplate transactionTemplate;
+    @Autowired private MockMvc mvc;
+    @Autowired private JwtService jwt;
 
     private Long schoolId;
     private LocalDate today;
@@ -362,6 +370,27 @@ class BulkAdmissionTest {
         assertThat(AdmissionSheetReader.read(sample.getBody()).rows()).hasSize(1);
     }
 
+    @Test
+    @DisplayName("the sample arrives over HTTP as an Excel file named for saving, as the browser asks for it")
+    void sampleOverHttp() throws Exception {
+        // The test above calls the controller directly; this goes through the
+        // filters, security and message conversion a real download passes.
+        User admin = in(schoolId, () -> userRepository.findById(newUser(schoolId, "SCHOOL_ADMIN")).orElseThrow());
+        String token = jwt.issueAccessToken(admin.getId(), admin.getUuid(), admin.getSchoolId(), admin.roleCodes());
+
+        MvcResult result = mvc.perform(get("/api/v1/students/bulk/sample")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .header(HttpHeaders.ACCEPT, "application/json, text/plain, */*"))
+                .andReturn();
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        assertThat(result.getResponse().getContentType())
+                .isEqualTo("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        assertThat(result.getResponse().getHeader(HttpHeaders.CONTENT_DISPOSITION))
+                .startsWith("attachment").contains("bulk-admission-sample.xlsx");
+        assertThat(AdmissionSheetReader.read(result.getResponse().getContentAsByteArray()).rows()).hasSize(1);
+    }
+
     // ------------------------------------------------------------- helpers
 
     private static List<String> errors(Preview preview, int row) {
@@ -415,16 +444,21 @@ class BulkAdmissionTest {
     }
 
     private void signInAs(Long school, String roleCode) {
-        Long userId = in(school, () -> {
+        Long userId = newUser(school, roleCode);
+        UserPrincipal principal = UserPrincipal.from(
+                in(school, () -> userRepository.findByIdWithRolesAndPermissions(userId).orElseThrow()));
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+    }
+
+    /** A new account at the school holding one system role; its id. */
+    private Long newUser(Long school, String roleCode) {
+        return in(school, () -> {
             var role = roleRepository.findSystemRoleByCode(roleCode).orElseThrow();
             User user = new User(school, roleCode.toLowerCase() + "+" + UUID.randomUUID().toString().substring(0, 8)
                     + "@school.test", passwordEncoder.encode("IrrelevantPass12345"), "Bulk", "Office");
             user.addRole(role);
             return userRepository.save(user).getId();
         });
-        UserPrincipal principal = UserPrincipal.from(
-                in(school, () -> userRepository.findByIdWithRolesAndPermissions(userId).orElseThrow()));
-        SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
     }
 }

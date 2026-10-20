@@ -152,7 +152,7 @@ export function AppShell() {
               clipping to "Dashb...". A hidden breadcrumb beats a truncated
               one, and the menu already shows where you are. */}
           {here && (
-            <p className="hidden shrink-0 items-center gap-2 text-sm lg:flex">
+            <p className="hidden shrink-0 items-center gap-2 text-sm xl:flex">
               <span className="text-ink-400">{here.group}</span>
               <span className="text-ink-300" aria-hidden="true">/</span>
               <span className="font-medium text-ink-800">{here.item.label}</span>

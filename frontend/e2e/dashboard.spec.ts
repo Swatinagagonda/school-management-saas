@@ -76,13 +76,13 @@ test('the dashboard shows money, people and registers, and follows what happens 
   await expect(page).not.toHaveURL(/\/login/)
 
   await expect(page.getByText('1 boy · 1 girl')).toBeVisible()
-  await expect(page.getByText('0 with a portal login')).toBeVisible()
-  await expect(page.getByText('0 / 2')).toBeVisible()
+  await expect(page.getByText('0 with a login')).toBeVisible()
+  await expect(page.getByText('0/2')).toBeVisible()
 
   const grade5 = row(page, /^Grade 5 A/)
   await expect(grade5).toContainText('Not taken')
   await expect(grade5).toContainText('₹10,000.00')
-  await expect(page.getByText('2 unpaid invoices')).toBeVisible()
+  await expect(page.getByText('2 unpaid invoices', { exact: true })).toBeVisible()
   await expect(row(page, /^Collected/)).toContainText('₹0.00')
 
   // ------------------------------------------------- meanwhile, elsewhere
@@ -100,8 +100,12 @@ test('the dashboard shows money, people and registers, and follows what happens 
   await expect(page).toHaveURL(/\/students/)
   await page.getByRole('link', { name: 'Dashboard' }).first().click()
 
-  await expect(page.getByText('1 / 2')).toBeVisible()
-  await expect(page.getByText('50% · every register taken')).toBeVisible()
+  await expect(page.getByText('1/2')).toBeVisible()
+  // The tile gives the share present; the banner says every register is in.
+  const presentToday = page.getByRole('link', { name: /^Present today/ })
+  await expect(presentToday).toContainText('50%')
+  await expect(presentToday).not.toContainText('not taken')
+  await expect(page.getByText('every register taken')).toBeVisible()
   await expect(grade5).not.toContainText('Not taken')
   await expect(grade5).toContainText('₹3,000.00')
   await expect(grade5).toContainText('₹7,000.00')
@@ -110,7 +114,7 @@ test('the dashboard shows money, people and registers, and follows what happens 
   await expect(collected.getByRole('cell').first()).toHaveText('₹3,000.00')
   await expect(row(page, /^Spent/).getByRole('cell').first()).toHaveText('₹1,200.00')
   await expect(page.getByText('₹1,800.00')).toBeVisible()
-  await expect(page.getByText('2 unpaid invoices')).toBeVisible()
+  await expect(page.getByText('2 unpaid invoices', { exact: true })).toBeVisible()
 
   const totals = page.getByRole('rowheader', { name: 'Total' }).locator('xpath=..')
   await expect(totals).toContainText('₹10,000.00')
