@@ -138,7 +138,7 @@ class RoleBoundaryTest {
                 "result:read", "timetable:read", "invoice:read", "payroll:read",
                 "notice:read", "staff_attendance:read",
                 "report:academic", "report:financial",
-                "loan:approve", "marks:correct", "dashboard:principal");
+                "loan:approve", "marks:correct", "dashboard:principal", "enquiry:read");
 
         // No data entry. marks:correct is the single, audited exception, and
         // is asserted as granted above rather than hidden in this list.
@@ -149,7 +149,7 @@ class RoleBoundaryTest {
                 "academics:manage", "timetable:manage", "notice:manage",
                 "fee:collect", "fee:manage", "fee:generate", "fee:waive", "fee:reverse",
                 "expense:manage", "invoice:void", "payroll:manage",
-                "staff_attendance:mark",
+                "staff_attendance:mark", "enquiry:manage",
                 // Carries subscription, trial and setup data: settings by
                 // another name, so the principal view is built from reads.
                 "dashboard:admin");
@@ -162,7 +162,8 @@ class RoleBoundaryTest {
 
         assertThat(granted).contains(
                 "student:read", "student:create", "student:update",
-                "academics:read", "notice:read", "notice:manage", "dashboard:clerk");
+                "academics:read", "notice:read", "notice:manage", "dashboard:clerk",
+                "enquiry:read", "enquiry:manage");
 
         assertThat(granted).doesNotContain(
                 "invoice:read", "fee:collect", "fee:manage", "fee:generate",
@@ -272,10 +273,12 @@ class RoleBoundaryTest {
                     "student:read", "staff:read", "academics:read", "attendance:read",
                     "result:read", "timetable:read", "invoice:read", "payroll:read",
                     "notice:read", "staff_attendance:read", "report:academic",
-                    "report:financial", "loan:approve", "marks:correct", "dashboard:principal"),
+                    "report:financial", "loan:approve", "marks:correct", "dashboard:principal",
+                    "enquiry:read"),
             "OFFICE_CLERK", Set.of(
                     "student:read", "student:create", "student:update", "academics:read",
-                    "notice:read", "notice:manage", "dashboard:clerk"));
+                    "notice:read", "notice:manage", "dashboard:clerk",
+                    "enquiry:read", "enquiry:manage"));
 
     @Test
     @DisplayName("every permission is decided for every system role")

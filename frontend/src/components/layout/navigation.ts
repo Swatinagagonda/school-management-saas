@@ -14,6 +14,7 @@ import {
   FileText,
   GraduationCap,
   HandCoins,
+  Inbox,
   Layers,
   LayoutDashboard,
   BellRing,
@@ -77,6 +78,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'People',
     items: [
       { label: 'Students', to: '/students', icon: GraduationCap, permission: 'student:read' },
+      { label: 'Enquiries', to: '/enquiries', icon: Inbox, permission: 'enquiry:read' },
       { label: 'Teachers & staff', to: '/staff', icon: Users, permission: 'staff:read' },
       { label: 'Scan attendance', to: '/scan', icon: ScanLine, permission: 'staff_attendance:mark' },
       { label: 'Staff attendance', to: '/staff/attendance', icon: UserCheck, permission: 'staff_attendance:read' },

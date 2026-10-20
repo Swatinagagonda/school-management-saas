@@ -1,14 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, Trash2, UserPlus } from 'lucide-react'
-import { useEffect } from 'react'
+import { AlertCircle, Inbox, Trash2, UserPlus } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { useFieldArray, useForm } from 'react-hook-form'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { z } from 'zod'
 import { isPhoneNumber, PHONE_MESSAGE } from '@/lib/phone'
 import { ApiError } from '@/api/client'
 import { fetchCampuses } from '@/api/endpoints/schoolAdmin'
 import { fetchClasses } from '@/api/endpoints/academics'
+import { fetchEnquiry } from '@/api/endpoints/enquiries'
 import { admitStudent, fetchStudent, updateStudent } from '@/api/endpoints/students'
 import type { Gender, GuardianMatch, Relationship, StudentRequest } from '@/api/types'
 import { Button } from '@/components/ui/Button'
@@ -85,6 +86,10 @@ const RELATIONSHIPS: Relationship[] = [
 export function StudentFormPage() {
   const { id } = useParams<{ id: string }>()
   const isEdit = Boolean(id)
+  // Admitting from an enquiry: the form starts filled in from it, and saving
+  // marks it admitted in the same step. See EnquiryService.admit.
+  const [params] = useSearchParams()
+  const enquiryId = isEdit ? null : params.get('enquiry')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [formError, setFormError] = useState<string | null>(null)
@@ -104,6 +109,12 @@ export function StudentFormPage() {
     queryKey: ['students', id],
     queryFn: () => fetchStudent(id!),
     enabled: isEdit,
+  })
+
+  const enquiry = useQuery({
+    queryKey: ['enquiries', 'one', enquiryId],
+    queryFn: () => fetchEnquiry(enquiryId!),
+    enabled: Boolean(enquiryId),
   })
 
   const {
@@ -175,12 +186,34 @@ export function StudentFormPage() {
     })
   }, [existing.data, reset])
 
+  // Filled in from the enquiry once, when it arrives; after that the form is
+  // the clerk's. Nothing from the enquiry is typed again. It waits for the
+  // classes too: a select cannot show a class whose option is not there yet.
+  const prefilled = useRef(false)
+  useEffect(() => {
+    if (!enquiry.data || !classes || prefilled.current) return
+    prefilled.current = true
+    const e = enquiry.data
+    reset({
+      firstName: e.childFirstName, lastName: e.childLastName, dateOfBirth: e.dateOfBirth ?? '', gender: e.gender ?? '',
+      admissionDate: '', campusId: '', previousSchool: '', classId: e.classId ?? '', sectionId: '', rollNumber: '',
+      bloodGroup: '', nationality: '', religion: '',
+      phone: '', email: '', address: '', city: '',
+      guardians: [{
+        firstName: e.parentFirstName, lastName: e.parentLastName, phone: e.phone, email: e.email ?? '',
+        occupation: '', relationship: e.relationship,
+        primary: true, emergencyContact: true, canPickup: true, existingGuardianId: '',
+      }],
+    })
+  }, [enquiry.data, classes, reset])
+
   const mutation = useMutation({
     mutationFn: (payload: StudentRequest) =>
-      isEdit ? updateStudent(id!, payload) : admitStudent(payload),
+      isEdit ? updateStudent(id!, payload) : enquiryId ? admitStudent(payload, enquiryId) : admitStudent(payload),
     onSuccess: (student) => {
       void queryClient.invalidateQueries({ queryKey: ['students'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      if (enquiryId) void queryClient.invalidateQueries({ queryKey: ['enquiries'] })
       navigate(`/students/${student.id}`)
     },
   })
@@ -284,6 +317,28 @@ export function StudentFormPage() {
       />
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
+        {enquiry.data && (
+          <div
+            role="status"
+            className="flex items-start gap-2 rounded-lg border border-brand-100 bg-brand-50/70 px-3 py-2.5 text-sm text-brand-800"
+          >
+            <Inbox className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>
+              Filled in from enquiry <strong>{enquiry.data.enquiryNumber}</strong>.{' '}
+              {enquiry.data.status === 'ADMITTED'
+                ? `It was already admitted as ${enquiry.data.studentAdmissionNumber}, so admitting again will be refused.`
+                : enquiry.data.status === 'CLOSED'
+                  ? 'It is closed: reopen it on the Enquiries page before admitting.'
+                  : 'Check the details, add what is missing, and admit; the enquiry is marked admitted at the same time.'}{' '}
+              <Link to="/enquiries" className="font-medium underline hover:text-brand-900">Back to enquiries</Link>
+            </span>
+          </div>
+        )}
+        {enquiry.isError && (
+          <div role="alert" className="rounded-lg border border-danger-100 bg-danger-50/70 px-3 py-2.5 text-sm text-danger-700">
+            The enquiry could not be loaded, so nothing was filled in. You can still admit the student by hand.
+          </div>
+        )}
         {formError && (
           <div
             role="alert"

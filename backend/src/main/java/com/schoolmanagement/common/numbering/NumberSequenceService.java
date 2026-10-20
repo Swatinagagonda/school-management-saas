@@ -41,6 +41,7 @@ public class NumberSequenceService {
     public static final String SALARY = "SALARY";
     public static final String LOAN = "LOAN";
     public static final String LOAN_RECEIPT = "LOAN_RECEIPT";
+    public static final String ENQUIRY = "ENQUIRY";
 
     @PersistenceContext
     private EntityManager entityManager;
