@@ -1,5 +1,6 @@
 import { apiClient } from '../client'
 import type {
+  AdmissionFormPrint,
   GuardianMatch,
   GuardianRequest,
   PageResponse,
@@ -99,5 +100,11 @@ export async function uploadStudentPhoto(studentId: string, file: File): Promise
 
 export async function removeStudentPhoto(studentId: string): Promise<StudentDetail> {
   const { data } = await apiClient.delete<StudentDetail>(`/students/${studentId}/photo`)
+  return data
+}
+
+/** Everything the printed admission form shows, with the school's header. */
+export async function fetchAdmissionForm(studentId: string): Promise<AdmissionFormPrint> {
+  const { data } = await apiClient.get<AdmissionFormPrint>(`/students/${studentId}/admission-form`)
   return data
 }

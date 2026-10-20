@@ -2629,3 +2629,18 @@ export interface EnquiryCounts {
   byStatus: Record<EnquiryStatus, number>
   open: number
 }
+
+// ------------------------------------------------------------ admission form
+
+/** One printed admission form. Mirrors AdmissionFormPrint. */
+export interface AdmissionFormPrint {
+  letterhead: Letterhead
+  student: StudentDetail
+  /** This session's placement; null when not yet placed. */
+  className: string | null
+  sectionName: string | null
+  rollNumber: string | null
+  sessionName: string | null
+  /** Today, in the school's time zone. */
+  printedOn: string
+}
