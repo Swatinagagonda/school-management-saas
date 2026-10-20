@@ -145,7 +145,8 @@ test('pictures are full circles, whatever the shape uploaded; the logo fits insi
   expect(logo.natural).toBeCloseTo(3, 0)
   expect(logo.background).toBe('rgb(255, 255, 255)')
   await page.getByRole('button', { name: 'Collapse navigation' }).click()
-  await expectFullCircle(page.getByRole('img', { name: `Circles School ${run}` }), 'contain')
+  // The collapsed rail's logo; the dashboard banner shows the logo as well.
+  await expectFullCircle(page.getByRole('complementary').getByRole('img', { name: `Circles School ${run}` }), 'contain')
   await page.getByRole('button', { name: 'Expand navigation' }).click()
 
   // A teacher: her own (tall) photo in the top bar, round.

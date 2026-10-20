@@ -2478,13 +2478,30 @@ After the fixes, all text meets AA; the closest is the large gradient "from one 
 3.22:1 against the 3:1 large-text minimum.
 
 **Verified:** frontend 353/353 (new `AuthLayout.test.tsx` 2, plus one each in
-`SignInDoors.test.tsx` and `ChangePasswordPage.test.tsx`); backend 493/493; browser
-`illustration.spec.ts` 2/2 and `landing.spec.ts` 5/5. In the full browser run, 18 of 22
+`SignInDoors.test.tsx` and `ChangePasswordPage.test.tsx`); backend 977/977 (first written
+here as 493, a miscount from adding up report files); browser `illustration.spec.ts` 2/2 and `landing.spec.ts` 5/5. In the full browser run, 18 of 22
 pass. Four fail on the last commit too, without this change: `dashboard.spec.ts` (looks for
 "0 with a portal login", wording the compact dashboard removed), `round-pictures.spec.ts`
 (the school logo now appears twice), `students-list.spec.ts` (the page scrolls 85px sideways
-at 1024px), and `bulk-admission.spec.ts` (waits for a download that never starts). These are
-still to fix.
+at 1024px), and `bulk-admission.spec.ts` (waits for a download that never starts). Fixed in
+the next step.
+
+### The four failing browser journeys (2026-10-20)
+
+| Journey | Cause | Fix |
+|---|---|---|
+| `students-list` | Not the table: the top bar. Its right-hand group was 85px too wide at 1024 and 9px at 1280, on every office page. The breadcrumb's comment said "shown from xl", the class said `lg`; and search was fixed at 256px from `lg` | Breadcrumb from `xl`, as its comment intended; search 192px until `2xl`. Measured 0px sideways scroll at ten widths, 768 to 1920, on the dashboard, students and staff |
+| `bulk-admission` | Not the code. The dev backend had been running while `mvn test` recompiled `target/classes` underneath it; it then answered 500 for the sample on every request. A freshly started backend serves the file | No code change. A new test, `sampleOverHttp`, fetches the sample through the real HTTP path (filters, security, message conversion): the one existing test called the controller directly |
+| `dashboard` | Written for the dashboard before it was compacted: "with a portal login" is now "with a login", "0 / 2" is "0/2", "50% · every register taken" is now split between the Present today tile and the banner, and "2 unpaid invoices" also appears in Needs your attention | Wording and places updated; nothing the test checks was removed from the page |
+| `round-pictures` | The school logo is in the dashboard banner as well as the rail | Looks for the rail's logo inside the sidebar |
+
+> **Lesson:** never run `mvn test` while a dev backend runs from the same `backend/` folder.
+> Stop it first, or expect 500s from whatever class it loads next.
+
+**Verified:** backend 978/978 (977 plus `sampleOverHttp`); frontend 353/353; browser 21 of
+22. The one left, `india-step1`, is a race in the test, not the app: it asserts "Ravi Rao" is
+on the student page while the portal-access panel, which also names him, may or may not
+have loaded. It passed alone and failed under load. Still to fix.
 
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
