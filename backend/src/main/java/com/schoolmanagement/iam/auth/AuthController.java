@@ -45,18 +45,21 @@ public class AuthController {
 
     private final AuthService authService;
     private final PasswordResetService passwordResetService;
+    private final SignInLimits limits;
 
-    public AuthController(AuthService authService, PasswordResetService passwordResetService) {
+    public AuthController(AuthService authService, PasswordResetService passwordResetService,
+                          SignInLimits limits) {
         this.authService = authService;
         this.passwordResetService = passwordResetService;
+        this.limits = limits;
     }
 
     @PostMapping("/login")
     @Operation(summary = "Sign in and receive an access and refresh token pair")
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request,
                                                HttpServletRequest httpRequest) {
-        LoginResponse response = authService.login(
-                request, clientIp(httpRequest), httpRequest.getHeader(HttpHeaders.USER_AGENT));
+        LoginResponse response = limits.failuresLimited("login-failed", httpRequest, () -> authService.login(
+                request, clientIp(httpRequest), httpRequest.getHeader(HttpHeaders.USER_AGENT)));
 
         return noStore().body(response);
     }
@@ -65,9 +68,9 @@ public class AuthController {
     @Operation(summary = "Exchange a refresh token for a new pair; the old token is revoked")
     public ResponseEntity<LoginResponse> refresh(@Valid @RequestBody RefreshRequest request,
                                                  HttpServletRequest httpRequest) {
-        LoginResponse response = authService.refresh(
+        LoginResponse response = limits.failuresLimited("refresh-failed", httpRequest, () -> authService.refresh(
                 request.refreshToken(), clientIp(httpRequest),
-                httpRequest.getHeader(HttpHeaders.USER_AGENT));
+                httpRequest.getHeader(HttpHeaders.USER_AGENT)));
 
         return noStore().body(response);
     }
@@ -98,6 +101,7 @@ public class AuthController {
     @Operation(summary = "Email a one-time password-reset link; always answers the same way")
     public ResponseEntity<MessageResponse> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request,
                                                           HttpServletRequest httpRequest) {
+        limits.passwordReset("forgot-password", httpRequest);
         passwordResetService.requestReset(request.email(), clientIp(httpRequest));
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
@@ -106,7 +110,9 @@ public class AuthController {
 
     @PostMapping("/reset-password")
     @Operation(summary = "Choose a new password with an emailed link; every session is signed out")
-    public ResponseEntity<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+    public ResponseEntity<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request,
+                                              HttpServletRequest httpRequest) {
+        limits.passwordReset("reset-password", httpRequest);
         passwordResetService.resetWithLink(request.token(), request.newPassword());
         return ResponseEntity.noContent().header(HttpHeaders.CACHE_CONTROL, "no-store").build();
     }

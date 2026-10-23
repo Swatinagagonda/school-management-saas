@@ -265,7 +265,8 @@ class PasswordResetTest {
             for (int i = 0; i < 5; i++) {
                 loginStatus(parentEmail, "WrongPassword000");
             }
-            assertThat(loginStatus(parentEmail, PARENT_START)).isEqualTo(423);
+            // Locked: refused even with the right password, as a wrong one is.
+            assertThat(loginStatus(parentEmail, PARENT_START)).isEqualTo(401);
 
             assertThat(reset(freshToken(), NEW_PASSWORD).status()).isEqualTo(204);
             assertThat(loginStatus(parentEmail, NEW_PASSWORD)).isEqualTo(200);

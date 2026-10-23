@@ -9,11 +9,15 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 // Spring Boot 4 uses Jackson 3, whose packages moved from
 // com.fasterxml.jackson.* to tools.jackson.*. Jackson 2 is still on the
@@ -104,6 +108,38 @@ public class GlobalExceptionHandler {
         String message = "Required parameter is missing: " + ex.getParameterName();
         return ResponseEntity.badRequest()
                 .body(ApiError.of(400, ErrorCode.MALFORMED_REQUEST, message, path(request)));
+    }
+
+    // Security review pass 2, finding 8: these three fell through to the
+    // catch-all, answering 500 "unexpected error" and writing a full stack
+    // trace at ERROR for nothing more than a malformed request.
+
+    /** 405: a method this path does not take, e.g. PATCH on /students/{id}. */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiError> handleMethodNotAllowed(HttpRequestMethodNotSupportedException ex,
+                                                           HttpServletRequest request) {
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED);
+        if (ex.getSupportedHttpMethods() != null) {
+            response.allow(ex.getSupportedHttpMethods().toArray(org.springframework.http.HttpMethod[]::new));
+        }
+        return response.body(ApiError.of(405, ErrorCode.MALFORMED_REQUEST,
+                "This address does not accept " + ex.getMethod() + " requests", path(request)));
+    }
+
+    /** 415: a body in a format this endpoint does not read. */
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ApiError> handleMediaType(HttpMediaTypeNotSupportedException ex,
+                                                    HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                .body(ApiError.of(415, ErrorCode.MALFORMED_REQUEST,
+                        "This request's content type is not accepted here", path(request)));
+    }
+
+    /** 400: an upload with no file in it, or not sent as a file upload at all. */
+    @ExceptionHandler({MissingServletRequestPartException.class, MultipartException.class})
+    public ResponseEntity<ApiError> handleMissingFile(Exception ex, HttpServletRequest request) {
+        return ResponseEntity.badRequest()
+                .body(ApiError.of(400, ErrorCode.MALFORMED_REQUEST, "Choose a file to upload", path(request)));
     }
 
     /** An upload over the server-wide limit, refused before any of our code runs. */

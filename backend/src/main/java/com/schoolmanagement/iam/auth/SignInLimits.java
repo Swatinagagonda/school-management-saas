@@ -1,0 +1,75 @@
+package com.schoolmanagement.iam.auth;
+
+import com.schoolmanagement.common.error.TooManyRequestsException;
+import com.schoolmanagement.finance.online.PublicRateLimiter;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import java.util.function.Supplier;
+
+/**
+ * Per-address limits on the sign-in endpoints (security review pass 2,
+ * finding 2). The lockout is per account, so one password tried across many
+ * emails was unlimited, and every wrong attempt costs a BCrypt check.
+ *
+ * <p>Sign-in and token refresh count only <em>failures</em>: a whole school
+ * signs in from one internet connection at 8 am, and none of that is
+ * counted. Requesting and using a reset link, and registering a school, are
+ * rare, so every request counts.
+ *
+ * <p>The address is the connection's own ({@code getRemoteAddr}), never
+ * {@code X-Forwarded-For}, which the caller writes. Behind a proxy, Tomcat
+ * sets it from that header only for the proxies in {@code TRUSTED_PROXIES}.
+ */
+@Component
+public class SignInLimits {
+
+    private final PublicRateLimiter limiter;
+    private final int failuresPerMinute;
+    private final int resetsPerMinute;
+    private final int registrationsPerMinute;
+
+    public SignInLimits(PublicRateLimiter limiter,
+                        @Value("${app.security.rate-limits.sign-in-failures-per-minute:10}") int failuresPerMinute,
+                        @Value("${app.security.rate-limits.password-reset-per-minute:5}") int resetsPerMinute,
+                        @Value("${app.security.rate-limits.register-school-per-minute:3}") int registrationsPerMinute) {
+        this.limiter = limiter;
+        this.failuresPerMinute = failuresPerMinute;
+        this.resetsPerMinute = resetsPerMinute;
+        this.registrationsPerMinute = registrationsPerMinute;
+    }
+
+    /**
+     * Runs a sign-in or refresh, refused when this address has failed too
+     * often this minute. A refused credential counts; anything else does not.
+     */
+    public <T> T failuresLimited(String bucket, HttpServletRequest request, Supplier<T> work) {
+        String address = request.getRemoteAddr();
+        if (limiter.exceeded(bucket, address, failuresPerMinute)) {
+            throw TooManyRequestsException.slowDown();
+        }
+        try {
+            return work.get();
+        } catch (AuthService.AuthenticationFailedException failed) {
+            limiter.recordFailure(bucket, address);
+            throw failed;
+        }
+    }
+
+    /** Asking for, or using, a reset link. */
+    public void passwordReset(String bucket, HttpServletRequest request) {
+        count(bucket, request, resetsPerMinute);
+    }
+
+    /** Registering a school. */
+    public void registration(HttpServletRequest request) {
+        count("register-school", request, registrationsPerMinute);
+    }
+
+    private void count(String bucket, HttpServletRequest request, int perMinute) {
+        if (!limiter.allow(bucket, request.getRemoteAddr(), perMinute)) {
+            throw TooManyRequestsException.slowDown();
+        }
+    }
+}

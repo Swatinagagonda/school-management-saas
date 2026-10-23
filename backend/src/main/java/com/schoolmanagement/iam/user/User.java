@@ -157,6 +157,13 @@ public class User extends BaseEntity {
      * deploy, which is precisely when an attacker would benefit.
      */
     public void recordFailedLogin(int maxAttempts, java.time.Duration lockDuration) {
+        // A lock that has run out starts the count again. Without this the
+        // count stayed at the limit, so after the first lock one wrong attempt
+        // every 15 minutes kept anyone locked out (review pass 2, finding 4).
+        if (this.lockedUntil != null && !this.lockedUntil.isAfter(Instant.now())) {
+            this.failedLoginAttempts = 0;
+            this.lockedUntil = null;
+        }
         this.failedLoginAttempts++;
         if (this.failedLoginAttempts >= maxAttempts) {
             this.lockedUntil = Instant.now().plus(lockDuration);

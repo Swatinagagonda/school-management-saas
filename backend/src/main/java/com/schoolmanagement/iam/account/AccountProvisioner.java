@@ -90,8 +90,10 @@ public class AccountProvisioner {
         user.setMustChangePassword(true);
 
         User saved = userRepository.save(user);
-        // Email only. The password is never logged.
-        log.info("Created login {} with role {} ({} path)", normalised, roleCode, allowList);
+        // The id only: neither the password nor the email. Production keeps
+        // INFO, and an email per line turned the log into a list of parents'
+        // and staff members' addresses (security review pass 2, finding 7).
+        log.info("Created login for user {} with role {} ({} path)", saved.getId(), roleCode, allowList);
         return saved;
     }
 

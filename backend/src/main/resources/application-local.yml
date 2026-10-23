@@ -20,6 +20,11 @@ app:
     # No mail server on a developer's machine: print reset links to the
     # console instead, so the flow can be tried end to end.
     log-links: true
+  security:
+    rate-limits:
+      # The browser tests register a new school in most journeys, all from
+      # this machine. Every other limit stays as in production.
+      register-school-per-minute: 60
 
 springdoc:
   api-docs:

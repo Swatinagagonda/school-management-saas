@@ -20,8 +20,13 @@ public class PublicRateLimiter {
     public static final int PAGE_PER_MINUTE = 60;
     /** Starting a payment (creates a gateway link): per address, a minute. */
     public static final int START_PER_MINUTE = 10;
-    /** The webhook: per school, a minute. Razorpay retries on a refusal. */
-    public static final int WEBHOOK_PER_MINUTE = 300;
+    /**
+     * The webhook: refused calls (a missing or wrong signature, an unknown
+     * school) per address, a minute; past it they get 429. A correctly signed
+     * call is never counted nor refused, so junk cannot crowd out Razorpay's
+     * real ones (review pass 2, finding 3).
+     */
+    public static final int WEBHOOK_REFUSED_PER_MINUTE = 30;
 
     private final Map<String, Window> windows = new ConcurrentHashMap<>();
     private final Clock clock;
@@ -43,6 +48,21 @@ public class PublicRateLimiter {
             windows.entrySet().removeIf(e -> e.getValue().minute != minute);
         }
         return window.count.incrementAndGet() <= limit;
+    }
+
+    /**
+     * True when this key has already reached {@code limit} this minute. Counts
+     * nothing: for limits on failures, checked before the work and counted
+     * with {@link #recordFailure} only when it fails.
+     */
+    public boolean exceeded(String bucket, String key, int limit) {
+        Window window = windows.get(bucket + "|" + key);
+        return window != null && window.minute == clock.millis() / 60_000 && window.count.get() >= limit;
+    }
+
+    /** Counts one failure against {@code key} this minute. */
+    public void recordFailure(String bucket, String key) {
+        allow(bucket, key, Integer.MAX_VALUE);
     }
 
     private static final class Window {
