@@ -1,6 +1,6 @@
 {
-  "name": "School Management",
-  "short_name": "School",
+  "name": "EasyFlowSchool",
+  "short_name": "EasyFlowSchool",
   "description": "Students, attendance, fees, exams and timetable for your school.",
   "start_url": "/",
   "scope": "/",

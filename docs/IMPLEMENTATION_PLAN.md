@@ -2749,6 +2749,157 @@ backend:
 - 415 for a wrong content type;
 - no emails and no "Unhandled exception" in the dev log after a full browser run.
 
+### The EasyFlowSchool homepage (2026-10-23)
+
+The public homepage (`/`) was redesigned from scratch. The product is named **EasyFlowSchool**,
+and its logo is a placeholder drawn in code (`features/landing/brand.tsx`, one file to swap).
+
+**Research** (findings shared with the owner first):
+- Leading SaaS homepages now show the real product near the top, instead of abstract artwork.
+- A buyer whose main worry is risk, like a school holding children's data, is best met with warm,
+  clear design.
+- Sales-led products lead with "Book a demo".
+- Device frames go only around captured screens, at real proportions.
+- Indian school-software sites mostly list modules and lean on logos and badges.
+
+We have no customers to show, so the proof is real screenshots, a security section that says only
+what is true, and readable privacy and terms drafts.
+
+**Page structure:**
+1. A hero with the value, "Book a demo" and "Sign in", and a photograph behind a real dashboard.
+2. The four sign-in doors.
+3. Product: five desktop screenshots in browser frames and four phone-width ones in phone frames.
+4. Features: every module built or planned, each marked *Available now*, *In testing* (UPI payment,
+   SMS and WhatsApp) or *Coming next* (certificates, ID cards, combined result for parents, stock).
+5. How it works.
+6. Security: only what is built and tested. Nothing about backups until they exist.
+7. Privacy summary.
+8. About us: placeholder text at the owner's request, marked on the page as a placeholder.
+9. FAQ.
+10. Contact: placeholder details, marked as such.
+11. A footer with the photo credit.
+
+**Rules the page keeps:**
+- No testimonials, customer logos, user counts, awards or AI claims (a unit test checks the text).
+- Every screenshot is labelled "Sample data".
+- Words live in `content.ts` and pictures in `media.ts`.
+
+**Screenshots.** `scripts/sample-school/seed.mjs` builds *Greenfield Public School (Sample)* on a
+dev backend:
+- 72 students in eight sections, with guardians;
+- 11 staff with sign-ins;
+- four months of fees with most paid, and expenses;
+- student and staff attendance, with today's register realistic;
+- last month's salary paid;
+- two published exams on the CBSE scale;
+- a timetable, notices and enquiries;
+- a parent of a child with a balance due.
+
+`capture.mjs` signs in as each person and saves ten WebP screenshots (24-61 KB each) to
+`public/home/screens/`. Re-run both to refresh them. The sign-ins file is git-ignored.
+
+**Photograph.** Haseeb Modi's empty classroom in Chennai, from Unsplash (Unsplash License). It shows
+no people, so no child can be identified. It is WebP at 1200 px (145 KB) and 640 px (55 KB) for
+phones. Credits are in `public/home/CREDITS.md` and in the footer. A first candidate showed a
+schoolgirl's face and was rejected, because the licence carries no model release.
+
+**Privacy notice and terms** (`/privacy`, `/terms`):
+- Drafts in plain English, each with a banner reading "Draft, to be reviewed by a lawyer".
+- They cover children's data under the DPDP Act, 2023: under 18 is a child; verifiable parental
+  consent; no tracking, profiling or advertising aimed at children; parents' rights; complaints to
+  the Data Protection Board.
+- The school is the Data Fiduciary and EasyFlowSchool its Data Processor.
+- Undecided facts stay in [brackets] instead of being guessed: hosting and its country, providers,
+  retention, backups, legal entity, grievance officer.
+- The exemptions the DPDP Rules give educational institutions, and the dates they apply from, are
+  flagged for the lawyer.
+- Plain background, following the design rule.
+
+The name also changed on the sign-in pages, the browser title and the app manifest. Inside the app
+each school still sees its own name.
+
+**Quality:**
+- AA contrast, a skip link, keyboard use, one h1 with ordered h2s.
+- Alt text and width and height on every image; lazy loading below the first screen.
+- No horizontal scroll from 360 px; images under 1 MB in all.
+- `@axe-core/playwright` 4.13.0 (dev only, pinned) scans `/`, `/privacy` and `/terms` for WCAG A and
+  AA. It was shown to catch a missing alt, and waits for the lazily loaded page before scanning.
+
+**Tests:**
+- `LandingPage.test.tsx` (23).
+- `LegalPages.test.tsx` (5).
+- `landing.spec.ts` rewritten (8 journeys): doors, the wrong door, keyboard and book a demo, section
+  links, pictures and size budget, privacy and terms, 360 px, accessibility.
+- `illustration.spec.ts`: the drafts stay plain.
+
+#### Second round: livelier, lighter, more colour (2026-10-23)
+
+Owner's choices: drawn illustrations instead of photos; strong headline lines, but no quotes from
+anyone; "Try demo school" says honestly that the demo school is being prepared; Lighthouse run once
+through npx.
+
+- **Opening (owner's copy):** "Less paperwork. More teaching." Under it: "Run your whole school from
+  one simple place: admissions, attendance, fees, exams and parent messages, made for Indian
+  schools. Set up with you." Three short true points follow: one system for the office, staff room
+  and families; nothing to install; each school's data kept apart by the database.
+- **Illustrations instead of the photo.** Three original SVGs drawn in code
+  (`illustrations.tsx`), in the palette, with no text and no faces: the hero (a school building and
+  a classroom, a teacher at her desk, cards floating up), a parent with a phone, and the office (a
+  clerk, a printed receipt, a calendar). The source is about 10 KB for all three and they are
+  inline, so nothing is downloaded. Each has alt text as its SVG `<title>`. All are listed in
+  `media.ts`, the one swap file: give an entry a `src` and it becomes an image. The Unsplash photo
+  and its credit were removed (`public/home/CREDITS.md` records why).
+- **Screens.** Three key ones as small cards that lift and open full size: the dashboard, a parent's
+  phone, and a printed fee receipt (newly captured). A tabbed showcase (Principal, Teacher, Parent)
+  switches the picture and the words, with arrow keys or a swipe; the Teacher tab uses the phone
+  attendance screen. The other seven screenshots were deleted.
+- **Motion,** all CSS or a few lines in `motion.ts`, with no library:
+  - sections fade in as they scroll in (only ones still below the screen, so nothing on the first
+    screen hides);
+  - the hero cards float; a badge pulses;
+  - cards and doors lift on hover;
+  - a ring and a counter run up to the Sample School's figures, labelled "Sample data";
+  - the header gains a shadow when scrolled.
+
+  Under reduced motion all of it stops and the figures show at once; nothing waits on an animation
+  to be read.
+- **Colour:** navy, blue and teal, with purple and orange for the Principal and Student doors.
+  Gradient sections (the features and security bands dark, others pale) and soft blurred shapes.
+  White text only on 700-or-darker shades, for AA contrast.
+- **Buttons:**
+  - "Book a free demo →" on the first screen and again at the end of every section;
+  - "Try demo school";
+  - on phones, a sticky "Book a demo" bar that appears only once the hero's buttons have scrolled
+    away;
+  - four large coloured portal doors;
+  - every main button at least 44 px tall, with the site's visible focus ring.
+- **Frames:** the browser frame reads "easyflowschool.in"; the hero cards sit clear of the drawing's
+  subject.
+
+**Speed.**
+- Screenshots are WebP and each has a smaller copy that srcset hands to phones and cards (720 px,
+  or 480 px for phone captures). Full-size and small copies, in KB:
+
+  | Screenshot | Full size | Small copy |
+  |---|---|---|
+  | dashboard | 59 | 24 |
+  | receipt | 47 | 31 |
+  | parent phone | 36 | 26 |
+  | teacher phone | 35 | 25 |
+
+- On Lighthouse's phone, the page downloads about 90 KB of images in all. The drawings are inline,
+  so there are no picture requests for them.
+- No layout shift (CLS 0, also measured in the browser test).
+- Lighthouse 12 (run through npx, not added to the project), mobile, simulated slow 4G, on the
+  production build: Accessibility 100, Best practices 100, SEO 100 (after adding `robots.txt`),
+  Performance 65-67 over two runs.
+
+**Known: Performance.** What keeps Performance below 90 is the app's shared JavaScript (145 KB
+compressed, about 100 KB of it unused by the homepage), which loads before the homepage can draw:
+first paint 3.6 s on the simulated slow phone. The fix is a separate, lighter entry point for the
+public pages, or prerendering them. That is a structural change for its own step, with the owner's
+choice.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

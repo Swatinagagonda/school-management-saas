@@ -92,3 +92,6 @@ temp/
 # ---------------------------------------------------------------
 /run-app.bat
 /docs/UI_REDESIGN_PROMPT.md
+
+# Sign-ins of the made-up Sample School (scripts/sample-school/seed.mjs)
+/frontend/scripts/sample-school/.sample-school.json

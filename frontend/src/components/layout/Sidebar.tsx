@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { cn } from '@/lib/cn'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { BRAND_NAME } from '@/features/landing/brand'
 import { locate, visibleGroups } from './navigation'
 import { groupTone } from './pageIdentity'
 import { SchoolMark } from './SchoolMark'
@@ -73,7 +74,7 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: Si
         {!collapsed && (
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold leading-5 text-white" title={user?.schoolName}>
-              {user?.schoolName ?? 'School Management'}
+              {user?.schoolName ?? BRAND_NAME}
             </p>
             <p className="truncate text-xs text-white/50">School workspace</p>
           </div>

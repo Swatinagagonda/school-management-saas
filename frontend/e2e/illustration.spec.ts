@@ -37,7 +37,7 @@ async function signIn(page: Page, door: string, email: string, password: string)
 }
 
 const PUBLIC = [
-  { url: '/', heading: /Run your whole school/ },
+  { url: '/', heading: /Less paperwork/ },
   { url: '/login?as=staff', heading: 'Staff sign-in' },
   { url: '/portal/login?as=parent', heading: 'Parent sign-in' },
   { url: '/register', heading: 'Register your school' },
@@ -58,6 +58,14 @@ test('the landing page and the public sign-in pages show the artwork', async ({ 
   await page.goto('/login?as=staff')
   await expect(page.getByRole('heading', { name: 'Staff sign-in' })).toBeVisible()
   await expect(art(page)).toHaveCount(0)
+
+  // The privacy notice and terms are reading pages: plain, like the app.
+  await page.setViewportSize({ width: 1366, height: 768 })
+  for (const [url, heading] of [['/privacy', 'Privacy notice'], ['/terms', 'Terms of use']]) {
+    await page.goto(url)
+    await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
+    await expect(art(page), url).toHaveCount(0)
+  }
 })
 
 test('every screen behind a sign-in keeps a plain background', async ({ page, request }) => {

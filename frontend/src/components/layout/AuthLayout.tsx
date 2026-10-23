@@ -8,6 +8,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { BrandMark, BRAND_NAME } from '@/features/landing/brand'
 import { cn } from '@/lib/cn'
 import { BookStack, DeskLamp, PaperBackdrop, SubjectNetwork } from './SchoolScene'
 
@@ -99,11 +100,9 @@ export function AuthLayout({
           />
 
           <div className="relative flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-full bg-linear-to-br from-brand-500 to-teal-500 shadow-[0_6px_20px_-4px_rgb(20_184_166/0.5)]">
-              <GraduationCap className="size-5" aria-hidden="true" />
-            </span>
+            <BrandMark className="size-10" />
             <span className="text-base font-semibold tracking-tight">
-              School Management{audience === 'family' && <span className="text-white/50"> · Portal</span>}
+              {BRAND_NAME}{audience === 'family' && <span className="text-white/60"> · Portal</span>}
             </span>
           </div>
 
@@ -177,11 +176,9 @@ function IllustratedPanel({ audience }: { audience: AuthAudience }) {
       <BookStack className="absolute -right-6 bottom-10 -z-10 w-28" />
 
       <div className="relative flex items-center gap-3">
-        <span className="flex size-10 items-center justify-center rounded-full bg-linear-to-br from-brand-500 to-teal-500 text-white shadow-sm">
-          <GraduationCap className="size-5" aria-hidden="true" />
-        </span>
+        <BrandMark className="size-10" />
         <span className="text-base font-semibold tracking-tight text-ink-950">
-          School Management{audience === 'family' && <span className="text-ink-600"> · Portal</span>}
+          {BRAND_NAME}{audience === 'family' && <span className="text-ink-600"> · Portal</span>}
         </span>
       </div>
 
