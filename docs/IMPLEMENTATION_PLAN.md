@@ -2640,7 +2640,7 @@ Tried and held (all live on the dev backend unless marked):
   - creating a parent sign-in for school B's guardian, and switching portal access;
   - an enquiry, deleting a section;
   - school A records that point at school B ids (a payment against B's invoice, a student in B's section, an enquiry for B's class).
-- **Row-level security.** All 55 tables with `school_id`, except the documented exemptions (`users`, `roles`, `pay_link_index`), have it switched on and forced, with the `app.current_school` policy (catalog query on the dev database). The existing test checks only that a policy exists. Every query on `users` filters by school or uses an id taken from a row already limited to the school (code).
+- **Row-level security.** All 55 tables with `school_id`, except the documented exemptions (`users`, `roles`, `pay_link_index`), have it switched on and forced, with the `app.current_school` policy (catalog query on the dev database). The existing test checked only that a policy exists; `everyTenantTablePolicyIsInForce` now checks all three. Every query on `users` filters by school or uses an id taken from a row already limited to the school (code).
 - **Parent and student portals.**
   - A parent asking for another family's child, in their own school or another, got 404 on every page: the child, photo, attendance, results, fees, payments, timetable and pay.
   - Their own child with someone else's invoice: 404.
@@ -2680,6 +2680,7 @@ Not verified in this pass:
 - Load: no flood beyond a few hundred requests. Item 2's CPU cost per sign-in was measured, not taken to the point where the server slows.
 - The re-lock in item 4 was read in the code, not waited out over 15 minutes.
 - Every endpoint was not probed across schools: 38 of about 270 were, chosen for personal data and money. The rest rely on the same `findByUuid` under RLS, read but not each tried.
+- That `everyTenantTablePolicyIsInForce` fails when a table is broken: it was not shown failing. It is the same query that, run live, found only the exemptions.
 - Dependency and container vulnerability scanning (not set up yet; planned for Phase 16).
 - The frontend's production hosting headers (CSP, HSTS, caching), which depend on where it is deployed.
 

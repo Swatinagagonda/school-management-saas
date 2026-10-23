@@ -1176,6 +1176,36 @@ class TenantIsolationTest {
     }
 
     @Test
+    @DisplayName("every table with a school_id column has RLS switched on, forced, and keyed on the current school")
+    void everyTenantTablePolicyIsInForce() {
+        // A policy alone protects nothing: without ENABLE the table ignores it,
+        // and without FORCE its owner ignores it. Security review pass 2 found
+        // the test above checked only that a policy exists.
+        @SuppressWarnings("unchecked")
+        List<String> weak = transactionTemplate.execute(status ->
+                entityManager.createNativeQuery("""
+                        SELECT c.relname
+                        FROM pg_class c
+                        JOIN pg_namespace n ON n.oid = c.relnamespace
+                        WHERE n.nspname = 'public' AND c.relkind = 'r'
+                          AND EXISTS (SELECT 1 FROM information_schema.columns k
+                                      WHERE k.table_schema = 'public' AND k.table_name = c.relname
+                                        AND k.column_name = 'school_id')
+                          AND c.relname NOT IN ('users', 'roles', 'pay_link_index')
+                          AND NOT (c.relrowsecurity AND c.relforcerowsecurity
+                                   AND EXISTS (SELECT 1 FROM pg_policies p
+                                               WHERE p.schemaname = 'public' AND p.tablename = c.relname
+                                                 AND p.qual LIKE '%app.current_school%'))
+                        ORDER BY c.relname
+                        """).getResultList());
+
+        assertThat(weak)
+                .as("These tables have school_id but row-level security is not enabled and forced "
+                        + "with a policy on app.current_school.")
+                .isEmpty();
+    }
+
+    @Test
     @DisplayName("pay_link_index, exempt from RLS, holds only the token hash and ids")
     void payLinkIndexHoldsNothingElse() {
         // The exemption above is safe only while this table holds nothing a
