@@ -378,7 +378,8 @@ export type StaffStatus =
   | 'ACTIVE' | 'ON_LEAVE' | 'RESIGNED' | 'TERMINATED' | 'SUSPENDED'
 
 /** Roles a school administrator may grant. SUPER_ADMIN is deliberately absent. */
-export type GrantableRole = 'SCHOOL_ADMIN' | 'TEACHER' | 'ACCOUNTANT' | 'STAFF'
+/** Mirrors RoleAllowList.STAFF on the server. */
+export type GrantableRole = 'SCHOOL_ADMIN' | 'PRINCIPAL' | 'TEACHER' | 'ACCOUNTANT' | 'OFFICE_CLERK' | 'STAFF'
 
 export interface CreateLoginRequest {
   email: string

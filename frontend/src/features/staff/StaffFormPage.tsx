@@ -67,9 +67,13 @@ const schema = z
 
 type FormValues = z.infer<typeof schema>
 
+// Every role RoleAllowList.STAFF permits. Principal and Office clerk (V31)
+// were missing here, so they could be granted but not chosen.
 const ROLES: { value: GrantableRole; label: string; hint: string }[] = [
   { value: 'TEACHER', label: 'Teacher', hint: 'Attendance and marks for their own classes' },
   { value: 'ACCOUNTANT', label: 'Accountant', hint: 'Fees, payments and financial reports' },
+  { value: 'OFFICE_CLERK', label: 'Office clerk', hint: 'Admissions, student records and notices. No finance, no settings' },
+  { value: 'PRINCIPAL', label: 'Principal', hint: 'Sees all school data; approves loans and mark corrections. No data entry' },
   { value: 'SCHOOL_ADMIN', label: 'School administrator', hint: 'Full access to this school' },
   { value: 'STAFF', label: 'Staff', hint: 'Read-only access' },
 ]
