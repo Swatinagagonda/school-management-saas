@@ -2645,3 +2645,12 @@ export interface AdmissionFormPrint {
   /** Today, in the school's time zone. */
   printedOn: string
 }
+
+// ------------------------------------------------------------ staff sign-in role
+
+/** A role a staff sign-in may be given, as the server names and describes it. */
+export interface GrantableRoleOption {
+  code: GrantableRole
+  name: string
+  description: string | null
+}

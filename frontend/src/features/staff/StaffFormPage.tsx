@@ -8,8 +8,9 @@ import { z } from 'zod'
 import { isPhoneNumber, PHONE_MESSAGE } from '@/lib/phone'
 import { ApiError } from '@/api/client'
 import { fetchCampuses } from '@/api/endpoints/schoolAdmin'
-import { fetchStaffMember, hireStaff, updateStaff } from '@/api/endpoints/staff'
+import { fetchGrantableRoles, fetchStaffMember, hireStaff, updateStaff } from '@/api/endpoints/staff'
 import type { Gender, GrantableRole, StaffRequest, StaffType } from '@/api/types'
+import { LoginRoleCard } from './LoginRoleCard'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
@@ -67,16 +68,6 @@ const schema = z
 
 type FormValues = z.infer<typeof schema>
 
-// Every role RoleAllowList.STAFF permits. Principal and Office clerk (V31)
-// were missing here, so they could be granted but not chosen.
-const ROLES: { value: GrantableRole; label: string; hint: string }[] = [
-  { value: 'TEACHER', label: 'Teacher', hint: 'Attendance and marks for their own classes' },
-  { value: 'ACCOUNTANT', label: 'Accountant', hint: 'Fees, payments and financial reports' },
-  { value: 'OFFICE_CLERK', label: 'Office clerk', hint: 'Admissions, student records and notices. No finance, no settings' },
-  { value: 'PRINCIPAL', label: 'Principal', hint: 'Sees all school data; approves loans and mark corrections. No data entry' },
-  { value: 'SCHOOL_ADMIN', label: 'School administrator', hint: 'Full access to this school' },
-  { value: 'STAFF', label: 'Staff', hint: 'Read-only access' },
-]
 
 export function StaffFormPage() {
   const { id } = useParams<{ id: string }>()
@@ -94,6 +85,14 @@ export function StaffFormPage() {
     queryKey: ['staff', id],
     queryFn: () => fetchStaffMember(id!),
     enabled: isEdit,
+  })
+
+  // The server's allow-list, so this cannot fall behind it again: Principal
+  // and Office clerk (V31) once could be granted but not chosen here.
+  const grantable = useQuery({
+    queryKey: ['staff', 'grantable-roles'],
+    queryFn: fetchGrantableRoles,
+    enabled: !isEdit,
   })
 
   const {
@@ -416,17 +415,24 @@ export function StaffFormPage() {
                       <label htmlFor="roleCode" className="mb-1.5 block text-sm font-medium text-ink-700">
                         Role <span className="text-danger-600">*</span>
                       </label>
-                      <select
-                        id="roleCode"
-                        className={fieldStyles}
-                        {...register('roleCode')}
-                      >
-                        {ROLES.map((r) => (
-                          <option key={r.value} value={r.value}>{r.label}</option>
-                        ))}
-                      </select>
+                      {/* Drawn once the roles are here: a select cannot show a choice whose option is missing. */}
+                      {grantable.data ? (
+                        <select
+                          id="roleCode"
+                          className={fieldStyles}
+                          {...register('roleCode')}
+                        >
+                          {grantable.data.map((r) => (
+                            <option key={r.code} value={r.code}>{r.name}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <p id="roleCode" className="text-sm text-ink-500">
+                          {grantable.isError ? 'The roles could not be loaded.' : 'Loading roles…'}
+                        </p>
+                      )}
                       <p className="mt-1.5 text-xs text-ink-500">
-                        {ROLES.find((r) => r.value === watch('roleCode'))?.hint}
+                        {grantable.data?.find((r) => r.code === watch('roleCode'))?.description}
                       </p>
                     </div>
                   </div>
@@ -445,6 +451,13 @@ export function StaffFormPage() {
           </Button>
         </div>
       </form>
+
+      {/* Outside the form: its own endpoint, its own confirmation, never part of Save changes. */}
+      {isEdit && existing.data && (
+        <div className="mt-6">
+          <LoginRoleCard staff={existing.data} />
+        </div>
+      )}
     </PageContainer>
   )
 }

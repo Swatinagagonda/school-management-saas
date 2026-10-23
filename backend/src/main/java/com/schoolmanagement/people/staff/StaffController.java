@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.time.Duration;
 import com.schoolmanagement.common.dto.PageResponse;
 import com.schoolmanagement.iam.password.TemporaryPasswordRequest;
+import com.schoolmanagement.people.staff.dto.ChangeLoginRoleRequest;
+import com.schoolmanagement.people.staff.dto.GrantableRoleResponse;
 import com.schoolmanagement.people.staff.dto.StaffDetail;
 import com.schoolmanagement.people.staff.dto.StaffRequest;
 import com.schoolmanagement.people.staff.dto.StaffSummary;
@@ -59,9 +61,11 @@ public class StaffController {
             List.of("firstName", "lastName", "employeeNumber", "joiningDate", "designation", "createdAt");
 
     private final StaffService staffService;
+    private final StaffLoginRoleService loginRoleService;
 
-    public StaffController(StaffService staffService) {
+    public StaffController(StaffService staffService, StaffLoginRoleService loginRoleService) {
         this.staffService = staffService;
+        this.loginRoleService = loginRoleService;
     }
 
     @GetMapping
@@ -178,6 +182,26 @@ public class StaffController {
     public ResponseEntity<StaffDetail> changeStatus(
             @PathVariable UUID id, @Valid @RequestBody UpdateStaffStatusRequest request) {
         return ResponseEntity.ok(staffService.changeStatus(id, request));
+    }
+
+    /** For the role dropdowns: hiring with a login, and changing a login's role. */
+    @GetMapping("/grantable-roles")
+    @PreAuthorize("hasAuthority('staff:create') or hasAuthority('user:manage')")
+    @Operation(summary = "The roles a staff member's sign-in may be given")
+    public ResponseEntity<List<GrantableRoleResponse>> grantableRoles() {
+        return ResponseEntity.ok(loginRoleService.grantableRoles());
+    }
+
+    /**
+     * Admin only (user:manage). Not your own; never the school's last admin
+     * who can sign in; written to the audit log; the person is signed out.
+     */
+    @PutMapping("/{id}/login-role")
+    @PreAuthorize("hasAuthority('user:manage')")
+    @Operation(summary = "Change a staff member's sign-in role")
+    public ResponseEntity<StaffDetail> changeLoginRole(@PathVariable UUID id,
+                                                       @Valid @RequestBody ChangeLoginRoleRequest request) {
+        return ResponseEntity.ok(loginRoleService.changeRole(id, request.roleCode()));
     }
 
     @PostMapping("/{id}/reset-password")

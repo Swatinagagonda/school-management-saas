@@ -2573,6 +2573,33 @@ frontend 361/361 (new `AdmissionFormPrintPage.test.tsx` 2); browser 24/24 (new
 `admission-form.spec.ts`: from the student's page to a new tab, logo and photo loaded, both
 parents, no menu or artwork, and the toolbar hidden on paper).
 
+### Changing a staff member's sign-in role (2026-10-20)
+
+A school admin opens a staff member's **Edit profile** and uses the **Sign-in role** card. The
+dropdown offers the roles in `RoleAllowList.STAFF`, served by `GET /staff/grantable-roles`, so the
+screen cannot offer a role the server would refuse. The hire form now uses the same list. Before
+this, it was missing Principal and Office clerk; that was fixed in its own commit.
+
+`PUT /staff/{id}/login-role` (`user:manage`, school admin only):
+
+| Rule | How |
+|---|---|
+| Admin only | `user:manage`; every other role gets a 403. A role outside the allow-list (SUPER_ADMIN, PARENT) is a 400 |
+| Not yourself | Refused, and the card says so instead of showing a dropdown |
+| Last school admin | Refused when the person is the only school admin who can sign in (ACTIVE or LOCKED). The school admins' rows are locked (`FOR UPDATE`) first, so two admins demoting each other at the same moment cannot both succeed. Through the screens this cannot happen: the person changing a role is always a school admin, so there is always another. `StaffLoginRoleTest` covers it, including the race (without the lock it failed 3 out of 3 runs) |
+| Portal role kept | A staff member who is also a parent keeps PARENT; only the staff role changes |
+| Signed out | All their sessions are revoked. Permissions are read from the database on every request, so the new role applies at once; their sign-in token stops working within 15 minutes |
+| Audit | One `ROLE_CHANGED` row in `audit_log` with who, when, IP, browser, and the roles before and after |
+
+`audit_log` (V34) is new: per school (RLS), and append-only. The application's database role has
+no UPDATE or DELETE on it, as with `mark_corrections`. For now only role changes write to it, and
+there is no screen to view it yet.
+
+**Verified:** backend 1001/1001 (new `StaffLoginRoleTest` 9); frontend 366/366 (new
+`LoginRoleCard.test.tsx` 4, `StaffFormPage.test.tsx` 1); browser 25/25 (new
+`staff-role.spec.ts`: a teacher becomes an office clerk, and on signing in again her menu has
+Enquiries and no Enter marks; a second admin finds no dropdown on his own profile).
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
