@@ -108,6 +108,8 @@ const MessagesPage = page(() => import('@/features/messaging/MessagesPage'), 'Me
 const OnlinePaymentsPage = page(() => import('@/features/payments/OnlinePaymentsPage'), 'OnlinePaymentsPage')
 const PayPage = page(() => import('@/features/payments/PayPage'), 'PayPage')
 const SimulatedCheckoutPage = page(() => import('@/features/payments/PayPage'), 'SimulatedCheckoutPage')
+const PrivacyPage = page(() => import('@/features/legal/LegalPages'), 'PrivacyPage')
+const TermsPage = page(() => import('@/features/legal/LegalPages'), 'TermsPage')
 
 /**
  * Route tree.
@@ -126,6 +128,9 @@ export const router = createBrowserRouter([
   // other's accounts.
   { path: '/login', element: <LoginPage /> },
   { path: '/portal/login', element: <PortalLoginPage /> },
+  // The privacy notice and terms (drafts): public, plain background, outside the shell.
+  { path: '/privacy', element: <Suspense fallback={<PageSkeleton />}><PrivacyPage /></Suspense> },
+  { path: '/terms', element: <Suspense fallback={<PageSkeleton />}><TermsPage /></Suspense> },
   {
     // Its own Suspense: this route sits outside the shell, which is where the
     // shared boundary lives.

@@ -261,4 +261,48 @@
     scrollbar-width: thin;
     scrollbar-color: oklch(1 0 0 / 0.18) transparent;
   }
+
+  /* The public homepage's motion. Gentle, and all of it off under
+     prefers-reduced-motion (the rule in the base layer, and below). */
+  .efs-float {
+    transform-box: fill-box;
+    animation: float 7s ease-in-out infinite;
+  }
+  .efs-float-delay {
+    animation-delay: -3.5s;
+  }
+  .efs-pulse {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: efs-pulse 2.8s ease-in-out infinite;
+  }
+  @keyframes efs-pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.08); }
+  }
+
+  /* Scroll-in: useReveal adds .reveal-armed only to sections still below the
+     screen, and only where motion is welcome, then .reveal-shown as each one
+     arrives. Without JavaScript, or with reduced motion, nothing is ever
+     hidden: reading is never held up by an animation. */
+  .reveal-armed {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  .reveal-shown {
+    opacity: 1;
+    transform: none;
+    transition: opacity 700ms var(--ease-out-soft), transform 700ms var(--ease-out-soft);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .efs-float,
+    .efs-pulse {
+      animation: none;
+    }
+    .reveal-armed {
+      opacity: 1;
+      transform: none;
+    }
+  }
 }

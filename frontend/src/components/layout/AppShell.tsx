@@ -8,6 +8,7 @@ import { Menu, type MenuItem } from '@/components/ui/Menu'
 import { PageSkeleton } from '@/components/ui/States'
 import { hasPortal } from '@/features/auth/access'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { BRAND_NAME } from '@/features/landing/brand'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { CampusScopeProvider } from '@/features/scope/CampusScope'
 import { cn } from '@/lib/cn'
@@ -144,7 +145,7 @@ export function AppShell() {
           {/* Phones: the product mark, since the rail is hidden. */}
           <Link to="/" className="flex min-w-0 items-center gap-2.5 lg:hidden" aria-label="Dashboard">
             <SchoolMark size="sm" />
-            <span className="truncate text-sm font-semibold text-ink-900">{user?.schoolName ?? 'School Management'}</span>
+            <span className="truncate text-sm font-semibold text-ink-900">{user?.schoolName ?? BRAND_NAME}</span>
           </Link>
 
           {/* Desktop: where you are. Shown from xl, not lg: the bar also
