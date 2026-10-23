@@ -197,11 +197,60 @@ class AuthServiceIntegrationTest {
                     .isInstanceOf(AuthService.AuthenticationFailedException.class);
         }
 
-        // Even the CORRECT password is now refused, with a distinct exception.
+        // Even the CORRECT password is now refused -- with the same answer as a
+        // wrong password, so the lock does not reveal that the email is real
+        // (security review pass 2, finding 4). It was a distinct 423 with the
+        // unlock time.
+        String wrongPassword = messageOf(() -> authService.login(
+                new LoginRequest("nobody-" + UUID.randomUUID() + "@example.com", PASSWORD), "127.0.0.1", "test"));
         assertThatThrownBy(() -> authService.login(login(PASSWORD), "127.0.0.1", "test"))
-                .isInstanceOf(AuthService.AccountLockedException.class);
+                .isInstanceOf(AuthService.AuthenticationFailedException.class)
+                .hasMessage(wrongPassword)
+                .hasMessageContaining("paused for 15 minutes");
 
         assertThat(userRepository.findById(user.getId()).orElseThrow().isLockedOut()).isTrue();
+    }
+
+    @Test
+    @DisplayName("a locked account takes as long to refuse as an unknown one")
+    void lockedAccountIsNotFasterToRefuse() {
+        for (int attempt = 0; attempt < 5; attempt++) {
+            assertThatThrownBy(() -> authService.login(login("WrongPassword123"), "127.0.0.1", "test"));
+        }
+        // A BCrypt check at strength 12 takes well over 50 ms; the old locked
+        // path hashed nothing and answered in a few milliseconds.
+        long started = System.nanoTime();
+        assertThatThrownBy(() -> authService.login(login(PASSWORD), "127.0.0.1", "test"));
+        assertThat(java.time.Duration.ofNanos(System.nanoTime() - started)).isGreaterThan(java.time.Duration.ofMillis(50));
+    }
+
+    @Test
+    @DisplayName("once a lock runs out, the count starts again: one wrong attempt does not lock again")
+    void anExpiredLockStartsTheCountAgain() {
+        // Five failures with a lock that has already run out.
+        for (int attempt = 0; attempt < 5; attempt++) {
+            user.recordFailedLogin(5, java.time.Duration.ofSeconds(-1));
+        }
+        user = userRepository.saveAndFlush(user);
+        assertThat(user.isLockedOut()).isFalse();
+
+        assertThatThrownBy(() -> authService.login(login("WrongPassword123"), "127.0.0.1", "test"))
+                .isInstanceOf(AuthService.AuthenticationFailedException.class);
+
+        User reloaded = userRepository.findById(user.getId()).orElseThrow();
+        assertThat(reloaded.getFailedLoginAttempts()).isEqualTo(1);
+        assertThat(reloaded.isLockedOut()).isFalse();
+        // And the right password works.
+        assertThat(authService.login(login(PASSWORD), "127.0.0.1", "test").accessToken()).isNotBlank();
+    }
+
+    private static String messageOf(Runnable action) {
+        try {
+            action.run();
+        } catch (RuntimeException refused) {
+            return refused.getMessage();
+        }
+        throw new AssertionError("expected a refusal");
     }
 
     @Test

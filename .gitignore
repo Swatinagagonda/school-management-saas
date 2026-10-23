@@ -85,3 +85,10 @@ temp/
 *.tmp
 *.bak
 *.swp
+
+# ---------------------------------------------------------------
+# Local-only files the owner keeps out of the repository
+# (security review pass 2, finding 16)
+# ---------------------------------------------------------------
+/run-app.bat
+/docs/UI_REDESIGN_PROMPT.md

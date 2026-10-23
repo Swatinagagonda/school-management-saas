@@ -58,3 +58,10 @@ app:
     secret: dGVzdC1vbmx5LXNpZ25pbmcta2V5LW5vdC1hLXNlY3JldC1kby1ub3QtdXNlLWluLXByb2R1Y3Rpb24tMTIzNDU2
     access-token-ttl: PT15M
     refresh-token-ttl: P7D
+  # Every MockMvc request comes from 127.0.0.1, so the whole suite would share
+  # one address's sign-in limits. SignInLimitsTest sets small ones of its own.
+  security:
+    rate-limits:
+      sign-in-failures-per-minute: 100000
+      password-reset-per-minute: 100000
+      register-school-per-minute: 100000

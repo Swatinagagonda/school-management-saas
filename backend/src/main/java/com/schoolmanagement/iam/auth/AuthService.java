@@ -47,8 +47,15 @@ public class AuthService {
      * login endpoint into an account-enumeration oracle: an attacker could
      * harvest which email addresses are registered without ever guessing a
      * password. One message for both closes that.
+     *
+     * <p>A locked account gets it too (security review pass 2, finding 4). It
+     * mentions the pause because someone locked out with the right password
+     * sees it, and must not conclude the password is wrong.
      */
-    private static final String GENERIC_CREDENTIAL_FAILURE = "Invalid email or password";
+    private String credentialFailure() {
+        return "Invalid email or password. After several wrong attempts, signing in is paused for %d minutes."
+                .formatted(jwtService.properties().lockoutDuration().toMinutes());
+    }
 
     private final UserRepository userRepository;
     private final SchoolRepository schoolRepository;
@@ -87,7 +94,7 @@ public class AuthService {
      * on these exceptions undid every recorded failure, which allowed
      * unlimited password guessing over HTTP.
      */
-    @Transactional(noRollbackFor = {AuthenticationFailedException.class, AccountLockedException.class})
+    @Transactional(noRollbackFor = AuthenticationFailedException.class)
     public LoginResponse login(LoginRequest request, String ipAddress, String userAgent) {
         // A list, not an Optional. Email is unique per school, not globally,
         // so the same address can legitimately exist at two schools. Treating
@@ -100,15 +107,19 @@ public class AuthService {
             // alone reveals which emails exist.
             passwordEncoder.matches(request.password(), dummyHash());
             log.debug("Login attempt for unknown email");
-            throw new AuthenticationFailedException(GENERIC_CREDENTIAL_FAILURE);
+            throw new AuthenticationFailedException(credentialFailure());
         }
 
         User user = selectCandidate(candidates, request.password());
 
         if (user.isLockedOut()) {
+            // The same answer, in the same time, as a wrong password (security
+            // review pass 2, finding 4). A distinct 423 with the unlock time,
+            // sent without hashing, told anyone which emails were real: an
+            // unknown email never locks.
+            passwordEncoder.matches(request.password(), dummyHash());
             log.warn("Login attempt on locked account {}", user.getId());
-            throw new AccountLockedException(
-                    "Too many failed attempts. Try again after " + user.getLockedUntil());
+            throw new AuthenticationFailedException(credentialFailure());
         }
 
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
@@ -117,7 +128,7 @@ public class AuthService {
                     jwtService.properties().lockoutDuration());
             userRepository.save(user);
             log.debug("Failed login for user {} (attempt {})", user.getId(), user.getFailedLoginAttempts());
-            throw new AuthenticationFailedException(GENERIC_CREDENTIAL_FAILURE);
+            throw new AuthenticationFailedException(credentialFailure());
         }
 
         // Password is correct. Account state is checked only now, so the
@@ -364,13 +375,6 @@ public class AuthService {
     public static class AuthenticationFailedException extends ApiException {
         public AuthenticationFailedException(String message) {
             super(HttpStatus.UNAUTHORIZED, ErrorCode.INVALID_CREDENTIALS, message);
-        }
-    }
-
-    /** 423. Locked by repeated failures. */
-    public static class AccountLockedException extends ApiException {
-        public AccountLockedException(String message) {
-            super(HttpStatus.LOCKED, ErrorCode.ACCOUNT_LOCKED, message);
         }
     }
 

@@ -142,11 +142,22 @@ app:
     max-failed-login-attempts: 5
     lockout-duration: PT15M
 
+  # Per-address limits on the sign-in endpoints (security review pass 2).
+  # Sign-in and refresh count only failures, so a school signing in from one
+  # connection is never slowed; the others count every request.
+  security:
+    rate-limits:
+      sign-in-failures-per-minute: 10
+      password-reset-per-minute: 5
+      register-school-per-minute: 3
+
   # Online fee payment by UPI (STEP 2C-b). Each school enters its own
   # Razorpay keys in Settings; their secrets are encrypted with
   # PAYMENTS_ENCRYPTION_KEY (32 random bytes, base64: openssl rand -base64 32).
   # Without it online payments are unavailable. The gateway is "simulated"
   # (no internet, no money: development and tests) or "razorpay".
+  # "simulated" starts only under the local or test profile; every other
+  # server must set PAYMENTS_GATEWAY=razorpay, or it will not start.
   payments:
     gateway: ${PAYMENTS_GATEWAY:simulated}
     encryption-key: ${PAYMENTS_ENCRYPTION_KEY:}

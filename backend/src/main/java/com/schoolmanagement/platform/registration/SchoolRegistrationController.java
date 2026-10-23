@@ -1,9 +1,11 @@
 package com.schoolmanagement.platform.registration;
 
+import com.schoolmanagement.iam.auth.SignInLimits;
 import com.schoolmanagement.platform.registration.dto.RegisterSchoolRequest;
 import com.schoolmanagement.platform.registration.dto.RegisterSchoolResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,15 +25,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class SchoolRegistrationController {
 
     private final SchoolRegistrationService registrationService;
+    private final SignInLimits limits;
 
-    public SchoolRegistrationController(SchoolRegistrationService registrationService) {
+    public SchoolRegistrationController(SchoolRegistrationService registrationService, SignInLimits limits) {
         this.registrationService = registrationService;
+        this.limits = limits;
     }
 
     @PostMapping("/register-school")
     @Operation(summary = "Create a school, its first administrator, a default campus and session")
     public ResponseEntity<RegisterSchoolResponse> register(
-            @Valid @RequestBody RegisterSchoolRequest request) {
+            @Valid @RequestBody RegisterSchoolRequest request, HttpServletRequest http) {
+        // Per address (review pass 2, finding 2); a daily cap is planned before launch.
+        limits.registration(http);
         return ResponseEntity.status(201).body(registrationService.register(request));
     }
 }

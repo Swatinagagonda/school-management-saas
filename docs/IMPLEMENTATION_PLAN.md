@@ -1298,7 +1298,8 @@ tests; a few end-to-end journeys (login, add student, mark attendance, collect a
 
 **Security review:** a documented pass over the OWASP Top 10 against this codebase, each item
 with either a control or a stated accepted risk; security headers and CSP; CORS tightened per
-environment; refresh tokens moved to `httpOnly` cookies; audit log completed
+environment; refresh tokens moved to `httpOnly` cookies and a CSP (review pass 2, finding 9);
+a lockout that a stranger cannot keep re-arming against someone (review pass 2, finding 4); audit log completed
 (`V12__audit.sql`); dependency scanning; secret scanning; Swagger disabled in production.
 
 ### Review pass 1 (2026-10-01): the STEP 2C–2E code
@@ -2600,6 +2601,153 @@ there is no screen to view it yet.
 `staff-role.spec.ts`: a teacher becomes an office clerk, and on signing in again her menu has
 Enquiries and no Enter marks; a second admin finds no dropdown on his own profile).
 
+### Review pass 2 (2026-10-23): before the pilot
+
+Scope (owner request): the public pay page and the payment webhook, stored gateway keys and
+secrets, role limits including Principal and Office clerk, tenant isolation, sign-in, file
+uploads, the demo request form, the parent and student portals, and personal data in logs.
+Method: the code was read, then each area was tried against the dev backend with two throwaway
+schools (their own students, guardians, fees, receipts, staff, enquiries, photos, parent, student,
+teacher, clerk and principal sign-ins, and online payments on the simulated gateway). Rule for
+this pass: nothing is called safe unless it was tried. Critical and High are fixed in this pass;
+Medium and below wait for the owner's choice. Branch `fix/security-pass2`.
+
+| # | Severity | Finding | How it was shown | Fix proposed |
+|---|---|---|---|---|
+| 1 | **High** -- fixed | The payment gateway defaulted to `simulated` on every server. The production profile did not change it, so a server started without `PAYMENTS_GATEWAY` ran the simulated gateway. Its "Approve in UPI app" button records a real receipt with no money moved: anyone holding a pay link could mark a fee paid for nothing | Code (`GatewayConfig`, `application.yml`, `application-prod.yml`); `GatewayConfigTest` failed before the fix | Done: simulated starts only under the `local` or `test` profile. Any other start refuses to boot and says to set `PAYMENTS_GATEWAY=razorpay` |
+| 2 | **Medium** -- fixed | No limit per address on sign-in. 40 wrong sign-ins in a row from one address were all answered. The 5-attempt lockout is per account, so one common password tried across many emails (password spraying) is unlimited. Each attempt costs about 0.75 s of server CPU (BCrypt), so a flood from one machine can slow the server for everyone | Live: 40 × 401, no 429 | A per-address limit on `/auth/login`, `/auth/refresh`, `/auth/forgot-password`, `/auth/reset-password` and `/auth/register-school` (for example 10 a minute for sign-in), using the existing `PublicRateLimiter` |
+| 3 | **Medium** -- fixed | The webhook's limit (300 a minute) counts every call for the school, before the signature is checked. 300 unsigned junk calls in a minute made Razorpay's genuine, signed webhook get 429. The school's id is in the webhook address, and `/auth/me` gives it to every signed-in user, parents and students included. Money is not lost: the reconcile job asks Razorpay every 10 minutes about links over 30 minutes old. But receipts are delayed 30-40 minutes while it lasts, and a parent who sees "not paid" may pay twice (which becomes Refund due) | Live: 300 junk calls, then a correctly signed webhook → 429 | Count only refused calls (bad or missing signature), per address; a correctly signed webhook is never limited |
+| 4 | **Medium** -- fixed | The lockout gives itself away and can be used against someone. After 5 wrong passwords the answer changes from 401 "Invalid email or password" to 423 "Too many failed attempts. Try again after `<time>`", in about 20 ms instead of about 800 ms. An unknown email never locks, so this tells an attacker which emails are real accounts. And anyone who knows an email can lock that person out, the school admin included. From the code: the failure count is not reset when the lock expires, so after the first lock a single wrong attempt every 15 minutes keeps the account locked | Live: messages and timings; the re-lock is from the code (`User.recordFailedLogin`), not waited out | Answer a locked account with the same 401, message and BCrypt time as a wrong password. Reset the count when a lock expires. Item 2's per-address limit makes the lock-out much harder to use against someone |
+| 5 | Low -- before launch | Forgot password gives the same 202 and message for every email, but takes about 106 ms for a known one and about 12 ms for an unknown one, so timing shows which emails have accounts | Live | Do the token work (or an equal delay) off the request thread, so every request answers in the same time |
+| 6 | Low -- before launch | Anyone can register unlimited schools: 5 in a few seconds, with no limit or captcha | Live | Covered by item 2's per-address limit; a daily cap per address |
+| 7 | Low (privacy) -- fixed | Every new sign-in's email is written to the log ("Created login x@y with role PARENT"), at INFO level, which production keeps. Over time the log becomes a list of parents' and staff members' emails | Live: dev log after the probes | Log the user id instead (`AccountProvisioner`) |
+| 8 | Low -- fixed | A wrong HTTP method (for example PATCH on `/students/{id}`) and an upload with no file come back as 500 "unexpected error". Each writes a full error trace to the log at ERROR level. Nothing leaks to the caller, but it is noise, and a flood of them fills the log | Live | Answer 405, 415 and 400 for these in `GlobalExceptionHandler` |
+| 9 | Low -- Phase 16 | The refresh token (valid 7 days) is kept in `localStorage`, and the app sends no Content-Security-Policy. No XSS was found (React escapes text; there is no raw HTML anywhere in the frontend), but if one ever appears, the token can be stolen | Code | Already planned for Phase 16: `httpOnly` cookie and a CSP |
+| 10 | Low -- before launch | Demo request form: 5 a minute per address, which still allows about 7,000 a day from one address and any number from many. There is no spam trap and no duplicate check. Text such as `<img onerror=...>` is stored as typed. No screen shows demo requests yet, and React would display it as text | Live: 6th in a minute → 429; a forged `X-Forwarded-For` did not get around it | A hidden spam-trap field and a daily cap per address. Display as plain text when the operator screen is built |
+| 11 | Info | Spring creates an unused default login (`user`) and prints its password in the startup log | Live: Basic and form sign-in with it → 401 everywhere | Exclude `UserDetailsServiceAutoConfiguration` |
+| 12 | Info | The text sent to Razorpay with each payment link has the child's full name, which Razorpay's hosted page shows to whoever holds the link. Our own pay page shows only "Asha R." | Code (`PayLinkService.start`) | Send the short name |
+| 13 | Info | A pay link never expires (the same token for the invoice's whole life), so an old reminder SMS still opens it. It shows only the school, short name, period, invoice number and amount | Code | Accept, or refuse links for paid or void invoices after some months |
+| 14 | Info | One key both encrypts the gateway secrets and makes the pay-link tokens, and there is no way to change it without losing every stored secret and link | Code (`SecretBox`) | Derive two keys from it; write a key-rotation step before go-live |
+| 15 | Info | The webhook answers 404 for an unknown school id and 400 for a known one, which confirms an id exists. The ids are random UUIDs, so the risk is small | Live | Answer 400 for both |
+| 16 | Info -- fixed | `run-app.bat` and `docs/UI_REDESIGN_PROMPT.md` are not in `.gitignore` (`.env` is). Only care at commit time keeps them out | `git check-ignore` | Add both to `.gitignore` |
+
+Tried and held (all live on the dev backend unless marked):
+
+- **Tenant isolation.** School A's admin tried 38 requests on school B's records. All 38 were refused with 404 and nothing changed; school A's own records answered normally, so the refusals are not just broken requests. The 22 reads covered students, photos, the admission form, invoices, vouchers, concessions, payments, receipts, staff, staff photos, enquiries, enrollments, rosters, the attendance summary, portal accounts, curriculum, teacher assignments and timetables. The 16 writes covered:
+  - changing a staff member's role and resetting their password;
+  - a student's status, deleting a student, adding a guardian and their alerts;
+  - voiding an invoice, waiving a fine and reversing a payment;
+  - creating a parent sign-in for school B's guardian, and switching portal access;
+  - an enquiry, deleting a section;
+  - school A records that point at school B ids (a payment against B's invoice, a student in B's section, an enquiry for B's class).
+- **Row-level security.** All 55 tables with `school_id`, except the documented exemptions (`users`, `roles`, `pay_link_index`), have it switched on and forced, with the `app.current_school` policy (catalog query on the dev database). The existing test checks only that a policy exists. Every query on `users` filters by school or uses an id taken from a row already limited to the school (code).
+- **Parent and student portals.**
+  - A parent asking for another family's child, in their own school or another, got 404 on every page: the child, photo, attendance, results, fees, payments, timetable and pay.
+  - Their own child with someone else's invoice: 404.
+  - All 11 staff pages they tried: 403.
+  - Switching off a parent's access applies at once, even to a sign-in already open.
+  - A student account reaches only `/portal/me`; the parent and staff pages give 403.
+- **Roles.** Teacher and Office clerk get 403 on fees, receipts, payments, gateway settings, school settings, staff, loans, financial reports, grantable roles, changing roles and resetting passwords. The Principal reads fees, receipts, staff and loans (the read-only grant decided in V31) and is refused settings, gateway settings, role changes and password resets. `RoleBoundaryTest` asserts the same over HTTP. Every one of the 271 endpoints has a permission check, apart from the public and sign-in ones, and reports, which check per report in the service (code).
+- **Payment webhook.**
+  - No signature, a forged one, or one signed with another school's secret: 400, nothing recorded.
+  - A correctly signed payment for a link the school never made: held as Refund due, never a receipt.
+  - The same payment sent again: a duplicate, not a second receipt.
+  - Amount and currency are checked against the link and the balance (code, and existing tests).
+- **Pay page.** It shows the school, "Asha R.", the period, the invoice number and the amount due, and nothing else. Guessing tokens: 404, then 429 after 60 a minute. Tokens are 128-bit HMACs, and only their SHA-256 is stored (database checked).
+- **Secrets.**
+  - The gateway settings screen gets only "set, ending 1234". No key or webhook secret was in the response.
+  - In the database, all 21 stored secrets are encrypted (AES-256-GCM), none in plain text.
+  - Refresh and reset tokens are stored only as SHA-256 hashes (all 5,787 and all 10 rows).
+  - Git history (all branches) has only placeholder values in `.env.example`, and `.env` was never committed.
+- **Sign-in.**
+  - "Invalid email or password" is the same for an unknown email and a wrong password, and takes about the same time (about 760 ms against 800 ms).
+  - Forged tokens are refused (401): algorithm "none", changed roles, a changed school, a parent's token claiming School admin, and a token signed with a guessed key.
+  - Reset links: 256 random bits, stored hashed, valid 30 minutes, single use, newest only. Using one signs out every session (code). 30 made-up tokens: 400 each.
+- **Uploads.**
+  - SVG, HTML named `.png`, an empty file, a 3.5 MB file, a 20000×20000 PNG bomb, and a non-image named as a photo: all refused with clear messages, for student photos, staff photos and the logo.
+  - Photos come back re-encoded as JPEG, with `nosniff` and private caching (pass 1's fix holds).
+  - Bulk admission refused a zip bomb (200 MB unpacked), a picture named `.xlsx`, a 4 MB file, and an HTML file.
+- **Logs.**
+  - No phone number, password, token or reset link appeared in the dev log after all the probes.
+  - The demo form logs only its id.
+  - Two hires racing with one email: one got 201, the others 409, and no database error carrying the email reached the log.
+
+Not verified in this pass:
+
+- The production profile itself was not started. The webhook's forwarded-address handling (`TRUSTED_PROXIES`), Swagger being off, HSTS over real HTTPS, and health details being hidden were read from the configuration, not tried.
+- The real Razorpay gateway: no live keys and no internet calls. Its signature format is checked by our tests against our own signing code, not against a real Razorpay webhook.
+- Email delivery of reset links (no mail server); the timing in item 5 is without email.
+- Load: no flood beyond a few hundred requests. Item 2's CPU cost per sign-in was measured, not taken to the point where the server slows.
+- The re-lock in item 4 was read in the code, not waited out over 15 minutes.
+- Every endpoint was not probed across schools: 38 of about 270 were, chosen for personal data and money. The rest rely on the same `findByUuid` under RLS, read but not each tried.
+- Dependency and container vulnerability scanning (not set up yet; planned for Phase 16).
+- The frontend's production hosting headers (CSP, HSTS, caching), which depend on where it is deployed.
+
+#### Fixes (2026-10-23, branch `fix/security-pass2`)
+
+The owner chose to fix 1-4, 7, 8 and 16 now, and 5, 6 and 10 before launch. 9 stays in Phase 16.
+
+- **1. Gateway.** `GatewayConfig` starts the simulated gateway only under the `local` or `test`
+  profile. Anywhere else the server stops at startup and asks for `PAYMENTS_GATEWAY=razorpay`.
+  `GatewayConfigTest` failed before the fix.
+- **2. Sign-in limits per address** (`SignInLimits`, on `PublicRateLimiter`, settings under
+  `app.security.rate-limits`):
+  - Sign-in and token refresh: 10 *failures* a minute. Successful sign-ins are never counted, so
+    a school on one connection is never slowed.
+  - Forgot password and reset password: 5 a minute each.
+  - Registering a school: 3 a minute.
+  - The address is the connection's own, never `X-Forwarded-For`. Behind a proxy, Tomcat takes it
+    from that header only for `TRUSTED_PROXIES`.
+  - The test profile raises the limits, since every MockMvc request comes from 127.0.0.1.
+  - The local profile allows 60 registrations a minute: with 3, four browser journeys that each
+    register a school were refused 429 (first browser run after the fix). Every other limit
+    is the same locally as in production.
+- **3. Webhook.** Every call is checked, and a correctly signed one is always acted on, even
+  from an address that has been cut off. Refused calls (a missing or wrong signature, an unknown
+  school) are counted per address, and after 30 in a minute that address gets 429 instead of
+  400. A first version refused the address before checking. The live re-check after the fix
+  caught a signed webhook refused that way, and behind a proxy without `TRUSTED_PROXIES`
+  Razorpay shares the junk's address.
+- **4. Lockout.** A locked account gets the same 401, the same message and the same BCrypt time
+  as a wrong password. The message now reads "Invalid email or password. After several wrong
+  attempts, signing in is paused for 15 minutes", for everyone alike, so someone locked out with
+  the right password is not misled. A lock that has run out starts the count again. Left open:
+  someone who knows an email can still keep that account locked with 5 wrong attempts every 15
+  minutes. That fits inside the per-address limit. A real fix (a lock per address and account,
+  or a challenge after a few failures) is a design change, kept for Phase 16.
+- **7. Logs.** `AccountProvisioner` logs the new account's id, not its email.
+- **8. Errors.** `GlobalExceptionHandler` answers 405 (with `Allow`), 415 and 400 "Choose a file
+  to upload" for a wrong method, a wrong content type and a missing file. Before, these were
+  500s with a stack trace at ERROR.
+- **16.** `run-app.bat` and `docs/UI_REDESIGN_PROMPT.md` are in `.gitignore`.
+
+Tests:
+
+- `ReviewPass2Test` (8), over HTTP with small limits of its own:
+  - three failures from one address, then 429 there, even with the right password, but not
+    from another address;
+  - six successful sign-ins in a minute, all 200;
+  - refresh, forgot, reset and register limits;
+  - `X-Forwarded-For` does not get round the limit;
+  - 30 junk webhooks, then 429 for that address, while 35 signed ones from another address
+    all succeed;
+  - the log names a new account by id, not email;
+  - 405, 415 and 400 instead of 500, and no "Unhandled exception" in the log.
+- `AuthServiceIntegrationTest`: a locked account gets a wrong password's message; it is not
+  faster to refuse; an expired lock starts the count again.
+- `PasswordResetTest`: a locked account is 401, not 423.
+
+Fixes 2, 3, 4, 7 and 8 were shown before the fix by the live probes above, not by running
+the new tests on the old code. Only finding 1's test was run against the old code.
+
+**Verified after the fixes:** backend 1014/1014; frontend 366/366; browser 25/25. Live on the dev
+backend:
+- a locked account and an unknown email both get 401, the same message, in about 0.8 s;
+- after 10 wrong sign-ins from one address, 429 for the rest of the minute;
+- 300 junk webhooks: 30 × 400, then 429, while a correctly signed one from the same address got 200;
+- 415 for a wrong content type;
+- no emails and no "Unhandled exception" in the dev log after a full browser run.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
@@ -2612,3 +2760,18 @@ Enquiries and no Enter marks; a second admin finds no dropdown on his own profil
   leaving, bonafide (2F-c). Later: the combined result in the portal.
 - **G. Learning and communication.** Done: parent alerts by SMS and WhatsApp in test mode (2G-a). Next: real providers when the school has accounts.
 - **H. Admin list, ID cards (no barcode), stock and inventory.**
+
+**Before launch** (security review pass 2, owner decision 2026-10-23):
+
+- Forgot password answers in the same time for every email: do the token work, or an equal
+  delay, off the request thread (finding 5).
+- A daily cap per address on registering a school, on top of 3 a minute (finding 6).
+- Demo request form: a hidden spam-trap field and a daily cap per address. Show its text as
+  plain text when the operator screen is built (finding 10).
+- Set `PAYMENTS_GATEWAY=razorpay` on the server: since finding 1, it will not start without it.
+- Set `TRUSTED_PROXIES` to the reverse proxy's address. Without it every request appears to come
+  from the proxy, so the sign-in limit (finding 2) would treat the whole server as one address:
+  10 wrong passwords anywhere, in any school, would pause sign-in for everyone for the rest of
+  that minute. The staff check-in network check needs it too (pass 1, finding 2). Also known:
+  the sign-in limit is per address, so a school whose staff share one internet connection
+  shares one allowance of 10 wrong passwords a minute.
