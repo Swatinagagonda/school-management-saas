@@ -1,6 +1,8 @@
 import { apiClient } from '../client'
 import type {
   CheckinCard,
+  GrantableRole,
+  GrantableRoleOption,
   PageResponse,
   StaffDetail,
   StaffFilters,
@@ -93,4 +95,16 @@ export async function fetchCheckinCards(): Promise<CheckinCard[]> {
 
 export async function resetStaffPassword(id: string, temporaryPassword: string): Promise<void> {
   await apiClient.post(`/staff/${id}/reset-password`, { temporaryPassword })
+}
+
+/** The roles a staff sign-in may be given; the server's allow-list, in its order. */
+export async function fetchGrantableRoles(): Promise<GrantableRoleOption[]> {
+  const { data } = await apiClient.get<GrantableRoleOption[]>('/staff/grantable-roles')
+  return data
+}
+
+/** School admins only. The person is signed out everywhere afterwards. */
+export async function changeStaffLoginRole(id: string, roleCode: GrantableRole): Promise<StaffDetail> {
+  const { data } = await apiClient.put<StaffDetail>(`/staff/${id}/login-role`, { roleCode })
+  return data
 }

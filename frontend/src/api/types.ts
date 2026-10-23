@@ -378,7 +378,8 @@ export type StaffStatus =
   | 'ACTIVE' | 'ON_LEAVE' | 'RESIGNED' | 'TERMINATED' | 'SUSPENDED'
 
 /** Roles a school administrator may grant. SUPER_ADMIN is deliberately absent. */
-export type GrantableRole = 'SCHOOL_ADMIN' | 'TEACHER' | 'ACCOUNTANT' | 'STAFF'
+/** Mirrors RoleAllowList.STAFF on the server. */
+export type GrantableRole = 'SCHOOL_ADMIN' | 'PRINCIPAL' | 'TEACHER' | 'ACCOUNTANT' | 'OFFICE_CLERK' | 'STAFF'
 
 export interface CreateLoginRequest {
   email: string
@@ -2643,4 +2644,13 @@ export interface AdmissionFormPrint {
   sessionName: string | null
   /** Today, in the school's time zone. */
   printedOn: string
+}
+
+// ------------------------------------------------------------ staff sign-in role
+
+/** A role a staff sign-in may be given, as the server names and describes it. */
+export interface GrantableRoleOption {
+  code: GrantableRole
+  name: string
+  description: string | null
 }
