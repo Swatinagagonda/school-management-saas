@@ -2989,6 +2989,11 @@ before the button. They are now named ("Choose a logo file", "Choose a photo fil
 Tab order (`tabIndex={-1}`); the button opens them. `upload-boxes.spec.ts` checks the name, that Tab
 never stops on a file box, and that Enter on the button opens the file chooser, on all three pages.
 
+**The details list on a student's and a staff member's page.** The Address field was wrapped in an
+extra `<div>` inside the `<dl>`, which breaks the list for a screen reader (`definition-list`,
+`dlitem`). The field now spans both columns itself. `upload-boxes.spec.ts` scans both pages in
+full.
+
 **Tests.** `contrast.spec.ts`: the dashboard and seven office pages pass the scan in light. It
 fails on the code before this fix (the breadcrumb and the dashboard percentages). A second test
 scans the parent and student sign-in pages in light and dark.

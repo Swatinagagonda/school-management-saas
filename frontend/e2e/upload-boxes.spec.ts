@@ -21,12 +21,11 @@ async function call<T>(api: APIRequestContext, method: 'get' | 'post', path: str
   return (text ? JSON.parse(text) : null) as T
 }
 
-async function axe(page: Page, what: string, rules?: string[]) {
+async function axe(page: Page, what: string) {
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
   await page.waitForLoadState('networkidle')
   await page.waitForTimeout(900) // fades settle
-  const builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-  const results = await (rules ? builder.withRules(rules) : builder).analyze()
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
   expect(results.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(', ')}`), what).toEqual([])
 }
 
@@ -82,8 +81,7 @@ test('the logo and photo uploads: named, one Tab stop, Enter opens the chooser; 
   ]
   for (const { path, box, button } of pages) {
     await page.goto(path)
-    // The "Back to …" link above a student's or staff member's page is checked for contrast.
-    await axe(page, path, path === '/settings/school' ? undefined : ['color-contrast'])
+    await axe(page, path)
     // Named for a screen reader, but not a Tab stop of its own.
     await expect(page.getByLabel(box)).toHaveAttribute('tabindex', '-1')
     await tabToAndOpen(page, button)
