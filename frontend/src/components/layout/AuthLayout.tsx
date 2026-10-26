@@ -10,6 +10,7 @@ import {
 import type { ReactNode } from 'react'
 import { BrandMark, BRAND_NAME } from '@/features/landing/brand'
 import { cn } from '@/lib/cn'
+import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { BookStack, DeskLamp, PaperBackdrop, SubjectNetwork } from './SchoolScene'
 
 /**
@@ -90,7 +91,7 @@ export function AuthLayout({
     <div className="flex min-h-dvh bg-canvas">
       {/* Paper and drawings on the public doors; otherwise deep navy, slowly drifting lights, a faint grid. */}
       {illustrated ? <IllustratedPanel audience={audience} /> : (
-        <aside className="relative isolate hidden w-[44%] max-w-xl shrink-0 overflow-hidden bg-navy-950 px-12 py-12 text-white lg:flex lg:flex-col">
+        <aside data-fixed-colors className="relative isolate hidden w-[44%] max-w-xl shrink-0 overflow-hidden bg-navy-950 px-12 py-12 text-white lg:flex lg:flex-col">
           <div className="pointer-events-none absolute -left-24 -top-24 -z-10 size-96 rounded-full bg-brand-600/45 blur-[110px] motion-safe:animate-drift" aria-hidden="true" />
           <div className="pointer-events-none absolute -right-24 top-1/3 -z-10 size-80 rounded-full bg-teal-500/30 blur-[110px] motion-safe:animate-drift [animation-delay:-6s]" aria-hidden="true" />
           <div className="pointer-events-none absolute -bottom-32 left-1/4 -z-10 size-96 rounded-full bg-violet-600/35 blur-[110px] motion-safe:animate-drift [animation-delay:-12s]" aria-hidden="true" />
@@ -127,7 +128,8 @@ export function AuthLayout({
       )}
 
       {/* The form in a white card, on a softly lit background. */}
-      <main className="relative flex flex-1 items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_top_right,var(--color-brand-50),transparent_55%),radial-gradient(ellipse_at_bottom_left,oklch(0.96_0.03_180),transparent_50%)] px-4 py-10 sm:px-8">
+      <main className="relative flex flex-1 items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_top_right,var(--color-brand-50),transparent_55%),radial-gradient(ellipse_at_bottom_left,var(--efs-glow-teal,oklch(0.96_0.03_180)),transparent_50%)] px-4 py-10 sm:px-8">
+        <ThemeToggle className="absolute right-3 top-3 sm:right-5 sm:top-5" />
         <div className={cn('w-full rounded-3xl bg-white p-6 shadow-[0_24px_60px_-20px_rgb(15_23_42/0.25)] ring-1 ring-ink-200/60 sm:p-8', wide ? 'max-w-xl' : 'max-w-md')}>
           <div className="mb-8 animate-rise-in">
             {back && <div className="mb-5">{back}</div>}
@@ -163,7 +165,7 @@ export function AuthLayout({
 function IllustratedPanel({ audience }: { audience: AuthAudience }) {
   const panel = PANELS[audience]
   return (
-    <aside className="relative isolate hidden w-[44%] max-w-xl shrink-0 overflow-hidden px-12 py-12 text-ink-900 lg:flex lg:flex-col">
+    <aside data-fixed-colors className="relative isolate hidden w-[44%] max-w-xl shrink-0 overflow-hidden px-12 py-12 text-ink-900 lg:flex lg:flex-col">
       {/* A flatter oval than the landing page's, so the blue stays in the far corners, clear of the words. */}
       <PaperBackdrop shape="h-[118%] w-[195%] rotate-[24deg]" />
       <SubjectNetwork className="opacity-40" />

@@ -56,7 +56,7 @@ export function BrowserFrame({ shot, eager = false, address = 'easyflowschool.in
 export function PhoneFrame({ shot }: { shot: Shot }) {
   return (
     <figure className="mx-auto w-full max-w-[15rem]">
-      <div className="rounded-[2.2rem] bg-ink-950 p-2 shadow-[0_24px_50px_-18px_rgb(15_23_42/0.5)] ring-1 ring-ink-900/20">
+      <div data-fixed-colors className="rounded-[2.2rem] bg-ink-950 p-2 shadow-[0_24px_50px_-18px_rgb(15_23_42/0.5)] ring-1 ring-ink-900/20">
         <div className="relative overflow-hidden rounded-[1.75rem] bg-white">
           <span className="absolute left-1/2 top-1.5 z-10 h-4 w-16 -translate-x-1/2 rounded-full bg-ink-950" aria-hidden="true" />
           <img

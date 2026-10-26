@@ -201,6 +201,7 @@ export function ScanAttendancePage() {
 
   return (
     <div
+      data-fixed-colors
       className="fixed inset-0 flex flex-col bg-ink-950 text-white"
       onPointerDown={() => {
         unlockSound()

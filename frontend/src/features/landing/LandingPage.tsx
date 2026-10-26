@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type T
 import { Link } from 'react-router-dom'
 import { Menu } from '@/components/ui/Menu'
 import { Modal } from '@/components/ui/Modal'
+import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { BookDemoDialog } from './BookDemoDialog'
 import { BrandLockup, BRAND_NAME } from './brand'
 import {
@@ -302,7 +303,8 @@ export function LandingPage() {
               </a>
             ))}
           </nav>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-1 sm:gap-2">
+            <ThemeToggle />
             <button
               type="button"
               onClick={openDemo}
@@ -348,7 +350,7 @@ export function LandingPage() {
               </p>
               <h1 id="hero-title" className="mt-5 text-[2.6rem] font-extrabold leading-[1.04] tracking-tight text-navy-950 sm:text-6xl lg:text-[3.7rem]">
                 Less paperwork.{' '}
-                <span className="bg-linear-to-r from-brand-700 via-brand-600 to-teal-700 bg-clip-text text-transparent">More teaching.</span>
+                <span className="efs-headline-gradient bg-linear-to-r from-brand-700 via-brand-600 to-teal-700 bg-clip-text text-transparent">More teaching.</span>
               </h1>
               <p className="mt-5 max-w-xl text-lg leading-relaxed text-ink-700">
                 Run your whole school from one simple place: admissions, attendance, fees, exams and parent messages,
@@ -446,7 +448,7 @@ export function LandingPage() {
         </section>
 
         {/* ---------------------------------------------------------- features */}
-        <section id="features" aria-labelledby="features-title" className="scroll-mt-16 bg-linear-to-br from-navy-950 via-navy-900 to-brand-900 text-white">
+        <section id="features" aria-labelledby="features-title" data-fixed-colors className="scroll-mt-16 bg-linear-to-br from-navy-950 via-navy-900 to-brand-900 text-white">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20" data-reveal>
             <SectionHeading
               id="features-title"
@@ -526,7 +528,7 @@ export function LandingPage() {
         </section>
 
         {/* ---------------------------------------------------------- security */}
-        <section id="security" aria-labelledby="security-title" className="scroll-mt-16 bg-linear-to-br from-teal-900 via-navy-900 to-navy-950 text-white">
+        <section id="security" aria-labelledby="security-title" data-fixed-colors className="scroll-mt-16 bg-linear-to-br from-teal-900 via-navy-900 to-navy-950 text-white">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20" data-reveal>
             <SectionHeading
               id="security-title"
@@ -623,7 +625,7 @@ export function LandingPage() {
 
         {/* ----------------------------------------------------------- contact */}
         <section id="contact" aria-labelledby="contact-title" className="scroll-mt-16 px-4 py-16 sm:px-6">
-          <div className="relative isolate mx-auto grid max-w-6xl gap-8 overflow-hidden rounded-3xl bg-linear-to-br from-brand-700 via-brand-800 to-navy-900 px-6 py-12 text-white shadow-2xl sm:px-10 lg:grid-cols-[1.3fr_1fr] lg:items-center" data-reveal>
+          <div data-fixed-colors className="relative isolate mx-auto grid max-w-6xl gap-8 overflow-hidden rounded-3xl bg-linear-to-br from-brand-700 via-brand-800 to-navy-900 px-6 py-12 text-white shadow-2xl sm:px-10 lg:grid-cols-[1.3fr_1fr] lg:items-center" data-reveal>
             <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 -z-10 size-64 rounded-full bg-teal-400/30 blur-3xl" />
             <div>
               <h2 id="contact-title" className="text-2xl font-bold tracking-tight sm:text-3xl">Less paperwork starts with one call</h2>

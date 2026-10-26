@@ -1,6 +1,7 @@
 import { ArrowLeft, TriangleAlert } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { BrandLockup, BRAND_NAME } from '@/features/landing/brand'
 import { CONTACT } from '@/features/landing/content'
 
@@ -38,10 +39,13 @@ function LegalLayout({ title, children }: { title: string; children: ReactNode }
           <Link to="/" aria-label={`${BRAND_NAME}, home`} className="rounded-lg">
             <BrandLockup />
           </Link>
+          <span className="flex items-center gap-1">
+          <ThemeToggle />
           <Link to="/" className="inline-flex items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-medium text-ink-700 hover:bg-ink-100 hover:text-ink-950">
             <ArrowLeft className="size-4" aria-hidden="true" />
             Home
           </Link>
+          </span>
         </div>
       </header>
 

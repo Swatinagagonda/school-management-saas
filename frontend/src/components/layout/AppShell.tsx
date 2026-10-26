@@ -10,6 +10,7 @@ import { hasPortal } from '@/features/auth/access'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { BRAND_NAME } from '@/features/landing/brand'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
+import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { CampusScopeProvider } from '@/features/scope/CampusScope'
 import { cn } from '@/lib/cn'
 import { locate, roleLabel } from './navigation'
@@ -112,6 +113,7 @@ export function AppShell() {
       {drawerOpen && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
           <div
+            data-fixed-colors
             className="absolute inset-0 bg-ink-950/50 backdrop-blur-[2px] animate-fade-in"
             onClick={() => setDrawerOpen(false)}
             aria-hidden="true"
@@ -178,6 +180,8 @@ export function AppShell() {
                 Portal
               </Link>
             )}
+            {/* From tablet width up; on a phone the bar is full, so it lives in the menu drawer. */}
+            <span className="hidden sm:contents"><ThemeToggle /></span>
             <NotificationBell />
 
             {/* Starting a job should never require going home first. */}

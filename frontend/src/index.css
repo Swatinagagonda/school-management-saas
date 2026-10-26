@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Dark mode: generated from the colours below (scripts/theme/generate-dark-css.mjs). */
+@import "./styles/dark-theme.css";
 
 /* ==========================================================================
    Design tokens
@@ -304,5 +306,27 @@
       opacity: 1;
       transform: none;
     }
+  }
+}
+
+/* ==========================================================================
+   Dark-mode exceptions that Tailwind utilities would otherwise win over.
+   Outside every layer on purpose: unlayered rules beat layered ones, and
+   these replace utility classes (a gradient's stops, a parent-set link
+   colour) that the generated dark-theme.css cannot reach.
+   ========================================================================== */
+
+@media screen {
+  /* The homepage headline's coloured words: a lighter blue-to-teal on dark,
+     where the light-mode gradient would be too dark to read. */
+  html[data-theme="dark"] .efs-headline-gradient {
+    --tw-gradient-from: oklch(0.80 0.12 260);
+    --tw-gradient-via: oklch(0.82 0.11 230);
+    --tw-gradient-to: oklch(0.84 0.11 180);
+  }
+
+  /* Links inside the privacy notice and terms (LegalPages: [&_a]:text-brand-700). */
+  html[data-theme="dark"] .legal a {
+    color: oklch(0.80 0.12 260);
   }
 }
