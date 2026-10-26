@@ -29,15 +29,18 @@ public class SignInLimits {
     private final int failuresPerMinute;
     private final int resetsPerMinute;
     private final int registrationsPerMinute;
+    private final int registrationsPerDay;
 
     public SignInLimits(PublicRateLimiter limiter,
                         @Value("${app.security.rate-limits.sign-in-failures-per-minute:10}") int failuresPerMinute,
                         @Value("${app.security.rate-limits.password-reset-per-minute:5}") int resetsPerMinute,
-                        @Value("${app.security.rate-limits.register-school-per-minute:3}") int registrationsPerMinute) {
+                        @Value("${app.security.rate-limits.register-school-per-minute:3}") int registrationsPerMinute,
+                        @Value("${app.security.rate-limits.register-school-per-day:10}") int registrationsPerDay) {
         this.limiter = limiter;
         this.failuresPerMinute = failuresPerMinute;
         this.resetsPerMinute = resetsPerMinute;
         this.registrationsPerMinute = registrationsPerMinute;
+        this.registrationsPerDay = registrationsPerDay;
     }
 
     /**
@@ -62,9 +65,15 @@ public class SignInLimits {
         count(bucket, request, resetsPerMinute);
     }
 
-    /** Registering a school. */
+    /**
+     * Registering a school: a few a minute, and a cap a day (before-launch
+     * list, item 6), so one address cannot fill the platform with schools.
+     */
     public void registration(HttpServletRequest request) {
         count("register-school", request, registrationsPerMinute);
+        if (!limiter.allowToday("register-school", request.getRemoteAddr(), registrationsPerDay)) {
+            throw new TooManyRequestsException("Too many schools registered from this connection today. Please try again tomorrow.");
+        }
     }
 
     private void count(String bucket, HttpServletRequest request, int perMinute) {

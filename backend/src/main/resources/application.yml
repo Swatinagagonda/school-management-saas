@@ -150,6 +150,9 @@ app:
       sign-in-failures-per-minute: 10
       password-reset-per-minute: 5
       register-school-per-minute: 3
+      register-school-per-day: 10
+      # The book-a-demo form (5 a minute is fixed in PublicDemoController).
+      demo-requests-per-day: 20
 
   # Online fee payment by UPI (STEP 2C-b). Each school enters its own
   # Razorpay keys in Settings; their secrets are encrypted with

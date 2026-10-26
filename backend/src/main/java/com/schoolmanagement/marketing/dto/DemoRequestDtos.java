@@ -48,8 +48,21 @@ public final class DemoRequestDtos {
              * present value, and a form that sends it has not consented.
              */
             @AssertTrue(message = "Please tick the box so we may contact you")
-            boolean consent
+            boolean consent,
+
+            /**
+             * A spam trap (before-launch list, item 10): a field the page hides
+             * from people, so only a bot fills it in. Optional; a form that
+             * fills it is thanked as usual and stored nowhere.
+             */
+            @Size(max = 200)
+            String website
     ) {
+
+        /** True when the hidden field was filled in: a bot, not a person. */
+        public boolean caughtInTrap() {
+            return website != null && !website.isBlank();
+        }
     }
 
     /**

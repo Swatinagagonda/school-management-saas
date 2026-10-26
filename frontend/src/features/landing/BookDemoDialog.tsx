@@ -27,6 +27,8 @@ const schema = z.object({
   email: z.string().min(1, 'An email address is required').email('Enter a valid email address'),
   // Literal(true): an unticked box is a present value, and it is not consent.
   consent: z.literal(true, { message: 'Please tick the box so we may contact you' }),
+  /** The spam trap: hidden from people, so only a bot fills it in. */
+  website: z.string().max(200).optional(),
 })
 
 type Values = z.infer<typeof schema>
@@ -50,7 +52,7 @@ export function BookDemoDialog({ open, onClose }: { open: boolean; onClose: () =
     formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { fullName: '', schoolName: '', city: '', phone: '', email: '' },
+    defaultValues: { fullName: '', schoolName: '', city: '', phone: '', email: '', website: '' },
   })
 
   const send = useMutation({
@@ -95,9 +97,11 @@ export function BookDemoDialog({ open, onClose }: { open: boolean; onClose: () =
         <form
           noValidate
           className="space-y-4"
-          onSubmit={handleSubmit((values) => {
+          onSubmit={handleSubmit(({ website, ...values }) => {
             setFormError(null)
-            send.mutate(values)
+            // The trap is sent only when something is in it: a person's form
+            // carries exactly what they typed and nothing more.
+            send.mutate(website ? { ...values, website } : values)
           })}
         >
           {formError && (
@@ -125,6 +129,14 @@ export function BookDemoDialog({ open, onClose }: { open: boolean; onClose: () =
           </div>
 
           <Input label="Email" type="email" error={errors.email?.message} {...register('email')} />
+
+          {/* A spam trap (before-launch list, item 10). Off-screen rather than
+              display:none, which some bots skip; out of the tab order, and
+              hidden from screen readers, so no person ever meets it. */}
+          <div aria-hidden="true" className="absolute -left-[9999px] top-auto size-px overflow-hidden" data-testid="demo-trap">
+            <label htmlFor="demo-website">Website</label>
+            <input id="demo-website" type="text" tabIndex={-1} autoComplete="off" {...register('website')} />
+          </div>
 
           <div>
             <label className="flex items-start gap-2.5 text-sm text-ink-700">

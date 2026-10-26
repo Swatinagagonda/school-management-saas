@@ -309,6 +309,28 @@ describe('Book a free demo', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Please wait a minute')
   })
 
+  it('hides the spam trap from people: off-screen, out of the tab order, and silent to screen readers', async () => {
+    await openForm()
+    const trap = screen.getByTestId('demo-trap')
+    expect(trap).toHaveAttribute('aria-hidden', 'true')
+    expect(trap.querySelector('input')).toHaveAttribute('tabindex', '-1')
+    // From the email field, Tab goes straight to the consent tick.
+    screen.getByLabelText('Email').focus()
+    await userEvent.tab()
+    expect(screen.getByRole('checkbox')).toHaveFocus()
+  })
+
+  it('sends the trap only when something is in it, as a bot would leave it', async () => {
+    api.bookDemo.mockResolvedValue({ message: 'Thank you.' })
+    await openForm()
+    await fill()
+    await userEvent.type(screen.getByTestId('demo-trap').querySelector('input')!, 'http://spam.example')
+    await userEvent.click(screen.getByRole('checkbox'))
+    await userEvent.click(screen.getByRole('button', { name: 'Request a demo' }))
+    await screen.findByText('Thank you.')
+    expect(api.bookDemo.mock.calls[0]?.[0]).toMatchObject({ website: 'http://spam.example' })
+  })
+
   it('refuses an address that is not one', async () => {
     await openForm()
     await userEvent.type(screen.getByLabelText('Email'), 'not-an-email')

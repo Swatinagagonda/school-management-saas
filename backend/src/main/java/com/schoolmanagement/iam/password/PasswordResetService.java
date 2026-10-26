@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -70,6 +71,7 @@ public class PasswordResetService {
     private final CurrentUser currentUser;
     private final TransactionTemplate transactionTemplate;
     private final TaskExecutor mailExecutor;
+    private final TaskExecutor workExecutor;
 
     public PasswordResetService(UserRepository userRepository,
                                 SchoolRepository schoolRepository,
@@ -81,7 +83,8 @@ public class PasswordResetService {
                                 StudentAccountStanding studentAccountStanding,
                                 CurrentUser currentUser,
                                 TransactionTemplate transactionTemplate,
-                                @Qualifier("passwordResetMailExecutor") TaskExecutor mailExecutor) {
+                                @Qualifier("passwordResetMailExecutor") TaskExecutor mailExecutor,
+                                @Qualifier("passwordResetWorkExecutor") TaskExecutor workExecutor) {
         this.userRepository = userRepository;
         this.schoolRepository = schoolRepository;
         this.tokenRepository = tokenRepository;
@@ -93,6 +96,7 @@ public class PasswordResetService {
         this.currentUser = currentUser;
         this.transactionTemplate = transactionTemplate;
         this.mailExecutor = mailExecutor;
+        this.workExecutor = workExecutor;
     }
 
     // =====================================================================
@@ -112,6 +116,26 @@ public class PasswordResetService {
      */
     @Transactional(propagation = Propagation.NEVER)
     public void requestReset(String email, String ipAddress) {
+        // All of it in the background (before-launch list, item 5): looking
+        // the address up and storing a link made a known address answer about
+        // 100 ms slower than an unknown one, which told anyone which emails
+        // had accounts. Now every request answers at once, the same way.
+        try {
+            workExecutor.execute(() -> {
+                try {
+                    issueAndSend(email, ipAddress);
+                } catch (RuntimeException e) {
+                    log.error("Could not issue a password reset link", e);
+                }
+            });
+        } catch (TaskRejectedException busy) {
+            // The queue is full: a flood. Dropped, not waited on, so the
+            // answer time still says nothing; the person can ask again.
+            log.warn("Password reset request dropped: the reset queue is full");
+        }
+    }
+
+    private void issueAndSend(String email, String ipAddress) {
         List<PasswordResetMailer.ResetMail> outgoing = transactionTemplate.execute(status -> issueLinks(email, ipAddress));
         if (outgoing == null) {
             return;

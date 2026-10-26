@@ -2915,11 +2915,21 @@ choice.
 
 **Before launch** (security review pass 2, owner decision 2026-10-23):
 
-- Forgot password answers in the same time for every email: do the token work, or an equal
-  delay, off the request thread (finding 5).
-- A daily cap per address on registering a school, on top of 3 a minute (finding 6).
-- Demo request form: a hidden spam-trap field and a daily cap per address. Show its text as
-  plain text when the operator screen is built (finding 10).
+- ~~Forgot password answers in the same time for every email (finding 5).~~ **Done 2026-10-26.**
+  The lookup and the link are made by a background worker (`passwordResetWorkExecutor`: two
+  threads, a queue of 200). A request that finds the queue full is dropped and logged, never waited
+  on, so the answer is immediate and the same for every email. `BeforeLaunchTest` holds the worker
+  behind a gate to show the 202 comes back before any lookup runs, and compares answer times for a
+  known and an unknown email.
+- ~~A daily cap per address on registering a school (finding 6).~~ **Done 2026-10-26.** 10 a day per
+  address (`register-school-per-day`), on top of 3 a minute; then 429 "Please try again tomorrow".
+  `PublicRateLimiter.allowToday`: the day runs midnight to midnight UTC, kept in memory.
+- ~~Demo request form: a spam trap and a daily cap (finding 10).~~ **Done 2026-10-26.**
+  - A hidden "website" field: off-screen, out of the tab order and hidden from screen readers, so no
+    person meets it. When it is filled in, the sender gets the usual thank-you and nothing is stored.
+  - 20 requests a day per address (`demo-requests-per-day`), on top of 5 a minute.
+  - Still to do when the operator screen is built: show its text as plain text.
+- The local profile allows 1,000 registrations and demo requests a day, for the browser tests.
 - Set `PAYMENTS_GATEWAY=razorpay` on the server: since finding 1, it will not start without it.
 - Set `TRUSTED_PROXIES` to the reverse proxy's address. Without it every request appears to come
   from the proxy, so the sign-in limit (finding 2) would treat the whole server as one address:

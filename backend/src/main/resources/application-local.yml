@@ -25,6 +25,8 @@ app:
       # The browser tests register a new school in most journeys, all from
       # this machine. Every other limit stays as in production.
       register-school-per-minute: 60
+      register-school-per-day: 1000
+      demo-requests-per-day: 1000
 
 springdoc:
   api-docs:

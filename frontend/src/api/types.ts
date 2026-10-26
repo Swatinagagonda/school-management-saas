@@ -2559,6 +2559,8 @@ export interface DemoRequestPayload {
   email: string
   /** The consent tick. The server refuses the form without it. */
   consent: boolean
+  /** The hidden spam trap; sent only when a bot has filled it in. */
+  website?: string
 }
 
 /** The reply: a thank-you, with nothing the sender typed echoed back. */
