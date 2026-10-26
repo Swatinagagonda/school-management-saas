@@ -65,3 +65,5 @@ app:
       sign-in-failures-per-minute: 100000
       password-reset-per-minute: 100000
       register-school-per-minute: 100000
+      register-school-per-day: 100000
+      demo-requests-per-day: 100000

@@ -500,6 +500,117 @@ fails safe rather than falling back to the most permissive setting.
 `school_management_test`) on a developer machine. A production instance gets
 schools only when a real person completes the public signup form.
 
+### Online payments in production: `PAYMENTS_GATEWAY=razorpay`
+
+Security review pass 2, finding 1. The simulated gateway records receipts with
+no money moved, so it starts only under the `local` or `test` profile. Under
+`prod`, or with no profile, the server **refuses to start** unless
+`PAYMENTS_GATEWAY=razorpay` is set. Set it even if no school takes payments
+online yet: with no keys entered, online payment is simply off.
+
+| Variable | Required | What it is |
+|---|---|---|
+| `SPRING_PROFILES_ACTIVE` | yes | `prod` |
+| `PAYMENTS_GATEWAY` | yes | `razorpay`. Anything else stops startup; `simulated` is refused outside `local` and `test` |
+| `PAYMENTS_ENCRYPTION_KEY` | for online payment | 32 random bytes, base64: `openssl rand -base64 32`. Encrypts each school's Razorpay key secret and webhook secret (AES-256-GCM) and signs the pay-link tokens. Without it online payment is unavailable and schools cannot save keys |
+| `PUBLIC_API_BASE_URL` | for online payment | The backend's public `https://` address, as Razorpay reaches it. The webhook address shown to each school is built from it |
+| `FRONTEND_BASE_URL` | yes | The web app's public `https://` address: pay links and password-reset links point here |
+
+Keep `PAYMENTS_ENCRYPTION_KEY` in the platform's secret store, never in a
+file in the repository, and back it up with the database backups. **Losing
+or changing it** makes every stored key secret and webhook secret unreadable
+(schools must re-enter them) and every pay link already sent stop working.
+There is no rotation step yet.
+
+Each school then, in **Settings → Online payments**:
+
+1. enters its own Razorpay key id, key secret and webhook secret (live keys,
+   `rzp_live_…`, also need **Allow live payments** ticked);
+2. in the Razorpay dashboard, adds a webhook to the address the settings page
+   shows — `{PUBLIC_API_BASE_URL}/api/v1/public/payments/razorpay/webhook/{school id}`
+   — with the same webhook secret and the event **`payment_link.paid`** (the
+   only event acted on);
+3. uses **Check** to confirm the keys work.
+
+The server also needs outbound HTTPS to `api.razorpay.com`: the reconcile job
+(every 10 minutes, `app.payments.reconcile-cron`) asks Razorpay about links
+opened over 30 minutes ago with no webhook, so a missed webhook still becomes a
+receipt.
+
+### Behind a reverse proxy: `TRUSTED_PROXIES`
+
+The server uses the connection's address for the sign-in, reset, registration
+and demo-form limits, the staff check-in network check, and the audit log.
+Behind a reverse proxy (nginx, a load balancer, a CDN) every connection comes
+from the proxy, and the visitor's own address travels in `X-Forwarded-For`,
+which anyone can write. `application-prod.yml` therefore believes that header
+**only from the proxies `TRUSTED_PROXIES` names**:
+
+```yaml
+server:
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      internal-proxies: ${TRUSTED_PROXIES:}
+      remote-ip-header: x-forwarded-for
+      protocol-header: x-forwarded-proto
+```
+
+- **Not set (the default):** the header is ignored entirely, so nobody can
+  choose the address the server sees. But behind a proxy every visitor then
+  looks like the proxy: ten wrong passwords anywhere, in any school, pause
+  sign-in for everyone for the rest of that minute, and the check-in network
+  check cannot tell phones apart. **Behind a proxy, it must be set.**
+- **Set:** a Java regular expression matched against the address of the
+  machine that connected. When it matches, the server walks `X-Forwarded-For`
+  from the right, skipping trusted proxies, and uses the first address that is
+  not one. `X-Forwarded-Proto` from the proxy tells it the visitor used HTTPS.
+
+Both cases are tested against a real Tomcat: `TrustedProxiesUnsetTest` (a
+forged header is ignored) and `TrustedProxiesSetTest` (a trusted proxy's
+header is used).
+
+**How to set it safely:**
+
+1. **Name exact addresses, anchored, dots escaped.** One proxy at 10.0.0.5:
+   `TRUSTED_PROXIES=10\.0\.0\.5`. Two: `10\.0\.0\.5|10\.0\.0\.6`. The
+   expression must match the whole address, and an unescaped `.` matches any
+   character.
+2. **Never a broad range** (`.*`, `10\..*`, `\d+\.\d+\.\d+\.\d+`) unless every
+   machine in it is your own proxy. Anything matched may forge any client
+   address.
+3. **Let only the proxy reach the backend.** Firewall the backend's port, or
+   bind it to a private interface, so the only connections come from the
+   proxy. If anything else can connect directly, the trust list is the only
+   thing left between it and a forged address.
+4. **The proxy must append, not pass through blindly.** nginx:
+
+   ```nginx
+   proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+   proxy_set_header X-Forwarded-Proto $scheme;
+   proxy_set_header Host              $host;
+   ```
+
+   `$proxy_add_x_forwarded_for` adds the address nginx itself saw on the
+   right, which is the one the server keeps. Whatever a visitor wrote stays on
+   the left and is skipped.
+5. **A load balancer whose address changes** (a managed cloud balancer): use
+   its private subnet, written precisely, for example
+   `10\.20\.(?:3|4)\.\d{1,3}` for 10.20.3.0/24 and 10.20.4.0/24. Do this only
+   when nothing else in that subnet can reach the backend.
+6. **More than one hop** (a CDN in front of nginx): every hop that adds to the
+   header must be trusted, or the server stops at the untrusted hop and uses
+   its address. Trust the CDN's published ranges only if the backend is
+   unreachable except through them.
+7. **Check after deploying.** Sign in with a wrong password from two different
+   networks: each is limited separately. Then send
+   `X-Forwarded-For: 203.0.113.9` straight to the proxy: it must not change
+   the address the server records (the `ip_address` in `audit_log`, or the
+   check-in network check on the staff check-in settings page).
+
+IPv6: the server writes addresses in full form (`0:0:0:0:0:0:0:1`, not `::1`),
+so write a trusted IPv6 proxy the same way.
+
 ---
 
 ## 10. Security rules — non-negotiable

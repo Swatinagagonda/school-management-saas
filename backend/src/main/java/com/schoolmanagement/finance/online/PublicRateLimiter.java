@@ -29,6 +29,8 @@ public class PublicRateLimiter {
     public static final int WEBHOOK_REFUSED_PER_MINUTE = 30;
 
     private final Map<String, Window> windows = new ConcurrentHashMap<>();
+    /** Daily caps, kept apart from the minute windows (before-launch list, items 6 and 10). */
+    private final Map<String, Window> days = new ConcurrentHashMap<>();
     private final Clock clock;
 
     public PublicRateLimiter() {
@@ -65,7 +67,23 @@ public class PublicRateLimiter {
         allow(bucket, key, Integer.MAX_VALUE);
     }
 
+    /**
+     * As {@link #allow}, over a day instead of a minute: for daily caps on
+     * top of a per-minute limit. The day runs midnight to midnight UTC
+     * (5:30 am in India). In memory, so a restart starts a fresh day.
+     */
+    public boolean allowToday(String bucket, String key, int limit) {
+        long day = clock.millis() / 86_400_000;
+        Window window = days.compute(bucket + "|" + key,
+                (k, w) -> w == null || w.minute != day ? new Window(day) : w);
+        if (days.size() > 50_000) {
+            days.entrySet().removeIf(e -> e.getValue().minute != day);
+        }
+        return window.count.incrementAndGet() <= limit;
+    }
+
     private static final class Window {
+        /** The minute, or for a daily cap the day, this window counts. */
         private final long minute;
         private final AtomicInteger count = new AtomicInteger();
 
