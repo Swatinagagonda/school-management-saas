@@ -141,7 +141,7 @@ export function TimetableGrid({ grid, onCellClick, onEntryClick }: TimetableGrid
                   className="border border-ink-200 px-2 py-2 text-left align-top text-xs font-medium text-ink-700"
                 >
                   {slot.displayName}
-                  <span className="mt-0.5 block font-normal text-ink-400">
+                  <span className="mt-0.5 block font-normal text-ink-500">
                     {time(slot.startTime)}-{time(slot.endTime)}
                   </span>
                 </th>
@@ -248,7 +248,7 @@ function CellButton({
           Add
         </span>
       ) : (
-        <span className="text-xs text-ink-400">Free</span>
+        <span className="text-xs text-ink-500">Free</span>
       )}
     </>
   )

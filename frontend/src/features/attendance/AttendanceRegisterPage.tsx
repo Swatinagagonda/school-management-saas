@@ -24,7 +24,7 @@ const CELL: Record<AttendanceStatus, { short: string; className: string }> = {
   PRESENT: { short: STATUS_LABELS.PRESENT.short, className: 'bg-success-50 text-success-700' },
   ABSENT: { short: STATUS_LABELS.ABSENT.short, className: 'bg-danger-50 text-danger-700' },
   LATE: { short: STATUS_LABELS.LATE.short, className: 'bg-warning-50 text-warning-700' },
-  HALF_DAY: { short: STATUS_LABELS.HALF_DAY.short, className: 'bg-info-50 text-info-600' },
+  HALF_DAY: { short: STATUS_LABELS.HALF_DAY.short, className: 'bg-info-50 text-info-700' },
   EXCUSED: { short: STATUS_LABELS.EXCUSED.short, className: 'bg-ink-100 text-ink-600' },
 }
 
@@ -206,7 +206,7 @@ export function AttendanceRegisterPage() {
                           </span>
                         ))}
                       {row.days.every((cell) => !cell.status) && (
-                        <span className="text-ink-400">Not yet marked</span>
+                        <span className="text-ink-500">Not yet marked</span>
                       )}
                     </div>
                   </li>
@@ -250,7 +250,7 @@ export function AttendanceRegisterPage() {
                                 ? CELL[cell.status].className
                                 : cell.working
                                   ? 'text-ink-300'
-                                  : 'bg-ink-100 text-ink-400',
+                                  : 'bg-ink-100 text-ink-500',
                             )}
                             title={
                               cell.holiday

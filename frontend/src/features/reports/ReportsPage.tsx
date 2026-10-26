@@ -132,7 +132,7 @@ export function ReportsPage() {
               .filter((group) => group.reports.length > 0)
               .map((group) => (
                 <div key={group.heading}>
-                  <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-500">
+                  <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-600">
                     {group.heading}
                   </h2>
                   <ul className="space-y-1.5">

@@ -206,7 +206,7 @@ export function InboxPage() {
                       <span className="mt-0.5 line-clamp-2 text-sm text-ink-500">
                         {item.body}
                       </span>
-                      <span className="mt-1 block text-xs text-ink-400">
+                      <span className="mt-1 block text-xs text-ink-500">
                         {formatWhen(item.createdAt)}
                       </span>
                     </span>

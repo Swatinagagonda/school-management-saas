@@ -177,7 +177,7 @@ export function GlobalSearch() {
                 : "Search students by name, admission number or parent's phone"
           }
           placeholder={`Search ${what}`}
-          className="h-10 w-full rounded-lg border border-ink-200 bg-white pl-9 pr-9 text-sm [&::-webkit-search-cancel-button]:hidden text-ink-900 placeholder:text-ink-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 sm:w-48 2xl:w-64"
+          className="h-10 w-full rounded-lg border border-ink-200 bg-white pl-9 pr-9 text-sm [&::-webkit-search-cancel-button]:hidden text-ink-900 placeholder:text-ink-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 sm:w-48 2xl:w-64"
           value={text}
           onChange={(e) => {
             setText(e.target.value)
@@ -218,7 +218,7 @@ export function GlobalSearch() {
                 {/* A heading inside a listbox must not be an option itself. */}
                 <p
                   role="presentation"
-                  className="flex items-center gap-1.5 px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-400"
+                  className="flex items-center gap-1.5 px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-500"
                 >
                   <group.icon className="size-3" aria-hidden="true" />
                   {group.label}

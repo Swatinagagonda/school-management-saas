@@ -272,11 +272,11 @@ export function ResultsPage() {
                         // Marks but no grade: the scale has no band this low,
                         // or none at all. Said, not silently omitted.
                         row.subjectsPassed + row.subjectsFailed > 0 && (
-                          <span className="text-xs text-ink-400">No grade</span>
+                          <span className="text-xs text-ink-500">No grade</span>
                         )
                       )}
                       {row.outcome === 'NO_MARKS' ? (
-                        <span className="text-xs text-ink-400">No marks</span>
+                        <span className="text-xs text-ink-500">No marks</span>
                       ) : (
                         <Badge tone={OUTCOME_TONES[row.outcome]}>{OUTCOME_LABELS[row.outcome]}</Badge>
                       )}
@@ -353,7 +353,7 @@ export function ResultsPage() {
                         </td>
                         <td className="px-4 py-3 text-center">
                           {row.outcome === 'NO_MARKS' ? (
-                            <span className="text-xs text-ink-400">No marks</span>
+                            <span className="text-xs text-ink-500">No marks</span>
                           ) : (
                             <Badge tone={OUTCOME_TONES[row.outcome]}>{OUTCOME_LABELS[row.outcome]}</Badge>
                           )}

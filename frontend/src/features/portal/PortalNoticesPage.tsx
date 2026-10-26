@@ -45,7 +45,7 @@ export function PortalNoticesPage() {
                     </div>
                     {/* Plain text with line breaks; the author's input is never rendered as HTML. */}
                     <p className="mt-2 whitespace-pre-line text-sm text-ink-700">{notice.content}</p>
-                    <p className="mt-3 text-xs text-ink-400">
+                    <p className="mt-3 text-xs text-ink-500">
                       Published {formatDate(notice.publishFrom ?? notice.publishedAt)}
                     </p>
                   </CardBody>

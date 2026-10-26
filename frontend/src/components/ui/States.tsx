@@ -133,7 +133,7 @@ export function ErrorState({
       <h3 className="text-[15px] font-semibold text-ink-900">{title}</h3>
       <p className="mt-1 max-w-md text-sm text-ink-500">{message}</p>
       {correlationId && (
-        <p className="mt-2 font-mono text-xs text-ink-400">Reference: {correlationId}</p>
+        <p className="mt-2 font-mono text-xs text-ink-500">Reference: {correlationId}</p>
       )}
       {onRetry && (
         <Button

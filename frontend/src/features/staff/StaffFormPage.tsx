@@ -385,7 +385,7 @@ export function StaffFormPage() {
 
               {createLogin && (
                 <>
-                  <div className="flex items-start gap-2 rounded-lg border border-info-100 bg-info-50/70 px-3 py-2.5 text-sm text-info-600">
+                  <div className="flex items-start gap-2 rounded-lg border border-info-100 bg-info-50/70 px-3 py-2.5 text-sm text-info-700">
                     <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                     <span>
                       You set an initial password because email delivery is not built yet. They

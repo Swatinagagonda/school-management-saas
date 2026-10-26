@@ -20,7 +20,7 @@
  */
 export const fieldStyles =
   'w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm text-ink-900 shadow-xs ' +
-  'min-h-10 placeholder:text-ink-400 transition-[border-color,box-shadow] duration-150 ' +
+  'min-h-10 placeholder:text-ink-500 transition-[border-color,box-shadow] duration-150 ' +
   'hover:border-ink-300 focus:border-brand-500 focus:shadow-focus focus:outline-none ' +
   'focus-visible:outline-none ' +
   'disabled:cursor-not-allowed disabled:bg-ink-50 disabled:text-ink-500 disabled:shadow-none'

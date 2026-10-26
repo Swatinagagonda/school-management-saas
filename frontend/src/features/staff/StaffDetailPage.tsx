@@ -348,7 +348,7 @@ function Field({ label, value, mono }: { label: string; value?: string; mono?: b
     <div>
       <dt className="text-xs text-ink-500">{label}</dt>
       <dd className={`mt-0.5 text-sm ${mono ? 'font-mono' : ''} text-ink-900`}>
-        {value || <span className="text-ink-400">Not recorded</span>}
+        {value || <span className="text-ink-500">Not recorded</span>}
       </dd>
     </div>
   )
