@@ -2931,7 +2931,12 @@ choice.
   - Still to do when the operator screen is built: show its text as plain text.
 - The local profile allows 1,000 registrations and demo requests a day, for the browser tests.
 - Set `PAYMENTS_GATEWAY=razorpay` on the server: since finding 1, it will not start without it.
-- Set `TRUSTED_PROXIES` to the reverse proxy's address. Without it every request appears to come
+  Exact requirements (with `PAYMENTS_ENCRYPTION_KEY`, `PUBLIC_API_BASE_URL`, `FRONTEND_BASE_URL`
+  and each school's Razorpay webhook): `docs/DEVELOPMENT_GUIDE.md`, §9c, "Online payments in
+  production".
+- Set `TRUSTED_PROXIES` to the reverse proxy's address. How to write it safely, the nginx headers,
+  and how to check it after deploying: `docs/DEVELOPMENT_GUIDE.md`, §9c, "Behind a reverse proxy".
+  Both cases are tested against a real Tomcat (`TrustedProxiesUnsetTest`, `TrustedProxiesSetTest`). Without it every request appears to come
   from the proxy, so the sign-in limit (finding 2) would treat the whole server as one address:
   10 wrong passwords anywhere, in any school, would pause sign-in for everyone for the rest of
   that minute. The staff check-in network check needs it too (pass 1, finding 2). Also known:
