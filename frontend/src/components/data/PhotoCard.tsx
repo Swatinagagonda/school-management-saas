@@ -100,6 +100,9 @@ export function PhotoCard({ name, firstName, photoUrl, canEdit, inputId, upload,
                 type="file"
                 accept={ACCEPTED.join(',')}
                 className="sr-only"
+                // Reached through the button below: named for a screen reader, but not a second Tab stop.
+                aria-label="Choose a photo file"
+                tabIndex={-1}
                 onChange={(e) => void onFile(e.target.files?.[0])}
               />
               <Button

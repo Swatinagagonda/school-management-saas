@@ -102,6 +102,9 @@ export function SchoolLogoCard({ logoUrl, canEdit }: { logoUrl: string | null | 
                 accept={ACCEPTED.join(',')}
                 className="sr-only"
                 id="school-logo-file"
+                // Reached through the button below: named for a screen reader, but not a second Tab stop.
+                aria-label="Choose a logo file"
+                tabIndex={-1}
                 onChange={(e) => void onFile(e.target.files?.[0])}
               />
               <Button

@@ -2982,8 +2982,11 @@ of each colour that reaches 4.5:1; hover and press are one and two steps darker 
 looks the same; the orange is a deeper, burnt orange. Only the sign-in buttons changed: the icon
 tiles and the homepage keep their colours.
 
-**Still flagged, not contrast.** The hidden logo-upload box on School profile has no label
-(`label` rule). Not changed here.
+**The upload boxes.** The hidden file boxes behind "Upload logo" (School profile) and "Upload
+photo" (a student's and a staff member's page) had no name, and were an extra, invisible Tab stop
+before the button. They are now named ("Choose a logo file", "Choose a photo file") and out of the
+Tab order (`tabIndex={-1}`); the button opens them. `upload-boxes.spec.ts` checks the name, that Tab
+never stops on a file box, and that Enter on the button opens the file chooser, on all three pages.
 
 **Tests.** `contrast.spec.ts`: the dashboard and seven office pages pass the scan in light. It
 fails on the code before this fix (the breadcrumb and the dashboard percentages). A second test
