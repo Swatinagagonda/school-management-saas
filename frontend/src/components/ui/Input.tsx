@@ -80,7 +80,7 @@ export function Input({
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
           className={cn(
-            'w-full rounded-lg border bg-white text-ink-900 shadow-xs placeholder:text-ink-400',
+            'w-full rounded-lg border bg-white text-ink-900 shadow-xs placeholder:text-ink-500',
             'px-3 py-2 min-h-10 text-sm transition-[border-color,box-shadow] duration-150',
             'focus:outline-none focus-visible:outline-none',
             'disabled:bg-ink-50 disabled:text-ink-500 disabled:cursor-not-allowed disabled:shadow-none',

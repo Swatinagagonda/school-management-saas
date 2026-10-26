@@ -94,7 +94,7 @@ export function MonthBars({
           </span>
         ))}
         {!empty && !stacked && topLabel && (
-          <span className="ml-auto text-ink-400">Tallest bar {formatMoney(topLabel)}</span>
+          <span className="ml-auto text-ink-500">Tallest bar {formatMoney(topLabel)}</span>
         )}
       </div>
       {empty ? (
@@ -274,7 +274,7 @@ export function Ring({ title, parts, centre, centreLabel, hideZeroParts = false 
             <span className="min-w-0 flex-1 text-ink-600">{p.label}</span>
             <span className="font-medium text-ink-900 tabular">{p.value}</span>
             {total > 0 && (
-              <span className="w-9 shrink-0 text-right text-[11px] text-ink-400 tabular">
+              <span className="w-9 shrink-0 text-right text-[11px] text-ink-500 tabular">
                 {Math.round((p.value / total) * 100)}%
               </span>
             )}

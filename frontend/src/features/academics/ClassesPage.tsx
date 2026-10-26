@@ -508,7 +508,7 @@ export function ClassesPage() {
       )}
 
       {data && data.length > 0 && (
-        <p className="mt-6 flex items-center gap-1.5 text-xs text-ink-500">
+        <p className="mt-6 flex items-center gap-1.5 text-xs text-ink-600">
           <GraduationCap className="size-3.5" aria-hidden="true" />
           Occupancy counts students enrolled in the current academic session.
         </p>

@@ -625,7 +625,7 @@ export function DashboardPage() {
                         <p className="min-w-0 flex-1 text-sm font-medium text-ink-900">{notice.title}</p>
                       </div>
                       <p className="mt-1 line-clamp-2 text-xs leading-5 text-ink-500">{notice.content}</p>
-                      <p className="mt-1.5 text-xs text-ink-400">
+                      <p className="mt-1.5 text-xs text-ink-500">
                         {notice.audienceLabel}
                         {notice.publishedAt &&
                           ` · ${new Date(notice.publishedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`}

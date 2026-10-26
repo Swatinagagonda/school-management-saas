@@ -373,7 +373,7 @@ export function MarksEntryPage() {
 
                     <input
                       aria-label={`Remark for ${row.studentName}`}
-                      className="basis-full rounded-md border border-ink-300 bg-white px-3 py-1.5 text-sm text-ink-900 placeholder:text-ink-400 disabled:bg-ink-50"
+                      className="basis-full rounded-md border border-ink-300 bg-white px-3 py-1.5 text-sm text-ink-900 placeholder:text-ink-500 disabled:bg-ink-50"
                       placeholder="Remark (optional), e.g. Good improvement"
                       maxLength={255}
                       disabled={!sheet.editable}

@@ -45,7 +45,7 @@ export function Pagination({
             Page {page + 1} of {Math.max(totalPages, 1)}
           </>
         )}
-        {isFetching && <span className="ml-2 text-ink-400">· Updating</span>}
+        {isFetching && <span className="ml-2 text-ink-500">· Updating</span>}
       </p>
       <div className="flex items-center gap-2">
         <Button

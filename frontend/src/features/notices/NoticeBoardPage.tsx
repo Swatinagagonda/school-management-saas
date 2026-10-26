@@ -85,7 +85,7 @@ export function NoticeBoardPage() {
                     {notice.content}
                   </p>
 
-                  <p className="mt-3 text-xs text-ink-400">
+                  <p className="mt-3 text-xs text-ink-500">
                     Published {formatDate(notice.publishedAt)}
                     {notice.publishUntil && ` -- until ${formatDate(notice.publishUntil)}`}
                   </p>

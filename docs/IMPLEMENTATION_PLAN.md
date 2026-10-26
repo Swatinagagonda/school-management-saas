@@ -2955,8 +2955,32 @@ the three sign-in pages before and after are pixel-identical.
   white, below AA. Now `text-ink-500`, about 4.8:1; a separate app-fix commit.
 - The same grey is used for text in about 50 other places: the breadcrumb on every office page,
   percentages and dates on the dashboard, and others. An axe scan in light mode flags them (11 on
-  the dashboard, 1 on each other office page). Not changed here; proposed as its own step: use
-  `text-ink-500` wherever `ink-400` is text.
+  the dashboard, 1 on each other office page). Fixed in "Text contrast" below.
+
+### Text contrast (2026-10-27)
+
+An axe WCAG A and AA scan of the three sign-in pages and 36 office pages, with the Sample School's
+data, in light and in dark (`frontend/node_modules/.cache/review/axe-all.mjs`, not committed).
+
+**Faint text, one shade darker.**
+- `text-ink-400` became `text-ink-500` wherever it is text (28 places): the breadcrumb on every
+  office page, the dashboard's percentages, "Tallest bar" and notice dates, the inbox and notice
+  board dates, "Not recorded", "Not placed", "No marks", "Free", "· Updating", the search group
+  headings, the cancelled salary amount, and the placeholder text in inputs.
+- It stays `ink-400` where it is only an icon (close buttons, chevrons, search magnifiers, menu
+  icons) and on the greyed-out marks box of an absent student; disabled controls are exempt.
+- `text-ink-500` straight on the grey page background (not on a white card) was 4.47:1. Three
+  places became `text-ink-600`: the note under Classes, the line at the top of Day-end cash, and
+  the group headings on Reports.
+- Blue note text (`text-info-600` on the pale blue box, 3.77:1) became `text-info-700`, as the
+  shared `Alert` already uses: the "in-app only" note on Manage notices, the note on the staff
+  form, and the half-day "H" on the attendance register.
+
+**Still flagged, not contrast.** The hidden logo-upload box on School profile has no label
+(`label` rule). Not changed here.
+
+**Tests.** `contrast.spec.ts`: the dashboard and seven office pages pass the scan in light. It
+fails on the code before this fix (the breadcrumb and the dashboard percentages).
 
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 

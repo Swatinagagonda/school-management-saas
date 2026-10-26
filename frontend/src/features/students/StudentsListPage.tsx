@@ -95,7 +95,7 @@ const COLUMNS: DataColumn<StudentSummary>[] = [
       s.className ? (
         <span className="whitespace-nowrap text-ink-800">{s.className} {s.sectionName}</span>
       ) : (
-        <span className="whitespace-nowrap text-xs text-ink-400">Not placed</span>
+        <span className="whitespace-nowrap text-xs text-ink-500">Not placed</span>
       ),
   },
   { key: 'section', header: 'Section', exportOnly: true, value: (s) => s.sectionName },
@@ -116,7 +116,7 @@ const COLUMNS: DataColumn<StudentSummary>[] = [
           <p className="text-xs text-ink-500">{showPhone(s.primaryGuardianPhone)}</p>
         </>
       ) : (
-        <span className="text-xs text-ink-400">Not recorded</span>
+        <span className="text-xs text-ink-500">Not recorded</span>
       ),
   },
   { key: 'phone', header: 'Guardian phone', exportOnly: true, value: (s) => s.primaryGuardianPhone },

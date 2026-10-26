@@ -144,7 +144,7 @@ export function StaffAttendancePage() {
                         {entry.checkInAt ? ` · in at ${timeOf(entry.checkInAt)}` : ''}
                       </p>
                       {scanFromLine(entry.scanFrom) && (
-                        <p className="text-xs break-words text-ink-400">Scanned {scanFromLine(entry.scanFrom)}</p>
+                        <p className="text-xs break-words text-ink-500">Scanned {scanFromLine(entry.scanFrom)}</p>
                       )}
                     </div>
                     {entry.source === 'QR' && <Badge tone="info">Scanned</Badge>}

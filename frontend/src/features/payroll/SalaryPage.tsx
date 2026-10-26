@@ -190,7 +190,7 @@ export function SalaryPage() {
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
                       <div className="text-right">
-                        <p className={`text-sm font-semibold tabular-nums ${slip.status === 'CANCELLED' ? 'text-ink-400 line-through' : 'text-ink-900'}`}>
+                        <p className={`text-sm font-semibold tabular-nums ${slip.status === 'CANCELLED' ? 'text-ink-500 line-through' : 'text-ink-900'}`}>
                           {formatMoney(slip.netPay)}
                         </p>
                         <p className="hidden text-xs text-ink-500 sm:block">{slip.slipNumber}</p>

@@ -70,7 +70,7 @@ export function DailyCollectionsPage() {
           onChange={(e) => setDate(e.target.value)}
         />
       </div>
-      <p className="mb-4 text-sm text-ink-500">{DATED_NOTE}</p>
+      <p className="mb-4 text-sm text-ink-600">{DATED_NOTE}</p>
 
       {future && (
         <Card>

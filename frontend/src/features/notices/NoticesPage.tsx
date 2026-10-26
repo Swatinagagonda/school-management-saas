@@ -181,7 +181,7 @@ export function NoticesPage() {
       {/* NOT-5, stated by the server rather than hard-coded here. */}
       {channelsQuery.data?.inAppOnly && (
         <div
-          className="mb-4 flex items-start gap-2.5 rounded-lg border border-info-100 bg-info-50 px-4 py-3 text-sm text-info-600"
+          className="mb-4 flex items-start gap-2.5 rounded-lg border border-info-100 bg-info-50 px-4 py-3 text-sm text-info-700"
           role="status"
         >
           <Megaphone className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -429,7 +429,7 @@ function NoticeRow({
 
         <p className="mt-1 line-clamp-2 text-sm text-ink-500">{notice.content}</p>
 
-        <p className="mt-1.5 text-xs text-ink-400">
+        <p className="mt-1.5 text-xs text-ink-500">
           For {notice.audienceLabel}
           {!notice.reachesAccounts && ' -- no accounts yet'}
           {notice.publishedAt && ` -- published ${formatDate(notice.publishedAt)}`}
