@@ -56,3 +56,15 @@ test('the dashboard and the office pages pass the accessibility check in light',
     await axe(page, path)
   }
 })
+
+test('the parent and student sign-in buttons are readable in light and dark', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 800 })
+  for (const mode of ['light', 'dark']) {
+    await page.addInitScript((m) => { try { localStorage.setItem('efs-theme', m) } catch {} }, mode)
+    for (const as of ['parent', 'student']) {
+      await page.goto(`/portal/login?as=${as}`)
+      await expect(page.getByRole('button', { name: 'Sign in to the portal' })).toBeVisible()
+      await axe(page, `${as} sign-in, ${mode}`)
+    }
+  }
+})

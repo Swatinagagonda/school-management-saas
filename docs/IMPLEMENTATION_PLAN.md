@@ -2950,7 +2950,7 @@ the three sign-in pages before and after are pixel-identical.
 
 **Found on the way (light mode).**
 - The parent and student "Sign in to the portal" buttons have white text on green (3.65:1) and
-  on orange (2.88:1), below AA's 4.5:1, in light and dark. Not changed here.
+  on orange (2.88:1), below AA's 4.5:1, in light and dark. Fixed in "Text contrast" below.
 - The sign-in pages' "New school?" and "No login yet?" lines used `text-ink-400`, about 2.6:1 on
   white, below AA. Now `text-ink-500`, about 4.8:1; a separate app-fix commit.
 - The same grey is used for text in about 50 other places: the breadcrumb on every office page,
@@ -2976,11 +2976,18 @@ data, in light and in dark (`frontend/node_modules/.cache/review/axe-all.mjs`, n
   shared `Alert` already uses: the "in-app only" note on Manage notices, the note on the staff
   form, and the half-day "H" on the attendance register.
 
+**The parent and student sign-in buttons.** White text on `emerald-600` was 3.65:1 and on
+`orange-500` 2.89:1. They are now `emerald-700` (5.36:1) and `orange-700` (5.22:1), the lightest
+of each colour that reaches 4.5:1; hover and press are one and two steps darker again. The green
+looks the same; the orange is a deeper, burnt orange. Only the sign-in buttons changed: the icon
+tiles and the homepage keep their colours.
+
 **Still flagged, not contrast.** The hidden logo-upload box on School profile has no label
 (`label` rule). Not changed here.
 
 **Tests.** `contrast.spec.ts`: the dashboard and seven office pages pass the scan in light. It
-fails on the code before this fix (the breadcrumb and the dashboard percentages).
+fails on the code before this fix (the breadcrumb and the dashboard percentages). A second test
+scans the parent and student sign-in pages in light and dark.
 
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 

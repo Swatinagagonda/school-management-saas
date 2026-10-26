@@ -36,7 +36,9 @@ export interface Portal {
   /** The accent on the sign-in page: a soft tile behind the icon. */
   accent: string
   /**
-   * The sign-in page's button in this portal's colour. Marked important (!):
+   * The sign-in page's button in this portal's colour, dark enough for its
+   * white text to reach WCAG AA (4.5:1) at rest, on hover and when pressed.
+   * Marked important (!):
    * the shared button's own blue would otherwise win, as cn() joins classes
    * without resolving conflicts.
    */
@@ -84,7 +86,7 @@ export const PORTALS: Portal[] = [
     tile: 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/25',
     button: 'bg-emerald-600 text-white hover:bg-emerald-700',
     accent: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100',
-    submit: 'bg-emerald-600! hover:bg-emerald-700! active:bg-emerald-800! shadow-lg! shadow-emerald-600/30!',
+    submit: 'bg-emerald-700! hover:bg-emerald-800! active:bg-emerald-900! shadow-lg! shadow-emerald-700/30!',
   },
   {
     key: 'student',
@@ -98,7 +100,7 @@ export const PORTALS: Portal[] = [
     tile: 'bg-orange-500 text-white shadow-lg shadow-orange-500/25',
     button: 'bg-orange-500 text-white hover:bg-orange-600',
     accent: 'bg-orange-50 text-orange-700 ring-1 ring-orange-100',
-    submit: 'bg-orange-500! hover:bg-orange-600! active:bg-orange-700! shadow-lg! shadow-orange-500/30!',
+    submit: 'bg-orange-700! hover:bg-orange-800! active:bg-orange-900! shadow-lg! shadow-orange-700/30!',
   },
 ]
 
