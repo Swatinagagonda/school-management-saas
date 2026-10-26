@@ -44,7 +44,7 @@ export function LoginPage() {
               Go to the family portal
             </Link>
           </p>
-          <p className="text-ink-400">
+          <p className="text-ink-500">
             New school?{' '}
             <Link to="/register" className="font-medium text-brand-700 hover:text-brand-800">
               Register your school

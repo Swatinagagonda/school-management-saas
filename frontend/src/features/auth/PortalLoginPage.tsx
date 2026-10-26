@@ -50,7 +50,7 @@ export function PortalLoginPage() {
               Go to the staff sign-in
             </Link>
           </p>
-          <p className="text-ink-400">
+          <p className="text-ink-500">
             No login yet? Your school's office creates portal accounts — ask them to send
             yours.
           </p>
