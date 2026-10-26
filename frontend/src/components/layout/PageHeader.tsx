@@ -104,7 +104,7 @@ export function BackLink({ to, children, className }: { to: string; children: Re
     <Link
       to={to}
       className={cn(
-        'group mb-4 inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-ink-500 hover:text-brand-700',
+        'group mb-4 inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-ink-600 hover:text-brand-700',
         className,
       )}
     >

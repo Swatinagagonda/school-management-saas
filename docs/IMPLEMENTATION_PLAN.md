@@ -2971,7 +2971,8 @@ data, in light and in dark (`frontend/node_modules/.cache/review/axe-all.mjs`, n
   icons) and on the greyed-out marks box of an absent student; disabled controls are exempt.
 - `text-ink-500` straight on the grey page background (not on a white card) was 4.47:1. Three
   places became `text-ink-600`: the note under Classes, the line at the top of Day-end cash, and
-  the group headings on Reports.
+  the group headings on Reports. The shared "Back to …" link above form and detail pages
+  (`BackLink` in `PageHeader.tsx`), also 4.47:1 there, became `text-ink-600` too.
 - Blue note text (`text-info-600` on the pale blue box, 3.77:1) became `text-info-700`, as the
   shared `Alert` already uses: the "in-app only" note on Manage notices, the note on the staff
   form, and the half-day "H" on the attendance register.
