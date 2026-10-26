@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { cn } from '@/lib/cn'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { BRAND_NAME } from '@/features/landing/brand'
 import { locate, visibleGroups } from './navigation'
 import { groupTone } from './pageIdentity'
@@ -67,7 +68,7 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: Si
   }
 
   return (
-    <div className="flex h-full flex-col bg-navy-950 bg-linear-to-b from-navy-900 to-navy-950 text-white">
+    <div data-fixed-colors className="flex h-full flex-col bg-navy-950 bg-linear-to-b from-navy-900 to-navy-950 text-white">
       {/* Identity */}
       <div className={cn('flex h-16 shrink-0 items-center gap-3 border-b border-white/[0.07]', collapsed ? 'justify-center px-2' : 'px-5', onNavigate && 'pr-14')}>
         <SchoolMark label={collapsed ? (user?.schoolName ?? 'School') : undefined} />
@@ -161,6 +162,14 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: Si
           )
         })}
       </nav>
+
+      {/* The drawer on a phone: the theme button, which the full top bar has no room for. */}
+      {!onToggleCollapsed && (
+        <div className="flex shrink-0 items-center justify-between border-t border-white/[0.07] px-4 py-1.5 text-sm font-medium text-white/80 sm:hidden">
+          <span>Theme</span>
+          <ThemeToggle tone="onDark" />
+        </div>
+      )}
 
       {onToggleCollapsed && (
         <div className={cn('shrink-0 border-t border-white/[0.07] p-3', collapsed && 'px-2')}>

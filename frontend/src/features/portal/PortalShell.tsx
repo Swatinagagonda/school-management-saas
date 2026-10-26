@@ -20,6 +20,7 @@ import { PageSkeleton } from '@/components/ui/States'
 import { isPortalOnly, PARENT_PERMISSION, STUDENT_PERMISSION } from '@/features/auth/access'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
+import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { cn } from '@/lib/cn'
 import { SchoolMark } from '@/components/layout/SchoolMark'
 
@@ -80,7 +81,7 @@ export function PortalShell() {
 
       <header className="sticky top-0 z-30 shadow-[0_1px_0_0_rgb(15_23_42/0.06)]">
         {/* Brand bar: which product this is, and whose account. */}
-        <div className="bg-linear-to-r from-navy-950 via-navy-900 to-brand-900 text-white">
+        <div data-fixed-colors className="bg-linear-to-r from-navy-950 via-navy-900 to-brand-900 text-white">
           <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6 lg:px-8">
             <Link to="/portal" className="flex min-w-0 items-center gap-3 rounded-lg" aria-label={`${product} home`}>
               <SchoolMark />
@@ -100,6 +101,7 @@ export function PortalShell() {
                   Staff view
                 </Link>
               )}
+              <ThemeToggle tone="onDark" />
               <div className="[&_a]:text-white/75 [&_a:hover]:bg-white/10 [&_a:hover]:text-white [&_a>span]:ring-navy-900">
                 <NotificationBell to="/portal/notifications" />
               </div>

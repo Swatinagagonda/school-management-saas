@@ -2900,6 +2900,64 @@ first paint 3.6 s on the simulated slow phone. The fix is a separate, lighter en
 public pages, or prerendering them. That is a structural change for its own step, with the owner's
 choice.
 
+### Dark mode (2026-10-26)
+
+**The button.** A round theme button (sun, moon or screen icon, 44 px) cycles Light → Dark → Match
+device:
+- It sits on the homepage, the sign-in pages, the app's top bar (on a phone, where that bar is full,
+  in the menu drawer), the parent and student portal, and the privacy and terms pages.
+- Its accessible name says the current choice and the next one. After a press, a short note shows
+  (and is announced) which mode is on.
+- The choice is kept on the device (`localStorage`, `efs-theme`). With none, or "Match device", the
+  page follows the device and changes when it does.
+- An inline script in `index.html` sets `data-theme` before the first paint, so a dark-mode visitor
+  never sees a white flash. `src/lib/theme.ts` takes over once the app loads.
+
+**How the colours work.** `scripts/theme/generate-dark-css.mjs` writes `src/styles/dark-theme.css`
+from the light colours, so the two cannot drift apart:
+- The neutral greys are re-declared dark, so dark text becomes light and light panels become dark.
+- The pale 50 to 200 tints of every colour become dark tints.
+- White surfaces become the dark surface, while "white text on a coloured button" stays white.
+- Dark coloured text (`text-brand-700` and the like) becomes a light shade.
+
+The overrides use zero-weight `:where()` selectors, so hover and focus styles still win, as in light
+mode.
+
+**What stays light.** Regions that are dark by design keep their light-mode values via
+`[data-fixed-colors]`: the menu rail, the navy sign-in panel, the dashboard
+banner, the portal header, the homepage's features, security and contact bands, the phone frames,
+the two backdrops and the camera view. Every printed page stays light: the `/print` route is
+fixed, and the dark styles apply only on screens. Two exceptions sit outside Tailwind's layers in
+`index.css`: the homepage headline's gradient and the links inside the legal pages.
+
+**The sign-in artwork.** The paper panel beside the staff, parent and student sign-in forms goes
+dark too, so it no longer glares next to the dark form. Its drawings (`SchoolScene.tsx`) take their
+colours from `--efs-scene-*` settings that fall back to the light colours; `index.css` sets them in
+dark mode. The book bands and the lamp keep their colours. Light mode is unchanged: screenshots of
+the three sign-in pages before and after are pixel-identical.
+
+**Tests:**
+- `ThemeToggle.test.tsx` (6): follows the device, the cycle and what is stored, the announcement,
+  a stored choice beats the device, changes with the device, tap size.
+- `dark-mode.spec.ts` (3):
+  - a dark device gets dark before the app loads, the button cycles, and the choice survives a
+    reload;
+  - an axe WCAG A and AA scan in dark finds nothing on the homepage, sign-in, privacy, dashboard,
+    students list and admission form;
+  - the sign-in artwork is dark on the staff, parent and student sign-in pages, and the same
+    off-white paper in light;
+  - a printed page keeps white paper, and the phone header fits.
+
+**Found on the way (light mode).**
+- The parent and student "Sign in to the portal" buttons have white text on green (3.65:1) and
+  on orange (2.88:1), below AA's 4.5:1, in light and dark. Not changed here.
+- The sign-in pages' "New school?" and "No login yet?" lines used `text-ink-400`, about 2.6:1 on
+  white, below AA. Now `text-ink-500`, about 4.8:1; a separate app-fix commit.
+- The same grey is used for text in about 50 other places: the breadcrumb on every office page,
+  percentages and dates on the dashboard, and others. An axe scan in light mode flags them (11 on
+  the dashboard, 1 on each other office page). Not changed here; proposed as its own step: use
+  `text-ink-500` wherever `ink-400` is text.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

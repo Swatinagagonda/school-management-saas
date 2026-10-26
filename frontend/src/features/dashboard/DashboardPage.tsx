@@ -184,7 +184,7 @@ export function DashboardPage() {
           only says the date and your own name is decoration, and was cut once
           already for exactly that. Everything in it is live and permission
           -checked, so a teacher is never shown a staff count. */}
-      <section className="relative mb-2.5 overflow-hidden rounded-2xl bg-linear-to-br from-brand-800 via-brand-600 to-teal-600 px-5 py-5 text-white shadow-raised sm:px-6 sm:py-6">
+      <section data-fixed-colors className="relative mb-2.5 overflow-hidden rounded-2xl bg-linear-to-br from-brand-800 via-brand-600 to-teal-600 px-5 py-5 text-white shadow-raised sm:px-6 sm:py-6">
         {/* Glow and shapes: decoration only, and never over the text column. */}
         <div className="pointer-events-none absolute -right-12 -top-20 size-56 rounded-full bg-white/15 blur-2xl" aria-hidden="true" />
         <div className="pointer-events-none absolute -bottom-24 right-24 size-48 rounded-full bg-teal-200/20 blur-2xl" aria-hidden="true" />

@@ -200,7 +200,8 @@ export const router = createBrowserRouter([
     element: (
       <ProtectedRoute staffArea>
         <Suspense fallback={<PageSkeleton />}>
-          <Outlet />
+          {/* Printed pages keep the light colours on screen too: they show the paper. */}
+          <div data-fixed-colors><Outlet /></div>
         </Suspense>
       </ProtectedRoute>
     ),
