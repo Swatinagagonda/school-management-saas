@@ -22,6 +22,16 @@ async function call<T>(api: APIRequestContext, method: 'get' | 'post', path: str
 
 const theme = (page: Page) => page.evaluate(() => document.documentElement.getAttribute('data-theme'))
 
+/** The sign-in artwork's sheet of paper: its colour, and how bright it is (0 black to 1 white). */
+const artworkPaper = (page: Page) => page.getByTestId('auth-artwork').evaluate((aside) => {
+  const paper = aside.querySelector('[data-illustration] > div') as HTMLElement
+  const canvas = document.createElement('canvas').getContext('2d')!
+  canvas.fillStyle = getComputedStyle(paper).backgroundColor
+  canvas.fillRect(0, 0, 1, 1)
+  const [r, g, b] = canvas.getImageData(0, 0, 1, 1).data
+  return { color: `rgb(${r}, ${g}, ${b})`, brightness: (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 }
+})
+
 async function axe(page: Page, what: string) {
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
   await page.waitForLoadState('networkidle')
@@ -77,6 +87,16 @@ test('the public pages and the main office screens pass the accessibility check 
     expect(await theme(page)).toBe('dark')
     await axe(page, path)
   }
+
+  // The sign-in artwork goes dark with the form beside it, on all three sign-in pages...
+  for (const path of ['/login?as=staff', '/portal/login?as=parent', '/portal/login?as=student']) {
+    await page.goto(path)
+    await expect(page.getByTestId('auth-artwork')).toBeVisible()
+    expect((await artworkPaper(page)).brightness, path).toBeLessThan(0.2)
+  }
+  // ...and in light it is the same off-white paper as before.
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'))
+  expect((await artworkPaper(page)).color).toBe('rgb(244, 245, 248)')
 
   await page.goto('/login')
   await page.getByLabel('Email').fill(admin.email)

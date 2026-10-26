@@ -27,7 +27,26 @@ import {
  * piece carries {@code data-illustration} so a test can hold that line.
  *
  * <p>Purely decorative: every piece is hidden from assistive technology.
+ *
+ * <p>Its colours are {@code --efs-scene-*} settings that fall back to the
+ * light artwork's own colours. Dark mode sets them (in index.css), so the
+ * same drawings sit on a dark sheet instead of a bright one.
  */
+
+/** The scene's colours: light by default, dark when dark mode sets them. */
+const SCENE = {
+  corner: 'var(--efs-scene-corner, var(--color-brand-700))',
+  paper: 'var(--efs-scene-paper, #f4f5f8)',
+  line: 'var(--efs-scene-line, #c7ccd6)',
+  dot: 'var(--efs-scene-dot, #d5d9e1)',
+  bubble: 'var(--efs-scene-bubble, #dfe3ea)',
+  icon: 'var(--efs-scene-icon, #a8afbd)',
+  ink: 'var(--efs-scene-ink, #334155)',
+  pageLine: 'var(--efs-scene-page-line, #475569)',
+  softLine: 'var(--efs-scene-soft-line, #64748b)',
+  page: 'var(--efs-scene-page, #ffffff)',
+  pageAlt: 'var(--efs-scene-page-alt, #f8fafc)',
+}
 
 /** A paper grain, as a tiny SVG noise filter, laid over the page colour. */
 const PAPER_GRAIN =
@@ -69,9 +88,9 @@ export function PaperBackdrop({ shape = 'h-[118%] w-[150%] rotate-[22deg] max-md
   shape?: string
 }) {
   return (
-    <div aria-hidden="true" data-illustration="" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden bg-brand-700">
+    <div aria-hidden="true" data-illustration="" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" style={{ background: SCENE.corner }}>
       {/* A tilted oval of paper leaves the brand blue at the top right and bottom left. */}
-      <div className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[50%] bg-[#f4f5f8] ${shape}`}>
+      <div className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[50%] ${shape}`} style={{ background: SCENE.paper }}>
         <div className="absolute inset-0 rounded-[50%]" style={{ backgroundImage: PAPER_GRAIN }} />
       </div>
     </div>
@@ -88,7 +107,7 @@ export function SubjectNetwork({ className = '' }: { className?: string }) {
       preserveAspectRatio="xMidYMid slice"
       className={`pointer-events-none absolute inset-0 -z-10 size-full ${className}`}
     >
-      <g fill="none" stroke="#c7ccd6" strokeWidth="1.5">
+      <g fill="none" strokeWidth="1.5" style={{ stroke: SCENE.line }}>
         {[170, 300, 430, 560].map((r) => (
           <circle key={r} cx={CX} cy={CY} r={r} opacity={r === 560 ? 0.6 : 0.85} />
         ))}
@@ -99,10 +118,10 @@ export function SubjectNetwork({ className = '' }: { className?: string }) {
         const Icon = node.icon
         return (
           <g key={i}>
-            <line x1={p.x} y1={p.y} x2={inner.x} y2={inner.y} stroke="#c7ccd6" strokeWidth="1.5" />
-            <circle cx={inner.x} cy={inner.y} r="9" fill="#d5d9e1" />
-            <circle cx={p.x} cy={p.y} r="40" fill="#dfe3ea" />
-            <Icon x={p.x - 20} y={p.y - 20} size={40} color="#a8afbd" strokeWidth={1.75} />
+            <line x1={p.x} y1={p.y} x2={inner.x} y2={inner.y} strokeWidth="1.5" style={{ stroke: SCENE.line }} />
+            <circle cx={inner.x} cy={inner.y} r="9" style={{ fill: SCENE.dot }} />
+            <circle cx={p.x} cy={p.y} r="40" style={{ fill: SCENE.bubble }} />
+            <Icon x={p.x - 20} y={p.y - 20} size={40} strokeWidth={1.75} style={{ stroke: SCENE.icon }} />
           </g>
         )
       })}
@@ -111,21 +130,21 @@ export function SubjectNetwork({ className = '' }: { className?: string }) {
 }
 
 /** One closed book on its side: cover, spine band and the lines of its pages. */
-function Book({ x, y, w, h, tilt = 0, cover = '#ffffff', band }: {
+function Book({ x, y, w, h, tilt = 0, cover = SCENE.page, band }: {
   x: number; y: number; w: number; h: number; tilt?: number; cover?: string; band?: string
 }) {
   const pages = Math.max(2, Math.floor(h / 6))
   return (
     <g transform={`rotate(${tilt} ${x + w / 2} ${y + h / 2})`}>
-      <rect x={x} y={y} width={w} height={h} rx="5" fill={cover} stroke="#334155" strokeWidth="2.2" />
+      <rect x={x} y={y} width={w} height={h} rx="5" strokeWidth="2.2" style={{ fill: cover, stroke: SCENE.ink }} />
       {/* The pages, seen from the side. */}
-      <rect x={x + w - 26} y={y + 4} width="22" height={h - 8} rx="3" fill="#fff" stroke="#334155" strokeWidth="1.6" />
+      <rect x={x + w - 26} y={y + 4} width="22" height={h - 8} rx="3" strokeWidth="1.6" style={{ fill: SCENE.page, stroke: SCENE.ink }} />
       {Array.from({ length: pages }, (_, i) => (
         <line key={i} x1={x + w - 24} x2={x + w - 6} y1={y + 6 + ((h - 12) / pages) * (i + 0.5)} y2={y + 6 + ((h - 12) / pages) * (i + 0.5)}
-          stroke="#475569" strokeWidth="0.9" />
+          strokeWidth="0.9" style={{ stroke: SCENE.pageLine }} />
       ))}
       {band && <rect x={x + 18} y={y + 3} width="14" height={h - 6} fill={band} opacity="0.9" />}
-      <line x1={x + 6} x2={x + w - 34} y1={y + h - 5} y2={y + h - 5} stroke="#334155" strokeWidth="1.2" opacity="0.6" />
+      <line x1={x + 6} x2={x + w - 34} y1={y + h - 5} y2={y + h - 5} strokeWidth="1.2" opacity="0.6" style={{ stroke: SCENE.ink }} />
     </g>
   )
 }
@@ -137,7 +156,7 @@ export function BookStack({ className = '' }: { className?: string }) {
       <Book x={10} y={20} w={190} h={52} tilt={-3} />
       <Book x={0} y={74} w={250} h={58} tilt={1.5} band="#c7d2fe" />
       <Book x={18} y={134} w={200} h={46} tilt={-2} />
-      <Book x={4} y={182} w={240} h={56} tilt={2} cover="#f8fafc" band="#99f6e4" />
+      <Book x={4} y={182} w={240} h={56} tilt={2} cover={SCENE.pageAlt} band="#99f6e4" />
       <Book x={22} y={240} w={210} h={44} tilt={-1.5} />
       <Book x={0} y={286} w={262} h={60} tilt={1} band="#fde68a" />
       <Book x={12} y={348} w={236} h={56} tilt={-1} />
@@ -152,12 +171,12 @@ export function OpenBooks({ className = '' }: { className?: string }) {
       <Book x={40} y={196} w={250} h={44} tilt={-2} band="#c7d2fe" />
       <Book x={58} y={242} w={230} h={50} tilt={1.5} />
       {/* The open book: two curved pages meeting at the spine. */}
-      <g stroke="#334155" strokeWidth="2.2" strokeLinejoin="round">
-        <path d="M30 150 Q100 120 165 158 L165 196 Q100 162 24 188 Z" fill="#fff" />
-        <path d="M300 140 Q230 118 165 158 L165 196 Q232 160 306 178 Z" fill="#fff" />
+      <g strokeWidth="2.2" strokeLinejoin="round" style={{ stroke: SCENE.ink }}>
+        <path d="M30 150 Q100 120 165 158 L165 196 Q100 162 24 188 Z" style={{ fill: SCENE.page }} />
+        <path d="M300 140 Q230 118 165 158 L165 196 Q232 160 306 178 Z" style={{ fill: SCENE.page }} />
         <path d="M165 158 L165 196" />
       </g>
-      <g stroke="#64748b" strokeWidth="1">
+      <g strokeWidth="1" style={{ stroke: SCENE.softLine }}>
         {[0, 1, 2, 3, 4].map((i) => (
           <g key={i}>
             <path d={`M44 ${158 + i * 6} Q100 ${134 + i * 6} 152 ${160 + i * 6}`} fill="none" />
@@ -167,9 +186,9 @@ export function OpenBooks({ className = '' }: { className?: string }) {
       </g>
       {/* A pencil laid across it. */}
       <g transform="rotate(-18 210 120)">
-        <rect x="150" y="112" width="110" height="12" rx="2" fill="#fcd34d" stroke="#334155" strokeWidth="1.8" />
-        <path d="M260 112 L278 118 L260 124 Z" fill="#fde68a" stroke="#334155" strokeWidth="1.8" strokeLinejoin="round" />
-        <rect x="140" y="112" width="12" height="12" rx="2" fill="#fda4af" stroke="#334155" strokeWidth="1.8" />
+        <rect x="150" y="112" width="110" height="12" rx="2" fill="#fcd34d" strokeWidth="1.8" style={{ stroke: SCENE.ink }} />
+        <path d="M260 112 L278 118 L260 124 Z" fill="#fde68a" strokeWidth="1.8" style={{ stroke: SCENE.ink }} strokeLinejoin="round" />
+        <rect x="140" y="112" width="12" height="12" rx="2" fill="#fda4af" strokeWidth="1.8" style={{ stroke: SCENE.ink }} />
       </g>
     </svg>
   )
@@ -179,13 +198,13 @@ export function OpenBooks({ className = '' }: { className?: string }) {
 export function DeskLamp({ className = '' }: { className?: string }) {
   return (
     <svg aria-hidden="true" data-illustration="" viewBox="0 0 120 220" className={`pointer-events-none ${className}`}>
-      <line x1="60" y1="0" x2="60" y2="96" stroke="#334155" strokeWidth="2" />
+      <line x1="60" y1="0" x2="60" y2="96" strokeWidth="2" style={{ stroke: SCENE.ink }} />
       {/* The glow, then the shade over the bulb. */}
       <circle cx="60" cy="170" r="44" fill="#fde047" opacity="0.25" />
-      <path d="M38 132 Q60 88 82 132 Z" fill="#86efac" stroke="#334155" strokeWidth="2.2" strokeLinejoin="round" />
-      <path d="M22 160 Q60 108 98 160 Z" fill="#6ee7b7" stroke="#334155" strokeWidth="2.2" strokeLinejoin="round" />
-      <ellipse cx="60" cy="160" rx="38" ry="7" fill="#4ade80" stroke="#334155" strokeWidth="2" />
-      <circle cx="60" cy="170" r="12" fill="#fde047" stroke="#334155" strokeWidth="2" />
+      <path d="M38 132 Q60 88 82 132 Z" fill="#86efac" strokeWidth="2.2" strokeLinejoin="round" style={{ stroke: SCENE.ink }} />
+      <path d="M22 160 Q60 108 98 160 Z" fill="#6ee7b7" strokeWidth="2.2" strokeLinejoin="round" style={{ stroke: SCENE.ink }} />
+      <ellipse cx="60" cy="160" rx="38" ry="7" fill="#4ade80" strokeWidth="2" style={{ stroke: SCENE.ink }} />
+      <circle cx="60" cy="170" r="12" fill="#fde047" strokeWidth="2" style={{ stroke: SCENE.ink }} />
       <path d="M55 168 L60 174 L65 166" fill="none" stroke="#b45309" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   )

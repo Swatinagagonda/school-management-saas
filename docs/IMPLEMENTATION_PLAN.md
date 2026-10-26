@@ -2924,11 +2924,17 @@ The overrides use zero-weight `:where()` selectors, so hover and focus styles st
 mode.
 
 **What stays light.** Regions that are dark by design keep their light-mode values via
-`[data-fixed-colors]`: the menu rail, the navy sign-in panel, the paper artwork panel, the dashboard
+`[data-fixed-colors]`: the menu rail, the navy sign-in panel, the dashboard
 banner, the portal header, the homepage's features, security and contact bands, the phone frames,
 the two backdrops and the camera view. Every printed page stays light: the `/print` route is
 fixed, and the dark styles apply only on screens. Two exceptions sit outside Tailwind's layers in
 `index.css`: the homepage headline's gradient and the links inside the legal pages.
+
+**The sign-in artwork.** The paper panel beside the staff, parent and student sign-in forms goes
+dark too, so it no longer glares next to the dark form. Its drawings (`SchoolScene.tsx`) take their
+colours from `--efs-scene-*` settings that fall back to the light colours; `index.css` sets them in
+dark mode. The book bands and the lamp keep their colours. Light mode is unchanged: screenshots of
+the three sign-in pages before and after are pixel-identical.
 
 **Tests:**
 - `ThemeToggle.test.tsx` (6): follows the device, the cycle and what is stored, the announcement,
@@ -2938,9 +2944,13 @@ fixed, and the dark styles apply only on screens. Two exceptions sit outside Tai
     reload;
   - an axe WCAG A and AA scan in dark finds nothing on the homepage, sign-in, privacy, dashboard,
     students list and admission form;
+  - the sign-in artwork is dark on the staff, parent and student sign-in pages, and the same
+    off-white paper in light;
   - a printed page keeps white paper, and the phone header fits.
 
 **Found on the way (light mode).**
+- The parent and student "Sign in to the portal" buttons have white text on green (3.65:1) and
+  on orange (2.88:1), below AA's 4.5:1, in light and dark. Not changed here.
 - The sign-in pages' "New school?" and "No login yet?" lines used `text-ink-400`, about 2.6:1 on
   white, below AA. Now `text-ink-500`, about 4.8:1; a separate app-fix commit.
 - The same grey is used for text in about 50 other places: the breadcrumb on every office page,

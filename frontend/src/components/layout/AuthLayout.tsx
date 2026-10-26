@@ -161,18 +161,21 @@ export function AuthLayout({
   )
 }
 
-/** The side panel on paper: the same words, among the landing page's drawings. */
+/**
+ * The side panel on paper: the same words, among the landing page's drawings.
+ * In dark mode the paper and the drawings turn dark with the form beside them.
+ */
 function IllustratedPanel({ audience }: { audience: AuthAudience }) {
   const panel = PANELS[audience]
   return (
-    <aside data-fixed-colors className="relative isolate hidden w-[44%] max-w-xl shrink-0 overflow-hidden px-12 py-12 text-ink-900 lg:flex lg:flex-col">
+    <aside data-testid="auth-artwork" className="relative isolate hidden w-[44%] max-w-xl shrink-0 overflow-hidden px-12 py-12 text-ink-900 lg:flex lg:flex-col">
       {/* A flatter oval than the landing page's, so the blue stays in the far corners, clear of the words. */}
       <PaperBackdrop shape="h-[118%] w-[195%] rotate-[24deg]" />
       <SubjectNetwork className="opacity-40" />
       {/* Clean paper behind the words, so they read easily over the bubbles. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_70%_45%_at_40%_50%,#f4f5f8_60%,transparent_100%)]"
+        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_70%_45%_at_40%_50%,var(--efs-scene-paper,#f4f5f8)_60%,transparent_100%)]"
       />
       <DeskLamp className="absolute right-6 top-0 -z-10 w-20" />
       <BookStack className="absolute -right-6 bottom-10 -z-10 w-28" />
