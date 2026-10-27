@@ -1,25 +1,31 @@
 import {
   Award,
   Banknote,
+  BellRing,
   BookOpen,
   Building2,
   CalendarCheck2,
+  CalendarClock,
   CalendarDays,
   CalendarRange,
-  Clock,
+  ChartColumn,
   ClipboardCheck,
+  Clock,
   CreditCard,
   FileBarChart,
   FileCheck2,
   FileText,
+  Gauge,
   GraduationCap,
   HandCoins,
   Inbox,
+  IndianRupee,
   Layers,
   LayoutDashboard,
-  BellRing,
+  Library,
   Megaphone,
   MessageSquareText,
+  MessagesSquare,
   PenLine,
   Receipt,
   ReceiptText,
@@ -27,11 +33,13 @@ import {
   ScanLine,
   School,
   Send,
+  Settings,
   SlidersHorizontal,
   TriangleAlert,
   UserCheck,
   UserRound,
   Users,
+  UsersRound,
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
@@ -55,6 +63,13 @@ export interface NavItem {
 
 export interface NavGroup {
   label: string
+  /** Beside the group's heading in the sidebar, in the group's colour. Not used by any item. */
+  icon: LucideIcon
+  /**
+   * Folds even with one item, like the groups around it. Not for Overview:
+   * the home page should never sit behind an arrow.
+   */
+  foldable?: boolean
   items: NavItem[]
 }
 
@@ -72,10 +87,12 @@ export interface NavGroup {
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Overview',
+    icon: Gauge,
     items: [{ label: 'Dashboard', to: '/', icon: LayoutDashboard }],
   },
   {
     label: 'People',
+    icon: UsersRound,
     items: [
       { label: 'Students', to: '/students', icon: GraduationCap, permission: 'student:read' },
       { label: 'Enquiries', to: '/enquiries', icon: Inbox, permission: 'enquiry:read' },
@@ -86,6 +103,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Academics',
+    icon: Library,
     items: [
       { label: 'Classes', to: '/academics/classes', icon: Layers, permission: 'academics:read' },
       { label: 'Subjects', to: '/academics/subjects', icon: BookOpen, permission: 'academics:read' },
@@ -99,6 +117,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Timetable',
+    icon: CalendarClock,
     items: [
       { label: 'Section timetable', to: '/timetable', icon: CalendarRange, permission: 'timetable:read' },
       { label: 'Teacher timetable', to: '/timetable/teacher', icon: UserRound, permission: 'timetable:read' },
@@ -107,6 +126,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Finance',
+    icon: IndianRupee,
     items: [
       { label: 'Fee collection', to: '/fees', icon: Receipt, permission: 'fee:collect' },
       { label: 'Invoices', to: '/fees/invoices', icon: FileText, permission: 'invoice:read' },
@@ -121,6 +141,8 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Reports',
+    icon: ChartColumn,
+    foldable: true,
     items: [
       {
         label: 'Report hub',
@@ -132,6 +154,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Communication',
+    icon: MessagesSquare,
     items: [
       { label: 'Notice board', to: '/notices', icon: Megaphone, permission: 'notice:read' },
       { label: 'Manage notices', to: '/notices/manage', icon: Send, permission: 'notice:manage' },
@@ -140,6 +163,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Administration',
+    icon: Settings,
     items: [
       { label: 'School profile', to: '/settings/school', icon: School, permission: 'school:read' },
       { label: 'Campuses', to: '/settings/campuses', icon: Building2, permission: 'school:read' },
