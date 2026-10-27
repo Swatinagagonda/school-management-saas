@@ -191,9 +191,8 @@ export function StudentDetailPage() {
                 <Field label="Phone" value={showPhone(data.phone)} />
                 <Field label="Email" value={data.email} />
                 <Field label="City" value={data.city} />
-                <div className="sm:col-span-2">
-                  <Field label="Address" value={data.address} />
-                </div>
+                {/* Spans both columns, on the field itself: a <dl> may hold only its items. */}
+                <Field label="Address" value={data.address} className="sm:col-span-2" />
               </dl>
             </CardBody>
           </Card>
@@ -329,9 +328,9 @@ export function StudentDetailPage() {
   )
 }
 
-function Field({ label, value, mono }: { label: string; value?: string; mono?: boolean }) {
+function Field({ label, value, mono, className }: { label: string; value?: string; mono?: boolean; className?: string }) {
   return (
-    <div>
+    <div className={className}>
       <dt className="text-xs text-ink-500">{label}</dt>
       <dd className={`mt-0.5 text-sm ${mono ? 'font-mono' : ''} text-ink-900`}>
         {value || <span className="text-ink-500">Not recorded</span>}

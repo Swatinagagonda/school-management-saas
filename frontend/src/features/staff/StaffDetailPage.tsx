@@ -239,9 +239,8 @@ export function StaffDetailPage() {
                 <Field label="Date of birth" value={showDate(data.dateOfBirth)} />
                 <Field label="Age" value={data.age != null ? String(data.age) : undefined} />
                 <Field label="City" value={data.city} />
-                <div className="sm:col-span-2">
-                  <Field label="Address" value={data.address} />
-                </div>
+                {/* Spans both columns, on the field itself: a <dl> may hold only its items. */}
+                <Field label="Address" value={data.address} className="sm:col-span-2" />
               </dl>
             </CardBody>
           </Card>
@@ -343,9 +342,9 @@ export function StaffDetailPage() {
   )
 }
 
-function Field({ label, value, mono }: { label: string; value?: string; mono?: boolean }) {
+function Field({ label, value, mono, className }: { label: string; value?: string; mono?: boolean; className?: string }) {
   return (
-    <div>
+    <div className={className}>
       <dt className="text-xs text-ink-500">{label}</dt>
       <dd className={`mt-0.5 text-sm ${mono ? 'font-mono' : ''} text-ink-900`}>
         {value || <span className="text-ink-500">Not recorded</span>}
