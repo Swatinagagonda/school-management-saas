@@ -5,8 +5,8 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from '@
  * Round pictures, measured in a real browser with a square, a wide and a
  * tall upload: people's photos are full circles filled from the centre
  * (lists, profiles, the top bar, the parent portal), initials stay in a
- * circle, and the school's logo sits inside a white circle, fitted and never
- * stretched.
+ * circle, and the school's logo sits in a white circle, never stretched:
+ * a wide one fitted inside, a square one filling it like a profile photo.
  */
 
 const API = 'http://localhost:8080/api/v1'
@@ -149,6 +149,15 @@ test('pictures are full circles, whatever the shape uploaded; the logo fits insi
   await expectFullCircle(page.getByRole('complementary').getByRole('img', { name: `Circles School ${run}` }), 'contain')
   await page.getByRole('button', { name: 'Expand navigation' }).click()
 
+  // A square logo, such as a photo, fills the circle edge to edge instead, with no white margin.
+  await upload(request, '/settings/school/logo', t, await picture(page, 300, 300, '#0f766e'))
+  await signIn(page, admin.email, admin.password)
+  const square = page.getByTestId('school-logo').first()
+  await expect(square).toHaveAttribute('data-fit', 'fill')
+  const filled = await expectFullCircle(square, 'cover')
+  expect(filled.natural).toBeCloseTo(1, 1)
+  expect(await square.evaluate((el) => getComputedStyle(el.parentElement!).paddingTop)).toBe('0px')
+
   // A teacher: her own (tall) photo in the top bar, round.
   await signIn(page, teacher.email, teacher.own)
   await expectFullCircle(page.getByTestId('my-photo').first(), 'cover')
@@ -160,7 +169,8 @@ test('pictures are full circles, whatever the shape uploaded; the logo fits insi
   await page.goto('/portal')
   await portalPhoto
   await expectFullCircle(page.getByTestId('person-photo').first(), 'cover')
-  await expectFullCircle(page.getByTestId('school-logo').first(), 'contain')
+  // The square logo by now, so it fills its circle here too.
+  await expectFullCircle(page.getByTestId('school-logo').first(), 'cover')
   await page.goto(`/portal/children/${kids.tall.id}/attendance`)
   await expectFullCircle(page.getByTestId('person-photo').first(), 'cover')
   // A parent has no photo of her own: her initials in the top bar.

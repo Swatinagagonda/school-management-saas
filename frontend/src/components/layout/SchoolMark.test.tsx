@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as client from '@/api/client'
@@ -46,11 +46,39 @@ describe("The school's mark beside its name", () => {
     const logo = await screen.findByTestId('school-logo')
     expect(client.fetchImageDataUrl).toHaveBeenCalledWith('/settings/school/logo?v=7f3a9c')
     expect(logo).toHaveAttribute('src', LOGO)
-    // object-contain keeps the logo's own shape inside the square.
+    // Until it has loaded and been measured, object-contain keeps the logo's own shape inside the circle.
     expect(logo).toHaveClass('size-full', 'object-contain')
     expect(logo.parentElement).toHaveClass('rounded-full', 'overflow-hidden', 'bg-white', 'p-1.5')
     // The school's name is shown beside it, so the picture itself says nothing more.
     expect(logo).toHaveAttribute('alt', '')
+  })
+
+  it('a logo close to square, such as a photo, fills its circle like a profile picture; a wide or tall one stays fitted', async () => {
+    auth.user = { ...auth.user, schoolLogoUrl: '/settings/school/logo?v=7f3a9c' }
+    vi.mocked(client.fetchImageDataUrl).mockResolvedValue(LOGO)
+    renderIt(<SchoolMark />)
+    const logo = await screen.findByTestId('school-logo')
+
+    /** The picture finishes loading at this size. */
+    function loads(width: number, height: number) {
+      Object.defineProperty(logo, 'naturalWidth', { configurable: true, value: width })
+      Object.defineProperty(logo, 'naturalHeight', { configurable: true, value: height })
+      fireEvent.load(logo)
+    }
+
+    for (const [width, height] of [[400, 400], [300, 400], [450, 300], [300, 450]] as const) {
+      loads(width, height)
+      expect(logo, `${width}x${height}`).toHaveAttribute('data-fit', 'fill')
+      expect(logo).toHaveClass('object-cover')
+      // Edge to edge: no white margin inside the circle.
+      expect(logo.parentElement).not.toHaveClass('p-1.5')
+    }
+    for (const [width, height] of [[480, 160], [160, 480], [460, 300]] as const) {
+      loads(width, height)
+      expect(logo, `${width}x${height}`).toHaveAttribute('data-fit', 'fit')
+      expect(logo).toHaveClass('object-contain')
+      expect(logo.parentElement).toHaveClass('p-1.5')
+    }
   })
 
   it('a logo that cannot be fetched falls back to the cap', async () => {
