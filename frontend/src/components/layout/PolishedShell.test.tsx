@@ -74,6 +74,49 @@ describe('Menu groups fold', () => {
     expect(nav.queryByRole('button', { name: 'People' })).not.toBeInTheDocument()
   })
 
+  it("marks each group with its own icon in the group's colour, where a dot used to be", () => {
+    const { nav } = renderSidebar('/')
+    const expected: Record<string, [icon: string, colour: string]> = {
+      Overview: ['lucide-gauge', 'text-brand-400'],
+      People: ['lucide-users-round', 'text-violet-400'],
+      Finance: ['lucide-indian-rupee', 'text-success-500'],
+      Administration: ['lucide-settings', 'text-ink-300'],
+    }
+    for (const [group, [icon, colour]] of Object.entries(expected)) {
+      const heading = nav.getByText(group).parentElement!
+      const glyph = heading.querySelector('svg[data-group-icon]')!
+      expect(glyph, group).toHaveClass(icon, colour)
+      // Decoration only: the heading's name is still just the group's name.
+      expect(glyph).toHaveAttribute('aria-hidden', 'true')
+      expect(heading.querySelector('.rounded-full')).toBeNull()
+    }
+    expect(nav.getByRole('button', { name: 'People' })).toBeInTheDocument()
+  })
+
+  it('a short menu, which is never folded, has the icons too', () => {
+    auth.permissions = ['staff_attendance:mark', 'staff_attendance:read']
+    const { nav } = renderSidebar('/')
+    expect(nav.getByText('People').querySelector('svg[data-group-icon]')).toHaveClass('lucide-users-round', 'text-violet-400')
+  })
+
+  it('folds Reports too, though it holds one page, and keeps it open on a report', async () => {
+    const user = userEvent.setup()
+    const { nav, view } = renderSidebar('/')
+    expect(nav.getByRole('button', { name: 'Reports' })).toHaveAttribute('aria-expanded', 'false')
+    expect(nav.queryByRole('link', { name: 'Report hub' })).not.toBeInTheDocument()
+    await user.click(nav.getByRole('button', { name: 'Reports' }))
+    expect(nav.getByRole('link', { name: 'Report hub' })).toBeInTheDocument()
+    // The home page is never folded away.
+    expect(nav.queryByRole('button', { name: 'Overview' })).not.toBeInTheDocument()
+    expect(nav.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument()
+
+    view.unmount()
+    window.localStorage.clear()
+    const onReport = renderSidebar('/reports').nav
+    expect(onReport.getByRole('button', { name: 'Reports' })).toBeDisabled()
+    expect(onReport.getByRole('link', { name: 'Report hub' })).toHaveAttribute('aria-current', 'page')
+  })
+
   it('still works when the browser will not store anything', async () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('blocked')

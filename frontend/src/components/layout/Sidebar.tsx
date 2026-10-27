@@ -87,7 +87,7 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: Si
         className={cn('scroll-thin-dark flex-1 overflow-y-auto overscroll-contain py-4', collapsed ? 'px-2' : 'px-3')}
       >
         {groups.map((group, index) => {
-          const foldable = longMenu && !collapsed && group.items.length > 1
+          const foldable = longMenu && !collapsed && (group.items.length > 1 || group.foldable === true)
           const holdsCurrent = group.label === located?.group
           const open = !foldable || holdsCurrent || openGroups.includes(group.label)
           const listId = `nav-group-${index}`
@@ -109,7 +109,7 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: Si
                   holdsCurrent && 'cursor-default',
                 )}
               >
-                <span className={cn('size-2 shrink-0 rounded-full', groupTone(group.label).dot)} aria-hidden="true" />
+                <group.icon className={cn('size-3.5 shrink-0', groupTone(group.label).glyph)} aria-hidden="true" data-group-icon="" />
                 <span className="flex-1 text-left">{group.label}</span>
                 {!holdsCurrent && (
                   <ChevronDown className={cn('size-3.5 transition-transform', !open && '-rotate-90')} aria-hidden="true" />
@@ -117,7 +117,7 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: Si
               </button>
             ) : (
               <p className="mb-1 flex items-center gap-2 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-white/45">
-                <span className={cn('size-2 shrink-0 rounded-full', groupTone(group.label).dot)} aria-hidden="true" />
+                <group.icon className={cn('size-3.5 shrink-0', groupTone(group.label).glyph)} aria-hidden="true" data-group-icon="" />
                 {group.label}
               </p>
             )}
