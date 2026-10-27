@@ -16,14 +16,19 @@ import java.util.UUID;
  * health, and a row is seen by whoever is near the screen; the reason is in
  * {@link LeaveDetail}, opened by the person deciding.
  *
- * @param clash   the busiest of its days for others like them, or null
- * @param yours   the signed-in person asked for it, so they cannot decide on it
+ * <p>For a student, {@code name} is the child's, {@code designation} their
+ * class ("Class 5 A") and the staff fields are empty.
+ *
+ * @param clash    the busiest of its days for others like them, or null
+ * @param yours    the signed-in person asked for it, so they cannot decide on it
+ * @param rerouted a student's request sent past the class teacher, who is away or missing
  */
 public record LeaveSummary(
         UUID id,
         LeaveKind kind,
         LeaveStatus status,
         UUID staffId,
+        UUID studentId,
         String name,
         String designation,
         StaffType staffType,
@@ -36,9 +41,13 @@ public record LeaveSummary(
         LocalDate cutShortOn,
         Instant requestedAt,
         Clash clash,
-        boolean yours) {
+        boolean yours,
+        boolean rerouted) {
 
-    /** On {@code date}, {@code others} other teachers (or other staff) are already on approved leave. */
-    public record Clash(LocalDate date, int others, boolean teaching) {
+    /**
+     * On {@code date}, {@code others} others are already on approved leave:
+     * other teachers (or other staff), or for a student others in {@code group}, their class.
+     */
+    public record Clash(LocalDate date, int others, boolean teaching, String group) {
     }
 }

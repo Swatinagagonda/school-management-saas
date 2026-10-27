@@ -8,7 +8,7 @@ import { BRAND_NAME } from '@/features/landing/brand'
 import { locate, visibleGroups } from './navigation'
 import { groupTone } from './pageIdentity'
 import { SchoolMark } from './SchoolMark'
-import { usePendingLeave } from '@/features/leave/hooks'
+import { usePendingLeave, usePendingStudentLeave } from '@/features/leave/hooks'
 
 const OPEN_GROUPS_KEY = 'sidebar.openGroups'
 /** More menu items than this, and the groups fold. */
@@ -52,7 +52,10 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: Si
   // Counts beside menu items: what is waiting on this reader there. The same
   // cache as the dashboard card, so a decision there lowers this at once.
   const pendingLeave = usePendingLeave(can('leave:approve'))
-  const counts: Record<string, number> = { pendingLeave: pendingLeave.data?.filter((r) => !r.yours).length ?? 0 }
+  const pendingStudentLeave = usePendingStudentLeave(can('attendance:mark') || can('leave:approve'))
+  const counts: Record<string, number> = {
+    pendingLeave: (pendingLeave.data?.filter((r) => !r.yours).length ?? 0) + (pendingStudentLeave.data?.requests.length ?? 0),
+  }
   // One active item: the longest match. prefix matching alone would light up
   // both "Fee collection" (/fees) and "Invoices" (/fees/invoices).
   const located = locate(useLocation().pathname)

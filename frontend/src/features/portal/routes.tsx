@@ -21,6 +21,7 @@ const InvoicesPage = page(() => import('./FeesPages'), 'InvoicesPage')
 const PaymentsPage = page(() => import('./FeesPages'), 'PaymentsPage')
 const PortalNoticesPage = page(() => import('./PortalNoticesPage'), 'PortalNoticesPage')
 const InboxPage = page(() => import('@/features/notifications/InboxPage'), 'InboxPage')
+const ChildLeavePage = page(() => import('./ChildLeavePage'), 'ChildLeavePage')
 
 /** The pages every subject has: a parent's child, or the student themselves. */
 const subjectPages: RouteObject[] = [
@@ -67,6 +68,8 @@ export const portalRoute: RouteObject = {
           element: <SubjectLayout />,
           children: [
             ...subjectPages,
+            // A parent asks for their child's leave; students do not ask for their own.
+            { path: 'leave', element: <ChildLeavePage /> },
             {
               path: 'invoices',
               element: (

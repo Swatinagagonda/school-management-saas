@@ -21,6 +21,10 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
 
     Optional<AttendanceRecord> findByUuid(UUID uuid);
 
+    /** Whether a section's register was taken on a day: anyone in it marked. */
+    @Query("SELECT COUNT(a) > 0 FROM AttendanceRecord a WHERE a.section.id = :sectionId AND a.attendanceDate = :date")
+    boolean registerTaken(@Param("sectionId") Long sectionId, @Param("date") LocalDate date);
+
     /**
      * Existing marks for a set of students on one date.
      *

@@ -108,7 +108,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'Teachers & staff', to: '/staff', icon: Users, permission: 'staff:read' },
       { label: 'Scan attendance', to: '/scan', icon: ScanLine, permission: 'staff_attendance:mark' },
       { label: 'Staff attendance', to: '/staff/attendance', icon: UserCheck, permission: 'staff_attendance:read' },
-      { label: 'Leave requests', to: '/leave/requests', icon: CalendarOff, permission: 'leave:approve', count: 'pendingLeave' },
+      // Staff leave for whoever decides it; student leave for class teachers (and the principal while one is away).
+      { label: 'Leave requests', to: '/leave/requests', icon: CalendarOff, anyPermission: ['leave:approve', 'attendance:mark'], count: 'pendingLeave' },
     ],
   },
   {

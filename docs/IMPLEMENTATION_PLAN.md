@@ -3055,6 +3055,53 @@ your own, the reason only in the detail, my leave, schools kept apart). Frontend
 ask, decide on the card, the day shows Leave; the accessibility check in light and dark, full and
 empty; no sideways scroll at 360 px.
 
+### Leave requests, Step B: student leave — **COMPLETE** (2026-10-27)
+
+A parent asks for a child's leave in the portal; the class teacher decides, on their dashboard.
+
+**Asking: the portal's "Leave" tab** on each child (parents only; a student does not ask for
+their own). Type (Sick, Family event, Other), From, To, reason. Whole days only: the register is
+taken once a day. The school days are counted as the dates are picked, with the holidays of the
+child's class's campus. Sick leave up to 3 days back; the others from today on; at most 30 days;
+no overlap with the child's own waiting or approved leave; a child not in a class this session
+cannot be asked for yet. Withdraw while waiting; call off approved leave before it starts, or from
+tomorrow once under way (owner rule, as for staff); days already marked Excused stay.
+
+**Who decides**: the class teacher of the child's section when asked. **Rerouted to the principal**
+(anyone with `leave:approve`; the school admin when there is no principal) when the section has no
+class teacher, the class teacher has no login or has left, or is on approved leave today. Worked
+out each time the list is read, so it hands over when the teacher goes on leave and comes back when
+they return. Another teacher can neither see nor decide it.
+
+**The dashboard card**, "Student leave requests": shown to a class teacher always ("Class teacher
+of Grade 5 - A"; "No leave requests waiting." when empty), and to the principal only when something
+was rerouted to them ("Class teacher away: sent to you"). Each row: child, class, dates, school days,
+type, and the clash ("3 others in Grade 5 - A on leave Mon, 9 Nov"), with Approve and Reject (a
+reason the family sees). Never the reason on the card; it is in the detail. The menu's "Leave
+requests" count adds these; the page has Staff and Students tabs (`?tab=students`).
+
+**What approval does**: a register cannot be marked ahead and a register with anyone in it counts as
+taken, so leave is not written ahead. Days whose register was already taken: the child becomes
+Excused (a day they were there stays). Days not yet taken: the register opens with the child
+pre-set to Excused and tagged "On approved leave" (`StudentLeaveCalendar`, asked by attendance and
+answered by the leave module); the teacher can still change it. Excused is not an absence: no
+absence message to the family, and it counts on neither side of the percentage.
+
+**Inbox**: the class teacher (or the principals when rerouted) when asked; the parent, in the
+portal, when decided; whoever approved it when called off. The call-off event is now general
+(`LeaveCancelled`).
+
+**Also**: the line under a child's name on every portal child page ("Grade 5 - A · 2026-2027") was
+`ink-500` on the grey page, 4.47:1; now `ink-600`.
+
+**Tests**: backend `StudentLeaveTest` (12: asking and counting, refusals, own child only, approve
+and the register, reject, another teacher, the clash, rerouted when the class teacher is on leave,
+no class teacher, withdraw and call off, cut short, schools kept apart). Frontend
+`StudentLeaveCard.test.tsx` (5), `ChildLeavePage.test.tsx` (3). Browser `leave-students.spec.ts`:
+the parent asks, the class teacher approves on the card, the register shows Excused on both kinds
+of day, a class without a class teacher goes to the principal; the accessibility check in light and
+dark, full and empty, and no sideways scroll at 360 px.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

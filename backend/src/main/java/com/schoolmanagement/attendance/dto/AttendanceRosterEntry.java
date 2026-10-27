@@ -11,6 +11,9 @@ import java.util.UUID;
  * how the UI distinguishes "not yet taken" from "marked present". Defaulting
  * it to PRESENT here would let a teacher submit a blank register and record a
  * full house they never checked.
+ *
+ * <p>{@code onLeave}: approved leave covers this day. Not yet marked, the
+ * child is shown as EXCUSED; the teacher can still change it if they came.
  */
 public record AttendanceRosterEntry(
         UUID studentId,
@@ -18,6 +21,7 @@ public record AttendanceRosterEntry(
         String studentName,
         String rollNumber,
         AttendanceStatus status,
-        String remarks
+        String remarks,
+        boolean onLeave
 ) {
 }

@@ -206,15 +206,49 @@ public class SystemEventListener {
                         "LeaveRequest", event.leaveId(), "/leave/mine", null)));
     }
 
+    /** A parent asked for a child's leave: the class teacher, or the principal while they are away. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onStudentLeaveRequested(SystemEvents.StudentLeaveRequested event) {
+        String link = "/leave/requests?tab=students&open=" + event.leaveUuid();
+        dispatchQuietly("student leave request", () -> dispatcher.dispatch(
+                event.classTeacherUserId() != null
+                        ? audiences.staffUser(event.classTeacherUserId())
+                        : audiences.leaveDeciders(null),
+                new NotificationDispatcher.Message(
+                        NotificationType.LEAVE,
+                        "Leave asked for %s (%s)".formatted(event.studentName(), event.className()),
+                        "%s leave, %s. Approve or reject it from the dashboard."
+                                .formatted(event.leaveType(), event.dates()),
+                        "LeaveRequest", event.leaveId(), link, null)));
+    }
+
+    /** A child's leave was decided: the parent who asked. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onStudentLeaveDecided(SystemEvents.StudentLeaveDecided event) {
+        String link = "/portal/children/%s/leave".formatted(event.studentUuid());
+        String title = event.approved()
+                ? "Leave approved for %s".formatted(event.studentName())
+                : "Leave not approved for %s".formatted(event.studentName());
+        String body = event.approved()
+                ? "%s's leave for %s is approved.".formatted(event.studentName(), event.dates())
+                : "%s's leave for %s was not approved: %s".formatted(event.studentName(), event.dates(), event.note());
+        dispatchQuietly("student leave decision", () -> dispatcher.dispatch(
+                audiences.portalUser(event.parentUserId()),
+                new NotificationDispatcher.Message(NotificationType.LEAVE, title, body,
+                        "LeaveRequest", event.leaveId(), link, link)));
+    }
+
     /** Approved leave was called off: whoever approved it. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void onStaffLeaveCancelled(SystemEvents.StaffLeaveCancelled event) {
-        String link = "/leave/requests?open=" + event.leaveUuid();
+    public void onLeaveCancelled(SystemEvents.LeaveCancelled event) {
+        String link = (event.student() ? "/leave/requests?tab=students&open=" : "/leave/requests?open=") + event.leaveUuid();
         dispatchQuietly("leave cancellation", () -> dispatcher.dispatch(
                 audiences.staffUser(event.approverUserId()),
                 new NotificationDispatcher.Message(NotificationType.LEAVE,
-                        "%s called off their leave".formatted(event.staffName()),
+                        "%s: leave called off".formatted(event.name()),
                         "The approved leave for %s is cancelled. The days not yet taken are no longer leave."
                                 .formatted(event.dates()),
                         "LeaveRequest", event.leaveId(), link, null)));

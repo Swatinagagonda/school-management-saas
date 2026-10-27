@@ -8,6 +8,7 @@ import * as noticesApi from '@/api/endpoints/notices'
 import * as schoolApi from '@/api/endpoints/schoolAdmin'
 import * as staffAttendanceApi from '@/api/endpoints/staffAttendance'
 import type { ClassBoard, ClassFees, Dashboard, MoneyFigures, StaffDayBoard } from '@/api/types'
+import { ToastProvider } from '@/components/ui/ToastProvider'
 import { DashboardPage } from './DashboardPage'
 
 const auth = vi.hoisted(() => ({ permissions: [] as string[] }))
@@ -30,6 +31,11 @@ vi.mock('@/api/endpoints/dashboard', () => ({
 vi.mock('@/api/endpoints/staffAttendance', () => ({ fetchStaffDay: vi.fn() }))
 vi.mock('@/api/endpoints/finance', () => ({ fetchCollectionSummary: vi.fn(), fetchPayments: vi.fn() }))
 vi.mock('@/api/endpoints/notices', () => ({ fetchNoticeBoard: vi.fn() }))
+// A teacher's dashboard asks for student leave: no class of their own here, so no card.
+vi.mock('@/api/endpoints/leave', () => ({
+  fetchStudentLeaveBoard: vi.fn().mockResolvedValue({ classTeacherOf: [], requests: [] }),
+  fetchLeaveRequests: vi.fn().mockResolvedValue([]),
+}))
 
 const page = (content: unknown[], totalElements: number) => ({
   content, totalElements, page: 0, size: 1, totalPages: 1, first: true, last: true,
@@ -98,9 +104,11 @@ function renderDashboard() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
-        <DashboardPage />
-      </MemoryRouter>
+      <ToastProvider>
+        <MemoryRouter>
+          <DashboardPage />
+        </MemoryRouter>
+      </ToastProvider>
     </QueryClientProvider>,
   )
 }

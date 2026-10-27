@@ -187,9 +187,9 @@ public class LeaveService {
                 } else {
                     request.cutShort(today);
                 }
-                events.publishEvent(new SystemEvents.StaffLeaveCancelled(TenantContext.require(), request.getId(),
+                events.publishEvent(new SystemEvents.LeaveCancelled(TenantContext.require(), request.getId(),
                         request.getUuid(), request.getDecidedBy(), me.fullName(), dates(request.getFromDate(),
-                        request.getToDate(), request.isHalfDay())));
+                        request.getToDate(), request.isHalfDay()), false));
             }
             default -> throw new BusinessRuleException("This request is already %s"
                     .formatted(request.getStatus().name().toLowerCase()));
@@ -355,12 +355,12 @@ public class LeaveService {
     private LeaveSummary summary(LeaveRequest request) {
         Staff staff = request.getStaff();
         LeaveSummary.Clash clash = request.getStatus() == LeaveStatus.REQUESTED ? clash(request) : null;
-        return new LeaveSummary(request.getUuid(), request.getKind(), request.getStatus(), staff.getUuid(),
+        return new LeaveSummary(request.getUuid(), request.getKind(), request.getStatus(), staff.getUuid(), null,
                 staff.fullName(), staff.getDesignation(), staff.getStaffType(),
                 ImageUpload.apiPath("/staff/" + staff.getUuid() + "/photo", staff.getPhotoUrl()),
                 request.getLeaveType(), request.getFromDate(), request.getToDate(), request.isHalfDay(),
                 days(request.getDays()), request.getCutShortOn(),
-                request.getCreatedAt(), clash, isMine(request));
+                request.getCreatedAt(), clash, isMine(request), false);
     }
 
     private LeaveDetail detail(LeaveRequest request) {
@@ -391,7 +391,7 @@ public class LeaveService {
                     .filter(o -> !o.getFromDate().isAfter(day) && !o.lastDay().isBefore(day))
                     .map(o -> o.getStaff().getId()).distinct().count();
             if (count > 0 && (busiest == null || count > busiest.others())) {
-                busiest = new LeaveSummary.Clash(day, count, teaching);
+                busiest = new LeaveSummary.Clash(day, count, teaching, null);
             }
         }
         return busiest;
@@ -407,7 +407,7 @@ public class LeaveService {
     }
 
     /** "3 Nov 2026", "3 Nov 2026 (half day)", "3–5 Nov 2026", "30 Nov – 2 Dec 2026". */
-    static String dates(LocalDate from, LocalDate to, boolean halfDay) {
+    public static String dates(LocalDate from, LocalDate to, boolean halfDay) {
         if (from.equals(to)) {
             return from.format(DAY_MONTH_YEAR) + (halfDay ? " (half day)" : "");
         }

@@ -125,12 +125,38 @@ public final class SystemEvents {
                                     String note) {
     }
 
-    /** Approved leave was called off; the person who approved it should hear of it. */
-    public record StaffLeaveCancelled(Long schoolId,
+    /**
+     * A parent asked for a child's leave. {@code classTeacherUserId} decides;
+     * null when the class teacher is away or missing, so the principal does.
+     */
+    public record StudentLeaveRequested(Long schoolId,
+                                        Long leaveId,
+                                        UUID leaveUuid,
+                                        Long classTeacherUserId,
+                                        String studentName,
+                                        String className,
+                                        String dates,
+                                        String leaveType) {
+    }
+
+    /** A child's leave was decided; the parent who asked hears of it in the portal. */
+    public record StudentLeaveDecided(Long schoolId,
                                       Long leaveId,
-                                      UUID leaveUuid,
-                                      Long approverUserId,
-                                      String staffName,
-                                      String dates) {
+                                      Long parentUserId,
+                                      UUID studentUuid,
+                                      String studentName,
+                                      boolean approved,
+                                      String dates,
+                                      String note) {
+    }
+
+    /** Approved leave was called off; the person who approved it should hear of it. */
+    public record LeaveCancelled(Long schoolId,
+                                 Long leaveId,
+                                 UUID leaveUuid,
+                                 Long approverUserId,
+                                 String name,
+                                 String dates,
+                                 boolean student) {
     }
 }

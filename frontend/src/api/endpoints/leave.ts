@@ -7,6 +7,7 @@ import type {
   LeaveSummary,
   LeaveType,
   MyLeave,
+  StudentLeaveBoard,
 } from '@/api/types'
 
 // Your own leave ---------------------------------------------------------------
@@ -59,5 +60,54 @@ export async function approveLeave(id: string): Promise<LeaveDetail> {
 
 export async function rejectLeave(id: string, reason: string): Promise<LeaveDetail> {
   const { data } = await apiClient.post<LeaveDetail>(`/leave/requests/${id}/reject`, { reason })
+  return data
+}
+
+// Student leave: whoever decides --------------------------------------------------
+
+/** The requests the caller decides (waiting by default) and the classes they teach. Rows only. */
+export async function fetchStudentLeaveBoard(status?: LeaveStatus): Promise<StudentLeaveBoard> {
+  const { data } = await apiClient.get<StudentLeaveBoard>('/leave/students', { params: status ? { status } : {} })
+  return data
+}
+
+export async function fetchStudentLeave(id: string): Promise<LeaveDetail> {
+  const { data } = await apiClient.get<LeaveDetail>(`/leave/students/${id}`)
+  return data
+}
+
+export async function approveStudentLeave(id: string): Promise<LeaveDetail> {
+  const { data } = await apiClient.post<LeaveDetail>(`/leave/students/${id}/approve`)
+  return data
+}
+
+export async function rejectStudentLeave(id: string, reason: string): Promise<LeaveDetail> {
+  const { data } = await apiClient.post<LeaveDetail>(`/leave/students/${id}/reject`, { reason })
+  return data
+}
+
+// Student leave: the parent, in the portal ----------------------------------------
+
+export async function fetchChildLeave(childId: string): Promise<LeaveDetail[]> {
+  const { data } = await apiClient.get<LeaveDetail[]>(`/portal/children/${childId}/leave`)
+  return data
+}
+
+export async function previewChildLeave(childId: string, payload: {
+  leaveType?: LeaveType
+  fromDate: string
+  toDate: string
+}): Promise<LeavePreview> {
+  const { data } = await apiClient.post<LeavePreview>(`/portal/children/${childId}/leave/preview`, { ...payload, halfDay: false })
+  return data
+}
+
+export async function askChildLeave(childId: string, payload: { leaveType: LeaveType; fromDate: string; toDate: string; reason: string }): Promise<LeaveDetail> {
+  const { data } = await apiClient.post<LeaveDetail>(`/portal/children/${childId}/leave`, { ...payload, halfDay: false })
+  return data
+}
+
+export async function cancelChildLeave(childId: string, leaveId: string): Promise<LeaveDetail> {
+  const { data } = await apiClient.post<LeaveDetail>(`/portal/children/${childId}/leave/${leaveId}/cancel`)
   return data
 }

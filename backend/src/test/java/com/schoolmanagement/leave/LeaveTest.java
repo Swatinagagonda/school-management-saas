@@ -329,7 +329,7 @@ class LeaveTest {
             ask(kavitha, LeaveType.CASUAL, monday, monday.plusDays(1));
             LeaveSummary row = as(principal, () -> leave.list(null)).getFirst();
             // Monday: Anita and Ravi (Farida is office staff, so not counted for a teacher).
-            assertThat(row.clash()).isEqualTo(new LeaveSummary.Clash(monday, 2, true));
+            assertThat(row.clash()).isEqualTo(new LeaveSummary.Clash(monday, 2, true, null));
         }
 
         @Test
