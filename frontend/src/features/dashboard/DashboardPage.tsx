@@ -46,6 +46,7 @@ import { Progress } from '@/components/ui/Progress'
 import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States'
 import { SchoolMark } from '@/components/layout/SchoolMark'
+import { LeaveRequestsCard } from '@/features/leave/LeaveRequestsCard'
 import { QUICK_LINK_LIMIT, visibleShortcuts } from '@/components/layout/shortcuts'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { compareMoney, formatMoney } from '@/features/finance/money'
@@ -364,6 +365,9 @@ export function DashboardPage() {
               </Card>
             )}
           </div>
+
+          {/* Waiting on the reader, so above what merely needs attention. */}
+          {can('leave:approve') && <LeaveRequestsCard />}
 
           <Attention items={attention} />
         </div>

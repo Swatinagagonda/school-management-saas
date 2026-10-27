@@ -148,6 +148,7 @@ export function StaffAttendancePage() {
                       )}
                     </div>
                     {entry.source === 'QR' && <Badge tone="info">Scanned</Badge>}
+                    {entry.source === 'LEAVE' && <Badge tone="neutral">Leave request</Badge>}
                     <select
                       aria-label={`Attendance for ${entry.name}`}
                       className={`${fieldStyles} w-36`}

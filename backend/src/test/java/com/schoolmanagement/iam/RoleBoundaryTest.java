@@ -138,7 +138,7 @@ class RoleBoundaryTest {
                 "result:read", "timetable:read", "invoice:read", "payroll:read",
                 "notice:read", "staff_attendance:read",
                 "report:academic", "report:financial",
-                "loan:approve", "marks:correct", "dashboard:principal", "enquiry:read");
+                "loan:approve", "marks:correct", "leave:approve", "dashboard:principal", "enquiry:read");
 
         // No data entry. marks:correct is the single, audited exception, and
         // is asserted as granted above rather than hidden in this list.
@@ -274,11 +274,15 @@ class RoleBoundaryTest {
                     "result:read", "timetable:read", "invoice:read", "payroll:read",
                     "notice:read", "staff_attendance:read", "report:academic",
                     "report:financial", "loan:approve", "marks:correct", "dashboard:principal",
-                    "enquiry:read"),
+                    "enquiry:read",
+                    // Their own leave, and deciding on everyone else's (V35).
+                    "leave:request", "leave:approve"),
             "OFFICE_CLERK", Set.of(
                     "student:read", "student:create", "student:update", "academics:read",
                     "notice:read", "notice:manage", "dashboard:clerk",
-                    "enquiry:read", "enquiry:manage"));
+                    "enquiry:read", "enquiry:manage",
+                    // Their own leave only; deciding is the principal's (V35).
+                    "leave:request"));
 
     @Test
     @DisplayName("every permission is decided for every system role")

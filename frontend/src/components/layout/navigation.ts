@@ -7,6 +7,8 @@ import {
   CalendarCheck2,
   CalendarClock,
   CalendarDays,
+  CalendarOff,
+  CalendarPlus,
   CalendarRange,
   ChartColumn,
   ClipboardCheck,
@@ -59,6 +61,8 @@ export interface NavItem {
    * on the endpoint behind it.
    */
   anyPermission?: string[]
+  /** A live count shown beside the label: what is waiting on this reader there. */
+  count?: 'pendingLeave'
 }
 
 export interface NavGroup {
@@ -66,8 +70,9 @@ export interface NavGroup {
   /** Beside the group's heading in the sidebar, in the group's colour. Not used by any item. */
   icon: LucideIcon
   /**
-   * Folds even with one item, like the groups around it. Not for Overview:
-   * the home page should never sit behind an arrow.
+   * true: folds even with one item, like the groups around it (Reports).
+   * false: never folds (Overview: the home page should never sit behind an arrow).
+   * Unset: folds when it has more than one item.
    */
   foldable?: boolean
   items: NavItem[]
@@ -88,7 +93,11 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Overview',
     icon: Gauge,
-    items: [{ label: 'Dashboard', to: '/', icon: LayoutDashboard }],
+    foldable: false,
+    items: [
+      { label: 'Dashboard', to: '/', icon: LayoutDashboard },
+      { label: 'My leave', to: '/leave/mine', icon: CalendarPlus, permission: 'leave:request' },
+    ],
   },
   {
     label: 'People',
@@ -99,6 +108,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'Teachers & staff', to: '/staff', icon: Users, permission: 'staff:read' },
       { label: 'Scan attendance', to: '/scan', icon: ScanLine, permission: 'staff_attendance:mark' },
       { label: 'Staff attendance', to: '/staff/attendance', icon: UserCheck, permission: 'staff_attendance:read' },
+      { label: 'Leave requests', to: '/leave/requests', icon: CalendarOff, permission: 'leave:approve', count: 'pendingLeave' },
     ],
   },
   {
