@@ -1,4 +1,4 @@
-import { Bell, Home, Megaphone, UserRound, Users, type LucideIcon } from 'lucide-react'
+import { Bell, CalendarOff, Home, Megaphone, UserRound, Users, type LucideIcon } from 'lucide-react'
 import { locate } from './navigation'
 
 /**
@@ -45,6 +45,7 @@ const PORTAL_PAGES: { to: string; icon: LucideIcon; group: string }[] = [
   { to: '/portal/me', icon: UserRound, group: 'My records' },
   { to: '/portal/notices', icon: Megaphone, group: 'Notices' },
   { to: '/portal/notifications', icon: Bell, group: 'Inbox' },
+  { to: '/portal/leave', icon: CalendarOff, group: 'Leave' },
   { to: '/portal', icon: Home, group: 'Home' },
 ]
 

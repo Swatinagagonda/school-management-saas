@@ -91,6 +91,8 @@ describe('Student dashboard', () => {
     if (!nav) throw new Error('portal navigation rendered')
     expect(within(nav).getByRole('link', { name: /My records/ })).toBeInTheDocument()
     expect(within(nav).queryByRole('link', { name: /Children/ })).not.toBeInTheDocument()
+    // Parents ask for leave; a student does not ask for their own.
+    expect(within(nav).queryByRole('link', { name: /Leave/ })).not.toBeInTheDocument()
   })
 })
 

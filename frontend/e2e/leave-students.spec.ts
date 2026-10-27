@@ -115,8 +115,10 @@ test('a parent asks, the class teacher approves on the dashboard, the register s
   // ---- Asha's mother asks in the portal.
   await page.setViewportSize({ width: 1366, height: 900 })
   await signIn(page, ashaMother.email, '/portal/login?as=parent')
-  await page.goto(`/portal/children/${asha.id}/leave`)
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Leave' }).waitFor()
+  // From the portal's top menu, next to Children.
+  await page.getByRole('navigation', { name: 'Portal' }).getByRole('link', { name: 'Leave' }).first().click()
+  await expect(page).toHaveURL(/\/portal\/leave$/)
+  await expect(page.getByRole('heading', { name: 'Ask for leave' })).toBeVisible()
   await page.getByLabel('Type').selectOption('SICK')
   await page.getByLabel('From', { exact: true }).fill(untaken)
   await page.getByLabel('To', { exact: true }).fill(taken)
@@ -173,9 +175,26 @@ test('a parent asks, the class teacher approves on the dashboard, the register s
   expect(roster.students.find((s) => s.studentId === ravi.id)?.status).toBe('PRESENT')
   await context.close()
 
-  // ---- Asha's mother sees it approved.
+  // ---- Asha's mother sees it approved, also on Asha's own Leave tab.
   await page.reload()
   await expect(page.getByText('Approved', { exact: true })).toBeVisible()
+  await page.goto(`/portal/children/${asha.id}/leave`)
+  await expect(page.getByText('Approved', { exact: true })).toBeVisible()
+
+  // ---- The portal's Leave page in dark, and on a phone with the five-item bottom bar.
+  {
+    const context = await browser.newContext({ viewport: { width: 360, height: 780 } })
+    await context.addInitScript(() => { try { localStorage.setItem('efs-theme', 'dark') } catch {} })
+    const phone = await context.newPage()
+    await signIn(phone, ashaMother.email, '/portal/login?as=parent')
+    await phone.goto('/portal/leave')
+    await expect(phone.getByRole('heading', { name: 'Ask for leave' })).toBeVisible()
+    const bar = phone.getByRole('navigation', { name: 'Portal' }).last()
+    await expect(bar.getByRole('link', { name: 'Leave' })).toBeVisible()
+    expect(await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+    await axe(phone, 'portal Leave page, dark, phone')
+    await context.close()
+  }
 
   // ---- Grade 5 B has no class teacher: Tara's request goes to the principal.
   const monday = new Date(); monday.setDate(monday.getDate() + 7); while (monday.getDay() !== 1) monday.setDate(monday.getDate() + 1)

@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   Bell,
   ChevronDown,
+  CalendarOff,
   Home,
   KeyRound,
   LogOut,
@@ -55,6 +56,8 @@ export function PortalShell() {
 
   const items: PortalNavItem[] = [{ label: 'Home', to: '/portal', icon: Home, end: true }]
   if (isParent) items.push({ label: 'Children', to: '/portal/children', icon: Users })
+  // Parents ask for their children's leave; a student does not ask for their own.
+  if (isParent) items.push({ label: 'Leave', to: '/portal/leave', icon: CalendarOff })
   if (can(STUDENT_PERMISSION)) items.push({ label: 'My records', to: '/portal/me', icon: UserRound })
   items.push({ label: 'Notices', to: '/portal/notices', icon: Megaphone })
   items.push({ label: 'Inbox', to: '/portal/notifications', icon: Bell })

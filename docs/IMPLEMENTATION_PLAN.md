@@ -3091,6 +3091,13 @@ absence message to the family, and it counts on neither side of the percentage.
 portal, when decided; whoever approved it when called off. The call-off event is now general
 (`LeaveCancelled`).
 
+**Leave in the portal's top menu** (owner request): Home · Children · Leave · Notices · Inbox, for
+parents only (on a phone, the bottom bar's fifth item). `/portal/leave`: with one child at school,
+their form straight away; with several, a "For" choice of child; every child's requests in one
+list, newest first, each with the child's name. A child who has left or graduated is not offered.
+The child's own Leave tab stays (the same form). `PortalLeavePage.test.tsx` (3), the menu order and
+a student's menu in the portal tests, and the browser test opens it from the menu, dark at 360 px.
+
 **Also**: the line under a child's name on every portal child page ("Grade 5 - A · 2026-2027") was
 `ink-500` on the grey page, 4.47:1; now `ink-600`.
 

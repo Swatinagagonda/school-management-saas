@@ -136,6 +136,8 @@ describe('Page header colours', () => {
     expect(pageIdentity('/staff/abc')).toMatchObject({ group: 'People' })
     expect(pageIdentity('/staff/abc')!.tone.tile).toContain('bg-violet-600')
     expect(pageIdentity('/timetable/periods')!.tone.tile).toContain('bg-teal-600')
+    // The portal's own pages: Leave is its own, not Home.
+    expect(pageIdentity('/portal/leave')).toMatchObject({ group: 'Leave' })
     expect(pageIdentity('/settings/school')!.tone.tile).toContain('bg-ink-700')
     expect(pageIdentity('/portal/children/x/invoices')).toMatchObject({ group: 'Children' })
   })
