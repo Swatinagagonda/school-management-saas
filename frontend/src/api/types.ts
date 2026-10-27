@@ -86,6 +86,8 @@ export interface AuthenticatedUser {
   mustChangePassword: boolean
   /** The school's logo, "/settings/school/logo?v=…"; absent without one. */
   schoolLogoUrl?: string | null
+  /** Linked to a staff record: someone who works here, with their own leave to ask for. */
+  staffMember?: boolean
 }
 
 export interface LoginResponse {
@@ -2698,6 +2700,8 @@ export interface LeaveSummary {
   yours: boolean
   /** Student leave sent past the class teacher, who is away or missing. */
   rerouted: boolean
+  /** Recorded by the person themselves, as nobody else could approve it. */
+  selfRecorded?: boolean
 }
 
 /** Student leave for whoever decides: the classes they teach and the requests that are theirs. */
@@ -2735,4 +2739,6 @@ export interface LeavePreview {
   skipped: { date: string; why: string }[]
   /** What would stop it being sent; null when nothing. */
   problem?: string | null
+  /** Nobody else could approve it, so sending records it straight away. */
+  recordedDirectly?: boolean
 }

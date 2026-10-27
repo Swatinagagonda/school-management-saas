@@ -61,6 +61,11 @@ export interface NavItem {
    * on the endpoint behind it.
    */
   anyPermission?: string[]
+  /**
+   * Only for a login linked to a staff record. An office-only account (the
+   * administrator made when the school registered) has no "own" leave.
+   */
+  staffMemberOnly?: boolean
   /** A live count shown beside the label: what is waiting on this reader there. */
   count?: 'pendingLeave'
 }
@@ -96,7 +101,7 @@ export const NAV_GROUPS: NavGroup[] = [
     foldable: false,
     items: [
       { label: 'Dashboard', to: '/', icon: LayoutDashboard },
-      { label: 'My leave', to: '/leave/mine', icon: CalendarPlus, permission: 'leave:request' },
+      { label: 'My leave', to: '/leave/mine', icon: CalendarPlus, permission: 'leave:request', staffMemberOnly: true },
     ],
   },
   {
@@ -189,11 +194,12 @@ export const NAV_GROUPS: NavGroup[] = [
 ]
 
 /** The groups and items this caller may see. */
-export function visibleGroups(can: (permission: string) => boolean): NavGroup[] {
+export function visibleGroups(can: (permission: string) => boolean, staffMember = false): NavGroup[] {
   return NAV_GROUPS.map((group) => ({
     ...group,
     items: group.items.filter((item) =>
-      item.anyPermission ? item.anyPermission.some((p) => can(p)) : !item.permission || can(item.permission),
+      (!item.staffMemberOnly || staffMember) &&
+      (item.anyPermission ? item.anyPermission.some((p) => can(p)) : !item.permission || can(item.permission)),
     ),
   })).filter((group) => group.items.length > 0)
 }

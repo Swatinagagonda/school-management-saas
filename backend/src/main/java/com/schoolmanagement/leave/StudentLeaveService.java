@@ -143,7 +143,7 @@ public class StudentLeaveService implements StudentLeaveCalendar {
         }
         return new LeavePreview(days(count.days()),
                 count.skipped().stream().map(s -> new LeavePreview.SkippedDay(s.date(), s.why())).toList(),
-                problem);
+                problem, false);
     }
 
     @Transactional
@@ -418,7 +418,7 @@ public class StudentLeaveService implements StudentLeaveCalendar {
                 ImageUpload.apiPath("/students/" + child.getUuid() + "/photo", child.getPhotoUrl()),
                 request.getLeaveType(), request.getFromDate(), request.getToDate(), false,
                 days(request.getDays()), request.getCutShortOn(), request.getCreatedAt(),
-                request.getStatus() == LeaveStatus.REQUESTED ? clash(request) : null, askedByMe(request), rerouted);
+                request.getStatus() == LeaveStatus.REQUESTED ? clash(request) : null, askedByMe(request), rerouted, false);
     }
 
     private LeaveDetail detail(LeaveRequest request) {

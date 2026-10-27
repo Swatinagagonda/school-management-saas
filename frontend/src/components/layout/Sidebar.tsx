@@ -48,7 +48,7 @@ interface SidebarProps {
  */
 export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: SidebarProps) {
   const { user, can } = useAuth()
-  const groups = visibleGroups(can)
+  const groups = visibleGroups(can, user?.staffMember === true)
   // Counts beside menu items: what is waiting on this reader there. The same
   // cache as the dashboard card, so a decision there lowers this at once.
   const pendingLeave = usePendingLeave(can('leave:approve'))

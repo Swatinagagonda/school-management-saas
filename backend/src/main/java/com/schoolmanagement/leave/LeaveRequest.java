@@ -88,6 +88,10 @@ public class LeaveRequest extends TenantAware {
     @Column(name = "cut_short_on")
     private LocalDate cutShortOn;
 
+    /** Recorded by the person themselves, as nobody else could approve it (V36). */
+    @Column(name = "self_recorded", nullable = false)
+    private boolean selfRecorded;
+
     protected LeaveRequest() {
         // Required by JPA.
     }
@@ -128,6 +132,12 @@ public class LeaveRequest extends TenantAware {
         this.status = LeaveStatus.APPROVED;
         this.decidedBy = by;
         this.decidedAt = at;
+    }
+
+    /** The only person who could approve it is the person asking: recorded, not approved by another. */
+    void recordBySelf(Long by, Instant at) {
+        approve(by, at);
+        this.selfRecorded = true;
     }
 
     void reject(Long by, Instant at, String note) {
@@ -218,5 +228,9 @@ public class LeaveRequest extends TenantAware {
 
     public LocalDate getCutShortOn() {
         return cutShortOn;
+    }
+
+    public boolean isSelfRecorded() {
+        return selfRecorded;
     }
 }

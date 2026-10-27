@@ -3109,6 +3109,39 @@ the parent asks, the class teacher approves on the card, the register shows Excu
 of day, a class without a class teacher goes to the principal; the accessibility check in light and
 dark, full and empty, and no sideways scroll at 360 px.
 
+### My leave for staff only, the only head's leave, and switching account (2026-10-27)
+
+Owner questions: why the principal and the office admin have My leave, and how to move between the
+principal's and the admin's accounts.
+
+**My leave only for a login with a staff record.** Sign-in and `/auth/me` now say `staffMember`
+(the login is linked to a staff record; `StaffMembership`, read under the account's school like
+`StudentAccountStanding`). The menu item is `staffMemberOnly`. An office-only login, such as the
+administrator made when the school registered, no longer sees it; opening the address anyway says
+"This login is an office account" and points to Leave requests.
+
+**The only head's own leave is recorded straight away** (owner decision). When nobody else could
+approve it (no other principal and no other administrator), sending records it as approved, marks
+the days Leave, and flags it `self_recorded` (V36), shown as "Recorded by you" / "Recorded by
+self". The form says so first ("Nobody else approves leave in this school…") and the button reads
+"Record leave". Nobody is notified. With a principal or another admin, nothing changes.
+
+**Who sees money** (answered, unchanged by owner decision): teachers, clerks and other staff never
+see amounts; the admin and accountant enter money; the principal reads it. When the principal and
+the admin are the same person, they use the one school admin login.
+
+**Switch account**, in the account menu of the office and of the portal. The accounts signed in to
+recently on this device are listed by name and role (email, name, role and sign-in page only, never
+a password or token; at most five; `recent-accounts` in local storage). Choosing one signs out and
+opens that sign-in page with the email filled in and the cursor in the password. "Use another
+account" opens an empty sign-in; "Forget these accounts" clears the list. Nothing stays signed in.
+
+**Tests**: backend `LeaveTest` (the flag on `/auth/me`; recorded directly for the only head; the
+principal still decides an admin's leave). Frontend `SwitchAccount.test.tsx` (4), `MyLeavePage`
+(office account; recorded directly), the menu filter. Browser `switch-account.spec.ts`: the office
+admin has no My leave, switches to the principal by name, the email is filled in, and the principal
+has My leave; the dialog passes the accessibility check.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

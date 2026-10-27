@@ -345,6 +345,52 @@ class LeaveTest {
     }
 
     @Nested
+    @DisplayName("The only head")
+    class OnlyHead {
+
+        @Test
+        @DisplayName("nobody else could approve it: their own leave is recorded straight away, marked as such")
+        void recordedDirectly() {
+            // A school whose one administrator is also on the staff, with no principal.
+            schoolId = newSchool("OneHead");
+            Long head = user(schoolId, "SCHOOL_ADMIN", "Meena");
+            signIn(schoolId, head);
+            StaffDetail staff = in(schoolId, () -> staffService.hire(new StaffRequest(
+                    "Meena", "Rao", Gender.FEMALE, "+919000000009", "Head", StaffType.TEACHING,
+                    LocalDate.of(2020, 4, 1), LocalDate.of(1980, 5, 20), null, null, null, null,
+                    null, null, 20, new BigDecimal("60000.00"), null)));
+            in(schoolId, () -> {
+                Staff record = staffRepository.findByUuid(staff.id()).orElseThrow();
+                record.setUser(userRepository.findById(head).orElseThrow());
+                return staffRepository.save(record);
+            });
+            Person meena = new Person(head, staff);
+
+            assertThat(as(head, () -> leave.preview(new LeavePreviewRequest(LeaveType.CASUAL, monday, monday, false)))
+                    .recordedDirectly()).isTrue();
+            LeaveDetail recorded = ask(meena, LeaveType.CASUAL, monday, monday);
+            assertThat(recorded.summary().status()).isEqualTo(LeaveStatus.APPROVED);
+            assertThat(recorded.summary().selfRecorded()).isTrue();
+            assertThat(day(meena, monday).getStatus()).isEqualTo(StaffAttendanceStatus.LEAVE);
+            // Nobody to tell.
+            assertThat(inbox(head)).doesNotContain(NotificationType.LEAVE);
+            assertThat(as(head, () -> leave.list(null))).isEmpty();
+        }
+
+        @Test
+        @DisplayName("with a principal in the school, the admin's own leave waits for the principal as usual")
+        void principalDecides() {
+            Long office = user(schoolId, "SCHOOL_ADMIN", "Office");
+            assertThat(as(kavitha.userId(), () -> leave.preview(new LeavePreviewRequest(LeaveType.CASUAL, monday, monday, false)))
+                    .recordedDirectly()).isFalse();
+            LeaveDetail asked = ask(kavitha, LeaveType.CASUAL, monday, monday);
+            assertThat(asked.summary().status()).isEqualTo(LeaveStatus.REQUESTED);
+            assertThat(asked.summary().selfRecorded()).isFalse();
+            assertThat(office).isNotNull();
+        }
+    }
+
+    @Nested
     @DisplayName("Calling off")
     class CallingOff {
 
@@ -422,6 +468,18 @@ class LeaveTest {
                     .andExpect(status().isNotFound());
             mvc.perform(post("/api/v1/leave/requests/{id}/approve", asked.summary().id()).header("Authorization", token(anita.userId())))
                     .andExpect(status().isForbidden());
+        }
+
+        @Test
+        @DisplayName("signed in, a login says whether it is a staff member: an office-only admin is not")
+        void staffMemberFlag() throws Exception {
+            mvc.perform(get("/api/v1/auth/me").header("Authorization", token(kavitha.userId())))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.staffMember").value(true));
+            Long office = user(schoolId, "SCHOOL_ADMIN", "Office");
+            mvc.perform(get("/api/v1/auth/me").header("Authorization", token(office)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.staffMember").value(false));
         }
 
         @Test

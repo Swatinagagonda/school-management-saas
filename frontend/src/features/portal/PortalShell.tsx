@@ -11,7 +11,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react'
-import { Suspense } from 'react'
+import { Suspense, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { OfflineBanner } from '@/components/OfflineBanner'
@@ -20,6 +20,7 @@ import { Menu, type MenuItem } from '@/components/ui/Menu'
 import { PageSkeleton } from '@/components/ui/States'
 import { isPortalOnly, PARENT_PERMISSION, STUDENT_PERMISSION } from '@/features/auth/access'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { SwitchAccountDialog } from '@/features/auth/SwitchAccountDialog'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { cn } from '@/lib/cn'
@@ -52,6 +53,7 @@ export function PortalShell() {
   const { user, can, signOut } = useAuth()
   const location = useLocation()
   const isParent = can(PARENT_PERMISSION)
+  const [switching, setSwitching] = useState(false)
   const product = isParent ? 'Parent Portal' : 'Student Portal'
 
   const items: PortalNavItem[] = [{ label: 'Home', to: '/portal', icon: Home, end: true }]
@@ -67,6 +69,7 @@ export function PortalShell() {
     ...(!isPortalOnly(user)
       ? [{ kind: 'link' as const, label: 'Switch to staff view', to: '/', icon: <ArrowLeftRight className="size-4" /> }]
       : []),
+    { kind: 'button', label: 'Switch account', onSelect: () => setSwitching(true), icon: <UserRound className="size-4" /> },
     { kind: 'separator' },
     { kind: 'button', label: 'Sign out', onSelect: () => void signOut(), icon: <LogOut className="size-4" />, tone: 'danger' },
   ]
@@ -205,6 +208,7 @@ export function PortalShell() {
           ))}
         </ul>
       </nav>
+      {switching && <SwitchAccountDialog onClose={() => setSwitching(false)} />}
     </div>
   )
 }

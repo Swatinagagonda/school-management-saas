@@ -15,6 +15,7 @@ import com.schoolmanagement.iam.user.User;
 import com.schoolmanagement.iam.user.UserRepository;
 import com.schoolmanagement.platform.school.School;
 import com.schoolmanagement.platform.school.SchoolRepository;
+import com.schoolmanagement.security.StaffMembership;
 import com.schoolmanagement.security.StudentAccountStanding;
 import com.schoolmanagement.security.UserPrincipal;
 import com.schoolmanagement.security.jwt.JwtService;
@@ -64,6 +65,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final StudentAccountStanding studentAccountStanding;
+    private final StaffMembership staffMembership;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
 
     public AuthService(UserRepository userRepository,
@@ -73,6 +75,7 @@ public class AuthService {
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
                        StudentAccountStanding studentAccountStanding,
+                       StaffMembership staffMembership,
                        PasswordResetTokenRepository passwordResetTokenRepository) {
         this.passwordResetTokenRepository = passwordResetTokenRepository;
         this.userRepository = userRepository;
@@ -82,6 +85,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.studentAccountStanding = studentAccountStanding;
+        this.staffMembership = staffMembership;
     }
 
     // =====================================================================
@@ -364,7 +368,8 @@ public class AuthService {
                 user.isPlatformUser(),
                 user.isMustChangePassword(),
                 school == null ? null
-                        : com.schoolmanagement.common.storage.ImageUpload.apiPath("/settings/school/logo", school.getLogoUrl()));
+                        : com.schoolmanagement.common.storage.ImageUpload.apiPath("/settings/school/logo", school.getLogoUrl()),
+                staffMembership.isStaffMember(user));
     }
 
     // =====================================================================

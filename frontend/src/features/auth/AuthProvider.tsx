@@ -11,6 +11,7 @@ import { setSessionExpiredHandler } from '@/api/client'
 import * as authApi from '@/api/endpoints/auth'
 import { tokenStore } from '@/api/tokenStore'
 import type { AuthenticatedUser, LoginResponse } from '@/api/types'
+import { rememberAccount } from './recentAccounts'
 import { setMoneyCurrency } from '@/features/finance/money'
 
 interface AuthContextValue {
@@ -100,6 +101,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(async (email: string, password: string) => {
     const session = await authApi.login({ email, password })
     tokenStore.set(session.accessToken, session.refreshToken)
+    // For "Switch account": the name, role and email only, on this device.
+    rememberAccount(session.user)
     setUser(session.user)
   }, [])
 

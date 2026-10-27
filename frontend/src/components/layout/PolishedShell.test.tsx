@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PageHeader } from './PageHeader'
+import { visibleGroups } from './navigation'
 import { pageIdentity } from './pageIdentity'
 import { Sidebar } from './Sidebar'
 
@@ -91,6 +92,11 @@ describe('Menu groups fold', () => {
       expect(heading.querySelector('.rounded-full')).toBeNull()
     }
     expect(nav.getByRole('button', { name: 'People' })).toBeInTheDocument()
+  })
+
+  it('My leave is only for a login linked to a staff record', () => {
+    expect(visibleGroups(() => true, true).flatMap((g) => g.items).map((i) => i.label)).toContain('My leave')
+    expect(visibleGroups(() => true, false).flatMap((g) => g.items).map((i) => i.label)).not.toContain('My leave')
   })
 
   it('a short menu, which is never folded, has the icons too', () => {

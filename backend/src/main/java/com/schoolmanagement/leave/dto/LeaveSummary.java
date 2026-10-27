@@ -22,6 +22,7 @@ import java.util.UUID;
  * @param clash    the busiest of its days for others like them, or null
  * @param yours    the signed-in person asked for it, so they cannot decide on it
  * @param rerouted a student's request sent past the class teacher, who is away or missing
+ * @param selfRecorded recorded by the person themselves, as nobody else could approve it
  */
 public record LeaveSummary(
         UUID id,
@@ -42,7 +43,8 @@ public record LeaveSummary(
         Instant requestedAt,
         Clash clash,
         boolean yours,
-        boolean rerouted) {
+        boolean rerouted,
+        boolean selfRecorded) {
 
     /**
      * On {@code date}, {@code others} others are already on approved leave:

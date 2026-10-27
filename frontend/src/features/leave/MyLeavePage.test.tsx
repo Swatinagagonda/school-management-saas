@@ -9,6 +9,11 @@ import { ConfirmProvider } from '@/components/ui/ConfirmProvider'
 import { ToastProvider } from '@/components/ui/ToastProvider'
 import { MyLeavePage } from './MyLeavePage'
 
+const auth = vi.hoisted(() => ({ user: { staffMember: true } as Record<string, unknown>, permissions: ['leave:request'] }))
+vi.mock('@/features/auth/AuthProvider', () => ({
+  useAuth: () => ({ user: auth.user, can: (p: string) => auth.permissions.includes(p) }),
+}))
+
 vi.mock('@/api/endpoints/leave', () => ({
   fetchMyLeave: vi.fn(),
   previewLeave: vi.fn(),
@@ -44,6 +49,8 @@ function renderPage() {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  auth.user = { staffMember: true }
+  auth.permissions = ['leave:request']
   leave.fetchMyLeave.mockResolvedValue({
     requests: [WAITING], taken: [{ leaveType: 'CASUAL', days: '2' }], yearLabel: '2026-2027', yearFrom: '2026-04-01', yearTo: '2027-03-31',
   })
@@ -94,4 +101,21 @@ describe('My leave', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Withdraw' }))
     await waitFor(() => expect(leave.cancelLeave).toHaveBeenCalledWith('l-1'))
   }, 20_000)
+
+  it('an office-only login is told why there is no leave of its own, and pointed to the requests', async () => {
+    auth.user = { staffMember: false }
+    auth.permissions = ['leave:request', 'leave:approve']
+    renderPage()
+    expect(screen.getByText('This login is an office account')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open leave requests' })).toHaveAttribute('href', '/leave/requests')
+    expect(screen.queryByRole('button', { name: 'Ask for leave' })).not.toBeInTheDocument()
+    expect(leave.fetchMyLeave).not.toHaveBeenCalled()
+  })
+
+  it('when nobody else could approve it, says so and records it straight away', async () => {
+    leave.previewLeave.mockResolvedValue({ days: '1', skipped: [], problem: null, recordedDirectly: true })
+    renderPage()
+    expect(await screen.findByText('Nobody else approves leave in this school, so this will be recorded straight away.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Record leave' })).toBeInTheDocument()
+  })
 })

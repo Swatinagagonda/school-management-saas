@@ -57,6 +57,7 @@ export function SignInForm({
   const navigate = useNavigate()
   const location = useLocation()
   const [formError, setFormError] = useState<string | null>(null)
+  const prefilledEmail = new URLSearchParams(location.search).get('email') ?? ''
 
   const {
     register,
@@ -64,7 +65,8 @@ export function SignInForm({
     formState: { errors, isSubmitting },
   } = useForm<SignInValues>({
     resolver: zodResolver(signInSchema),
-    defaultValues: { email: '', password: '' },
+    // "Switch account" opens this page with the account's email filled in.
+    defaultValues: { email: prefilledEmail, password: '' },
   })
 
   // Where the user was heading before being redirected here.
@@ -100,7 +102,7 @@ export function SignInForm({
         label={emailLabel}
         type="email"
         autoComplete="username"
-        autoFocus
+        autoFocus={!prefilledEmail}
         placeholder={emailPlaceholder}
         leftIcon={<Mail className="size-4" aria-hidden="true" />}
         error={errors.email?.message}
@@ -111,6 +113,7 @@ export function SignInForm({
         label="Password"
         type="password"
         autoComplete="current-password"
+        autoFocus={Boolean(prefilledEmail)}
         placeholder="Enter your password"
         leftIcon={<Lock className="size-4" aria-hidden="true" />}
         error={errors.password?.message}

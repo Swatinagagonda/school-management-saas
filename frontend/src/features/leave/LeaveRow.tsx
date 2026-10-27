@@ -42,6 +42,9 @@ export function LeaveRow({ row, onOpen, onApprove, onReject, approving, showStat
             {row.kind === 'STUDENT' && row.designation ? `${row.designation} · ` : ''}
             {leaveLine(row)}
           </p>
+          {row.selfRecorded && (
+            <p className="mt-0.5 text-xs text-ink-600">Recorded by self: nobody else could approve it</p>
+          )}
           {row.rerouted && row.status === 'REQUESTED' && (
             <p className="mt-0.5 text-xs text-ink-600">Class teacher away: sent to you</p>
           )}

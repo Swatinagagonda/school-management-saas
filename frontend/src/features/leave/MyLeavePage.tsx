@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarOff, CalendarPlus } from 'lucide-react'
 import { useId, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import { askLeave, cancelLeave, fetchMyLeave, previewLeave } from '@/api/endpoints/leave'
 import type { LeaveDetail, LeaveType } from '@/api/types'
@@ -12,6 +13,7 @@ import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { useToast } from '@/components/ui/ToastProvider'
 import { fieldStyles } from '@/components/ui/fieldStyles'
+import { useAuth } from '@/features/auth/AuthProvider'
 import { localToday } from '@/lib/dates'
 import {
   LEAVE_STATUS_LABELS,
@@ -29,6 +31,26 @@ import {
  * offs and holidays, so you see what you are asking for before you send it.
  */
 export function MyLeavePage() {
+  const { user, can } = useAuth()
+  // An office-only login has no staff record, so no leave of its own (the menu hides this page for it).
+  if (user && user.staffMember === false) {
+    return (
+      <PageContainer>
+        <PageHeader title="My leave" />
+        <Card>
+          <EmptyState
+            title="This login is an office account"
+            description="It is not linked to a staff record, so there is no leave of your own to ask for here. Staff ask from their own login."
+            action={can('leave:approve') ? <Link to="/leave/requests" className="text-sm font-medium text-brand-700 hover:text-brand-800">Open leave requests</Link> : undefined}
+          />
+        </Card>
+      </PageContainer>
+    )
+  }
+  return <MyLeave />
+}
+
+function MyLeave() {
   const queryClient = useQueryClient()
   const toast = useToast()
   const confirm = useConfirm()
@@ -57,7 +79,7 @@ export function MyLeavePage() {
       setReason('')
       setHalfDay(false)
       setError(null)
-      toast.success('Leave asked for. You will be told when it is decided.')
+      toast.success(direct ? 'Leave recorded.' : 'Leave asked for. You will be told when it is decided.')
     },
     onError: (err) => setError(err instanceof ApiError ? err.message : 'Could not send the request.'),
   })
@@ -85,6 +107,8 @@ export function MyLeavePage() {
   }
 
   const problem = preview.data?.problem ?? null
+  // Nobody else in the school could approve it, so sending records it now.
+  const direct = preview.data?.recordedDirectly === true
   const canSend = datesSet && reason.trim().length > 0 && !problem && !preview.isFetching
 
   return (
@@ -146,6 +170,9 @@ export function MyLeavePage() {
                   </p>
                 )}
                 {problem && <p className="text-warning-700">{problem}</p>}
+                {direct && !problem && (
+                  <p className="mt-1 text-ink-600">Nobody else approves leave in this school, so this will be recorded straight away.</p>
+                )}
               </div>
 
               <div className="sm:col-span-2">
@@ -157,7 +184,7 @@ export function MyLeavePage() {
 
               {error && <p role="alert" className="text-sm text-danger-700 sm:col-span-2">{error}</p>}
               <div className="sm:col-span-2">
-                <Button type="submit" disabled={!canSend} isLoading={ask.isPending}>Ask for leave</Button>
+                <Button type="submit" disabled={!canSend} isLoading={ask.isPending}>{direct ? 'Record leave' : 'Ask for leave'}</Button>
               </div>
             </form>
           </CardBody>
@@ -200,6 +227,7 @@ export function MyLeavePage() {
                     <p className="mt-0.5 text-xs text-ink-600">{request.reason}</p>
                     {request.decisionNote && <p className="mt-0.5 text-xs text-danger-700">Not approved: {request.decisionNote}</p>}
                     {r.cutShortOn && <p className="mt-0.5 text-xs text-ink-600">Called off: leave ended on {leaveDates(r.cutShortOn, r.cutShortOn)}</p>}
+                    {r.selfRecorded && <p className="mt-0.5 text-xs text-ink-600">Recorded by you: nobody else approves leave in this school</p>}
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <Badge tone={LEAVE_STATUS_TONES[r.status]}>{LEAVE_STATUS_LABELS[r.status]}</Badge>
