@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { GraduationCap } from 'lucide-react'
+import { useState } from 'react'
 import { fetchImageDataUrl } from '@/api/client'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { cn } from '@/lib/cn'
@@ -12,10 +13,20 @@ const SIZES = {
 }
 
 /**
- * The school's mark beside its name: its uploaded logo in a white circle,
- * fitted inside with a small margin and never stretched (object-contain), or
+ * How far from square a logo may be and still fill its circle: up to half as
+ * wide again as it is tall, or the other way round.
+ */
+const FILL_UP_TO = 1.5
+
+/**
+ * The school's mark beside its name: its uploaded logo in a white circle, or
  * the graduation cap in a circle when there is no logo, while it loads, or if
  * it cannot be fetched.
+ *
+ * A logo close to square, such as a photo or a crest, fills the circle like a
+ * profile picture (object-cover). A much wider or taller one, such as the
+ * school's name written out, is fitted inside with a small margin instead
+ * (object-contain), so no words are cut off. Never stretched either way.
  *
  * `label` names it for a screen reader where the school's name is not shown
  * beside it (the collapsed menu); otherwise the name beside it says it all.
@@ -40,16 +51,26 @@ export function SchoolMark({ size = 'md', label, onColour = false }: {
     staleTime: Infinity,
     retry: false,
   })
+  // Which picture was measured as close to square; fitted until it is measured.
+  const [filling, setFilling] = useState<string | null>(null)
   const s = SIZES[size]
 
   if (url && logo.data) {
+    const src = logo.data
+    const fills = filling === src
     return (
-      <span className={cn('flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white shadow-sm ring-1 ring-black/5', s.box, s.pad)}>
+      <span className={cn('flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white shadow-sm ring-1 ring-black/5', s.box, !fills && s.pad)}>
         <img
-          src={logo.data}
+          src={src}
           alt={label ?? ''}
-          className="size-full object-contain"
+          className={cn('size-full', fills ? 'object-cover' : 'object-contain')}
           data-testid="school-logo"
+          data-fit={fills ? 'fill' : 'fit'}
+          onLoad={(event) => {
+            const { naturalWidth: w, naturalHeight: h } = event.currentTarget
+            const nearSquare = w > 0 && h > 0 && Math.max(w / h, h / w) <= FILL_UP_TO
+            setFilling(nearSquare ? src : null)
+          }}
         />
       </span>
     )
