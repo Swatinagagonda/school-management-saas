@@ -102,6 +102,9 @@ describe('FeeSetupPage', () => {
     expect(screen.queryByRole('button', { name: /Edit Class 5 fees/ })).not.toBeInTheDocument()
   })
 
+  // The typing tests get 20 s, not 5: user-event sends several events per key and role queries
+  // are slow in jsdom (about 2.3 s for this form on a quiet machine, one render per key), so a
+  // busy machine running the whole suite can pass 5 s.
   it('pre-fills the amount from the fee head and saves the structure', async () => {
     auth.permissions = ['invoice:read', 'fee:manage']
     finance.fetchFeeHeads.mockResolvedValue([TUITION])
@@ -125,7 +128,7 @@ describe('FeeSetupPage', () => {
       campusId: undefined,
       items: [{ feeHeadId: 'h-1', amount: '2500.00', frequency: 'MONTHLY', dueDayOfMonth: 10 }],
     })
-  })
+  }, 20_000)
 
   it('refuses a malformed amount before sending anything', async () => {
     auth.permissions = ['invoice:read', 'fee:manage']
@@ -143,9 +146,9 @@ describe('FeeSetupPage', () => {
     await userEvent.type(amount, '25,00')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText(/Enter every amount as a number/)).toBeInTheDocument()
+    expect(await screen.findByText(/Enter every amount as a number/, {}, { timeout: 5000 })).toBeInTheDocument()
     expect(finance.createFeeStructure).not.toHaveBeenCalled()
-  })
+  }, 20_000)
 
   it('grants a concession that also exempts the student from the late fee', async () => {
     auth.permissions = ['invoice:read', 'fee:waive']
