@@ -46,7 +46,8 @@ const VARIANTS: Record<ButtonVariant, string> = {
     'bg-white text-danger-700 border border-danger-200 shadow-xs hover:bg-danger-50 hover:border-danger-500/50 active:bg-danger-100',
   dangerGhost: 'bg-transparent text-danger-600 hover:bg-danger-50 hover:text-danger-700 active:bg-danger-100',
   success:
-    'bg-success-600 text-white hover:bg-success-700 active:bg-success-700 ' +
+    // success-700, not 600: white text on 600 is below 4.5:1.
+    'bg-success-700 text-white hover:bg-emerald-800 active:bg-emerald-900 ' +
     'shadow-[inset_0_1px_0_0_rgb(255_255_255/0.12),0_1px_2px_0_rgb(15_23_42/0.08)]',
 }
 

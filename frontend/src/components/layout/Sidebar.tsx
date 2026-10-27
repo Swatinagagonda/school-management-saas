@@ -8,6 +8,7 @@ import { BRAND_NAME } from '@/features/landing/brand'
 import { locate, visibleGroups } from './navigation'
 import { groupTone } from './pageIdentity'
 import { SchoolMark } from './SchoolMark'
+import { usePendingLeave } from '@/features/leave/hooks'
 
 const OPEN_GROUPS_KEY = 'sidebar.openGroups'
 /** More menu items than this, and the groups fold. */
@@ -48,6 +49,10 @@ interface SidebarProps {
 export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: SidebarProps) {
   const { user, can } = useAuth()
   const groups = visibleGroups(can)
+  // Counts beside menu items: what is waiting on this reader there. The same
+  // cache as the dashboard card, so a decision there lowers this at once.
+  const pendingLeave = usePendingLeave(can('leave:approve'))
+  const counts: Record<string, number> = { pendingLeave: pendingLeave.data?.filter((r) => !r.yours).length ?? 0 }
   // One active item: the longest match. prefix matching alone would light up
   // both "Fee collection" (/fees) and "Invoices" (/fees/invoices).
   const located = locate(useLocation().pathname)
@@ -87,10 +92,12 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: Si
         className={cn('scroll-thin-dark flex-1 overflow-y-auto overscroll-contain py-4', collapsed ? 'px-2' : 'px-3')}
       >
         {groups.map((group, index) => {
-          const foldable = longMenu && !collapsed && (group.items.length > 1 || group.foldable === true)
+          const foldable = longMenu && !collapsed && group.foldable !== false && (group.items.length > 1 || group.foldable === true)
           const holdsCurrent = group.label === located?.group
           const open = !foldable || holdsCurrent || openGroups.includes(group.label)
           const listId = `nav-group-${index}`
+          // Folded away, a group still shows what is waiting inside it.
+          const waitingInside = group.items.reduce((n, item) => n + (item.count ? (counts[item.count] ?? 0) : 0), 0)
           return (
           <div key={group.label} className={cn(index > 0 && (collapsed ? 'mt-3 border-t border-white/[0.07] pt-3' : 'mt-2'))}>
             {collapsed ? (
@@ -111,6 +118,14 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: Si
               >
                 <group.icon className={cn('size-3.5 shrink-0', groupTone(group.label).glyph)} aria-hidden="true" data-group-icon="" />
                 <span className="flex-1 text-left">{group.label}</span>
+                {/* A space for the spoken name, "People 2 waiting"; a flex row does not draw it. */}
+                {!open && waitingInside > 0 && ' '}
+                {!open && waitingInside > 0 && (
+                  <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[11px] font-semibold leading-none tracking-normal text-navy-950 tabular-nums" data-testid="group-count">
+                    {waitingInside}{' '}
+                    <span className="sr-only">waiting</span>
+                  </span>
+                )}
                 {!holdsCurrent && (
                   <ChevronDown className={cn('size-3.5 transition-transform', !open && '-rotate-90')} aria-hidden="true" />
                 )}
@@ -153,6 +168,19 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: Si
                       aria-hidden="true"
                     />
                     <span className={cn('truncate', collapsed && 'sr-only')}>{item.label}</span>
+                    {item.count && (counts[item.count] ?? 0) > 0 && ' '}
+                    {item.count && (counts[item.count] ?? 0) > 0 && (
+                      <span
+                        className={cn(
+                          'rounded-full bg-amber-400 text-[11px] font-semibold leading-none text-navy-950 tabular-nums',
+                          collapsed ? 'absolute right-1 top-1 min-w-4 px-1 py-0.5 text-center' : 'ml-auto px-1.5 py-1',
+                        )}
+                        data-testid="menu-count"
+                      >
+                        {counts[item.count]}{' '}
+                        <span className="sr-only">waiting</span>
+                      </span>
+                    )}
                   </Link>
                 </li>
               ))}

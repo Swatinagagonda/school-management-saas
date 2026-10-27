@@ -136,6 +136,26 @@ public class AudienceResolver {
     }
 
     /**
+     * Who decides on a member of staff's leave: the principals, or the school
+     * admins when there is no other principal. Never the person asking, who
+     * cannot decide on their own leave.
+     */
+    public Audience leaveDeciders(Long requesterUserId) {
+        Long schoolId = TenantContext.require();
+        List<Long> principals = audiences.findActiveUserIdsWithRole(schoolId, "PRINCIPAL").stream()
+                .filter(id -> !id.equals(requesterUserId)).toList();
+        List<Long> deciders = !principals.isEmpty() ? principals
+                : audiences.findActiveUserIdsWithRole(schoolId, "SCHOOL_ADMIN").stream()
+                        .filter(id -> !id.equals(requesterUserId)).toList();
+        return Audience.staff(deciders, "The school has no principal or administrator who could decide.");
+    }
+
+    /** One member of staff's own account: who asked for leave, or who approved it. */
+    public Audience staffUser(Long userId) {
+        return Audience.staff(userId == null ? List.of() : List.of(userId), "The account no longer exists.");
+    }
+
+    /**
      * The portal-enabled guardians of particular students, and nobody else.
      *
      * <p>What an absence or an invoice is addressed to. Guardians only: a

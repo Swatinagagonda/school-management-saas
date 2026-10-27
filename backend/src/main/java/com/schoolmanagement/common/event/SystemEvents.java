@@ -100,4 +100,37 @@ public final class SystemEvents {
                                   Long studentId,
                                   String subjectName) {
     }
+
+    // =====================================================================
+    // Leave: addressed to staff, not families. Each names the one person who
+    // asked, so the listener can tell them and leave them out of the deciders.
+    // =====================================================================
+
+    /** A member of staff asked for leave; whoever decides should hear of it. */
+    public record StaffLeaveRequested(Long schoolId,
+                                      Long leaveId,
+                                      UUID leaveUuid,
+                                      Long requesterUserId,
+                                      String staffName,
+                                      String dates,
+                                      String leaveType) {
+    }
+
+    /** Their leave was approved or rejected; the person who asked should hear of it. */
+    public record StaffLeaveDecided(Long schoolId,
+                                    Long leaveId,
+                                    Long requesterUserId,
+                                    boolean approved,
+                                    String dates,
+                                    String note) {
+    }
+
+    /** Approved leave was called off; the person who approved it should hear of it. */
+    public record StaffLeaveCancelled(Long schoolId,
+                                      Long leaveId,
+                                      UUID leaveUuid,
+                                      Long approverUserId,
+                                      String staffName,
+                                      String dates) {
+    }
 }

@@ -1026,7 +1026,7 @@ export interface StaffDayEntry {
   /** Absent when nobody has marked this person for the day. */
   status?: StaffAttendanceStatus | null
   checkInAt?: string | null
-  source?: 'QR' | 'MANUAL' | null
+  source?: 'QR' | 'MANUAL' | 'LEAVE' | null
   remarks?: string | null
   /** Where a scan came from; absent for a day marked by hand. */
   scanFrom?: ScanFrom | null
@@ -1865,6 +1865,7 @@ export type NotificationType =
   | 'INVOICE_GENERATED'
   | 'RESULT_PUBLISHED'
   | 'RESULT_CORRECTED'
+  | 'LEAVE'
   | 'ANNOUNCEMENT'
   | 'SYSTEM'
 
@@ -2655,4 +2656,70 @@ export interface GrantableRoleOption {
   code: GrantableRole
   name: string
   description: string | null
+}
+
+// Leave ----------------------------------------------------------------------
+
+export type LeaveKind = 'STAFF' | 'STUDENT'
+export type LeaveStatus = 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
+/** Sick for anyone; casual and personal for staff; family for students. */
+export type LeaveType = 'SICK' | 'CASUAL' | 'PERSONAL' | 'FAMILY' | 'OTHER'
+
+/**
+ * A request as a row: the dashboard card and the list. Never the reason,
+ * which is only in {@link LeaveDetail}.
+ */
+export interface LeaveSummary {
+  id: string
+  kind: LeaveKind
+  status: LeaveStatus
+  staffId: string
+  name: string
+  designation?: string | null
+  staffType: StaffType
+  photoUrl?: string | null
+  leaveType: LeaveType
+  fromDate: string
+  toDate: string
+  halfDay: boolean
+  /** Working days: "3", "0.5". */
+  days: string
+  /** Approved leave called off once under way ends on this day. */
+  cutShortOn?: string | null
+  requestedAt: string
+  /** The busiest of its days: how many other teachers (or other staff) are already off. */
+  clash?: { date: string; others: number; teaching: boolean } | null
+  /** The signed-in person asked for it, so they cannot decide on it. */
+  yours: boolean
+}
+
+export interface LeaveDetail {
+  summary: LeaveSummary
+  reason: string
+  decisionNote?: string | null
+  decidedBy?: string | null
+  decidedAt?: string | null
+}
+
+export interface MyLeave {
+  requests: LeaveDetail[]
+  taken: { leaveType: LeaveType; days: string }[]
+  yearLabel: string
+  yearFrom: string
+  yearTo: string
+}
+
+export interface AskLeaveRequest {
+  leaveType: LeaveType
+  fromDate: string
+  toDate: string
+  halfDay: boolean
+  reason: string
+}
+
+export interface LeavePreview {
+  days: string
+  skipped: { date: string; why: string }[]
+  /** What would stop it being sent; null when nothing. */
+  problem?: string | null
 }

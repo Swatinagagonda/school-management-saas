@@ -173,6 +173,53 @@ public class SystemEventListener {
                         PORTAL_HOME, PORTAL_HOME)));
     }
 
+    // =====================================================================
+    // Leave: staff screens, so staff links.
+    // =====================================================================
+
+    /** Someone asked for leave: the principals (or admins) who decide. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onStaffLeaveRequested(SystemEvents.StaffLeaveRequested event) {
+        String link = "/leave/requests?open=" + event.leaveUuid();
+        dispatchQuietly("leave request", () -> dispatcher.dispatch(
+                audiences.leaveDeciders(event.requesterUserId()),
+                new NotificationDispatcher.Message(
+                        NotificationType.LEAVE,
+                        "%s asked for leave".formatted(event.staffName()),
+                        "%s leave, %s. Approve or reject it from the dashboard."
+                                .formatted(event.leaveType(), event.dates()),
+                        "LeaveRequest", event.leaveId(), link, null)));
+    }
+
+    /** Their leave was decided: the person who asked. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onStaffLeaveDecided(SystemEvents.StaffLeaveDecided event) {
+        String title = event.approved() ? "Your leave was approved" : "Your leave was not approved";
+        String body = event.approved()
+                ? "Your leave for %s is approved.".formatted(event.dates())
+                : "Your leave for %s was not approved: %s".formatted(event.dates(), event.note());
+        dispatchQuietly("leave decision", () -> dispatcher.dispatch(
+                audiences.staffUser(event.requesterUserId()),
+                new NotificationDispatcher.Message(NotificationType.LEAVE, title, body,
+                        "LeaveRequest", event.leaveId(), "/leave/mine", null)));
+    }
+
+    /** Approved leave was called off: whoever approved it. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onStaffLeaveCancelled(SystemEvents.StaffLeaveCancelled event) {
+        String link = "/leave/requests?open=" + event.leaveUuid();
+        dispatchQuietly("leave cancellation", () -> dispatcher.dispatch(
+                audiences.staffUser(event.approverUserId()),
+                new NotificationDispatcher.Message(NotificationType.LEAVE,
+                        "%s called off their leave".formatted(event.staffName()),
+                        "The approved leave for %s is cancelled. The days not yet taken are no longer leave."
+                                .formatted(event.dates()),
+                        "LeaveRequest", event.leaveId(), link, null)));
+    }
+
     /**
      * Runs a fan-out and swallows anything it throws.
      *

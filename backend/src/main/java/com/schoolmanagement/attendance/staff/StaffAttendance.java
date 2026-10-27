@@ -133,6 +133,14 @@ public class StaffAttendance extends TenantAware {
         return scanCheck;
     }
 
+    /** On approved leave: the day says so, and that it came from the request rather than by hand. */
+    public void markLeave(String remarks, Long by) {
+        this.status = StaffAttendanceStatus.LEAVE;
+        this.source = AttendanceSource.LEAVE;
+        this.remarks = remarks;
+        this.markedBy = by;
+    }
+
     /** Set by hand. A scanned check-in time is kept: it is still when they arrived. */
     public void mark(StaffAttendanceStatus status, String remarks, Long by) {
         this.status = status;

@@ -70,6 +70,8 @@ const DefaultersPage = page(() => import('@/features/finance/DefaultersPage'), '
 const StaffAttendancePage = page(() => import('@/features/staffAttendance/StaffAttendancePage'), 'StaffAttendancePage')
 const SalaryPage = page(() => import('@/features/payroll/SalaryPage'), 'SalaryPage')
 const LoansPage = page(() => import('@/features/payroll/LoansPage'), 'LoansPage')
+const MyLeavePage = page(() => import('@/features/leave/MyLeavePage'), 'MyLeavePage')
+const LeaveRequestsPage = page(() => import('@/features/leave/LeaveRequestsPage'), 'LeaveRequestsPage')
 const SalarySlipPrintPage = page(() => import('@/features/payroll/print/SalarySlipPrintPage'), 'SalarySlipPrintPage')
 const LoanReceiptPrintPage = page(() => import('@/features/payroll/print/LoanReceiptPrintPage'), 'LoanReceiptPrintPage')
 const ScanAttendancePage = page(() => import('@/features/staffAttendance/ScanAttendancePage'), 'ScanAttendancePage')
@@ -288,6 +290,9 @@ export const router = createBrowserRouter([
       { path: 'fees/daily', element: <DailyCollectionsPage /> },
       { path: 'payroll', element: <SalaryPage /> },
       { path: 'payroll/loans', element: <LoansPage /> },
+      // Leave: your own, and the requests whoever decides works through.
+      { path: 'leave/mine', element: <MyLeavePage /> },
+      { path: 'leave/requests', element: <LeaveRequestsPage /> },
       { path: 'fees/defaulters', element: <DefaultersPage /> },
       { path: 'finance', element: <FinanceOverviewPage /> },
 

@@ -5,5 +5,7 @@ public enum AttendanceSource {
     /** An ID card scanned at check-in. */
     QR,
     /** Marked by hand on the staff attendance screen. */
-    MANUAL
+    MANUAL,
+    /** "Leave", from an approved leave request; taken back if the leave is cancelled before the day. */
+    LEAVE
 }

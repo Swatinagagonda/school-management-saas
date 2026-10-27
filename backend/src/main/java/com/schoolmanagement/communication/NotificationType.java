@@ -23,6 +23,9 @@ public enum NotificationType {
     /** A mark on a published exam was corrected, so a result changed. */
     RESULT_CORRECTED,
 
+    /** Leave was asked for, decided, or called off. */
+    LEAVE,
+
     /** Operational message from the school, not tied to a notice. */
     ANNOUNCEMENT,
 

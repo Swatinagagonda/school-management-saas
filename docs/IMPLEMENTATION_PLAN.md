@@ -2998,6 +2998,63 @@ full.
 fails on the code before this fix (the breadcrumb and the dashboard percentages). A second test
 scans the parent and student sign-in pages in light and dark.
 
+### Leave requests, Step A: staff leave — **COMPLETE** (2026-10-27)
+
+A member of staff asks for leave; the principal decides, on the dashboard. Step B (students, from
+the parent portal, decided by the class teacher) follows with its own "ok".
+
+**Asking: "My leave"** (`/leave/mine`, `leave:request`, every staff role):
+- Type (Sick, Casual, Personal, Other), From, To, a Half day tick for a single date, and a reason.
+- The working days are counted as the dates are picked, skipping the school's weekly offs and
+  holidays for the whole school or the person's own campus, the way salary counts them:
+  "3 days of leave (8 Nov Sunday skipped)". A half day is 0.5.
+- Refused, with the reason on the form before sending:
+  - a type that is not from today on (only sick leave may be asked for afterwards, up to 7 days
+    back);
+  - more than 60 days at a time;
+  - dates that are all off days;
+  - an overlap with your own waiting or approved leave;
+  - a login with no staff record (the office admin made at registration).
+- The days taken this year, by type: the current academic session, or the calendar year.
+- Withdraw a waiting request. Call off approved leave: before it starts, all of it; once under way,
+  from tomorrow (`cut_short_on`). The days given back stop being "Leave".
+
+**Deciding** (`leave:approve`: PRINCIPAL and SCHOOL_ADMIN):
+- **The dashboard card**, "Leave requests": each waiting request with name, dates, working days
+  and type, and Approve and Reject on its row. Reject asks for a short reason, which the person sees.
+  The clash line: "2 other teachers on leave Mon, 9 Nov" (approved leave of others like them,
+  teachers for a teacher, on the request's busiest day). A decided row goes at once; the card's
+  count and the menu's go down with it (one cache). "No leave requests waiting." when empty.
+  At most five rows, then "N more waiting". Stacks at phone width.
+- **The reason is never on the card or the list**: the list endpoint does not carry it. It is in
+  the detail, opened from the name, for the person deciding (and the person who asked).
+- **"Leave requests"** (`/leave/requests`): waiting, approved, not approved, cancelled; a link from
+  the inbox opens one (`?open=`).
+- **The menu count**: beside "Leave requests", and on the People heading while that group is folded.
+- **Nobody decides on their own leave** (the server refuses; the row says "Yours: someone else
+  decides"). A principal's own leave goes to the school admin; without a principal, the admin decides.
+- **Inbox**: the deciders (principals, else admins, never the person asking) when asked; the person
+  when decided; whoever approved it when it is called off. Type `LEAVE`.
+
+**What approval does**: each working day becomes "Leave" in staff attendance, with source `LEAVE`
+and the remark "Approved leave (Sick)" (never the reason). A day already showing them at school is
+left as it is; a card scanned on a leave day wins. Salary already pays leave. The staff register
+tags such days "Leave request".
+
+**Data**: V35 `leave_requests` (one table for both kinds; the student columns are for Step B),
+`staff_attendance.source` gains `LEAVE`, `notifications.type` gains `LEAVE`, permissions
+`leave:request` and `leave:approve`.
+
+**Also**: the shared green button (`variant="success"`, used only here) was `success-600`, below
+4.5:1 with white text; now `success-700`. Overview never folds now that it holds My leave too.
+
+**Tests**: backend `LeaveTest` (15: counting, back-dating, refusals, no staff record, approve and
+the register, reject, own leave, the clash, notifications, withdraw and call off, cut short, only
+your own, the reason only in the detail, my leave, schools kept apart). Frontend
+`LeaveRequestsCard.test.tsx` (6) and `MyLeavePage.test.tsx` (3). Browser `leave-staff.spec.ts`:
+ask, decide on the card, the day shows Leave; the accessibility check in light and dark, full and
+empty; no sideways scroll at 360 px.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
