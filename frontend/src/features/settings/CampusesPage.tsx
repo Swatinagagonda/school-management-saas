@@ -21,6 +21,7 @@ import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
 import { showPhone } from '@/lib/phone'
+import { useSaved } from '@/lib/useSaved'
 
 const schema = z.object({
   name: z.string().min(1, 'Campus name is required').max(120),
@@ -40,6 +41,7 @@ type FormValues = z.infer<typeof schema>
 
 export function CampusesPage() {
   const confirm = useConfirm()
+  const button = useSaved()
   const toast = useToast()
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState<Campus | null>(null)
@@ -61,6 +63,7 @@ export function CampusesPage() {
   } = useForm<FormValues>({ resolver: zodResolver(schema) })
 
   function openCreate() {
+    button.finishNow()
     setEditing(null)
     setFormError(null)
     reset({ name: '', code: '', address: '', city: '', phone: '', email: '', primary: false })
@@ -68,6 +71,7 @@ export function CampusesPage() {
   }
 
   function openEdit(campus: Campus) {
+    button.finishNow()
     setEditing(campus)
     setFormError(null)
     reset({
@@ -102,8 +106,10 @@ export function CampusesPage() {
     },
     onSuccess: () => {
       invalidate()
-      setShowForm(false)
-      setEditing(null)
+      button.markSavedThen(() => {
+        setShowForm(false)
+        setEditing(null)
+      })
     },
   })
 
@@ -200,7 +206,7 @@ export function CampusesPage() {
                 <Button type="button" variant="secondary" onClick={() => setShowForm(false)}>
                   Cancel
                 </Button>
-                <Button type="submit" isLoading={isSubmitting}>
+                <Button type="submit" isLoading={isSubmitting} saved={button.saved}>
                   {editing ? 'Save changes' : 'Add campus'}
                 </Button>
               </div>

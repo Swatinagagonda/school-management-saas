@@ -16,6 +16,7 @@ import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
 import { showDate } from '@/lib/dates'
+import { useSaved } from '@/lib/useSaved'
 
 const schema = z
   .object({
@@ -35,6 +36,7 @@ type FormValues = z.infer<typeof schema>
 
 export function SessionsPage() {
   const confirm = useConfirm()
+  const button = useSaved()
   const toast = useToast()
   const queryClient = useQueryClient()
   const [showForm, setShowForm] = useState(false)
@@ -67,6 +69,7 @@ export function SessionsPage() {
   const setCurrentMutation = useMutation({ mutationFn: setCurrentSession, onSuccess: invalidate })
 
   function openCreate() {
+    button.finishNow()
     setFormError(null)
     setEditing(null)
     reset({ name: '', startDate: '', endDate: '' })
@@ -74,6 +77,7 @@ export function SessionsPage() {
   }
 
   function openEdit(session: AcademicSession) {
+    button.finishNow()
     setFormError(null)
     setEditing(session)
     reset({ name: session.name, startDate: session.startDate, endDate: session.endDate })
@@ -96,7 +100,7 @@ export function SessionsPage() {
       } else {
         await createMutation.mutateAsync(values)
       }
-      closeForm()
+      button.markSavedThen(closeForm)
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : editing ? 'Could not save this session.' : 'Could not create this session.')
     }
@@ -178,7 +182,7 @@ export function SessionsPage() {
                 <Button type="button" variant="secondary" onClick={closeForm}>
                   Cancel
                 </Button>
-                <Button type="submit" isLoading={isSubmitting}>
+                <Button type="submit" isLoading={isSubmitting} saved={button.saved}>
                   {editing ? 'Save changes' : 'Add session'}
                 </Button>
               </div>

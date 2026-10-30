@@ -62,6 +62,8 @@ describe('Academic sessions', () => {
     await waitFor(() => expect(api.updateSession).toHaveBeenCalledWith('s-1',
       { name: '2026-2027', startDate: '2026-04-01', endDate: '2027-04-15' }))
     expect(api.createSession).not.toHaveBeenCalled()
+    // The button says Saved for a moment, then the form closes.
+    expect(await screen.findByRole('button', { name: 'Saved' })).toBeDisabled()
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Edit 2026-2027' })).not.toBeInTheDocument())
   }, 20_000)
 
@@ -78,6 +80,7 @@ describe('Academic sessions', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Attendance is already marked on 6 Apr 2026')
+    expect(screen.queryByRole('button', { name: 'Saved' })).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Edit 2026-2027' })).toBeInTheDocument()
   }, 20_000)
 
@@ -96,5 +99,20 @@ describe('Academic sessions', () => {
     await waitFor(() => expect(api.createSession).toHaveBeenCalled())
     expect(api.createSession.mock.calls[0]![0]).toEqual({ name: '2028-2029', startDate: '2028-04-01', endDate: '2029-03-31' })
     expect(api.updateSession).not.toHaveBeenCalled()
+  }, 20_000)
+  it('opening Edit on another session while the button says Saved keeps that form open', async () => {
+    const user = userEvent.setup()
+    api.updateSession.mockResolvedValue(CURRENT)
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Edit 2026-2027' }))
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await screen.findByRole('button', { name: 'Saved' })
+    await user.click(screen.getByRole('button', { name: 'Edit 2027-2028' }))
+
+    expect(screen.getByRole('heading', { name: 'Edit 2027-2028' })).toBeInTheDocument()
+    await new Promise((r) => setTimeout(r, 1000))
+    expect(screen.getByRole('heading', { name: 'Edit 2027-2028' })).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Name/)).toHaveValue('2027-2028')
   }, 20_000)
 })

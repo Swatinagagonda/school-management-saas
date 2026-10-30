@@ -45,4 +45,30 @@ describe('Button', () => {
     render(<Button>Cancel</Button>)
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveAttribute('type', 'button')
   })
+
+  it('saved: says "Saved" with a tick, cannot be clicked, and tells screen readers', async () => {
+    const onClick = vi.fn()
+    const { rerender } = render(<Button saved={false} onClick={onClick}>Save changes</Button>)
+    expect(screen.getByRole('status')).toHaveTextContent('')
+
+    rerender(<Button saved onClick={onClick}>Save changes</Button>)
+    const button = screen.getByRole('button', { name: 'Saved' })
+    expect(button).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('Saved')
+    await userEvent.click(button)
+    expect(onClick).not.toHaveBeenCalled()
+
+    rerender(<Button saved={false} onClick={onClick}>Save changes</Button>)
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled()
+  })
+
+  it('saved while still loading shows the spinner, not "Saved"', () => {
+    render(<Button saved isLoading>Save</Button>)
+    expect(screen.queryByRole('button', { name: 'Saved' })).not.toBeInTheDocument()
+  })
+
+  it('a button that never saves has no status region', () => {
+    render(<Button>Delete</Button>)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
 })

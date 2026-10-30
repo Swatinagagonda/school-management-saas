@@ -17,6 +17,7 @@ import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { PrintLink } from '@/features/finance/print/PrintLink'
 import { localToday } from '@/lib/dates'
+import { useSaved } from '@/lib/useSaved'
 import { CheckinSettingsCard } from './CheckinSettingsCard'
 import { STATUS_LABELS, STATUS_ORDER, scanFromLine, timeOf } from './labels'
 
@@ -37,6 +38,7 @@ export function StaffAttendancePage() {
 
   const day = useQuery({ queryKey: ['staff-attendance', 'day', date], queryFn: () => fetchStaffDay(date) })
 
+  const button = useSaved()
   const save = useMutation({
     mutationFn: () =>
       markStaffDay({
@@ -47,6 +49,7 @@ export function StaffAttendancePage() {
       queryClient.setQueryData(['staff-attendance', 'day', date], board)
       void queryClient.invalidateQueries({ queryKey: ['staff-attendance', 'day', 'today'] })
       setEdits({})
+      button.markSaved()
       toast.success('Staff attendance saved.')
     },
     onError: (err) => setError(err instanceof ApiError ? err.message : 'Could not save staff attendance.'),
@@ -173,7 +176,7 @@ export function StaffAttendancePage() {
 
       {canMark && board && board.staff.length > 0 && (
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button onClick={() => { setError(null); save.mutate() }} isLoading={save.isPending} disabled={changed === 0}>
+          <Button onClick={() => { setError(null); save.mutate() }} isLoading={save.isPending} disabled={changed === 0} saved={button.saved}>
             {changed === 0 ? 'Save' : `Save ${changed} change${changed === 1 ? '' : 's'}`}
           </Button>
           <Button variant="secondary" onClick={markUnmarkedAbsent} disabled={board.notMarked === 0}>

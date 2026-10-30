@@ -23,6 +23,7 @@ import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { useToast } from '@/components/ui/ToastProvider'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { useSaved } from '@/lib/useSaved'
 import { formatMoney } from '../money'
 import { FREQUENCY_LABELS, isAmount } from './labels'
 
@@ -66,6 +67,7 @@ export function FeeStructuresSection({ onNeedHeads }: { onNeedHeads: () => void 
 
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['fees'] })
 
+  const button = useSaved()
   const save = useMutation({
     mutationFn: (values: StructureForm) => {
       const payload = {
@@ -151,7 +153,7 @@ export function FeeStructuresSection({ onNeedHeads }: { onNeedHeads: () => void 
     try {
       await save.mutateAsync(form)
       toast.success(`${form.name.trim()} saved.`)
-      setEditing(null)
+      button.markSavedThen(() => setEditing(null))
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : 'Could not save these fees.')
     }
@@ -269,7 +271,7 @@ export function FeeStructuresSection({ onNeedHeads }: { onNeedHeads: () => void 
         footer={
           <>
             <Button variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>
-            <Button isLoading={save.isPending} onClick={() => void onSave()}>Save</Button>
+            <Button isLoading={save.isPending} onClick={() => void onSave()} saved={button.saved}>Save</Button>
           </>
         }
       >

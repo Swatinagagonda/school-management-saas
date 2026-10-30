@@ -15,6 +15,7 @@ import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
 import { STATUS_LABELS, STATUS_ORDER } from './statusLabels'
 import { localToday } from '@/lib/dates'
+import { useSaved } from '@/lib/useSaved'
 
 /**
  * Statuses in the order a teacher reaches for them. Each carries a shorthand
@@ -93,6 +94,7 @@ export function MarkAttendancePage() {
     setSaved(null)
   }
 
+  const button = useSaved()
   const submit = useMutation({
     mutationFn: () =>
       markAttendance({
@@ -110,6 +112,7 @@ export function MarkAttendancePage() {
       }),
     onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: ['attendance'] })
+      button.markSaved()
       setSaved(
         `Saved: ${result.present} present, ${result.absent} absent, ` +
           `${result.late} late, ${result.halfDay} half day, ${result.excused} excused.`,
@@ -329,6 +332,7 @@ export function MarkAttendancePage() {
             onClick={() => void onSubmit()}
             isLoading={submit.isPending}
             disabled={!roster.markable || markedCount === 0}
+            saved={button.saved}
           >
             Save register
           </Button>

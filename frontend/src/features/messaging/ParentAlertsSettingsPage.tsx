@@ -11,6 +11,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { ErrorState, Skeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useToast } from '@/components/ui/ToastProvider'
+import { useSaved } from '@/lib/useSaved'
 import { ROUTE_LABELS } from './labels'
 
 /** "21:00:00" from the server, "21:00" for a time field. */
@@ -32,12 +33,14 @@ export function ParentAlertsSettingsPage() {
   const form = draft ?? query.data
   const change = (patch: Partial<MessagingSettings>) => setDraft({ ...form!, ...patch })
 
+  const button = useSaved()
   const save = useMutation({
     mutationFn: () => updateMessagingSettings({ ...form!, quietFrom: hhmm(form!.quietFrom), quietUntil: hhmm(form!.quietUntil) }),
     onSuccess: (saved) => {
       queryClient.setQueryData(['messaging', 'settings'], saved)
       void queryClient.invalidateQueries({ queryKey: ['messaging', 'summary'] })
       setDraft(null)
+      button.markSaved()
       toast.success('Parent alert settings saved.')
     },
   })
@@ -214,7 +217,7 @@ export function ParentAlertsSettingsPage() {
             <Button variant="secondary" type="button" disabled={!draft} onClick={() => setDraft(null)}>
               Undo changes
             </Button>
-            <Button type="submit" isLoading={save.isPending} disabled={!draft}>
+            <Button type="submit" isLoading={save.isPending} disabled={!draft} saved={button.saved}>
               Save
             </Button>
           </div>

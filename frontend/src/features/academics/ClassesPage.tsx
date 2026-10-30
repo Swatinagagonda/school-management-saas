@@ -27,6 +27,7 @@ import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { useSaved } from '@/lib/useSaved'
 
 // Numeric inputs are kept as strings and converted on submit, as the staff
 // and student forms do. Zod's coerce widens the form's INPUT type to unknown,
@@ -66,6 +67,8 @@ type SectionValues = z.infer<typeof sectionSchema>
  */
 export function ClassesPage() {
   const confirm = useConfirm()
+  const classButton = useSaved()
+  const sectionButton = useSaved()
   const toast = useToast()
   const queryClient = useQueryClient()
   const { can } = useAuth()
@@ -109,11 +112,13 @@ export function ClassesPage() {
     },
     onSuccess: () => {
       invalidate()
-      setClassForm(null)
+      classButton.markSavedThen(() => setClassForm(null))
     },
   })
 
   function openClassForm(editing: SchoolClassResponse | null) {
+    classButton.finishNow()
+    sectionButton.finishNow()
     setFormError(null)
     classFormMethods.reset(
       editing
@@ -149,11 +154,13 @@ export function ClassesPage() {
     },
     onSuccess: () => {
       invalidate()
-      setSectionForm(null)
+      sectionButton.markSavedThen(() => setSectionForm(null))
     },
   })
 
   function openSectionForm(schoolClass: SchoolClassResponse, editing: SectionResponse | null) {
+    classButton.finishNow()
+    sectionButton.finishNow()
     setFormError(null)
     sectionFormMethods.reset(
       editing
@@ -279,7 +286,7 @@ export function ClassesPage() {
                 <Button type="button" variant="secondary" onClick={() => setClassForm(null)}>
                   Cancel
                 </Button>
-                <Button type="submit" isLoading={saveClass.isPending}>
+                <Button type="submit" isLoading={saveClass.isPending} saved={classButton.saved}>
                   {classForm.editing ? 'Save changes' : 'Add class'}
                 </Button>
               </div>
@@ -342,7 +349,7 @@ export function ClassesPage() {
                 <Button type="button" variant="secondary" onClick={() => setSectionForm(null)}>
                   Cancel
                 </Button>
-                <Button type="submit" isLoading={saveSection.isPending}>
+                <Button type="submit" isLoading={saveSection.isPending} saved={sectionButton.saved}>
                   {sectionForm.editing ? 'Save changes' : 'Add section'}
                 </Button>
               </div>

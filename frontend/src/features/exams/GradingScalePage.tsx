@@ -23,6 +23,7 @@ import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table'
 import { useToast } from '@/components/ui/ToastProvider'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { useSaved } from '@/lib/useSaved'
 
 /** "90.00" -> "90", "32.50" -> "32.5": boards publish whole numbers. */
 function pct(value: string): string {
@@ -73,6 +74,7 @@ export function GradingScalePage() {
 
   const applyPreset = useMutation({ mutationFn: applyGradingPreset, onSuccess: invalidate })
   const remove = useMutation({ mutationFn: deleteGradeBand, onSuccess: invalidate })
+  const button = useSaved()
   const save = useMutation({
     mutationFn: (values: BandForm) => {
       const payload = {
@@ -113,6 +115,7 @@ export function GradingScalePage() {
     setFormError(null)
     try {
       await save.mutateAsync(form)
+      button.markSaved()
       toast.success(`Grade ${form.grade.trim().toUpperCase()} saved.`)
       setEditing(null)
     } catch (err) {
@@ -307,7 +310,7 @@ export function GradingScalePage() {
         footer={
           <>
             <Button variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>
-            <Button isLoading={save.isPending} onClick={() => void onSave()}>Save grade</Button>
+            <Button isLoading={save.isPending} onClick={() => void onSave()} saved={button.saved}>Save grade</Button>
           </>
         }
       >

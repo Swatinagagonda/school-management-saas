@@ -19,6 +19,7 @@ import { useDebounced } from '@/hooks/useDebounced'
 import { formatMoney } from '../money'
 import { CONCESSION_LABELS, isAmount } from './labels'
 import { localToday, showDate } from '@/lib/dates'
+import { useSaved } from '@/lib/useSaved'
 
 function today(): string {
   return localToday()
@@ -74,6 +75,7 @@ export function ConcessionsSection() {
 
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['fees', 'concessions'] })
 
+  const button = useSaved()
   const grant = useMutation({
     mutationFn: (values: GrantForm) =>
       grantConcession({
@@ -124,7 +126,7 @@ export function ConcessionsSection() {
     try {
       await grant.mutateAsync(form)
       toast.success(`Concession added for ${student!.fullName}.`)
-      setForm(null)
+      button.markSavedThen(() => setForm(null))
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : 'Could not add this concession.')
     }
@@ -275,7 +277,7 @@ export function ConcessionsSection() {
                   </span>
                 </label>
                 <div className="flex gap-2">
-                  <Button isLoading={grant.isPending} onClick={() => void onGrant()}>Save concession</Button>
+                  <Button isLoading={grant.isPending} onClick={() => void onGrant()} saved={button.saved}>Save concession</Button>
                   <Button variant="secondary" onClick={() => setForm(null)}>Cancel</Button>
                 </div>
               </div>

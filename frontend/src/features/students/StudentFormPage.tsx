@@ -19,6 +19,7 @@ import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useState } from 'react'
 import { fieldStyles } from '@/components/ui/fieldStyles'
+import { useSaved } from '@/lib/useSaved'
 import { GuardianMatchPrompt } from './GuardianMatchPrompt'
 
 /**
@@ -85,6 +86,7 @@ const RELATIONSHIPS: Relationship[] = [
 
 export function StudentFormPage() {
   const { id } = useParams<{ id: string }>()
+  const button = useSaved()
   const isEdit = Boolean(id)
   // Admitting from an enquiry: the form starts filled in from it, and saving
   // marks it admitted in the same step. See EnquiryService.admit.
@@ -214,7 +216,7 @@ export function StudentFormPage() {
       void queryClient.invalidateQueries({ queryKey: ['students'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       if (enquiryId) void queryClient.invalidateQueries({ queryKey: ['enquiries'] })
-      navigate(`/students/${student.id}`)
+      button.markSavedThen(() => navigate(`/students/${student.id}`))
     },
   })
 
@@ -613,7 +615,7 @@ export function StudentFormPage() {
           <Button type="button" variant="secondary" onClick={() => navigate('/students')}>
             Cancel
           </Button>
-          <Button type="submit" isLoading={isSubmitting}>
+          <Button type="submit" isLoading={isSubmitting} saved={button.saved}>
             {isEdit ? 'Save changes' : 'Admit student'}
           </Button>
         </div>

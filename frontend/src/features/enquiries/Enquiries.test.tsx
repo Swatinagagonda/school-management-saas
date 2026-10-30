@@ -237,6 +237,7 @@ describe('Admitting from an enquiry', () => {
       firstName: 'Meera', lastName: 'Iyer', dateOfBirth: '2015-06-15', gender: 'FEMALE', sectionId: 's5a',
       guardians: [expect.objectContaining({ firstName: 'Lata', lastName: 'Iyer', phone: '+91 98450 11111', relationship: 'MOTHER', primary: true })],
     }), 'e1'))
-    expect(await screen.findByTestId('where')).toHaveTextContent('/students/st1')
+    // The button says Saved for a moment, then the student's page opens.
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/students/st1'))
   })
 })

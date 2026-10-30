@@ -21,6 +21,7 @@ import { EmptyState, ErrorState, Skeleton, TableSkeleton } from '@/components/ui
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useToast } from '@/components/ui/ToastProvider'
 import { formatMoney } from '@/features/finance/money'
+import { useSaved } from '@/lib/useSaved'
 
 const STATUS_LABELS: Record<OnlinePaymentStatus, string> = {
   RECORDED: 'Recorded',
@@ -69,6 +70,7 @@ function GatewayCard() {
   const [enabled, setEnabled] = useState<boolean | null>(null)
   const [liveAllowed, setLiveAllowed] = useState<boolean | null>(null)
 
+  const button = useSaved()
   const save = useMutation({
     mutationFn: (s: OnlinePaymentSettings) =>
       updateOnlinePaymentSettings({
@@ -85,6 +87,7 @@ function GatewayCard() {
       setWebhookSecret('')
       setEnabled(null)
       setLiveAllowed(null)
+      button.markSaved()
       toast.success('Online payment settings saved.')
     },
   })
@@ -185,7 +188,7 @@ function GatewayCard() {
                 disabled={!s.keySecretSet}>
                 Test the connection
               </Button>
-              <Button type="submit" isLoading={save.isPending}>Save</Button>
+              <Button type="submit" isLoading={save.isPending} saved={button.saved}>Save</Button>
             </div>
           </form>
         )}

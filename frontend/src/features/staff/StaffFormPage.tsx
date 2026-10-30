@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/Input'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { ErrorState, Skeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
+import { useSaved } from '@/lib/useSaved'
 
 /**
  * Mirrors StaffRequest on the backend.
@@ -71,6 +72,7 @@ type FormValues = z.infer<typeof schema>
 
 export function StaffFormPage() {
   const { id } = useParams<{ id: string }>()
+  const button = useSaved()
   const isEdit = Boolean(id)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -148,7 +150,7 @@ export function StaffFormPage() {
     onSuccess: (member) => {
       void queryClient.invalidateQueries({ queryKey: ['staff'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-      navigate(`/staff/${member.id}`)
+      button.markSavedThen(() => navigate(`/staff/${member.id}`))
     },
   })
 
@@ -446,7 +448,7 @@ export function StaffFormPage() {
           <Button type="button" variant="secondary" onClick={() => navigate('/staff')}>
             Cancel
           </Button>
-          <Button type="submit" isLoading={isSubmitting}>
+          <Button type="submit" isLoading={isSubmitting} saved={button.saved}>
             {isEdit ? 'Save changes' : 'Add staff member'}
           </Button>
         </div>

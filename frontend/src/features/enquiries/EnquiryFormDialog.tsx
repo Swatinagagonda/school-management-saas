@@ -10,6 +10,7 @@ import { useToast } from '@/components/ui/ToastProvider'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { localToday } from '@/lib/dates'
 import { isPhoneNumber, PHONE_MESSAGE } from '@/lib/phone'
+import { useSaved } from '@/lib/useSaved'
 import { ENQUIRY_SOURCE_LABELS, RELATIONSHIP_LABELS } from './labels'
 
 const SOURCES = Object.keys(ENQUIRY_SOURCE_LABELS) as EnquirySource[]
@@ -67,6 +68,7 @@ export function EnquiryFormDialog({ open, enquiry, onClose, onSaved }: {
 }) {
   const queryClient = useQueryClient()
   const toast = useToast()
+  const button = useSaved()
   const [fields, setFields] = useState<Fields>(enquiry ? fromEnquiry(enquiry) : EMPTY)
   const [touched, setTouched] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -107,8 +109,10 @@ export function EnquiryFormDialog({ open, enquiry, onClose, onSaved }: {
     onSuccess: (saved) => {
       void queryClient.invalidateQueries({ queryKey: ['enquiries'] })
       toast.success(enquiry ? 'Enquiry updated.' : `Enquiry ${saved.enquiryNumber} recorded.`)
-      onSaved?.(saved)
-      close()
+      button.markSavedThen(() => {
+        onSaved?.(saved)
+        close()
+      })
     },
     onError: (err) => setError(err instanceof ApiError ? err.message : 'Could not save the enquiry.'),
   })
@@ -138,7 +142,7 @@ export function EnquiryFormDialog({ open, enquiry, onClose, onSaved }: {
       footer={
         <>
           <Button variant="secondary" onClick={close}>Cancel</Button>
-          <Button onClick={submit} isLoading={save.isPending}>{enquiry ? 'Save changes' : 'Record enquiry'}</Button>
+          <Button onClick={submit} isLoading={save.isPending} saved={button.saved}>{enquiry ? 'Save changes' : 'Record enquiry'}</Button>
         </>
       }
     >
