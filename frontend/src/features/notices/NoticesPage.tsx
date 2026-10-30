@@ -25,6 +25,7 @@ import { Input } from '@/components/ui/Input'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { useSaved } from '@/lib/useSaved'
 
 const STATUS_TONES: Record<NoticeStatus, BadgeTone> = {
   DRAFT: 'neutral',
@@ -104,6 +105,7 @@ export function NoticesPage() {
     void queryClient.invalidateQueries({ queryKey: ['notifications'] })
   }
 
+  const button = useSaved()
   const save = useMutation({
     mutationFn: () =>
       createNotice({
@@ -119,11 +121,13 @@ export function NoticesPage() {
       }),
     onSuccess: () => {
       invalidate()
-      setShowForm(false)
-      setTitle('')
-      setContent('')
-      setPinned(false)
-      setPublishUntil('')
+      button.markSavedThen(() => {
+        setShowForm(false)
+        setTitle('')
+        setContent('')
+        setPinned(false)
+        setPublishUntil('')
+      })
     },
   })
 
@@ -327,6 +331,7 @@ export function NoticesPage() {
                 isLoading={save.isPending}
                 disabled={!title.trim() || !content.trim()}
                 onClick={() => void run(() => save.mutateAsync(), 'Could not save the notice')}
+                saved={button.saved}
               >
                 Save draft
               </Button>

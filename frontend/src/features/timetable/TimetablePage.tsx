@@ -20,6 +20,7 @@ import { Modal } from '@/components/ui/Modal'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { useSaved } from '@/lib/useSaved'
 import { TimetableGrid } from './TimetableGrid'
 
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -85,6 +86,7 @@ export function TimetablePage() {
   const invalidate = () =>
     void queryClient.invalidateQueries({ queryKey: ['timetable'] })
 
+  const button = useSaved()
   const save = useMutation({
     mutationFn: () => {
       const payload = {
@@ -101,7 +103,7 @@ export function TimetablePage() {
     },
     onSuccess: () => {
       invalidate()
-      closeEditor()
+      button.markSavedThen(closeEditor)
     },
   })
 
@@ -299,6 +301,7 @@ export function TimetablePage() {
                 isLoading={save.isPending}
                 disabled={!sectionId || editing.dayOfWeek == null || !editing.periodSlotId || !subjectId}
                 onClick={() => void run(() => save.mutateAsync(), 'Could not save the lesson')}
+                saved={button.saved}
               >
                 {editing.entry ? 'Save changes' : 'Add lesson'}
               </Button>

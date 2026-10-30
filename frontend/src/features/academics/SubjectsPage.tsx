@@ -22,6 +22,7 @@ import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { useSaved } from '@/lib/useSaved'
 
 const schema = z.object({
   name: z.string().min(1, 'Subject name is required').max(100),
@@ -56,6 +57,7 @@ const TYPE_TONES: Record<SubjectType, 'brand' | 'neutral' | 'success'> = {
  */
 export function SubjectsPage() {
   const confirm = useConfirm()
+  const button = useSaved()
   const toast = useToast()
   const queryClient = useQueryClient()
   const { can } = useAuth()
@@ -86,14 +88,17 @@ export function SubjectsPage() {
       editing ? updateSubject(editing.id, values) : createSubject(values),
     onSuccess: () => {
       invalidate()
-      setShowForm(false)
-      setEditing(null)
+      button.markSavedThen(() => {
+        setShowForm(false)
+        setEditing(null)
+      })
     },
   })
 
   const remove = useMutation({ mutationFn: deleteSubject, onSuccess: invalidate })
 
   function openCreate() {
+    button.finishNow()
     setEditing(null)
     setFormError(null)
     reset({ name: '', code: '', subjectType: 'CORE' })
@@ -101,6 +106,7 @@ export function SubjectsPage() {
   }
 
   function openEdit(subject: SubjectResponse) {
+    button.finishNow()
     setEditing(subject)
     setFormError(null)
     reset({ name: subject.name, code: subject.code, subjectType: subject.subjectType })
@@ -192,7 +198,7 @@ export function SubjectsPage() {
                 <Button type="button" variant="secondary" onClick={() => setShowForm(false)}>
                   Cancel
                 </Button>
-                <Button type="submit" isLoading={save.isPending}>
+                <Button type="submit" isLoading={save.isPending} saved={button.saved}>
                   {editing ? 'Save changes' : 'Add subject'}
                 </Button>
               </div>

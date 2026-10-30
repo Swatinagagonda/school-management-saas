@@ -12,6 +12,7 @@ import { ErrorState, TableSkeleton } from '@/components/ui/States'
 import { useToast } from '@/components/ui/ToastProvider'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { useSaved } from '@/lib/useSaved'
 import { describeLateFee } from '../print/format'
 import { isAmount } from './labels'
 import { type LateFeeForm, validateLateFee } from './lateFeeForm'
@@ -58,6 +59,7 @@ export function LateFeeSection() {
   const [error, setError] = useState<string | null>(null)
   const current = form ?? (query.data ? toForm(query.data) : null)
 
+  const button = useSaved()
   const save = useMutation({
     mutationFn: (values: Form) => {
       const late = values.lateFeeMode !== 'NONE'
@@ -79,6 +81,7 @@ export function LateFeeSection() {
       queryClient.setQueryData(['fees', 'settings'], saved)
       void queryClient.invalidateQueries({ queryKey: ['finance'] })
       setForm(null)
+      button.markSaved()
       toast.success('Fee settings saved. Late invoices have been updated.')
     },
     onError: (err) => setError(err instanceof ApiError ? err.message : 'Could not save the fee settings.'),
@@ -174,7 +177,7 @@ export function LateFeeSection() {
 
       {canEdit && (
         <div className="flex gap-2">
-          <Button onClick={onSave} isLoading={save.isPending} disabled={form === null}>Save fee settings</Button>
+          <Button onClick={onSave} isLoading={save.isPending} disabled={form === null} saved={button.saved}>Save fee settings</Button>
           {form !== null && (
             <Button variant="secondary" onClick={() => { setForm(null); setError(null) }}>Discard changes</Button>
           )}

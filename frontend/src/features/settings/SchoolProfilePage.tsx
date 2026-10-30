@@ -14,6 +14,7 @@ import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { setMoneyCurrency } from '@/features/finance/money'
+import { useSaved } from '@/lib/useSaved'
 import { SchoolLogoCard } from './SchoolLogoCard'
 
 const DAYS: DayOfWeek[] = [
@@ -44,6 +45,7 @@ export function SchoolProfilePage() {
   const queryClient = useQueryClient()
   const { can } = useAuth()
   const [saved, setSaved] = useState(false)
+  const button = useSaved()
   const [formError, setFormError] = useState<string | null>(null)
 
   const { data, isPending, isError, error, refetch } = useQuery({
@@ -89,6 +91,7 @@ export function SchoolProfilePage() {
       queryClient.setQueryData(['settings', 'school'], updated)
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       setSaved(true)
+      button.markSaved()
       setFormError(null)
     },
   })
@@ -270,7 +273,7 @@ export function SchoolProfilePage() {
         </Card>
 
         <div className="flex justify-end gap-3">
-          <Button type="submit" isLoading={isSubmitting} disabled={!isDirty}>
+          <Button type="submit" isLoading={isSubmitting} disabled={!isDirty} saved={button.saved}>
             Save changes
           </Button>
         </div>

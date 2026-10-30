@@ -3158,6 +3158,28 @@ screen, though the server allowed it.
 - Tests: backend `SessionDatesTest` (3); frontend `SessionsPage.test.tsx` (3, the page's first);
   browser `session-edit.spec.ts`, with the accessibility check in light and dark.
 
+### "Saved" on save buttons (2026-10-30)
+
+Owner request (1 of 5 that day): after saving, the button should say so.
+
+- `Button` takes `saved`: green, a tick, the label "Saved", not clickable (a quick second click cannot
+  save twice), and screen readers hear "Saved" through a status line. Only buttons that pass
+  `saved` get the status line.
+- `useSaved()` (`lib/useSaved.ts`): `markSaved()` for pages that stay open (shown 2 seconds, then
+  back to normal); `markSavedThen(next)` for forms that close or move on (shown 0.7 seconds, then
+  the form closes or the page opens). Only called on success, so a failed save never says "Saved".
+- Forms shown on the page (not in a pop-up) call `finishNow()` when another form opens: the saved
+  form closes at once, so its delayed close cannot shut the form just opened (found by the
+  browser tests: Edit on a second session, and Add section straight after Add class).
+- Wired into every form that saves or edits: school profile, sessions, campuses, classes and
+  sections, subjects, staff and student forms, add guardian, enquiries, register, staff
+  attendance, marks entry, mark correction, grading scale, timetable, notices draft, expenses,
+  fee heads / structures / concessions / late fee, payroll settings, parent alerts, online payments.
+  Not on sign-in, delete, approve, check or create-login buttons.
+- Tests: `Button.test.tsx` (+3), `useSaved.test.ts` (5), `SessionsPage.test.tsx` (+1, and Saved before
+  the form closes, not on a refusal), `Enquiries.test.tsx` (waits for the student page); browser `saved-button.spec.ts`, with the accessibility check in
+  light and dark.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

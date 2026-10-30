@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react'
+import { Check, Loader2 } from 'lucide-react'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 
@@ -29,6 +29,12 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   leftIcon?: ReactNode
   rightIcon?: ReactNode
   fullWidth?: boolean
+  /**
+   * Just saved: the button turns green with a check and says "Saved" (or
+   * savedLabel), and a screen reader hears it. Set it with useSaved().
+   */
+  saved?: boolean
+  savedLabel?: string
 }
 
 const VARIANTS: Record<ButtonVariant, string> = {
@@ -51,6 +57,18 @@ const VARIANTS: Record<ButtonVariant, string> = {
     'shadow-[inset_0_1px_0_0_rgb(255_255_255/0.12),0_1px_2px_0_rgb(15_23_42/0.08)]',
 }
 
+/** Just saved: green, whatever the button usually looks like. */
+const SAVED: Record<ButtonVariant, string> = {
+  primary: VARIANTS.success,
+  success: VARIANTS.success,
+  danger: VARIANTS.success,
+  secondary: 'bg-success-50 text-success-700 border border-success-200 shadow-xs',
+  dangerOutline: 'bg-success-50 text-success-700 border border-success-200 shadow-xs',
+  tertiary: 'bg-transparent text-success-700',
+  ghost: 'bg-transparent text-success-700',
+  dangerGhost: 'bg-transparent text-success-700',
+}
+
 const SIZES: Record<ButtonSize, string> = {
   // min-h-9/10/11 keeps every button a comfortable touch target on a phone,
   // which matters for the attendance and fee-collection screens.
@@ -66,15 +84,20 @@ export function Button({
   leftIcon,
   rightIcon,
   fullWidth = false,
+  saved,
+  savedLabel = 'Saved',
   disabled,
   className,
   children,
   type = 'button',
   ...rest
 }: ButtonProps) {
-  const isDisabled = disabled || isLoading
+  const showSaved = saved === true && !isLoading
+  // Not clickable while it says "Saved": a quick second click cannot save twice.
+  const isDisabled = disabled || isLoading || showSaved
 
   return (
+    <>
     <button
       type={type}
       disabled={isDisabled}
@@ -85,7 +108,8 @@ export function Button({
         'transition-[background-color,border-color,color,box-shadow,transform] duration-150',
         'active:translate-y-px',
         'disabled:cursor-not-allowed disabled:opacity-50 disabled:pointer-events-none',
-        VARIANTS[variant],
+        // Saved stays fully visible even when the button is disabled afterwards (nothing left to save).
+        showSaved ? `${SAVED[variant]} disabled:opacity-100` : VARIANTS[variant],
         SIZES[size],
         fullWidth && 'w-full',
         className,
@@ -94,11 +118,16 @@ export function Button({
     >
       {isLoading ? (
         <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+      ) : showSaved ? (
+        <Check className="size-4" aria-hidden="true" />
       ) : (
         leftIcon
       )}
-      {children}
-      {!isLoading && rightIcon}
+      {showSaved ? savedLabel : children}
+      {!isLoading && !showSaved && rightIcon}
     </button>
+    {/* For a save button only: announced when it changes, so present from the start. Takes no space. */}
+    {saved !== undefined && <span className="sr-only" role="status" aria-live="polite">{showSaved ? savedLabel : ''}</span>}
+    </>
   )
 }

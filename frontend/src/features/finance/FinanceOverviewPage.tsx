@@ -21,6 +21,7 @@ import { StatCard, type StatTone } from '@/components/ui/StatCard'
 import { compareMoney, formatMoney } from './money'
 import { localToday } from '@/lib/dates'
 import { methodLabel } from '@/features/finance/print/format'
+import { useSaved } from '@/lib/useSaved'
 
 function monthStart(): string {
   const now = new Date()
@@ -70,6 +71,7 @@ export function FinanceOverviewPage() {
     enabled: canManageExpenses,
   })
 
+  const button = useSaved()
   const save = useMutation({
     mutationFn: () =>
       recordExpense({
@@ -81,10 +83,12 @@ export function FinanceOverviewPage() {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['finance'] })
-      setShowForm(false)
-      setCategory('')
-      setDescription('')
-      setAmount('')
+      button.markSavedThen(() => {
+        setShowForm(false)
+        setCategory('')
+        setDescription('')
+        setAmount('')
+      })
     },
   })
 
@@ -244,6 +248,7 @@ export function FinanceOverviewPage() {
                 onClick={() => void onSave()}
                 isLoading={save.isPending}
                 disabled={!category || !description || !amount}
+                saved={button.saved}
               >
                 Save expense
               </Button>

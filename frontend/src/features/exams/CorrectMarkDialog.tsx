@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useToast } from '@/components/ui/ToastProvider'
+import { useSaved } from '@/lib/useSaved'
 
 /** What a paper holds now, as the form lists it. */
 function current(s: StudentResultResponse['subjects'][number]): string {
@@ -30,6 +31,7 @@ export function CorrectMarkDialog({
 }) {
   const queryClient = useQueryClient()
   const toast = useToast()
+  const button = useSaved()
   const formId = useId()
   const [subjectId, setSubjectId] = useState(row.subjects.find((s) => s.absent)?.subjectId ?? row.subjects[0]?.subjectId ?? '')
   const [marks, setMarks] = useState('')
@@ -45,7 +47,7 @@ export function CorrectMarkDialog({
       void queryClient.invalidateQueries({ queryKey: ['exams', 'results', examId] })
       void queryClient.invalidateQueries({ queryKey: ['exams', 'corrections', examId] })
       toast.success(`${subject?.subjectName ?? 'Mark'} corrected for ${row.studentName}. The family has been told.`)
-      onClose()
+      button.markSavedThen(onClose)
     },
   })
 
@@ -62,7 +64,7 @@ export function CorrectMarkDialog({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" form={formId} isLoading={save.isPending} disabled={!paper || !marks.trim() || tooShort}>
+          <Button type="submit" form={formId} isLoading={save.isPending} saved={button.saved} disabled={!paper || !marks.trim() || tooShort}>
             Save correction
           </Button>
         </>

@@ -18,6 +18,7 @@ import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
+import { useSaved } from '@/lib/useSaved'
 
 /** One row's local edit state. Marks stay strings; the server parses them. */
 interface Draft {
@@ -111,6 +112,7 @@ export function MarksEntryPage() {
     return draft && (draft.absent || draft.marks !== '')
   }).length
 
+  const button = useSaved()
   const submit = useMutation({
     mutationFn: () =>
       saveMarks(sectionId, {
@@ -135,6 +137,7 @@ export function MarksEntryPage() {
       }),
     onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: ['exams'] })
+      button.markSaved()
       setSaved(
         `Saved: ${result.passed} passed, ${result.failed} failed, ${result.absent} absent. ` +
           `Highest ${result.highest}, average ${result.average}.`,
@@ -399,6 +402,7 @@ export function MarksEntryPage() {
             onClick={() => void onSubmit()}
             isLoading={submit.isPending}
             disabled={!sheet.editable || invalidCount > 0 || enteredCount === 0}
+            saved={button.saved}
           >
             Save marks
           </Button>

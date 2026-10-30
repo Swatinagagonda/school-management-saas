@@ -14,6 +14,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { BackLink, PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { fieldStyles } from '@/components/ui/fieldStyles'
+import { useSaved } from '@/lib/useSaved'
 import { GuardianMatchPrompt } from './GuardianMatchPrompt'
 
 const RELATIONSHIPS: Relationship[] = [
@@ -42,6 +43,7 @@ type FormValues = z.infer<typeof schema>
 
 export function AddGuardianPage() {
   const { id } = useParams<{ id: string }>()
+  const button = useSaved()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [formError, setFormError] = useState<string | null>(null)
@@ -88,7 +90,7 @@ export function AddGuardianPage() {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['students'] })
-      navigate(`/students/${id}`)
+      button.markSavedThen(() => navigate(`/students/${id}`))
     },
   })
 
@@ -243,7 +245,7 @@ export function AddGuardianPage() {
           <Button type="button" variant="secondary" onClick={() => navigate(`/students/${id}`)}>
             Cancel
           </Button>
-          <Button type="submit" isLoading={isSubmitting}>
+          <Button type="submit" isLoading={isSubmitting} saved={button.saved}>
             Add guardian
           </Button>
         </div>

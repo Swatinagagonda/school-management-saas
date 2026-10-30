@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { useToast } from '@/components/ui/ToastProvider'
 import { fieldStyles } from '@/components/ui/fieldStyles'
+import { useSaved } from '@/lib/useSaved'
 import { DAY_BASIS_LABELS } from './labels'
 
 const BASES: DayBasis[] = ['CALENDAR_DAYS', 'WORKING_DAYS']
@@ -27,12 +28,14 @@ export function PayrollSettingsCard() {
   const dayBasis = editBasis ?? settings.data?.dayBasis ?? 'CALENDAR_DAYS'
   const lates = editLates ?? String(settings.data?.latesPerDayCut ?? 0)
 
+  const button = useSaved()
   const save = useMutation({
     mutationFn: () => updatePayrollSettings({ dayBasis, latesPerDayCut: Number(lates) }),
     onSuccess: (next) => {
       queryClient.setQueryData(['payroll', 'settings'], next)
       setDayBasis(null)
       setLates(null)
+      button.markSaved()
       toast.success('Salary settings saved. Generate the month again to apply them to drafts.')
     },
     onError: (err) => setError(err instanceof ApiError ? err.message : 'Could not save the salary settings.'),
@@ -95,6 +98,7 @@ export function PayrollSettingsCard() {
           }}
           isLoading={save.isPending}
           disabled={!settings.data || !latesValid}
+          saved={button.saved}
         >
           Save settings
         </Button>
