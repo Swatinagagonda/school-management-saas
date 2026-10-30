@@ -10,6 +10,7 @@ import com.schoolmanagement.iam.token.RefreshTokenRepository;
 import com.schoolmanagement.iam.user.User;
 import com.schoolmanagement.iam.user.UserRepository;
 import com.schoolmanagement.iam.user.UserStatus;
+import com.schoolmanagement.messaging.MobileNumber;
 import com.schoolmanagement.people.guardian.Guardian;
 import com.schoolmanagement.people.guardian.GuardianRepository;
 import com.schoolmanagement.people.guardian.StudentGuardian;
@@ -123,18 +124,26 @@ public class PortalAccountService {
             throw new DuplicateResourceException("This guardian already has a portal account");
         }
 
-        User account = request.sharesExistingAccount()
-                ? shareStaffAccount(request.email())
-                : accountProvisioner.createAccount(RoleAllowList.PORTAL, PARENT_ROLE,
-                        request.email(), request.initialPassword(),
-                        guardian.getFirstName(), guardian.getLastName());
+        User account;
+        if (request.signsInByPhone()) {
+            requireMobile(guardian.getPhone(), guardian.getFirstName() + " " + guardian.getLastName());
+            account = accountProvisioner.createPhoneAccount(RoleAllowList.PORTAL, PARENT_ROLE,
+                    guardian.getFirstName(), guardian.getLastName());
+        } else if (request.sharesExistingAccount()) {
+            account = shareStaffAccount(request.email());
+        } else {
+            account = accountProvisioner.createAccount(RoleAllowList.PORTAL, PARENT_ROLE,
+                    request.email(), request.initialPassword(),
+                    guardian.getFirstName(), guardian.getLastName());
+        }
 
         guardian.linkAccount(account);
         guardianRepository.saveAndFlush(guardian);
 
-        log.info("Portal: user {} gave guardian {} the {} login {}", currentUser.id(),
-                guardian.getId(), request.sharesExistingAccount() ? "shared staff" : "new", account.getId());
-        return toView(account, PARENT_ROLE);
+        log.info("Portal: user {} gave guardian {} the {} login {}", currentUser.id(), guardian.getId(),
+                request.signsInByPhone() ? "phone-only" : request.sharesExistingAccount() ? "shared staff" : "new",
+                account.getId());
+        return toView(account, PARENT_ROLE, guardian.getPhone());
     }
 
     /** Gives a current student their own portal login (D3: email required). */
@@ -145,15 +154,22 @@ public class PortalAccountService {
         }
         requireCurrent(student);
 
-        User account = accountProvisioner.createAccount(RoleAllowList.PORTAL, STUDENT_ROLE,
-                request.email(), request.initialPassword(),
-                student.getFirstName(), student.getLastName());
+        User account;
+        if (request.signsInByPhone()) {
+            requireMobile(student.getPhone(), student.getFirstName() + " " + student.getLastName());
+            account = accountProvisioner.createPhoneAccount(RoleAllowList.PORTAL, STUDENT_ROLE,
+                    student.getFirstName(), student.getLastName());
+        } else {
+            account = accountProvisioner.createAccount(RoleAllowList.PORTAL, STUDENT_ROLE,
+                    request.email(), request.initialPassword(),
+                    student.getFirstName(), student.getLastName());
+        }
 
         student.linkAccount(account);
         studentRepository.saveAndFlush(student);
 
         log.info("Portal: user {} gave student {} login {}", currentUser.id(), student.getId(), account.getId());
-        return toView(account, STUDENT_ROLE);
+        return toView(account, STUDENT_ROLE, student.getPhone());
     }
 
     // =====================================================================
@@ -221,12 +237,28 @@ public class PortalAccountService {
      */
     public void resetGuardianPassword(UUID guardianId, String temporaryPassword) {
         Guardian guardian = findGuardian(guardianId);
-        passwordResetService.setTemporaryPassword(accountOf(guardian.getUser(), "guardian"), temporaryPassword);
+        passwordResetService.setTemporaryPassword(withPassword(accountOf(guardian.getUser(), "guardian")), temporaryPassword);
     }
 
     public void resetStudentPassword(UUID studentId, String temporaryPassword) {
         Student student = findStudent(studentId);
-        passwordResetService.setTemporaryPassword(accountOf(student.getUser(), "student"), temporaryPassword);
+        passwordResetService.setTemporaryPassword(withPassword(accountOf(student.getUser(), "student")), temporaryPassword);
+    }
+
+    /** A phone-only login has no password to reset: its owner asks for a new code. */
+    private static User withPassword(User account) {
+        if (account.signsInByPhoneOnly()) {
+            throw new BusinessRuleException("This login signs in with a code sent to their phone. There is no password to reset.");
+        }
+        return account;
+    }
+
+    /** Phone sign-in sends a code to this number, so it must be a mobile that can take one. */
+    private static void requireMobile(String phone, String name) {
+        if (MobileNumber.toE164(phone).isEmpty()) {
+            throw new BusinessRuleException("Add a 10-digit mobile number for " + name
+                    + " first: phone sign-in sends a code to it.");
+        }
     }
 
     private PortalAccountView revoke(User account, String portalRole) {
@@ -349,8 +381,19 @@ public class PortalAccountService {
     }
 
     private static PortalAccountView toView(User account, String portalRole) {
+        return toView(account, portalRole, account.getSignInPhone());
+    }
+
+    /**
+     * @param phone the number a phone-only login signs in with. Passed in when
+     *              the login was made a moment ago: the database copies it onto
+     *              the account, but this copy of the account was loaded before.
+     */
+    private static PortalAccountView toView(User account, String portalRole, String phone) {
         return new PortalAccountView(
                 account.getEmail(),
+                account.signsInByPhoneOnly() && phone != null
+                        ? MobileNumber.mask(MobileNumber.toE164(phone).orElse(phone)) : null,
                 account.getStatus() == UserStatus.ACTIVE && account.holdsSystemRole(portalRole),
                 account.isMustChangePassword(),
                 holdsOtherRoles(account, portalRole),

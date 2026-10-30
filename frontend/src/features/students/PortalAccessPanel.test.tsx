@@ -206,6 +206,7 @@ describe('Creating a login', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Create portal login for Omar Khan' }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Portal login for Omar Khan' }))
+    await userEvent.click(dialog.getByLabelText('With an email and a password'))
     await userEvent.type(dialog.getByLabelText(/^Sign-in email/), 'omar@home.test')
     await userEvent.click(dialog.getByRole('button', { name: 'Generate a password' }))
     await userEvent.click(screen.getByRole('button', { name: 'Create login' }))
@@ -248,6 +249,7 @@ describe('Creating a login', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Create portal login for Ayesha Khan' }))
     const dialog = within(await screen.findByRole('dialog'))
     expect(dialog.queryByText('Their existing staff login')).not.toBeInTheDocument()
+    await userEvent.click(dialog.getByLabelText('With an email and a password'))
     await userEvent.type(dialog.getByLabelText(/^Sign-in email/), 'ayesha@school.test')
     await userEvent.type(dialog.getByLabelText(/^Temporary password/), 'Temporary-12345')
     await userEvent.click(screen.getByRole('button', { name: 'Create login' }))
@@ -267,6 +269,7 @@ describe('Creating a login', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Create portal login for Omar Khan' }))
     const dialog = within(await screen.findByRole('dialog'))
+    await userEvent.click(dialog.getByLabelText('With an email and a password'))
     await userEvent.type(dialog.getByLabelText(/^Temporary password/), 'short')
     await userEvent.click(screen.getByRole('button', { name: 'Create login' }))
 
@@ -285,12 +288,45 @@ describe('Creating a login', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Create portal login for Omar Khan' }))
     const dialog = within(await screen.findByRole('dialog'))
+    await userEvent.click(dialog.getByLabelText('With an email and a password'))
     await userEvent.type(dialog.getByLabelText(/^Sign-in email/), 'taken@home.test')
     await userEvent.type(dialog.getByLabelText(/^Temporary password/), 'Temporary-12345')
     await userEvent.click(screen.getByRole('button', { name: 'Create login' }))
 
     expect(await dialog.findByRole('alert')).toHaveTextContent('An account with this email already exists')
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+})
+
+describe('A login by phone', () => {
+  it('is the first choice: no email, no password, just the request', async () => {
+    api.fetchPortalAccounts.mockResolvedValue(accounts())
+    api.createGuardianAccount.mockResolvedValue(login({ email: null, phoneOnly: '+91 ******1111' }))
+
+    renderPanel()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Create portal login for Omar Khan' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Portal login for Omar Khan' }))
+    expect(dialog.getByLabelText(/^With a code sent to their mobile/)).toBeChecked()
+    expect(dialog.queryByLabelText(/^Sign-in email/)).not.toBeInTheDocument()
+    expect(dialog.queryByLabelText(/^Temporary password/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Create login' }))
+
+    await waitFor(() => expect(api.createGuardianAccount).toHaveBeenCalledWith('father', { phoneOnly: true }))
+  })
+
+  it('shows the number it signs in with, and offers no password reset', async () => {
+    const data = accounts()
+    data.guardians[0] = { ...data.guardians[0]!, account: login({ email: null, phoneOnly: '+91 ******1111' }) }
+    api.fetchPortalAccounts.mockResolvedValue(data)
+
+    renderPanel()
+
+    const name = data.guardians[0]!.fullName
+    expect(await screen.findByText('A code sent to +91 ******1111')).toBeInTheDocument()
+    expect(screen.getByText('Signs in with')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: `Reset password for ${name}` })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: `Revoke portal login for ${name}` })).toBeInTheDocument()
   })
 })
 

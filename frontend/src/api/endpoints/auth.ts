@@ -5,10 +5,29 @@ import type {
   LoginResponse,
   RegisterSchoolRequest,
   RegisterSchoolResponse,
+  SendPhoneCodeResponse,
+  VerifyPhoneCodeResponse,
 } from '../types'
 
 export async function login(payload: LoginRequest): Promise<LoginResponse> {
   const { data } = await apiClient.post<LoginResponse>('/auth/login', payload)
+  return data
+}
+
+/** Sends a 6-digit code to the number; the answer is the same whether or not it has a login. */
+export async function sendPhoneCode(phone: string): Promise<SendPhoneCodeResponse> {
+  const { data } = await apiClient.post<SendPhoneCodeResponse>('/auth/phone/send-code', { phone })
+  return data
+}
+
+export async function verifyPhoneCode(phone: string, code: string): Promise<VerifyPhoneCodeResponse> {
+  const { data } = await apiClient.post<VerifyPhoneCodeResponse>('/auth/phone/verify', { phone, code })
+  return data
+}
+
+/** After a right code, when the number has more than one login. */
+export async function choosePhoneAccount(choiceToken: string, accountId: string): Promise<LoginResponse> {
+  const { data } = await apiClient.post<LoginResponse>('/auth/phone/choose', { choiceToken, accountId })
   return data
 }
 

@@ -16,7 +16,7 @@ export function SwitchAccountDialog({ onClose }: { onClose: () => void }) {
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
   const [accounts, setAccounts] = useState(() =>
-    recentAccounts().filter((a) => a.email.toLowerCase() !== user?.email.toLowerCase()))
+    recentAccounts().filter((a) => a.email.toLowerCase() !== user?.email?.toLowerCase()))
 
   async function go(path: string) {
     await signOut()

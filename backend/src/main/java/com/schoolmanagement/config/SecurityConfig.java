@@ -58,6 +58,9 @@ public class SecurityConfig {
             "/api/v1/auth/register-school",
             "/api/v1/auth/forgot-password",
             "/api/v1/auth/reset-password",
+            "/api/v1/auth/phone/send-code",
+            "/api/v1/auth/phone/verify",
+            "/api/v1/auth/phone/choose",
             "/api/v1/system/info",
             // Online fee payment (STEP 2C-b): the parent's pay page and the
             // gateway's webhook. Rate-limited; the webhook acts only on a

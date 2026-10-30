@@ -3,7 +3,6 @@ package com.schoolmanagement.portal.account.dto;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -20,6 +19,9 @@ import jakarta.validation.constraints.Size;
  *   <li><strong>A new login</strong> -- an email not yet used in this school,
  *       and an initial password the guardian must replace when they first
  *       sign in.</li>
+ *   <li><strong>A phone-only login</strong> ({@code phoneOnly}) -- no email and
+ *       no password: the parent signs in with a code sent to the guardian's
+ *       mobile (V38, owner decision 2026-10-30).</li>
  *   <li><strong>The guardian's existing staff login</strong>
  *       ({@code linkExistingAccount}) -- a teacher whose child is at the
  *       school keeps one account holding both roles (D2). No password: the
@@ -31,7 +33,6 @@ import jakarta.validation.constraints.Size;
  */
 public record CreateParentAccountRequest(
 
-        @NotBlank(message = "Email is required")
         @Email(message = "Enter a valid email address")
         @Size(max = 255) String email,
 
@@ -39,8 +40,35 @@ public record CreateParentAccountRequest(
         String initialPassword,
 
         /** Optional; absent means a new login. */
-        Boolean linkExistingAccount
+        Boolean linkExistingAccount,
+
+        /** Optional; true means a login that signs in by phone only. */
+        Boolean phoneOnly
 ) {
+
+    /** A new login with an email, or a shared staff login: the shapes from before phone-only logins. */
+    public CreateParentAccountRequest(String email, String initialPassword, Boolean linkExistingAccount) {
+        this(email, initialPassword, linkExistingAccount, null);
+    }
+
+    /** A login with no email and no password, signing in by phone. */
+    public static CreateParentAccountRequest byPhone() {
+        return new CreateParentAccountRequest(null, null, null, true);
+    }
+
+    /** A login with no email and no password, signing in by phone. */
+    @JsonIgnore
+    public boolean signsInByPhone() {
+        return Boolean.TRUE.equals(phoneOnly);
+    }
+
+    /** An email for a new or shared login; none for a phone-only one. */
+    @JsonIgnore
+    @AssertTrue(message = "Enter an email, or choose sign-in by phone")
+    public boolean isEmailConsistentWithMode() {
+        boolean hasEmail = email != null && !email.isBlank();
+        return signsInByPhone() ? !hasEmail && !sharesExistingAccount() : hasEmail;
+    }
 
     /** Whether this shares an existing staff login rather than creating one. */
     @JsonIgnore
@@ -58,6 +86,6 @@ public record CreateParentAccountRequest(
     @AssertTrue(message = "Set an initial password for a new login, and none when linking an existing account")
     public boolean isPasswordConsistentWithMode() {
         boolean hasPassword = initialPassword != null && !initialPassword.isBlank();
-        return sharesExistingAccount() != hasPassword;
+        return hasPassword == (!sharesExistingAccount() && !signsInByPhone());
     }
 }

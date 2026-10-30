@@ -30,17 +30,20 @@ public class SignInLimits {
     private final int resetsPerMinute;
     private final int registrationsPerMinute;
     private final int registrationsPerDay;
+    private final int phoneCodesPerMinute;
 
     public SignInLimits(PublicRateLimiter limiter,
                         @Value("${app.security.rate-limits.sign-in-failures-per-minute:10}") int failuresPerMinute,
                         @Value("${app.security.rate-limits.password-reset-per-minute:5}") int resetsPerMinute,
                         @Value("${app.security.rate-limits.register-school-per-minute:3}") int registrationsPerMinute,
-                        @Value("${app.security.rate-limits.register-school-per-day:10}") int registrationsPerDay) {
+                        @Value("${app.security.rate-limits.register-school-per-day:10}") int registrationsPerDay,
+                        @Value("${app.security.rate-limits.phone-codes-per-minute:5}") int phoneCodesPerMinute) {
         this.limiter = limiter;
         this.failuresPerMinute = failuresPerMinute;
         this.resetsPerMinute = resetsPerMinute;
         this.registrationsPerMinute = registrationsPerMinute;
         this.registrationsPerDay = registrationsPerDay;
+        this.phoneCodesPerMinute = phoneCodesPerMinute;
     }
 
     /**
@@ -58,6 +61,11 @@ public class SignInLimits {
             limiter.recordFailure(bucket, address);
             throw failed;
         }
+    }
+
+    /** Asking for a phone sign-in code, whatever the number: on top of each number's own limits. */
+    public void phoneCode(HttpServletRequest request) {
+        count("phone-code", request, phoneCodesPerMinute);
     }
 
     /** Asking for, or using, a reset link. */

@@ -40,15 +40,18 @@ export function recentAccounts(): RecentAccount[] {
 
 /** Remembers an account just signed in to, most recent first. */
 export function rememberAccount(user: AuthenticatedUser) {
+  // A phone-only login has no email to fill in; it signs in with a code instead.
+  const email = user.email
+  if (!email) return
   try {
     const entry: RecentAccount = {
-      email: user.email,
+      email,
       name: user.fullName,
       role: roleLabel(user.roles),
       door: doorFor(user),
       at: Date.now(),
     }
-    const others = recentAccounts().filter((a) => a.email.toLowerCase() !== user.email.toLowerCase())
+    const others = recentAccounts().filter((a) => a.email.toLowerCase() !== email.toLowerCase())
     window.localStorage.setItem(KEY, JSON.stringify([entry, ...others].slice(0, MAX)))
   } catch {
     // Storage blocked: switching still works through "Use another account".

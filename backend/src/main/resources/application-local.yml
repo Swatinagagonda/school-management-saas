@@ -20,6 +20,10 @@ app:
     # No mail server on a developer's machine: print reset links to the
     # console instead, so the flow can be tried end to end.
     log-links: true
+  phone-sign-in:
+    # No SMS provider yet: phone sign-in codes go to the console and back to
+    # the sign-in page. Refused under any other profile (PhoneCodeSender).
+    test-mode: true
   security:
     rate-limits:
       # The browser tests register a new school in most journeys, all from

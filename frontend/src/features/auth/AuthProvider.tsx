@@ -20,6 +20,8 @@ interface AuthContextValue {
   isInitialising: boolean
   isAuthenticated: boolean
   signIn: (email: string, password: string) => Promise<void>
+  /** Starts a session someone has already signed in to another way: a code sent to their phone. */
+  acceptSession: (session: LoginResponse) => void
   signOut: () => Promise<void>
   /** Permission check. Mirrors, but never replaces, the backend check. */
   can: (permission: string) => boolean
@@ -98,13 +100,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionExpiredHandler(() => setUser(null))
   }, [])
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    const session = await authApi.login({ email, password })
+  const acceptSession = useCallback((session: LoginResponse) => {
     tokenStore.set(session.accessToken, session.refreshToken)
     // For "Switch account": the name, role and email only, on this device.
     rememberAccount(session.user)
     setUser(session.user)
   }, [])
+
+  const signIn = useCallback(async (email: string, password: string) => {
+    acceptSession(await authApi.login({ email, password }))
+  }, [acceptSession])
 
   const signOut = useCallback(async () => {
     try {
@@ -135,12 +140,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isInitialising,
       isAuthenticated: user !== null,
       signIn,
+      acceptSession,
       signOut,
       can,
       hasRole,
       refreshUser,
     }),
-    [user, isInitialising, signIn, signOut, can, hasRole, refreshUser],
+    [user, isInitialising, signIn, acceptSession, signOut, can, hasRole, refreshUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

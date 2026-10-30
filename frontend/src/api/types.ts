@@ -71,7 +71,8 @@ export interface SystemInfo {
 
 export interface AuthenticatedUser {
   id: string
-  email: string
+  /** Absent for a parent's or student's login that signs in by phone only. */
+  email: string | null
   firstName: string
   lastName: string
   fullName: string
@@ -2206,7 +2207,10 @@ export interface PortalDashboard {
 
 /** A portal login as the administrator sees it. No id: it is addressed by its owner. */
 export interface PortalAccountView {
-  email: string
+  /** Absent for a login that signs in by phone only. */
+  email: string | null
+  /** For a phone-only login, the number it signs in with, masked: "+91 ******1111". */
+  phoneOnly?: string | null
   /** Active and still holding its portal role. */
   enabled: boolean
   /** Still on the password the school set. */
@@ -2234,14 +2238,43 @@ export interface PortalAccountsResponse {
 }
 
 export interface CreateParentAccountRequest {
-  email: string
+  email?: string
   initialPassword?: string
   linkExistingAccount?: boolean
+  /** No email and no password: signs in with a code sent to the parent's mobile. */
+  phoneOnly?: boolean
 }
 
 export interface CreateStudentAccountRequest {
-  email: string
-  initialPassword: string
+  email?: string
+  initialPassword?: string
+  /** No email and no password: signs in with a code sent to the student's own mobile. */
+  phoneOnly?: boolean
+}
+
+/* -------------------------------------------------------------------------- */
+/* Phone sign-in                                                              */
+/* -------------------------------------------------------------------------- */
+
+export interface SendPhoneCodeResponse {
+  message: string
+  /** Test mode only (no SMS provider yet): the code itself. */
+  testCode?: string | null
+}
+
+/** One login a phone number belongs to. */
+export interface PhoneAccountChoice {
+  id: string
+  schoolName: string
+  name: string
+  kind: 'Parent' | 'Student'
+}
+
+/** Signed in; or, when the number has more than one login, the logins to choose from. */
+export interface VerifyPhoneCodeResponse {
+  signedIn?: LoginResponse | null
+  choiceToken?: string | null
+  choices?: PhoneAccountChoice[] | null
 }
 
 /* -------------------------------------------------------------------------- */
