@@ -64,8 +64,12 @@ export function PortalShell() {
   items.push({ label: 'Notices', to: '/portal/notices', icon: Megaphone })
   items.push({ label: 'Inbox', to: '/portal/notifications', icon: Bell })
 
+  // A login with no email signs in with a code sent to its phone: it has no password to change.
+  const byPhone = Boolean(user && !user.email)
   const accountItems: MenuItem[] = [
-    { kind: 'link', label: 'Change password', to: '/change-password', icon: <KeyRound className="size-4" /> },
+    ...(!byPhone
+      ? [{ kind: 'link' as const, label: 'Change password', to: '/change-password', icon: <KeyRound className="size-4" /> }]
+      : []),
     ...(!isPortalOnly(user)
       ? [{ kind: 'link' as const, label: 'Switch to staff view', to: '/', icon: <ArrowLeftRight className="size-4" /> }]
       : []),
@@ -126,7 +130,7 @@ export function PortalShell() {
                     <MyPhoto name={user?.fullName ?? '?'} />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-ink-900">{user?.fullName}</p>
-                      <p className="truncate text-xs text-ink-500">{user?.email}</p>
+                      <p className="truncate text-xs text-ink-500">{byPhone ? 'Signs in with a code sent to your phone' : user?.email}</p>
                       <p className="mt-0.5 text-xs font-medium text-brand-700">{product}</p>
                     </div>
                   </div>

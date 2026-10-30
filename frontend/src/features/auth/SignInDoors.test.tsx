@@ -27,6 +27,11 @@ function renderAt(path: string) {
   return router
 }
 
+/** The family page opens on "Phone number": these tests use email and password. */
+async function emailTab(path: string) {
+  if (path.startsWith('/portal')) await userEvent.click(screen.getByRole('tab', { name: 'Email and password' }))
+}
+
 beforeEach(() => vi.clearAllMocks())
 
 /**
@@ -73,6 +78,7 @@ describe('Separate sign-in pages', () => {
     signIn.mockResolvedValue(undefined)
     renderAt(path)
 
+    await emailTab(path)
     await userEvent.type(screen.getByLabelText('Email'), 'someone@example.com')
     await userEvent.type(screen.getByLabelText('Password'), 'Correct-Horse-2026')
     await userEvent.click(screen.getByRole('button', { name: button }))
@@ -93,6 +99,7 @@ describe('Separate sign-in pages', () => {
       )
       renderAt(path)
 
+      await emailTab(path)
       await userEvent.type(screen.getByLabelText('Email'), 'parent@example.com')
       await userEvent.type(screen.getByLabelText('Password'), 'wrong')
       await userEvent.click(screen.getByRole('button', { name: /sign in/i }))
@@ -134,6 +141,7 @@ describe('A door opened from a landing card', () => {
     signIn.mockResolvedValue(undefined)
     renderAt(path)
 
+    await emailTab(path)
     await userEvent.type(screen.getByLabelText('Email'), 'someone@example.com')
     await userEvent.type(screen.getByLabelText('Password'), 'Correct-Horse-2026')
     await userEvent.click(screen.getByRole('button', { name: /sign in/i }))

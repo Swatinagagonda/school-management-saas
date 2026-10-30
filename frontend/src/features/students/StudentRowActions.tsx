@@ -147,11 +147,18 @@ function PortalResetDialog({ student, onClose }: { student: StudentSummary; onCl
                 <p className="truncate text-sm font-medium text-ink-900">
                   {login.name} <span className="font-normal text-ink-500">· {login.who}</span>
                 </p>
-                <p className="truncate text-xs text-ink-500">{login.account.email}</p>
+                <p className="truncate text-xs text-ink-500">
+                  {login.account.email ?? `Signs in with a code sent to ${login.account.phoneOnly ?? 'their mobile'}`}
+                </p>
               </div>
-              <Button size="sm" variant="secondary" onClick={() => setChosen(login)} aria-label={`Reset password for ${login.name}`}>
-                Reset
-              </Button>
+              {/* A phone-only login has no password to reset: its owner asks for a new code. */}
+              {login.account.email ? (
+                <Button size="sm" variant="secondary" onClick={() => setChosen(login)} aria-label={`Reset password for ${login.name}`}>
+                  Reset
+                </Button>
+              ) : (
+                <span className="shrink-0 text-xs text-ink-500">No password</span>
+              )}
             </li>
           ))}
         </ul>

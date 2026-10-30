@@ -312,8 +312,10 @@ function AccountDetails({ account }: { account: PortalAccountView | null }) {
   return (
     <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
       <div className="min-w-0">
-        <dt className="text-xs text-ink-500">Sign-in email</dt>
-        <dd className="mt-0.5 break-all text-ink-900">{account.email}</dd>
+        <dt className="text-xs text-ink-500">{account.email ? 'Sign-in email' : 'Signs in with'}</dt>
+        <dd className="mt-0.5 break-all text-ink-900">
+          {account.email ?? `A code sent to ${account.phoneOnly ?? 'their mobile'}`}
+        </dd>
       </div>
       <div>
         <dt className="text-xs text-ink-500">Last signed in</dt>
@@ -370,16 +372,19 @@ function AccountActions({
   if (account.enabled) {
     return (
       <div className="-ml-3 flex flex-wrap gap-1">
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={busy}
-          onClick={onResetPassword}
-          aria-label={`Reset password for ${name}`}
-          leftIcon={<KeyRound className="size-4" aria-hidden="true" />}
-        >
-          Reset password
-        </Button>
+        {/* A phone-only login has no password: its owner asks for a new code. */}
+        {account.email && (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={onResetPassword}
+            aria-label={`Reset password for ${name}`}
+            leftIcon={<KeyRound className="size-4" aria-hidden="true" />}
+          >
+            Reset password
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="sm"
@@ -455,11 +460,17 @@ function AccessSwitch({ label, checked, pending, hint, onChange }: AccessSwitchP
 
 const createSchema = z
   .object({
-    mode: z.enum(['new', 'existing']),
-    email: z.string().trim().min(1, 'Email is required').email('Enter a valid email address').max(255),
+    mode: z.enum(['phone', 'new', 'existing']),
+    email: z.string().trim().max(255),
     initialPassword: z.string(),
   })
   .superRefine((values, ctx) => {
+    if (values.mode === 'phone') return
+    if (!values.email) {
+      ctx.addIssue({ code: 'custom', path: ['email'], message: 'Email is required' })
+    } else if (!z.string().email().safeParse(values.email).success) {
+      ctx.addIssue({ code: 'custom', path: ['email'], message: 'Enter a valid email address' })
+    }
     if (values.mode !== 'new') return
     if (values.initialPassword.length < 10) {
       ctx.addIssue({ code: 'custom', path: ['initialPassword'], message: 'Use at least 10 characters' })
@@ -488,7 +499,8 @@ function CreateLoginModal({
     formState: { errors, isSubmitting },
   } = useForm<CreateValues>({
     resolver: zodResolver(createSchema),
-    defaultValues: { mode: 'new', email: '', initialPassword: '' },
+    // By phone first: no email to type and no password to remember.
+    defaultValues: { mode: 'phone', email: '', initialPassword: '' },
   })
   const mode = useWatch({ control, name: 'mode' })
 
@@ -497,12 +509,16 @@ function CreateLoginModal({
     try {
       const account =
         target.kind === 'student'
-          ? await createStudentAccount(target.id, { email: values.email, initialPassword: values.initialPassword })
+          ? await createStudentAccount(target.id, values.mode === 'phone'
+              ? { phoneOnly: true }
+              : { email: values.email, initialPassword: values.initialPassword })
           : await createGuardianAccount(
               target.id,
-              values.mode === 'existing'
-                ? { email: values.email, linkExistingAccount: true }
-                : { email: values.email, initialPassword: values.initialPassword },
+              values.mode === 'phone'
+                ? { phoneOnly: true }
+                : values.mode === 'existing'
+                  ? { email: values.email, linkExistingAccount: true }
+                  : { email: values.email, initialPassword: values.initialPassword },
             )
       onCreated(account)
     } catch (err) {
@@ -520,7 +536,7 @@ function CreateLoginModal({
       description={
         target.kind === 'guardian'
           ? 'Creating a login does not show them any child. Switch on access per child afterwards.'
-          : 'The student signs in with this email and sees only their own records.'
+          : 'The student sees only their own records.'
       }
       footer={
         <>
@@ -544,13 +560,23 @@ function CreateLoginModal({
           </div>
         )}
 
-        {target.kind === 'guardian' && (
-          <fieldset className="space-y-2">
-            <legend className="mb-1.5 text-sm font-medium text-ink-700">Login</legend>
-            <label className="flex items-start gap-2 text-sm text-ink-700">
-              <input type="radio" value="new" {...register('mode')} className="mt-0.5 size-4" />
-              <span>A new portal login</span>
-            </label>
+        <fieldset className="space-y-2">
+          <legend className="mb-1.5 text-sm font-medium text-ink-700">How they sign in</legend>
+          <label className="flex items-start gap-2 text-sm text-ink-700">
+            <input type="radio" value="phone" {...register('mode')} className="mt-0.5 size-4" />
+            <span>
+              With a code sent to their mobile
+              <span className="block text-xs text-ink-500">
+                No email or password. The code goes to the mobile number the school has for{' '}
+                {target.kind === 'student' ? 'the student' : 'them'}.
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2 text-sm text-ink-700">
+            <input type="radio" value="new" {...register('mode')} className="mt-0.5 size-4" />
+            <span>With an email and a password</span>
+          </label>
+          {target.kind === 'guardian' && (
             <label className="flex items-start gap-2 text-sm text-ink-700">
               <input type="radio" value="existing" {...register('mode')} className="mt-0.5 size-4" />
               <span>
@@ -560,17 +586,19 @@ function CreateLoginModal({
                 </span>
               </span>
             </label>
-          </fieldset>
-        )}
+          )}
+        </fieldset>
 
-        <Input
-          label={mode === 'existing' ? 'Staff login email' : 'Sign-in email'}
-          type="email"
-          autoComplete="off"
-          required
-          error={errors.email?.message}
-          {...register('email')}
-        />
+        {mode !== 'phone' && (
+          <Input
+            label={mode === 'existing' ? 'Staff login email' : 'Sign-in email'}
+            type="email"
+            autoComplete="off"
+            required
+            error={errors.email?.message}
+            {...register('email')}
+          />
+        )}
 
         {mode === 'new' && (
           <div className="space-y-2">

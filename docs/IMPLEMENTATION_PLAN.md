@@ -3253,6 +3253,47 @@ Owner request (4 of 5 that day): after admitting, an option to save an admission
   the page); browser `admission-receipt.spec.ts` (admit, save from the note, the note gone after a
   refresh, save from the page; accessibility in light and dark).
 
+### Phone + OTP sign-in for parents and students (2026-10-30)
+
+Owner request (5 of 5 that day): some parents cannot type an email and a password. Decision: option B,
+in test mode until an SMS provider is chosen.
+
+- **Signing in:** the parent and student sign-in page opens on "Phone number" (or on "Email and
+  password" when Switch account fills in an email). Type the mobile number, "Send code", type the
+  6-digit code, signed in. A number with more than one login (two schools, two parents sharing a
+  phone) is asked which one: "Lata Rao · Parent, Greenfield Public School".
+- **Who:** a login holding only PARENT or STUDENT whose guardian's or student's phone it is: active,
+  in an active school, a student still at school. Never staff: a teacher whose login is also a
+  parent's keeps email and password.
+- **The code:** six digits, five minutes, once; only the newest works; five wrong tries use it up;
+  stored as a BCrypt hash. Three codes a number in fifteen minutes, ten a day, five asks a minute
+  per connection; a wrong code counts as a failed sign-in for the connection's limit. The answer to
+  "send" is the same whether or not the number has a login, and a row is written either way.
+- **Option B, logins by phone only:** the office's "Create login" now offers "With a code sent to
+  their mobile" first: no email, no password. The person must have a mobile on file (for a student,
+  their own). Such a login shows "Signs in with: a code sent to +91 ******1111", has no Reset
+  password (refused by the server too), and no Change password in the portal menu.
+- **How the number is found before a school is known (V38):** `users.email` is now optional;
+  `users.sign_in_phone` is kept equal to the guardian's or student's phone by triggers on guardians
+  and students (insert, phone, user_id, deleted_at), with `sign_in_phone_key` (the last ten digits,
+  generated) indexed for the lookup. users is outside row-level security (V5), so sign-in needs no
+  way round the policies; the triggers run inside the school's own session. The migration copies the
+  existing logins' numbers; on a database whose migration owner is under row-level security that copy
+  finds nothing, and each row's next change fills it in.
+- **Test mode:** `app.phone-sign-in.test-mode` (local and test profiles only) writes the code to the
+  log ("PHONE SIGN-IN CODE") and returns it to the sign-in page, which shows it under "Test mode: no
+  SMS is sent yet". The server refuses to start with it on under any other profile. Without it and
+  without a provider, no code is sent and the log says so at startup.
+- **Before going live:** choose an SMS provider and complete DLT registration (Indian SMS), then
+  send through it in `PhoneCodeSender`.
+- Tests: backend `PhoneSignInTest` (10: phone-only parent, email login by phone, student and a
+  student who left, never staff, code rules, limits and the same answer, not a mobile, the choice,
+  the number following the guardian, the office). Frontend `PhoneSignIn.test.tsx` (7),
+  `PortalAccessPanel.test.tsx` (+2, and the email form behind its choice), `SignInDoors.test.tsx`
+  (email tab). Browser `phone-sign-in.spec.ts` (the office makes the login, the parent signs in on
+  a phone-sized screen; accessibility in light and dark at each step); the contrast, illustration
+  and student-leave tests open the email tab.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

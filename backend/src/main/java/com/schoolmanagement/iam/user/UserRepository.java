@@ -42,6 +42,15 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("SELECT u FROM User u WHERE LOWER(u.email) = LOWER(:email)")
     List<User> findAllByEmail(@Param("email") String email);
 
+    /**
+     * Every login whose sign-in phone ends in these ten digits, in any
+     * school: phone sign-in, like email sign-in, starts before a school is
+     * known. Never exposed through an endpoint; the caller decides which of
+     * them may sign in this way.
+     */
+    @Query(value = "SELECT * FROM users WHERE sign_in_phone_key = :key", nativeQuery = true)
+    List<User> findAllBySignInPhoneKey(@Param("key") String key);
+
     Optional<User> findByUuid(UUID uuid);
 
     /**

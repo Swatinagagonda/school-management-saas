@@ -67,3 +67,8 @@ app:
       register-school-per-minute: 100000
       register-school-per-day: 100000
       demo-requests-per-day: 100000
+      phone-codes-per-minute: 100000
+  # The code comes back in the answer, so the tests can sign in with it.
+  # Each number keeps its own limits (3 in 15 minutes, 10 a day).
+  phone-sign-in:
+    test-mode: true

@@ -85,7 +85,7 @@ export function setSessionExpiredHandler(handler: () => void): void {
 }
 
 /** Endpoints where a 401 is the answer, not a signal to refresh. */
-const NO_REFRESH_PATHS = ['/auth/login', '/auth/refresh', '/auth/logout']
+const NO_REFRESH_PATHS = ['/auth/login', '/auth/refresh', '/auth/logout', '/auth/phone/']
 
 /**
  * The in-flight refresh, if any.

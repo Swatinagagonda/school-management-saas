@@ -35,9 +35,20 @@ public class User extends BaseEntity {
     @Column(name = "school_id")
     private Long schoolId;
 
-    /** Stored lowercase; a unique index on LOWER(email) enforces that. */
-    @Column(name = "email", nullable = false, length = 255)
+    /**
+     * Stored lowercase; a unique index on LOWER(email) enforces that. Null
+     * for a parent's or student's login that signs in by phone only (V38).
+     */
+    @Column(name = "email", length = 255)
     private String email;
+
+    /**
+     * The number a portal login signs in with: its guardian's or student's
+     * phone, kept in step by database triggers (V38). Read-only here, so
+     * saving this account can never write back a stale copy.
+     */
+    @Column(name = "sign_in_phone", insertable = false, updatable = false)
+    private String signInPhone;
 
     /**
      * BCrypt hash.
@@ -110,6 +121,15 @@ public class User extends BaseEntity {
 
     public String fullName() {
         return firstName + " " + lastName;
+    }
+
+    /** A login with no email: it signs in with a code sent to its phone. */
+    public boolean signsInByPhoneOnly() {
+        return email == null;
+    }
+
+    public String getSignInPhone() {
+        return signInPhone;
     }
 
     /** True for platform operators, who belong to no school. */

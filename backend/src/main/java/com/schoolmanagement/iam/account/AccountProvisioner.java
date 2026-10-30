@@ -98,6 +98,26 @@ public class AccountProvisioner {
     }
 
     /**
+     * A login with no email and no password, for a parent or student who
+     * signs in with a code sent to their phone (V38). The password hash is
+     * of random bytes nobody ever sees, so no password can open it; the
+     * phone it signs in with comes from the guardian or student it is linked
+     * to, by the database's own trigger.
+     */
+    public User createPhoneAccount(RoleAllowList allowList, String roleCode, String firstName, String lastName) {
+        Long schoolId = TenantContext.require();
+        Role role = grantableRole(allowList, roleCode);
+        byte[] unusable = new byte[32];
+        new java.security.SecureRandom().nextBytes(unusable);
+        User user = new User(schoolId, null,
+                passwordEncoder.encode(java.util.HexFormat.of().formatHex(unusable)), firstName, lastName);
+        user.addRole(role);
+        User saved = userRepository.save(user);
+        log.info("Created phone-only login for user {} with role {} ({} path)", saved.getId(), roleCode, allowList);
+        return saved;
+    }
+
+    /**
      * Adds a role to an account that already exists in the caller's school.
      *
      * <p>How a teacher who is also a parent ends up with one login holding

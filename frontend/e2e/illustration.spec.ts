@@ -30,8 +30,11 @@ async function signIn(page: Page, door: string, email: string, password: string)
   await page.goto(door)
   await page.evaluate(() => localStorage.clear())
   await page.goto(door)
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(password)
+  // The family page opens on "Phone number"; these accounts have an email.
+  if (door.startsWith('/portal')) await page.getByRole('tab', { name: 'Email and password' }).click()
+  // Exact names: the panel around them is "Email and password".
+  await page.getByLabel('Email', { exact: true }).fill(email)
+  await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByRole('button', { name: /sign in/i }).click()
   await expect(page).not.toHaveURL(/\/login/)
 }

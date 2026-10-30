@@ -20,7 +20,7 @@ import { useAuth } from '@/features/auth/AuthProvider'
  */
 export function LoginRoleCard({ staff }: { staff: StaffDetail }) {
   const { can, user } = useAuth()
-  const isSelf = Boolean(user && staff.loginEmail && user.email.toLowerCase() === staff.loginEmail.toLowerCase())
+  const isSelf = Boolean(user?.email && staff.loginEmail && user.email.toLowerCase() === staff.loginEmail.toLowerCase())
   const current = staff.roles.find((r) => r !== 'PARENT' && r !== 'STUDENT') as GrantableRole | undefined
 
   if (!can('user:manage') || !staff.loginEmail) return null

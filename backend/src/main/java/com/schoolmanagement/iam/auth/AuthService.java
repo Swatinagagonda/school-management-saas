@@ -137,6 +137,16 @@ public class AuthService {
 
         // Password is correct. Account state is checked only now, so the
         // distinct messages below cannot be used to probe accounts.
+        return completeSignIn(user, ipAddress, userAgent);
+    }
+
+    /**
+     * After the person has proved who they are -- a password here, a code
+     * sent to their phone in {@code PhoneSignInService} -- the checks every
+     * sign-in shares, then the tokens.
+     */
+    @Transactional(noRollbackFor = AuthenticationFailedException.class)
+    public LoginResponse completeSignIn(User user, String ipAddress, String userAgent) {
         if (!user.getStatus().permitsLogin()) {
             throw new AccountSuspendedException("This account is not active. Contact your administrator.");
         }

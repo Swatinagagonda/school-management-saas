@@ -9,7 +9,9 @@ import java.time.Instant;
  * are addressed through the guardian or student it belongs to, so the API
  * never needs to hand out a handle to the account itself.
  *
- * @param email              the sign-in email
+ * @param email              the sign-in email, or null for a phone-only login
+ * @param phoneOnly          for a phone-only login, the number it signs in with,
+ *                           masked ("+91 ******1111"); null for an email login
  * @param enabled            whether it can use the portal right now: active,
  *                           and still holding its portal role
  * @param mustChangePassword still holding the password the school set
@@ -19,6 +21,7 @@ import java.time.Instant;
  */
 public record PortalAccountView(
         String email,
+        String phoneOnly,
         boolean enabled,
         boolean mustChangePassword,
         boolean alsoStaff,
