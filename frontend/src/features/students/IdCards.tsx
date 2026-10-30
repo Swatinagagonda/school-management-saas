@@ -4,10 +4,15 @@ import { useRef, useState } from 'react'
 import { fetchClasses } from '@/api/endpoints/academics'
 import { saveBlob } from '@/api/endpoints/reports'
 import {
+  fetchAllStaffIdCards,
+  fetchAllStaffIdCardsPreview,
   fetchSectionIdCards,
   fetchSectionIdCardsPreview,
+  fetchStaffIdCard,
+  fetchStaffIdCardPreview,
   fetchStudentIdCard,
   fetchStudentIdCardPreview,
+  type IdCardPreview,
   type PdfFile,
 } from '@/api/endpoints/studentPdfs'
 import { Alert } from '@/components/ui/Alert'
@@ -20,10 +25,62 @@ import { LogoWarning } from '@/features/settings/IdCardDesignPage'
 import { printPdf } from '@/lib/printPdf'
 import { errorText } from './useStudentPdfs'
 
-/** Whose cards: one child, or everyone studying in a section. */
+/** Whose cards: one child, everyone studying in a section, one member of staff, or all the staff. */
 export type IdCardTarget =
   | { kind: 'student'; id: string; name: string }
   | { kind: 'section'; id: string; label: string }
+  | { kind: 'staff'; id: string; name: string }
+  | { kind: 'allStaff' }
+
+/** Where each kind of target's picture and PDF come from, and what to call them. */
+function about(target: IdCardTarget): {
+  preview: () => Promise<IdCardPreview>
+  pdf: () => Promise<PdfFile>
+  /** One card, standing, rather than a page of them. */
+  single: boolean
+  title: string
+  saved: string
+  alt: string
+} {
+  switch (target.kind) {
+    case 'student':
+      return {
+        preview: () => fetchStudentIdCardPreview(target.id),
+        pdf: () => fetchStudentIdCard(target.id),
+        single: true,
+        title: `ID card for ${target.name}`,
+        saved: `${target.name}'s ID card is in your downloads.`,
+        alt: `ID card for ${target.name}`,
+      }
+    case 'staff':
+      return {
+        preview: () => fetchStaffIdCardPreview(target.id),
+        pdf: () => fetchStaffIdCard(target.id),
+        single: true,
+        title: `Staff ID card for ${target.name}`,
+        saved: `${target.name}'s ID card is in your downloads.`,
+        alt: `Staff ID card for ${target.name}`,
+      }
+    case 'section':
+      return {
+        preview: () => fetchSectionIdCardsPreview(target.id),
+        pdf: () => fetchSectionIdCards(target.id),
+        single: false,
+        title: `ID cards for ${target.label}`,
+        saved: `ID cards for ${target.label} are in your downloads.`,
+        alt: `First page of the ID cards for ${target.label}`,
+      }
+    case 'allStaff':
+      return {
+        preview: fetchAllStaffIdCardsPreview,
+        pdf: fetchAllStaffIdCards,
+        single: false,
+        title: 'Staff ID cards',
+        saved: 'The staff ID cards are in your downloads.',
+        alt: 'First page of the staff ID cards',
+      }
+  }
+}
 
 /**
  * The cards as they will print, with Print and Download PDF.
@@ -39,9 +96,10 @@ export function IdCardPreviewDialog({ target, onClose, onBack }: {
   onBack?: () => void
 }) {
   const toast = useToast()
+  const info = about(target)
   const preview = useQuery({
-    queryKey: ['id-cards', 'preview', target.kind, target.id],
-    queryFn: () => (target.kind === 'student' ? fetchStudentIdCardPreview(target.id) : fetchSectionIdCardsPreview(target.id)),
+    queryKey: ['id-cards', 'preview', target.kind, 'id' in target ? target.id : 'all'],
+    queryFn: info.preview,
     staleTime: 0,
     gcTime: 0,
     retry: false,
@@ -51,7 +109,7 @@ export function IdCardPreviewDialog({ target, onClose, onBack }: {
   const [error, setError] = useState<string | null>(null)
 
   function file(): Promise<PdfFile> {
-    pdf.current ??= target.kind === 'student' ? fetchStudentIdCard(target.id) : fetchSectionIdCards(target.id)
+    pdf.current ??= info.pdf()
     // A failed fetch is not kept: the next press asks again.
     pdf.current.catch(() => { pdf.current = null })
     return pdf.current
@@ -66,9 +124,7 @@ export function IdCardPreviewDialog({ target, onClose, onBack }: {
         printPdf(blob)
       } else {
         saveBlob(blob, fileName)
-        toast.success(target.kind === 'student'
-          ? `${target.name}'s ID card is in your downloads.`
-          : `ID cards for ${target.label} are in your downloads.`)
+        toast.success(info.saved)
       }
     } catch (err) {
       setError(errorText(err, 'Could not make the ID cards.'))
@@ -77,9 +133,9 @@ export function IdCardPreviewDialog({ target, onClose, onBack }: {
     }
   }
 
-  const title = target.kind === 'student' ? `ID card for ${target.name}` : `ID cards for ${target.label}`
+  const title = info.title
   const ready = preview.isSuccess
-  const caption = preview.data && target.kind === 'section'
+  const caption = preview.data && !info.single
     ? `${preview.data.cards} ${preview.data.cards === 1 ? 'card' : 'cards'} on ${preview.data.pages} A4 ${preview.data.pages === 1 ? 'page' : 'pages'}${preview.data.pages > 1 ? '. Page 1 shown.' : '.'} Cut along the thin lines.`
     : 'Bank-card size. Print on card or thick paper, then cut along the thin line.'
 
@@ -122,14 +178,14 @@ export function IdCardPreviewDialog({ target, onClose, onBack }: {
         {/* The logo prints on every card: say so before anyone prints a section's worth. */}
         {preview.data && <LogoWarning check={preview.data.logo} linked={false} />}
         {preview.isError && <Alert tone="danger">{errorText(preview.error, 'Could not make the ID cards.')}</Alert>}
-        {preview.isPending && <Skeleton className={target.kind === 'student' ? 'mx-auto h-80 w-52' : 'mx-auto h-96 w-72'} />}
+        {preview.isPending && <Skeleton className={info.single ? 'mx-auto h-80 w-52' : 'mx-auto h-96 w-72'} />}
         {preview.data && (
           // On white, as it prints, in both themes.
           <div data-fixed-colors className="flex justify-center rounded-lg border border-ink-200 bg-white p-3">
             <img
               src={preview.data.image}
-              alt={target.kind === 'student' ? `ID card for ${target.name}` : `First page of the ID cards for ${target.label}`}
-              className={target.kind === 'student' ? 'max-h-[60vh] w-auto shadow-sm' : 'max-h-[62vh] w-auto'}
+              alt={info.alt}
+              className={info.single ? 'max-h-[60vh] w-auto shadow-sm' : 'max-h-[62vh] w-auto'}
             />
           </div>
         )}
@@ -151,6 +207,23 @@ export function StudentIdCardButton({ studentId, name }: { studentId: string; na
         ID card
       </Button>
       {open && <IdCardPreviewDialog target={{ kind: 'student', id: studentId, name }} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+/** "Staff ID card" on a staff member's page: opens the preview. */
+export function StaffIdCardButton({ staffId, name }: { staffId: string; name: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button
+        variant="secondary"
+        onClick={() => setOpen(true)}
+        leftIcon={<IdCard className="size-4" aria-hidden="true" />}
+      >
+        Staff ID card
+      </Button>
+      {open && <IdCardPreviewDialog target={{ kind: 'staff', id: staffId, name }} onClose={() => setOpen(false)} />}
     </>
   )
 }

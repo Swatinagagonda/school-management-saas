@@ -34,12 +34,12 @@ function renderPanel() {
 describe('CheckinCardPanel', () => {
   beforeEach(() => vi.resetAllMocks())
 
-  it('shows the QR code and a printable ID card', async () => {
+  it('shows the QR code and a printable check-in card', async () => {
     mocked.fetchCheckinCard.mockResolvedValue(CARD)
     renderPanel()
 
     expect(await screen.findByRole('img', { name: 'Check-in QR code for Priya Nair' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Print ID card/ })).toHaveAttribute('href', '/print/staff-card/s1')
+    expect(screen.getByRole('link', { name: /Print check-in card/ })).toHaveAttribute('href', '/print/staff-card/s1')
   })
 
   it('issues a new card only after confirming, and shows the new code', async () => {

@@ -12,7 +12,8 @@ import { PrintLink } from '@/features/finance/print/PrintLink'
 
 /**
  * The staff member's check-in card: the QR code an administrator scans each
- * morning, a printable ID card, and a way to replace a lost card.
+ * morning, a printable check-in card, and a way to replace a lost card. The
+ * staff ID card is its own button at the top of the page.
  *
  * Shown only to those who may edit staff: the code is what checks this person
  * in, so it is not on the ordinary profile.
@@ -62,7 +63,7 @@ export function CheckinCardPanel({ staffId, firstName }: { staffId: string; firs
               <QrCode value={query.data.qrPayload} size={160} label={`Check-in QR code for ${query.data.fullName}`} />
             </div>
             <div className="flex flex-wrap justify-center gap-2">
-              <PrintLink to={`/print/staff-card/${staffId}`} label="Print ID card" className="border border-ink-200" />
+              <PrintLink to={`/print/staff-card/${staffId}`} label="Print check-in card" className="border border-ink-200" />
               <Button
                 variant="ghost"
                 size="sm"

@@ -43,6 +43,7 @@ const schema = z
     address: z.string().max(500),
     city: z.string().max(100),
     department: z.string().max(100),
+    bloodGroup: z.string().max(5, 'At most 5 characters, e.g. AB+'),
     qualification: z.string().max(200),
     experienceYears: z.string(),
     basicSalary: z.string(),
@@ -109,7 +110,7 @@ export function StaffFormPage() {
     defaultValues: {
       firstName: '', lastName: '', gender: '', phone: '', designation: '',
       staffType: 'TEACHING', joiningDate: '', dateOfBirth: '', campusId: '',
-      email: '', address: '', city: '', department: '', qualification: '',
+      email: '', address: '', city: '', department: '', bloodGroup: '', qualification: '',
       experienceYears: '', basicSalary: '',
       createLogin: false, loginEmail: '', initialPassword: '', roleCode: 'TEACHER',
     },
@@ -134,6 +135,7 @@ export function StaffFormPage() {
       address: s.address ?? '',
       city: s.city ?? '',
       department: s.department ?? '',
+      bloodGroup: s.bloodGroup ?? '',
       qualification: s.qualification ?? '',
       experienceYears: s.experienceYears?.toString() ?? '',
       basicSalary: s.basicSalary ?? '',
@@ -171,6 +173,7 @@ export function StaffFormPage() {
         address: values.address || undefined,
         city: values.city || undefined,
         department: values.department || undefined,
+        bloodGroup: values.bloodGroup.trim() || undefined,
         qualification: values.qualification || undefined,
         experienceYears: values.experienceYears ? Number(values.experienceYears) : undefined,
         // Sent as a string so it stays exact: a JSON number is a float in
@@ -349,6 +352,13 @@ export function StaffFormPage() {
             </div>
 
             <Input label="Department" error={errors.department?.message} {...register('department')} />
+            <Input
+              label="Blood group"
+              placeholder="e.g. O+"
+              hint="Printed on the staff ID card."
+              error={errors.bloodGroup?.message}
+              {...register('bloodGroup')}
+            />
             <Input label="Qualification" error={errors.qualification?.message} {...register('qualification')} />
             <Input
               label="Years of experience"

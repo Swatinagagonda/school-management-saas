@@ -19,9 +19,12 @@ import java.util.List;
  * @param accent2     the second curve along the strip
  * @param body        the card's background below the band
  * @param logo        where the school's logo sits
- * @param fields      the details under the child's name, in order. Only
+ * @param fields      the details under a child's name, in order. Only
  *                    these may ever appear: never the date of birth,
  *                    admission number or parent's details (owner, 2026-10-30)
+ * @param staffFields the details under a member of staff's name and
+ *                    designation, in order. Never their personal phone, home
+ *                    address, date of birth, salary or Aadhaar (owner, 2026-10-31)
  * @param showSession the session written up the strip
  */
 record IdCardTemplate(
@@ -32,6 +35,7 @@ record IdCardTemplate(
         Color body,
         LogoPosition logo,
         List<Field> fields,
+        List<Field> staffFields,
         boolean showSession
 ) {
 
@@ -42,11 +46,14 @@ record IdCardTemplate(
         HEADER_LEFT
     }
 
-    /** A detail a card may print under the child's name. */
+    /** A detail a card may print under the name: a child's, or a member of staff's. */
     enum Field {
         CLASS_SECTION("CLASS & SEC"),
         ROLL_NUMBER("ROLL NO"),
+        EMPLOYEE_ID("EMP ID"),
+        DEPARTMENT("DEPT / SUBJECT"),
         BLOOD_GROUP("BLOOD GROUP"),
+        JOINING_DATE("JOINED"),
         VALID_TILL("VALID TILL");
 
         final String label;
@@ -65,27 +72,33 @@ record IdCardTemplate(
             new Color(241, 246, 252),
             LogoPosition.HEADER_RIGHT,
             List.of(Field.CLASS_SECTION, Field.ROLL_NUMBER, Field.BLOOD_GROUP, Field.VALID_TILL),
+            List.of(Field.EMPLOYEE_ID, Field.DEPARTMENT, Field.BLOOD_GROUP, Field.JOINING_DATE, Field.VALID_TILL),
             true);
 
     IdCardTemplate {
         fields = List.copyOf(fields);
+        staffFields = List.copyOf(staffFields);
     }
 
     /** The same design in a school's own colour. */
     IdCardTemplate withBrand(Color colour) {
-        return new IdCardTemplate(id, colour, accent, accent2, body, logo, fields, showSession);
+        return new IdCardTemplate(id, colour, accent, accent2, body, logo, fields, staffFields, showSession);
     }
 
     /** The two curves along the strip: the first beside the strip, the second outside it. */
     IdCardTemplate withAccents(Color first, Color second) {
-        return new IdCardTemplate(id, brand, first, second, body, logo, fields, showSession);
+        return new IdCardTemplate(id, brand, first, second, body, logo, fields, staffFields, showSession);
     }
 
     IdCardTemplate withLogo(LogoPosition position) {
-        return new IdCardTemplate(id, brand, accent, accent2, body, position, fields, showSession);
+        return new IdCardTemplate(id, brand, accent, accent2, body, position, fields, staffFields, showSession);
     }
 
     IdCardTemplate withFields(List<Field> chosen) {
-        return new IdCardTemplate(id, brand, accent, accent2, body, logo, chosen, showSession);
+        return new IdCardTemplate(id, brand, accent, accent2, body, logo, chosen, staffFields, showSession);
+    }
+
+    IdCardTemplate withStaffFields(List<Field> chosen) {
+        return new IdCardTemplate(id, brand, accent, accent2, body, logo, fields, chosen, showSession);
     }
 }

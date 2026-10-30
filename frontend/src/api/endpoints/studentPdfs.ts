@@ -2,8 +2,8 @@ import { apiClient } from '@/api/client'
 import { filenameFrom, saveBlob } from './reports'
 
 /**
- * A student's PDFs -- ID cards and the admission receipt -- made by the
- * server. Through apiClient, so the request carries the sign-in token.
+ * PDFs made by the server: student and staff ID cards, and the admission
+ * receipt. Through apiClient, so the request carries the sign-in token.
  */
 
 /** A PDF and the name the server gave it. */
@@ -65,6 +65,24 @@ export function fetchSectionIdCards(sectionId: string): Promise<PdfFile> {
 
 export function fetchSectionIdCardsPreview(sectionId: string): Promise<IdCardPreview> {
   return fetchPreview(`/academics/sections/${sectionId}/id-cards/preview`)
+}
+
+/** One staff member's card. */
+export function fetchStaffIdCard(staffId: string): Promise<PdfFile> {
+  return fetchPdf(`/staff/${staffId}/id-card`, 'staff-id-card.pdf')
+}
+
+export function fetchStaffIdCardPreview(staffId: string): Promise<IdCardPreview> {
+  return fetchPreview(`/staff/${staffId}/id-card/preview`)
+}
+
+/** Everyone working here, on leave included, nine cards to an A4 page. */
+export function fetchAllStaffIdCards(): Promise<PdfFile> {
+  return fetchPdf('/staff/id-cards', 'staff-id-cards.pdf')
+}
+
+export function fetchAllStaffIdCardsPreview(): Promise<IdCardPreview> {
+  return fetchPreview('/staff/id-cards/preview')
 }
 
 /** The admission receipt for the family, saved straight away. */

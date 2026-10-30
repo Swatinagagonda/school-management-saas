@@ -26,6 +26,7 @@ import { useToast } from '@/components/ui/ToastProvider'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { TemporaryPasswordDialog } from '@/features/auth/TemporaryPasswordDialog'
 import { CheckinCardPanel } from './CheckinCardPanel'
+import { StaffIdCardButton } from '@/features/students/IdCards'
 
 const STATUS_TONES: Record<StaffStatus, BadgeTone> = {
   ACTIVE: 'success',
@@ -165,7 +166,11 @@ export function StaffDetailPage() {
         title={data.fullName}
         description={`${data.employeeNumber} · ${data.designation} · ${TYPE_LABELS[data.staffType]}`}
         action={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            {/* Only someone working here gets a card; the server says so too. */}
+            {(data.status === 'ACTIVE' || data.status === 'ON_LEAVE') && (
+              <StaffIdCardButton staffId={data.id} name={data.fullName} />
+            )}
             {can('staff:update') && (
               <Button
                 onClick={() => navigate(`/staff/${data.id}/edit`)}
@@ -204,6 +209,7 @@ export function StaffDetailPage() {
                 <Field label="Employee number" value={data.employeeNumber} mono />
                 <Field label="Designation" value={data.designation} />
                 <Field label="Department" value={data.department} />
+                <Field label="Blood group" value={data.bloodGroup} />
                 <Field label="Type" value={TYPE_LABELS[data.staffType]} />
                 <Field label="Joined" value={showDate(data.joiningDate)} />
                 <Field label="Years of service" value={String(data.yearsOfService)} />

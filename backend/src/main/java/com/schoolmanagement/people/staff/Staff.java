@@ -85,6 +85,10 @@ public class Staff extends TenantAware {
     @Column(name = "department", length = 100)
     private String department;
 
+    /** Optional; printed on the staff ID card when the school chooses (V41). */
+    @Column(name = "blood_group", length = 5)
+    private String bloodGroup;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "staff_type", nullable = false, length = 20)
     private StaffType staffType;
@@ -297,6 +301,14 @@ public class Staff extends TenantAware {
 
     public void setDepartment(String department) {
         this.department = department;
+    }
+
+    public String getBloodGroup() {
+        return bloodGroup;
+    }
+
+    public void setBloodGroup(String bloodGroup) {
+        this.bloodGroup = bloodGroup;
     }
 
     public StaffType getStaffType() {

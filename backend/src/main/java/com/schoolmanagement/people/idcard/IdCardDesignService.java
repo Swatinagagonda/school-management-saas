@@ -40,7 +40,8 @@ public class IdCardDesignService {
      * The design page's view: the design in use, whether it is the default,
      * who last changed it, what may be chosen, and how the logo will print.
      */
-    public record DesignView(String brandColour, String logoPosition, List<String> fields, boolean isDefault,
+    public record DesignView(String brandColour, String logoPosition, List<String> fields,
+                             List<String> staffFields, boolean isDefault,
                              String changedByName, Instant changedAt, Choices choices,
                              IdCardService.LogoCheck logo) {
     }
@@ -87,13 +88,20 @@ public class IdCardDesignService {
         return idCards.previewWith(policy.template(checked), studentId);
     }
 
+    /** A staff card in a design that is not saved yet, for the chosen member of staff or one picked. */
+    @Transactional(readOnly = true)
+    public IdCardService.IdCardPreviewImage previewStaff(Chosen chosen, UUID staffId) {
+        Chosen checked = policy.check(school(), chosen);
+        return idCards.previewStaffWith(policy.template(checked), staffId);
+    }
+
     // =====================================================================
 
     private DesignView store(School school, Chosen design, String action) {
         Map<String, Object> before = describe(current(school));
         User user = users.findById(currentUser.id()).orElseThrow();
         school.setIdCardDesign(new IdCardDesign(design.brandColour(), design.logoPosition(), design.fields(),
-                user.getId(), user.fullName(), Instant.now()));
+                design.staffFields(), user.getId(), user.fullName(), Instant.now()));
         schools.save(school);
         audit.record(action, "SCHOOL", school.getUuid().toString(), before, describe(design));
         log.info("School {}: ID card design {} by user {}", school.getId(),
@@ -104,7 +112,7 @@ public class IdCardDesignService {
     private DesignView view(School school) {
         Chosen design = current(school);
         IdCardDesign saved = school.getIdCardDesign();
-        return new DesignView(design.brandColour(), design.logoPosition(), design.fields(),
+        return new DesignView(design.brandColour(), design.logoPosition(), design.fields(), design.staffFields(),
                 design.equals(IdCardDesignPolicy.DEFAULT),
                 saved == null ? null : saved.changedByName(), saved == null ? null : saved.changedAt(),
                 policy.choices(school), idCards.logoCheck());
@@ -113,7 +121,8 @@ public class IdCardDesignService {
     private static Chosen current(School school) {
         IdCardDesign saved = school.getIdCardDesign();
         return saved == null ? IdCardDesignPolicy.DEFAULT
-                : new Chosen(saved.brandColour(), saved.logoPosition(), saved.fields());
+                : new Chosen(saved.brandColour(), saved.logoPosition(), saved.fields(),
+                        saved.staffFields().isEmpty() ? null : saved.staffFields());
     }
 
     private static Map<String, Object> describe(Chosen design) {
@@ -121,6 +130,7 @@ public class IdCardDesignService {
         values.put("brandColour", design.brandColour());
         values.put("logoPosition", design.logoPosition());
         values.put("fields", design.fields());
+        values.put("staffFields", design.staffFields());
         return values;
     }
 

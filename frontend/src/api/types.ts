@@ -427,6 +427,7 @@ export interface StaffDetail {
   photoUrl?: string
   designation: string
   department?: string
+  bloodGroup?: string
   staffType: StaffType
   joiningDate: string
   yearsOfService: number
@@ -459,6 +460,8 @@ export interface StaffRequest {
   address?: string
   city?: string
   department?: string
+  /** Printed on the staff ID card when the school chooses. */
+  bloodGroup?: string
   qualification?: string
   experienceYears?: number
   basicSalary?: string
