@@ -19,6 +19,20 @@ public final class TestImages {
     private TestImages() {
     }
 
+    /** A signature photographed on paper of this colour: a pen stroke across the middle and one down. */
+    public static BufferedImage signature(Color paper, Color pen) {
+        BufferedImage image = new BufferedImage(200, 80, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        g.setColor(paper);
+        g.fillRect(0, 0, 200, 80);
+        g.setColor(pen);
+        g.setStroke(new java.awt.BasicStroke(5));
+        g.drawLine(20, 40, 180, 40);
+        g.drawLine(60, 15, 60, 65);
+        g.dispose();
+        return image;
+    }
+
     /** A PNG, left half red and right half blue, with one see-through pixel at (0,0). */
     public static byte[] png(int width, int height) {
         BufferedImage image = halves(width, height, BufferedImage.TYPE_INT_ARGB);

@@ -5,6 +5,7 @@ import com.schoolmanagement.common.storage.FileStorage;
 import com.schoolmanagement.common.storage.ImagePreparer;
 import com.schoolmanagement.common.storage.StoredFiles;
 import com.schoolmanagement.common.storage.ImageType;
+import com.schoolmanagement.common.storage.SignatureInk;
 import com.schoolmanagement.platform.school.dto.SchoolResponse;
 import com.schoolmanagement.platform.school.dto.UpdateSchoolRequest;
 import com.schoolmanagement.tenant.TenantContext;
@@ -13,6 +14,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.Optional;
 
 /**
@@ -98,6 +105,10 @@ public class SchoolAdminService {
         return SchoolResponse.from(saved);
     }
 
+    /**
+     * The signature as it prints: ink only. One uploaded before signatures
+     * were cleaned is cleaned here too, so the office sees what the cards show.
+     */
     @Transactional(readOnly = true)
     public Optional<Logo> signature() {
         School school = loadCurrentSchool();
@@ -105,8 +116,21 @@ public class SchoolAdminService {
         if (key == null) {
             return Optional.empty();
         }
-        return fileStorage.read(school.getId(), key)
-                .flatMap(bytes -> ImageType.fromKey(key).map(type -> new Logo(bytes, type.contentType())));
+        return fileStorage.read(school.getId(), key).map(SchoolAdminService::inkOnly);
+    }
+
+    private static Logo inkOnly(byte[] stored) {
+        try {
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(stored));
+            if (image == null) {
+                return new Logo(stored, "image/png");
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            ImageIO.write(SignatureInk.cleanAndTrim(image), "png", out);
+            return new Logo(out.toByteArray(), "image/png");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Transactional

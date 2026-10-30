@@ -3333,6 +3333,23 @@ of birth, admission number or parent's details); 2B -- the principal's signature
   the section through the preview). Browser `id-cards.spec.ts`: the signature, then each preview with
   Print and Download PDF, with the accessibility check in light and dark.
 
+### Signatures print as ink only (2026-10-30)
+
+Owner request: a signature photographed on grey paper printed as a grey box on the ID card. Clean the
+paper out so only the ink prints, for existing signatures too.
+
+- `SignatureInk.clean`: the paper's brightness is measured area by area (12 across the longer side, the
+  75th percentile of each, blended between areas), so a phone photo's uneven light is followed; a pixel
+  within 18% of the paper's brightness becomes see-through, from 42% darker it is ink, fully, with a soft
+  edge between. Ink keeps its own colour. What is already see-through counts as paper: cleaning twice
+  equals once. `cleanAndTrim` also cuts the empty paper round the ink away (a little room kept), so a
+  signature photographed with wide margins fills its space above "Principal".
+- Where: on upload (`ImagePreparer`, Use.SIGNATURE), when the office's preview fetches it, and when a
+  card is drawn -- so a signature uploaded before this prints clean without being uploaded again.
+- Tests: `SignatureInkTest` (5: grey paper, uneven light, a light-blue pen, trimming, cleaning twice),
+  `SchoolAdministrationTest` (+2: an upload is stored as ink; one stored before cleaning is shown clean),
+  `IdCardPdfTest` (+1: on the printed card the paper's place shows the card, the stroke shows ink).
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

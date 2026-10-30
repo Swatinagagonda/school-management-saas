@@ -1,6 +1,7 @@
 package com.schoolmanagement.people.idcard;
 
 import com.schoolmanagement.common.pdf.PdfText;
+import com.schoolmanagement.common.storage.SignatureInk;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -91,8 +92,9 @@ final class IdCardPdf {
             document.getDocumentInformation().setCreator("EasyFlowSchool");
             PdfText text = new PdfText(document);
             // One copy of the logo and the signature, however many cards show them.
-            PDImageXObject logo = picture(document, school.logo(), 240);
-            PDImageXObject signature = picture(document, school.signature(), 300);
+            PDImageXObject logo = picture(document, school.logo(), 240, false);
+            // Ink only, also for a signature uploaded before signatures were cleaned.
+            PDImageXObject signature = picture(document, school.signature(), 300, true);
 
             for (int first = 0; first < cards.size(); first += PER_PAGE) {
                 PDPage page = new PDPage(PDRectangle.A4);
@@ -343,11 +345,18 @@ final class IdCardPdf {
     // Pictures
     // =====================================================================
 
-    /** A logo or signature as it is, transparency and all, no larger than it needs to print. */
-    private static PDImageXObject picture(PDDocument document, byte[] bytes, int longestSide) throws IOException {
+    /**
+     * A logo or signature, transparency and all, no larger than it needs to
+     * print; a signature with its paper made see-through.
+     */
+    private static PDImageXObject picture(PDDocument document, byte[] bytes, int longestSide, boolean inkOnly)
+            throws IOException {
         BufferedImage image = decode(bytes);
         if (image == null) {
             return null;
+        }
+        if (inkOnly) {
+            image = SignatureInk.cleanAndTrim(image);
         }
         int longest = Math.max(image.getWidth(), image.getHeight());
         if (longest > longestSide) {

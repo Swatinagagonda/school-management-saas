@@ -169,6 +169,29 @@ class IdCardPdfTest {
         assertThat(isBlue(card.getRGB(30, 200))).isFalse();
     }
 
+    @Test
+    @DisplayName("a signature photographed on grey paper prints as ink only, even one stored before cleaning")
+    void signatureInkOnly() throws IOException {
+        BufferedImage photographed = com.schoolmanagement.common.storage.TestImages.signature(
+                new Color(170, 170, 168), new Color(25, 30, 60));
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        ImageIO.write(photographed, "png", png);
+        var school = new IdCardPdf.School("Greenfield Public School", null, null, null, png.toByteArray(), null, null);
+        BufferedImage card = firstCard(IdCardPdf.write(school, List.of(new IdCardPdf.Card("Asha Rao", null, null, null, null))));
+
+        // The signature's box, above "Principal": the card's own background where the paper was.
+        Color corner = new Color(card.getRGB(96, 214));
+        assertThat(corner.getRed()).as("no grey paper").isGreaterThan(225);
+        assertThat(corner.getBlue()).isGreaterThan(235);
+        // And the pen stroke across its middle: the darkest point of a short strip down through it.
+        int darkest = 765;
+        for (int y = 212; y <= 228; y++) {
+            Color c = new Color(card.getRGB(120, y));
+            darkest = Math.min(darkest, c.getRed() + c.getGreen() + c.getBlue());
+        }
+        assertThat(darkest).isLessThan(450);
+    }
+
     /** The first card of the first page at one pixel a point, from its top left corner. */
     private static BufferedImage firstCard(byte[] pdf) throws IOException {
         try (PDDocument document = Loader.loadPDF(pdf)) {

@@ -83,6 +83,10 @@ public final class ImagePreparer {
         if (type == ImageType.JPEG) {
             image = upright(image, JpegOrientation.read(content));
         }
+        if (use == Use.SIGNATURE) {
+            // Only the ink: the paper it was signed on becomes see-through, its empty margins cut away.
+            image = SignatureInk.cleanAndTrim(image);
+        }
         return new Prepared(use.output == ImageType.JPEG ? jpeg(image) : png(image), use.output);
     }
 
