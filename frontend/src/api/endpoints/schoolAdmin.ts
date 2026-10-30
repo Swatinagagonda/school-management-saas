@@ -77,6 +77,12 @@ export async function createSession(payload: AcademicSessionRequest): Promise<Ac
   return data
 }
 
+/** Its name and dates. Refused if that would leave days with marked registers outside it. */
+export async function updateSession(id: string, payload: AcademicSessionRequest): Promise<AcademicSession> {
+  const { data } = await apiClient.put<AcademicSession>(`/academics/sessions/${id}`, payload)
+  return data
+}
+
 export async function setCurrentSession(id: string): Promise<AcademicSession> {
   const { data } = await apiClient.post<AcademicSession>(`/academics/sessions/${id}/set-current`)
   return data

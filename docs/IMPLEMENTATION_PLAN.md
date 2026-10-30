@@ -3142,6 +3142,22 @@ principal still decides an admin's leave). Frontend `SwitchAccount.test.tsx` (4)
 admin has no My leave, switches to the principal by name, the email is filled in, and the principal
 has My leave; the dialog passes the accessibility check.
 
+### Editing a session's dates (2026-10-30)
+
+Owner question: how to set a session's start and end dates. They are set when a session is added
+(Administration -> Academic sessions -> Add session); there was no way to correct them afterwards on
+screen, though the server allowed it.
+
+- **Edit** on every session opens the same form, filled in: name, start date, end date. Save changes
+  or Cancel. The form scrolls into view.
+- **Never shortened past a marked register.** The server refuses dates that would leave days whose
+  student registers are already marked outside the session (they would drop out of its reports),
+  naming the day: "Attendance is already marked on 6 Apr 2026, before the new start date. Keep the
+  start on or before 6 Apr 2026." Longer is always fine. The existing rules stay: the end after the
+  start, a unique name, no overlap with another session.
+- Tests: backend `SessionDatesTest` (3); frontend `SessionsPage.test.tsx` (3, the page's first);
+  browser `session-edit.spec.ts`, with the accessibility check in light and dark.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

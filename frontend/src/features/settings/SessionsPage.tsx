@@ -1,11 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, CalendarRange, Plus } from 'lucide-react'
+import { AlertCircle, CalendarRange, Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { ApiError } from '@/api/client'
-import { createSession, fetchSessions, setCurrentSession } from '@/api/endpoints/schoolAdmin'
+import { createSession, fetchSessions, setCurrentSession, updateSession } from '@/api/endpoints/schoolAdmin'
 import type { AcademicSession } from '@/api/types'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -38,6 +38,8 @@ export function SessionsPage() {
   const toast = useToast()
   const queryClient = useQueryClient()
   const [showForm, setShowForm] = useState(false)
+  // The session being edited; null while adding a new one.
+  const [editing, setEditing] = useState<AcademicSession | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
 
   const { data, isPending, isError, error, refetch } = useQuery({
@@ -58,21 +60,45 @@ export function SessionsPage() {
   }
 
   const createMutation = useMutation({ mutationFn: createSession, onSuccess: invalidate })
+  const updateMutation = useMutation({
+    mutationFn: ({ id, values }: { id: string; values: FormValues }) => updateSession(id, values),
+    onSuccess: invalidate,
+  })
   const setCurrentMutation = useMutation({ mutationFn: setCurrentSession, onSuccess: invalidate })
 
   function openCreate() {
     setFormError(null)
+    setEditing(null)
     reset({ name: '', startDate: '', endDate: '' })
     setShowForm(true)
+  }
+
+  function openEdit(session: AcademicSession) {
+    setFormError(null)
+    setEditing(session)
+    reset({ name: session.name, startDate: session.startDate, endDate: session.endDate })
+    setShowForm(true)
+    // The form is above the list: bring it into view.
+    requestAnimationFrame(() => document.getElementById('session-form')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }))
+  }
+
+  function closeForm() {
+    setShowForm(false)
+    setEditing(null)
   }
 
   async function onSubmit(values: FormValues) {
     setFormError(null)
     try {
-      await createMutation.mutateAsync(values)
-      setShowForm(false)
+      if (editing) {
+        await updateMutation.mutateAsync({ id: editing.id, values })
+        toast.success(`${values.name} is saved.`)
+      } else {
+        await createMutation.mutateAsync(values)
+      }
+      closeForm()
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : 'Could not create this session.')
+      setFormError(err instanceof ApiError ? err.message : editing ? 'Could not save this session.' : 'Could not create this session.')
     }
   }
 
@@ -107,8 +133,11 @@ export function SessionsPage() {
       />
 
       {showForm && (
-        <Card className="mb-6">
-          <CardHeader title="New academic session" />
+        <Card className="mb-6" id="session-form">
+          <CardHeader
+            title={editing ? `Edit ${editing.name}` : 'New academic session'}
+            description={editing ? 'Its dates can be made longer at any time; they cannot be shortened past days whose registers are already marked.' : undefined}
+          />
           <CardBody>
             <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
               {formError && (
@@ -146,11 +175,11 @@ export function SessionsPage() {
               </div>
 
               <div className="flex justify-end gap-3">
-                <Button type="button" variant="secondary" onClick={() => setShowForm(false)}>
+                <Button type="button" variant="secondary" onClick={closeForm}>
                   Cancel
                 </Button>
                 <Button type="submit" isLoading={isSubmitting}>
-                  Add session
+                  {editing ? 'Save changes' : 'Add session'}
                 </Button>
               </div>
             </form>
@@ -196,6 +225,15 @@ export function SessionsPage() {
                     </p>
                   </div>
 
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => openEdit(session)}
+                    leftIcon={<Pencil className="size-3.5" aria-hidden="true" />}
+                    aria-label={`Edit ${session.name}`}
+                  >
+                    Edit
+                  </Button>
                   {!session.current && (
                     <Button
                       variant="secondary"
