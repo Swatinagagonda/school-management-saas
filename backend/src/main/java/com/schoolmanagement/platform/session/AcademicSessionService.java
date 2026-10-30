@@ -10,6 +10,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
 
@@ -24,6 +26,8 @@ import java.util.UUID;
 public class AcademicSessionService {
 
     private static final Logger log = LoggerFactory.getLogger(AcademicSessionService.class);
+
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM yyyy");
 
     private final AcademicSessionRepository sessionRepository;
 
@@ -77,6 +81,7 @@ public class AcademicSessionService {
                     throw DuplicateResourceException.of("Academic session", "name", request.name());
                 });
         rejectOverlap(request, session.getId());
+        keepMarkedDaysInside(session, request);
 
         session.setName(request.name());
         session.setStartDate(request.startDate());
@@ -117,6 +122,24 @@ public class AcademicSessionService {
     private AcademicSession find(UUID id) {
         return sessionRepository.findByUuid(id)
                 .orElseThrow(() -> ResourceNotFoundException.of("Academic session", id));
+    }
+
+    /**
+     * A session is never shortened past days whose registers are already
+     * marked: those days would sit outside their own session and drop out of
+     * its reports. Making a session longer is always fine.
+     */
+    private void keepMarkedDaysInside(AcademicSession session, AcademicSessionRequest request) {
+        LocalDate first = sessionRepository.firstMarkedDay(session.getId());
+        LocalDate last = sessionRepository.lastMarkedDay(session.getId());
+        if (first != null && request.startDate().isAfter(first)) {
+            throw new BusinessRuleException("Attendance is already marked on %s, before the new start date. Keep the start on or before %s."
+                    .formatted(first.format(DAY), first.format(DAY)));
+        }
+        if (last != null && request.endDate().isBefore(last)) {
+            throw new BusinessRuleException("Attendance is already marked on %s, after the new end date. Keep the end on or after %s."
+                    .formatted(last.format(DAY), last.format(DAY)));
+        }
     }
 
     private void validateDates(AcademicSessionRequest request) {
