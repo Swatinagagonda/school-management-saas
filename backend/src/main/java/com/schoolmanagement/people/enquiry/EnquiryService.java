@@ -79,8 +79,16 @@ public class EnquiryService {
 
     @Transactional(readOnly = true)
     public PageResponse<EnquiryResponse> list(String search, EnquiryStatus status, UUID classId, Pageable pageable) {
+        return list(search, status, classId, false, pageable);
+    }
+
+    /** With {@code open}: only enquiries still being followed up. */
+    @Transactional(readOnly = true)
+    public PageResponse<EnquiryResponse> list(String search, EnquiryStatus status, UUID classId, boolean open,
+                                              Pageable pageable) {
         Specification<Enquiry> spec = Specification.allOf(Stream.of(
                         EnquirySpecifications.hasStatus(status),
+                        EnquirySpecifications.onlyOpen(open),
                         EnquirySpecifications.forClass(classId),
                         EnquirySpecifications.matching(search))
                 .filter(Objects::nonNull)

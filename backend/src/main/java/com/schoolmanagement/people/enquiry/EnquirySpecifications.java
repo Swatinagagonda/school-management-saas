@@ -2,6 +2,7 @@ package com.schoolmanagement.people.enquiry;
 
 import org.springframework.data.jpa.domain.Specification;
 
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -19,6 +20,15 @@ final class EnquirySpecifications {
 
     static Specification<Enquiry> hasStatus(EnquiryStatus status) {
         return status == null ? null : (root, query, cb) -> cb.equal(root.get("status"), status);
+    }
+
+    /** New, Contacted or Visit booked: still being followed up. */
+    static Specification<Enquiry> onlyOpen(boolean open) {
+        if (!open) {
+            return null;
+        }
+        var statuses = Arrays.stream(EnquiryStatus.values()).filter(EnquiryStatus::isOpen).toList();
+        return (root, query, cb) -> root.get("status").in(statuses);
     }
 
     static Specification<Enquiry> forClass(UUID classId) {

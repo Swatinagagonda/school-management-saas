@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as dashboardApi from '@/api/endpoints/dashboard'
+import * as enquiriesApi from '@/api/endpoints/enquiries'
 import * as financeApi from '@/api/endpoints/finance'
 import * as noticesApi from '@/api/endpoints/notices'
 import * as schoolApi from '@/api/endpoints/schoolAdmin'
@@ -31,6 +32,7 @@ vi.mock('@/api/endpoints/dashboard', () => ({
 vi.mock('@/api/endpoints/staffAttendance', () => ({ fetchStaffDay: vi.fn() }))
 vi.mock('@/api/endpoints/finance', () => ({ fetchCollectionSummary: vi.fn(), fetchPayments: vi.fn() }))
 vi.mock('@/api/endpoints/notices', () => ({ fetchNoticeBoard: vi.fn() }))
+vi.mock('@/api/endpoints/enquiries', () => ({ fetchEnquiries: vi.fn(), fetchEnquiryCounts: vi.fn() }))
 // A teacher's dashboard asks for student leave: no class of their own here, so no card.
 vi.mock('@/api/endpoints/leave', () => ({
   fetchStudentLeaveBoard: vi.fn().mockResolvedValue({ classTeacherOf: [], requests: [] }),
@@ -180,6 +182,9 @@ describe('Dashboard', () => {
     expect(financeApi.fetchCollectionSummary).not.toHaveBeenCalled()
     expect(screen.queryByText('Income and expenses')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Collect fees/ })).not.toBeInTheDocument()
+    // Enquiries are the office's: no card, and nothing asked for.
+    expect(screen.queryByTestId('enquiries-card')).not.toBeInTheDocument()
+    expect(enquiriesApi.fetchEnquiries).not.toHaveBeenCalled()
   })
 
   it('gives an administrator people, money, charts, class fees and the staff ring', async () => {
