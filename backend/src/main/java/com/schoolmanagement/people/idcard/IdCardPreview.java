@@ -1,0 +1,60 @@
+package com.schoolmanagement.people.idcard;
+
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.rendering.ImageType;
+import org.apache.pdfbox.rendering.PDFRenderer;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+
+/**
+ * A picture of the cards, for the preview before downloading or printing:
+ * drawn from the very PDF that would print, so the two cannot differ. A
+ * picture rather than the PDF itself because a phone's browser cannot show a
+ * PDF inside a page.
+ */
+final class IdCardPreview {
+
+    /** Sharp on a laptop screen, small enough to send quickly. */
+    private static final float DPI = 160;
+
+    /** @param pages how many A4 pages the PDF has */
+    record Picture(byte[] png, int pages) {
+    }
+
+    private IdCardPreview() {
+    }
+
+    /** One child's card on its own. */
+    static Picture ofCard(byte[] pdf) {
+        return render(pdf, true);
+    }
+
+    /** The first page of a section's cards. */
+    static Picture ofFirstPage(byte[] pdf) {
+        return render(pdf, false);
+    }
+
+    private static Picture render(byte[] pdf, boolean cardOnly) {
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            BufferedImage page = new PDFRenderer(document).renderImageWithDPI(0, DPI, ImageType.RGB);
+            if (cardOnly) {
+                float scale = DPI / 72f;
+                int left = Math.round((595.28f - IdCardPdf.ACROSS * IdCardPdf.WIDTH) / 2 * scale);
+                int top = Math.round((841.89f - IdCardPdf.DOWN * IdCardPdf.HEIGHT) / 2 * scale);
+                page = page.getSubimage(left, top,
+                        Math.min(Math.round(IdCardPdf.WIDTH * scale) + 1, page.getWidth() - left),
+                        Math.min(Math.round(IdCardPdf.HEIGHT * scale) + 1, page.getHeight() - top));
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            ImageIO.write(page, "png", out);
+            return new Picture(out.toByteArray(), document.getNumberOfPages());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+}

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as academicsApi from '@/api/endpoints/academics'
+import * as reportsApi from '@/api/endpoints/reports'
 import * as pdfsApi from '@/api/endpoints/studentPdfs'
 import * as portalApi from '@/api/endpoints/portalAccounts'
 import * as studentsApi from '@/api/endpoints/students'
@@ -23,7 +24,14 @@ vi.mock('@/api/endpoints/academics', () => ({ fetchClasses: vi.fn() }))
 vi.mock('@/api/endpoints/schoolAdmin', () => ({ fetchCampuses: vi.fn() }))
 vi.mock('@/components/ui/ToastProvider', () => ({ useToast: () => ({ error: vi.fn(), success: vi.fn() }) }))
 vi.mock('@/api/endpoints/portalAccounts', () => ({ fetchPortalAccounts: vi.fn(), resetPortalPassword: vi.fn() }))
-vi.mock('@/api/endpoints/studentPdfs', () => ({ downloadStudentIdCard: vi.fn(), downloadSectionIdCards: vi.fn(), downloadAdmissionReceipt: vi.fn() }))
+vi.mock('@/api/endpoints/studentPdfs', () => ({
+  fetchStudentIdCard: vi.fn(),
+  fetchStudentIdCardPreview: vi.fn(),
+  fetchSectionIdCards: vi.fn(),
+  fetchSectionIdCardsPreview: vi.fn(),
+  downloadAdmissionReceipt: vi.fn(),
+}))
+vi.mock('@/api/endpoints/reports', () => ({ saveBlob: vi.fn() }))
 
 const asha: StudentSummary = {
   id: 'st-1', admissionNumber: 'ADM-2026-0001', firstName: 'Asha', lastName: 'Rao', fullName: 'Asha Rao',
@@ -174,7 +182,7 @@ describe('StudentsListPage', () => {
     renderPage()
 
     await user.click(await screen.findByRole('button', { name: 'Actions for Asha Rao' }))
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['View profile', 'ID card (PDF)'])
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['View profile', 'ID card'])
   })
 
   it("resets a parent's portal password from the row", async () => {
@@ -284,15 +292,23 @@ describe('StudentsListPage', () => {
     expect(screen.getByRole('link', { name: "student's profile" })).toHaveAttribute('href', '/students/st-1')
   })
 
-  it("downloads the ID card from the row", async () => {
-    vi.mocked(pdfsApi.downloadStudentIdCard).mockResolvedValue(undefined)
+  it('the row\'s ID card opens the preview, with Download PDF', async () => {
+    vi.mocked(pdfsApi.fetchStudentIdCardPreview).mockResolvedValue({ image: 'data:image/png;base64,AAAA', cards: 1, pages: 1 })
+    const pdf = new Blob(['%PDF'])
+    vi.mocked(pdfsApi.fetchStudentIdCard).mockResolvedValue({ blob: pdf, fileName: 'id-card-ADM-1.pdf' })
     tableWidth(1200)
     const user = userEvent.setup()
     renderPage()
     const cell = within(await ashaRow()).getAllByRole('cell').at(-1)!
     await user.click(within(cell).getByRole('button', { name: 'ID card for Asha Rao' }))
-    expect(pdfsApi.downloadStudentIdCard).toHaveBeenCalledWith('st-1')
-  })
+
+    const dialog = within(await screen.findByRole('dialog', { name: 'ID card for Asha Rao' }))
+    expect(await dialog.findByRole('img', { name: 'ID card for Asha Rao' })).toBeInTheDocument()
+    expect(pdfsApi.fetchStudentIdCardPreview).toHaveBeenCalledWith('st-1')
+    expect(pdfsApi.fetchStudentIdCard).not.toHaveBeenCalled()
+    await user.click(dialog.getByRole('button', { name: 'Download PDF' }))
+    await vi.waitFor(() => expect(reportsApi.saveBlob).toHaveBeenCalledWith(pdf, 'id-card-ADM-1.pdf'))
+  }, 20_000)
 
   it('no ID card for a student who has left', async () => {
     vi.mocked(studentsApi.fetchStudents).mockResolvedValue({ ...page, content: [{ ...asha, status: 'WITHDRAWN' }] })
@@ -308,19 +324,29 @@ describe('StudentsListPage', () => {
       id: 'c5', name: 'Grade 5', numericLevel: 5, displayOrder: 5, campusId: null, campusName: null, totalStudents: 30,
       sections: [{ id: 'sec-a', name: 'A', displayName: 'Grade 5 - A', classId: 'c5', className: 'Grade 5' } as never],
     }])
-    vi.mocked(pdfsApi.downloadSectionIdCards).mockResolvedValue(undefined)
+    vi.mocked(pdfsApi.fetchSectionIdCardsPreview).mockResolvedValue({ image: 'data:image/png;base64,AAAA', cards: 10, pages: 2 })
+    vi.mocked(pdfsApi.fetchSectionIdCards).mockResolvedValue({ blob: new Blob(['%PDF']), fileName: 'id-cards-Grade-5-A.pdf' })
     const user = userEvent.setup()
     renderPage()
 
     await user.click(await screen.findByRole('button', { name: 'ID cards' }))
-    const dialog = await screen.findByRole('dialog', { name: 'ID cards for a section' })
-    const download = within(dialog).getByRole('button', { name: 'Download PDF' })
-    expect(download).toBeDisabled()
-    await user.selectOptions(within(dialog).getByLabelText('Class'), 'c5')
-    await user.selectOptions(within(dialog).getByLabelText('Section'), 'sec-a')
-    await user.click(download)
-    expect(pdfsApi.downloadSectionIdCards).toHaveBeenCalledWith('sec-a')
-    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const choose = within(await screen.findByRole('dialog', { name: 'ID cards for a section' }))
+    const show = choose.getByRole('button', { name: 'Show cards' })
+    expect(show).toBeDisabled()
+    await user.selectOptions(choose.getByLabelText('Class'), 'c5')
+    await user.selectOptions(choose.getByLabelText('Section'), 'sec-a')
+    await user.click(show)
+
+    const preview = within(await screen.findByRole('dialog', { name: 'ID cards for Grade 5 A' }))
+    expect(await preview.findByRole('img', { name: 'First page of the ID cards for Grade 5 A' })).toBeInTheDocument()
+    expect(preview.getByText(/10 cards on 2 A4 pages\. Page 1 shown\./)).toBeInTheDocument()
+    expect(pdfsApi.fetchSectionIdCardsPreview).toHaveBeenCalledWith('sec-a')
+    await user.click(preview.getByRole('button', { name: 'Download PDF' }))
+    await vi.waitFor(() => expect(reportsApi.saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'id-cards-Grade-5-A.pdf'))
+
+    // Back to choosing.
+    await user.click(preview.getByRole('button', { name: 'Change section' }))
+    expect(await screen.findByRole('dialog', { name: 'ID cards for a section' })).toBeInTheDocument()
   }, 20_000)
 
   it('no section ID cards button for a teacher', async () => {

@@ -37,8 +37,28 @@ public class IdCardService {
 
     private static final Logger log = LoggerFactory.getLogger(IdCardService.class);
 
-    /** The PDF and the name to save it under. */
-    public record IdCardFile(String fileName, byte[] pdf) {
+    /** The PDF, the name to save it under, and how many cards it holds. */
+    public record IdCardFile(String fileName, byte[] pdf, int cards) {
+    }
+
+    /** A picture of the cards before they are downloaded or printed. */
+    public record IdCardPreviewImage(byte[] png, int cards, int pages) {
+    }
+
+    /** One child's card, as a picture. */
+    @Transactional(readOnly = true)
+    public IdCardPreviewImage previewForStudent(UUID studentId) {
+        IdCardFile file = forStudent(studentId);
+        IdCardPreview.Picture picture = IdCardPreview.ofCard(file.pdf());
+        return new IdCardPreviewImage(picture.png(), file.cards(), picture.pages());
+    }
+
+    /** The first page of a section's cards, as a picture. */
+    @Transactional(readOnly = true)
+    public IdCardPreviewImage previewForSection(UUID sectionId) {
+        IdCardFile file = forSection(sectionId);
+        IdCardPreview.Picture picture = IdCardPreview.ofFirstPage(file.pdf());
+        return new IdCardPreviewImage(picture.png(), file.cards(), picture.pages());
     }
 
     private final StudentRepository students;
@@ -71,7 +91,7 @@ public class IdCardService {
                 .findFirst().orElse(null);
         byte[] pdf = IdCardPdf.write(school(), List.of(card(student, now)));
         log.info("ID card for student {}", student.getId());
-        return new IdCardFile("id-card-" + fileSafe(student.getAdmissionNumber()) + ".pdf", pdf);
+        return new IdCardFile("id-card-" + fileSafe(student.getAdmissionNumber()) + ".pdf", pdf, 1);
     }
 
     @Transactional(readOnly = true)
@@ -91,7 +111,7 @@ public class IdCardService {
         }
         byte[] pdf = IdCardPdf.write(school(), cards);
         log.info("{} ID cards for section {}", cards.size(), section.getId());
-        return new IdCardFile("id-cards-" + fileSafe(group) + ".pdf", pdf);
+        return new IdCardFile("id-cards-" + fileSafe(group) + ".pdf", pdf, cards.size());
     }
 
     // =====================================================================
@@ -116,8 +136,13 @@ public class IdCardService {
         byte[] logo = Optional.ofNullable(school.getLogoUrl())
                 .flatMap(key -> files.read(schoolId, key))
                 .orElse(null);
+        byte[] signature = Optional.ofNullable(school.getSignatureUrl())
+                .flatMap(key -> files.read(schoolId, key))
+                .orElse(null);
+        Optional<AcademicSession> session = sessions.findByCurrentTrue();
         return new IdCardPdf.School(school.getName(), blankToNull(address), blankToNull(school.getPhone()), logo,
-                sessions.findByCurrentTrue().map(AcademicSession::getEndDate).orElse(null));
+                signature, session.map(AcademicSession::getName).orElse(null),
+                session.map(AcademicSession::getEndDate).orElse(null));
     }
 
     private static String name(Student student) {

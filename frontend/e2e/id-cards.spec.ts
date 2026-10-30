@@ -4,9 +4,10 @@ import { expect, test, type APIRequestContext, type Download, type Page } from '
 import fs from 'node:fs'
 
 /**
- * Student ID cards: "ID card (PDF)" on a student's page saves that child's
- * card; "ID cards" on the Students list saves a whole section's. Both are
- * real PDF files. A child who has left has no ID card button. Both pages
+ * Student ID cards: the office uploads the principal's signature on the
+ * School profile; "ID card" on a student's page opens a preview of that
+ * child's card with Print and Download PDF; "ID cards" on the Students list
+ * does the same for a whole section. The downloads are real PDF files. A child who has left has no ID card button. The pages
  * pass the accessibility check in light and dark.
  */
 
@@ -68,33 +69,60 @@ test('ID cards: one child from their page, a whole section from the list, as PDF
   await page.getByRole('button', { name: /sign in/i }).click()
   await expect(page).not.toHaveURL(/\/login/)
 
-  // One child, from their page.
+  // The principal's signature, on the School profile.
+  await page.goto('/settings/school')
+  await expect(page.getByLabel('No signature yet')).toBeVisible()
+  await page.getByLabel('Choose a signature file').setInputFiles({
+    name: 'signature.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'),
+  })
+  await expect(page.getByText('Signature updated. It prints on every ID card.')).toBeVisible()
+  await expect(page.getByRole('img', { name: "Principal's signature" })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Replace signature' })).toBeVisible()
+  await bothThemes(page, 'school profile with the signature')
+
+  // One child, from their page: the preview first, then Print and Download PDF.
   await page.goto(`/students/${asha.id}`)
+  await page.getByRole('button', { name: 'ID card', exact: true }).click()
+  const preview = page.getByRole('dialog', { name: 'ID card for Asha Rao' })
+  const picture = preview.getByRole('img', { name: 'ID card for Asha Rao' })
+  await expect(picture).toBeVisible()
+  // Standing up, as it prints.
+  const size = await picture.evaluate((img: HTMLImageElement) => ({ w: img.naturalWidth, h: img.naturalHeight }))
+  expect(size.h / size.w).toBeGreaterThan(1.5)
+  await bothThemes(page, 'the ID card preview')
+  // Print hands the PDF to the browser's print window (a hidden frame holding it).
+  await preview.getByRole('button', { name: 'Print' }).click()
+  await expect(page.locator('iframe[data-print-pdf]')).toHaveCount(1)
   const one = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'ID card (PDF)' }).click()
+  await preview.getByRole('button', { name: 'Download PDF' }).click()
   const card = await one
   expect(card.suggestedFilename()).toMatch(/^id-card-.+\.pdf$/)
   await isPdf(card)
   await expect(page.getByText("Asha Rao's ID card is in your downloads.")).toBeVisible()
-  await bothThemes(page, 'student page with the ID card button')
+  await preview.getByRole('button', { name: 'Close', exact: true }).last().click()
+  await expect(preview).toBeHidden()
 
   // A child who has left: no button.
   await page.goto(`/students/${gone.id}`)
   await expect(page.getByRole('heading', { name: 'Gita Rao' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'ID card (PDF)' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'ID card', exact: true })).toHaveCount(0)
 
-  // A whole section, from the list.
+  // A whole section, from the list: choose it, see the first page, download.
   await page.goto('/students')
   await page.getByRole('button', { name: 'ID cards' }).click()
-  const dialog = page.getByRole('dialog', { name: 'ID cards for a section' })
-  await dialog.getByLabel('Class').selectOption({ label: 'Grade 5' })
-  await dialog.getByLabel('Section').selectOption({ label: 'A' })
+  const choose = page.getByRole('dialog', { name: 'ID cards for a section' })
+  await choose.getByLabel('Class').selectOption({ label: 'Grade 5' })
+  await choose.getByLabel('Section').selectOption({ label: 'A' })
   await bothThemes(page, 'students list with the section ID cards window')
+  await choose.getByRole('button', { name: 'Show cards' }).click()
+  const sheet = page.getByRole('dialog', { name: 'ID cards for Grade 5 A' })
+  await expect(sheet.getByRole('img', { name: 'First page of the ID cards for Grade 5 A' })).toBeVisible()
+  await expect(sheet).toContainText('2 cards on 1 A4 page.')
   const all = page.waitForEvent('download')
-  await dialog.getByRole('button', { name: 'Download PDF' }).click()
+  await sheet.getByRole('button', { name: 'Download PDF' }).click()
   const cards = await all
   expect(cards.suggestedFilename()).toBe('id-cards-Grade-5-A.pdf')
   await isPdf(cards)
-  await expect(dialog).toBeHidden()
   await expect(page.getByText('ID cards for Grade 5 A are in your downloads.')).toBeVisible()
 })

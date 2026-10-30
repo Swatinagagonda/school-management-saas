@@ -98,6 +98,11 @@ public final class PdfText {
      * is the second line cut short, by {@link #drawFitted}.
      */
     public Lines layout(String text, float maxWidth, float size, float minSize, boolean bold) {
+        return layout(text, maxWidth, size, minSize, bold, 2);
+    }
+
+    /** As {@link #layout(String, float, float, float, boolean)}, on up to {@code maxLines} lines. */
+    public Lines layout(String text, float maxWidth, float size, float minSize, boolean bold, int maxLines) {
         for (float s = size; s >= size * 0.85f; s -= 0.25f) {
             if (width(text, s, bold) <= maxWidth) {
                 return new Lines(List.of(text), s);
@@ -120,25 +125,27 @@ public final class PdfText {
             }
             lines.add(line.toString());
             final float tried = s;
-            if (lines.size() <= 2 && lines.stream().allMatch(l -> width(l, tried, bold) <= maxWidth)) {
+            if (lines.size() <= maxLines && lines.stream().allMatch(l -> width(l, tried, bold) <= maxWidth)) {
                 return new Lines(lines, s);
             }
         }
-        // Too long even for two lines: the first line full, the rest cut short when drawn.
+        // Too long even then: full lines, and the rest on the last one, cut short when drawn.
         List<String> lines = new ArrayList<>();
-        StringBuilder first = new StringBuilder();
         int i = 0;
-        while (i < words.length && width((first.isEmpty() ? "" : first + " ") + words[i], minSize, bold) <= maxWidth) {
-            first.append(first.isEmpty() ? "" : " ").append(words[i++]);
+        while (lines.size() < maxLines - 1 && i < words.length) {
+            StringBuilder line = new StringBuilder();
+            while (i < words.length && width((line.isEmpty() ? "" : line + " ") + words[i], minSize, bold) <= maxWidth) {
+                line.append(line.isEmpty() ? "" : " ").append(words[i++]);
+            }
+            if (line.isEmpty()) {
+                break;
+            }
+            lines.add(line.toString());
         }
-        if (first.isEmpty()) {
-            return new Lines(List.of(text), minSize);
-        }
-        lines.add(first.toString());
         if (i < words.length) {
             lines.add(String.join(" ", java.util.Arrays.copyOfRange(words, i, words.length)));
         }
-        return new Lines(lines, minSize);
+        return lines.isEmpty() ? new Lines(List.of(text), minSize) : new Lines(lines, minSize);
     }
 
     /** Draws laid-out lines, the first with its baseline at y; returns the last line's baseline. */

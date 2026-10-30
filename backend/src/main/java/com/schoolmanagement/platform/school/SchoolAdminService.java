@@ -79,6 +79,46 @@ public class SchoolAdminService {
                 .flatMap(bytes -> ImageType.fromKey(key).map(type -> new Logo(bytes, type.contentType())));
     }
 
+    /**
+     * Replaces the principal's signature, printed on student ID cards. Checked
+     * and cleaned like the logo, and kept as a PNG so a transparent
+     * background stays transparent.
+     */
+    @Transactional
+    public SchoolResponse uploadSignature(byte[] content) {
+        ImagePreparer.Prepared signature = ImagePreparer.prepare(content, ImagePreparer.Use.SIGNATURE, "signature");
+
+        School school = loadCurrentSchool();
+        String previous = school.getSignatureUrl();
+        String key = fileStorage.store(school.getId(), "signature", signature.type().extension(), signature.content());
+        school.setSignatureUrl(key);
+        School saved = schoolRepository.save(school);
+        storedFiles.replaced(school.getId(), key, previous);
+        log.info("School {} principal's signature replaced", school.getId());
+        return SchoolResponse.from(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Logo> signature() {
+        School school = loadCurrentSchool();
+        String key = school.getSignatureUrl();
+        if (key == null) {
+            return Optional.empty();
+        }
+        return fileStorage.read(school.getId(), key)
+                .flatMap(bytes -> ImageType.fromKey(key).map(type -> new Logo(bytes, type.contentType())));
+    }
+
+    @Transactional
+    public SchoolResponse removeSignature() {
+        School school = loadCurrentSchool();
+        String key = school.getSignatureUrl();
+        school.setSignatureUrl(null);
+        School saved = schoolRepository.save(school);
+        storedFiles.removed(school.getId(), key);
+        return SchoolResponse.from(saved);
+    }
+
     @Transactional
     public SchoolResponse removeLogo() {
         School school = loadCurrentSchool();

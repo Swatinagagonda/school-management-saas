@@ -50,7 +50,9 @@ public final class ImagePreparer {
         /** A student's or staff member's photo: JPEG, longest side at most 1200 px. */
         PHOTO(1200, ImageType.JPEG),
         /** The school's logo: PNG, longest side at most 1000 px. */
-        LOGO(1000, ImageType.PNG);
+        LOGO(1000, ImageType.PNG),
+        /** The principal's signature: PNG, so a transparent background stays transparent. */
+        SIGNATURE(800, ImageType.PNG);
 
         private final int maxSide;
         private final ImageType output;

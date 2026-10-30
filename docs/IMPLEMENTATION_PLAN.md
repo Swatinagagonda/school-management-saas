@@ -3294,6 +3294,45 @@ in test mode until an SMS provider is chosen.
   a phone-sized screen; accessibility in light and dark at each step); the contrast, illustration
   and student-leave tests open the email tab.
 
+### ID card design, and the principal's signature (2026-10-30)
+
+Owner request: an ID card designed like their sample (a school's printed card), downloaded straight to
+the computer without being opened (as before). Decisions: 1A -- the card keeps the earlier rule (no date
+of birth, admission number or parent's details); 2B -- the principal's signature as a picture.
+
+- **The card, standing up** (54 x 85.6 mm), nine to an A4 page (3 x 3) with cut lines. Layout revised
+  the same day (owner): a navy band with the school's logo on white in its top right corner and the
+  school's name in capitals (up to three lines), address and phone beside it -- the band grows a little
+  for long details; a navy strip down the left with the session reading upwards, edged by a green and a
+  yellow curve; "IDENTITY CARD"; the photo large and centred, the same size on every card of a section;
+  the child's name under it; CLASS & SEC, ROLL NO, BLOOD GROUP, VALID TILL as "LABEL : value" (a detail
+  the child does not have is left off); the principal's signature (or a line to sign on) above
+  "Principal".
+- **A template, not fixed code** (`IdCardTemplate`): brand colour, the two curve colours, the body
+  colour, where the logo sits (top right or top left), which details print and in what order, the
+  session on or off. One design ships, CLASSIC. A school setting for a brand colour and a choice of two
+  or three designs plugs in at `IdCardTemplate.forSchool`; there is deliberately no card designer.
+- **Preview before download** (owner, same day): "ID card" on the student's page and in the row's
+  actions, and "Show cards" in the section window, open a preview -- a picture drawn by the server from
+  the very PDF that prints (`/students/{id}/id-card/preview`, `/academics/sections/{id}/id-cards/preview`,
+  with X-Cards and X-Pages; a section shows its first page) -- with Print (the PDF in a hidden frame, the
+  browser's print window; a new tab where a frame cannot print) and Download PDF. The PDF is fetched once,
+  on the first press. A picture, not the PDF, because a phone's browser cannot show a PDF in a page.
+- **The signature (V39, `schools.signature_url`):** a "Principal's signature" card on School profile,
+  under the logo: upload, replace, remove; kept as a PNG so a clear background stays clear. Unlike the
+  logo, only `school:configure` can fetch it (`GET /settings/school/signature`): it reaches everyone else
+  printed on a card. The preview sits on white in both themes.
+- `PdfText.layout` takes a number of lines (the band's name uses three).
+- Tests: backend `IdCardPdfTest` (12: nine to a page, the new wording, the signature as the card's one
+  picture, long names on three lines; the template's fields and order, its brand colour and logo corner,
+  and the photo in the middle, checked on the rendered page), `IdCardTest` (+2: the uploaded signature
+  prints and only the office can fetch it; the previews, their totals and who may see them),
+  `SchoolAdministrationTest` (+1: store, keep on profile save, replace, remove). Frontend
+  `SchoolSignatureCard.test.tsx` (3), `IdCards.test.tsx` (4: the preview, Print and Download PDF on one
+  PDF fetch, buttons waiting, a refusal), `studentPdfs.test.ts`, `StudentsListPage.test.tsx` (the row and
+  the section through the preview). Browser `id-cards.spec.ts`: the signature, then each preview with
+  Print and Download PDF, with the accessibility check in light and dark.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

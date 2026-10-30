@@ -44,6 +44,21 @@ export async function removeSchoolLogo(): Promise<School> {
   return data
 }
 
+/** The principal's signature, printed on student ID cards. */
+export async function uploadSchoolSignature(file: File): Promise<School> {
+  const form = new FormData()
+  form.append('file', file)
+  const { data } = await apiClient.post<School>('/settings/school/signature', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  return data
+}
+
+export async function removeSchoolSignature(): Promise<School> {
+  const { data } = await apiClient.delete<School>('/settings/school/signature')
+  return data
+}
+
 /* Campuses ----------------------------------------------------------------- */
 
 export async function fetchCampuses(): Promise<Campus[]> {

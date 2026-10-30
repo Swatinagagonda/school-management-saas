@@ -11,7 +11,7 @@ import { Modal } from '@/components/ui/Modal'
 import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { TemporaryPasswordDialog } from '@/features/auth/TemporaryPasswordDialog'
-import { useStudentIdCard } from './useStudentPdfs'
+import { IdCardPreviewDialog } from './IdCards'
 
 /**
  * Table widths (px) at which the Students list has room for its actions as
@@ -30,7 +30,7 @@ export const STUDENT_ACTIONS_ICONS_FROM = 715
 export function StudentRowActions({ student }: { student: StudentSummary }) {
   const { can } = useAuth()
   const [resetting, setResetting] = useState(false)
-  const idCard = useStudentIdCard()
+  const [idCard, setIdCard] = useState(false)
   const name = student.fullName
 
   const actions: RowAction[] = [
@@ -43,8 +43,8 @@ export function StudentRowActions({ student }: { student: StudentSummary }) {
   }
   // Only a child studying here now gets a card.
   if (student.status === 'ACTIVE') {
-    actions.push({ label: 'ID card (PDF)', short: 'ID card', accessibleName: `ID card for ${name}`, tone: 'brand',
-      icon: <IdCard className="size-4" />, onSelect: () => idCard.mutate({ id: student.id, name }) })
+    actions.push({ label: 'ID card', short: 'ID card', accessibleName: `ID card for ${name}`, tone: 'brand',
+      icon: <IdCard className="size-4" />, onSelect: () => setIdCard(true) })
   }
   if (can('portal:manage')) {
     actions.push({ label: 'Reset portal password', short: 'Reset password', accessibleName: `Reset portal password for ${name}`,
@@ -56,6 +56,9 @@ export function StudentRowActions({ student }: { student: StudentSummary }) {
       <RowActions name={name} actions={actions}
         labelsFrom={STUDENT_ACTIONS_LABELS_FROM} iconsFrom={STUDENT_ACTIONS_ICONS_FROM} />
       {resetting && <PortalResetDialog student={student} onClose={() => setResetting(false)} />}
+      {idCard && (
+        <IdCardPreviewDialog target={{ kind: 'student', id: student.id, name }} onClose={() => setIdCard(false)} />
+      )}
     </>
   )
 }

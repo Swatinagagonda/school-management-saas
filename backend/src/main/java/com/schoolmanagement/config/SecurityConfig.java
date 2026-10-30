@@ -209,7 +209,8 @@ public class SecurityConfig {
         configuration.setAllowedOrigins(corsProperties.allowedOrigins());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
-        configuration.setExposedHeaders(List.of("Location"));
+        // X-Cards and X-Pages: the totals beside an ID card preview.
+        configuration.setExposedHeaders(List.of("Location", "X-Cards", "X-Pages"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 

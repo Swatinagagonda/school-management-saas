@@ -155,6 +155,8 @@ export interface School {
   city?: string
   country?: string
   logoUrl?: string
+  /** The principal's signature for ID cards: only those who configure the school can fetch it. */
+  signatureUrl?: string
   timezone: string
   currency: string
   locale: string

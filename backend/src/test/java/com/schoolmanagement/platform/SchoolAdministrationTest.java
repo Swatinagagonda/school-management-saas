@@ -158,6 +158,24 @@ class SchoolAdministrationTest {
     }
 
     @Test
+    @DisplayName("the principal's signature: stored as a PNG, kept by a profile save, replaced and removed")
+    void signature() {
+        var response = as(() -> schoolAdminService.uploadSignature(TestImages.jpeg(80, 30)));
+        assertThat(response.signatureUrl()).startsWith("/settings/school/signature?v=");
+        assertThat(as(() -> schoolAdminService.signature()).orElseThrow().contentType()).isEqualTo("image/png");
+
+        as(() -> schoolAdminService.updateCurrentSchool(profile("Renamed", null, null, null)));
+        assertThat(as(() -> schoolAdminService.signature())).isPresent();
+
+        String second = as(() -> schoolAdminService.uploadSignature(PNG)).signatureUrl();
+        assertThat(second).isNotEqualTo(response.signatureUrl());
+        assertThat(as(() -> schoolAdminService.removeSignature()).signatureUrl()).isNull();
+        assertThat(as(() -> schoolAdminService.signature())).isEmpty();
+        // The logo is a separate picture, untouched.
+        assertThat(as(() -> schoolAdminService.getCurrentSchool()).logoUrl()).isNull();
+    }
+
+    @Test
     @DisplayName("updating the profile persists settings through the JSONB column")
     void updatesProfileAndSettings() {
         var updated = as(() -> schoolAdminService.updateCurrentSchool(
