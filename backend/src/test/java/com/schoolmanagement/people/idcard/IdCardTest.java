@@ -123,9 +123,11 @@ class IdCardTest {
 
         byte[] pdf = response.getContentAsByteArray();
         assertThat(IdCardPdfTest.pageCount(pdf)).isEqualTo(1);
-        assertThat(IdCardPdfTest.text(pdf)).contains("Cards ", "12 MG Road, Mysuru", "Phone: 0821 245 6789",
-                "Asha Rao", "Grade 5 – A", "Roll no.", "7", "Blood group", "B+",
-                "Valid till " + day(sessionEnd), "Principal");
+        // The session reads upwards: the PDF reader returns it in pieces, so it is looked for whole.
+        assertThat(IdCardPdfTest.text(pdf).replace(System.lineSeparator(), "")).contains("Current");
+        assertThat(IdCardPdfTest.text(pdf)).contains("CARDS ", "12 MG Road, Mysuru", "Ph: 0821 245 6789",
+                "IDENTITY CARD", "Asha Rao", "CLASS & SEC", "Grade 5 – A", "ROLL NO", "7", "BLOOD GROUP", "B+",
+                "VALID TILL", day(sessionEnd), "Principal");
     }
 
     @Test
@@ -200,6 +202,61 @@ class IdCardTest {
         String parent = token(schoolId, "PARENT");
         assertThat(call(one, parent).getStatus()).as("parent one card").isEqualTo(403);
         assertThat(call(section, parent).getStatus()).as("parent section").isEqualTo(403);
+    }
+
+    @Test
+    @DisplayName("the principal's signature the office uploads prints on every card; only the office can fetch it")
+    void signature() throws Exception {
+        StudentDetail asha = admit("Asha", "Rao", "7", null, fiveA);
+        var file = new org.springframework.mock.web.MockMultipartFile("file", "signature.png", "image/png",
+                IdCardPdfTest.png(java.awt.Color.BLUE));
+        assertThat(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart("/api/v1/settings/school/signature").file(file)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
+                .andReturn().getResponse().getStatus()).isEqualTo(200);
+
+        byte[] pdf = call("/students/" + asha.id() + "/id-card", admin).getContentAsByteArray();
+        try (var document = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            // No photo and no logo here: the one picture is the signature.
+            assertThat(document.getPage(0).getResources().getXObjectNames()).hasSize(1);
+        }
+
+        assertThat(call("/settings/school/signature", admin).getStatus()).isEqualTo(200);
+        assertThat(call("/settings/school/signature", token(schoolId, "TEACHER")).getStatus()).isEqualTo(403);
+        assertThat(call("/settings/school/signature", token(schoolId, "PRINCIPAL")).getStatus()).isEqualTo(403);
+    }
+
+    @Test
+    @DisplayName("previews: one child's card alone, standing up; a section's first page with its totals")
+    void previews() throws Exception {
+        StudentDetail asha = admit("Asha", "Rao", "1", "B+", fiveA);
+        for (int i = 2; i <= 10; i++) {
+            admit("Child" + i, "Rao", String.valueOf(i), null, fiveA);
+        }
+
+        MockHttpServletResponse one = call("/students/" + asha.id() + "/id-card/preview", admin);
+        assertThat(one.getStatus()).isEqualTo(200);
+        assertThat(one.getContentType()).isEqualTo("image/png");
+        assertThat(one.getHeader("X-Cards")).isEqualTo("1");
+        assertThat(one.getHeader("X-Pages")).isEqualTo("1");
+        var card = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(one.getContentAsByteArray()));
+        // One card, standing: 54 x 85.6 mm at the preview's resolution.
+        assertThat(card.getHeight()).isGreaterThan(card.getWidth());
+        assertThat((double) card.getHeight() / card.getWidth()).isBetween(1.55, 1.62);
+
+        MockHttpServletResponse section = call("/academics/sections/" + fiveA.id() + "/id-cards/preview", admin);
+        assertThat(section.getStatus()).isEqualTo(200);
+        assertThat(section.getHeader("X-Cards")).isEqualTo("10");
+        assertThat(section.getHeader("X-Pages")).isEqualTo("2");
+        var page = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(section.getContentAsByteArray()));
+        // A whole A4 page.
+        assertThat((double) page.getHeight() / page.getWidth()).isBetween(1.40, 1.43);
+
+        String teacher = token(schoolId, "TEACHER");
+        assertThat(call("/students/" + asha.id() + "/id-card/preview", teacher).getStatus()).isEqualTo(200);
+        assertThat(call("/academics/sections/" + fiveA.id() + "/id-cards/preview", teacher).getStatus()).isEqualTo(403);
+        String other = token(newSchool("Other"), "SCHOOL_ADMIN");
+        assertThat(call("/students/" + asha.id() + "/id-card/preview", other).getStatus()).isEqualTo(404);
     }
 
     @Test

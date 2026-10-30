@@ -54,6 +54,7 @@ class SchoolAdministrationTest {
     @Autowired private SchoolRepository schoolRepository;
     @Autowired private PlanRepository planRepository;
     @Autowired private SchoolAdminService schoolAdminService;
+    @Autowired private com.schoolmanagement.common.storage.FileStorage fileStorage;
     @Autowired private CampusService campusService;
     @Autowired private AcademicSessionService sessionService;
     @Autowired private DashboardService dashboardService;
@@ -155,6 +156,65 @@ class SchoolAdministrationTest {
 
         assertThat(as(() -> schoolAdminService.removeLogo()).logoUrl()).isNull();
         assertThat(as(() -> schoolAdminService.logo())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("the principal's signature: stored as a PNG, kept by a profile save, replaced and removed")
+    void signature() {
+        var response = as(() -> schoolAdminService.uploadSignature(TestImages.jpeg(80, 30)));
+        assertThat(response.signatureUrl()).startsWith("/settings/school/signature?v=");
+        assertThat(as(() -> schoolAdminService.signature()).orElseThrow().contentType()).isEqualTo("image/png");
+
+        as(() -> schoolAdminService.updateCurrentSchool(profile("Renamed", null, null, null)));
+        assertThat(as(() -> schoolAdminService.signature())).isPresent();
+
+        String second = as(() -> schoolAdminService.uploadSignature(PNG)).signatureUrl();
+        assertThat(second).isNotEqualTo(response.signatureUrl());
+        assertThat(as(() -> schoolAdminService.removeSignature()).signatureUrl()).isNull();
+        assertThat(as(() -> schoolAdminService.signature())).isEmpty();
+        // The logo is a separate picture, untouched.
+        assertThat(as(() -> schoolAdminService.getCurrentSchool()).logoUrl()).isNull();
+    }
+
+    @Test
+    @DisplayName("a signature photographed on grey paper is kept as ink only")
+    void signatureInkOnly() throws Exception {
+        byte[] photographed = pngOf(TestImages.signature(
+                new java.awt.Color(170, 170, 168), new java.awt.Color(25, 30, 60)));
+        as(() -> schoolAdminService.uploadSignature(photographed));
+
+        var served = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(
+                as(() -> schoolAdminService.signature()).orElseThrow().content()));
+        // Trimmed to the ink (the strokes span 20..180 across, 15..65 down), the paper see-through.
+        assertThat(served.getWidth()).isLessThan(200);
+        assertThat(served.getRGB(1, 1) >>> 24).as("the paper").isZero();
+        assertThat(served.getRGB(served.getWidth() / 2, served.getHeight() / 2) >>> 24).as("the ink").isEqualTo(255);
+    }
+
+    @Test
+    @DisplayName("a signature stored before cleaning is shown clean too")
+    void oldSignatureShownClean() throws Exception {
+        byte[] photographed = pngOf(TestImages.signature(
+                new java.awt.Color(170, 170, 168), new java.awt.Color(25, 30, 60)));
+        // As an upload from before cleaning left it: the grey paper and all.
+        String key = as(() -> fileStorage.store(schoolId, "signature", "png", photographed));
+        as(() -> {
+            var school = schoolRepository.findById(schoolId).orElseThrow();
+            school.setSignatureUrl(key);
+            return schoolRepository.save(school);
+        });
+
+        var served = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(
+                as(() -> schoolAdminService.signature()).orElseThrow().content()));
+        assertThat(served.getWidth()).isLessThan(200);
+        assertThat(served.getRGB(1, 1) >>> 24).isZero();
+        assertThat(served.getRGB(served.getWidth() / 2, served.getHeight() / 2) >>> 24).isEqualTo(255);
+    }
+
+    private static byte[] pngOf(java.awt.image.BufferedImage image) throws java.io.IOException {
+        var out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(image, "png", out);
+        return out.toByteArray();
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.schoolmanagement.people.idcard;
 
 import com.schoolmanagement.common.pdf.PdfText;
+import com.schoolmanagement.common.storage.SignatureInk;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -8,6 +9,7 @@ import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.graphics.image.JPEGFactory;
 import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import org.apache.pdfbox.util.Matrix;
 
 import javax.imageio.ImageIO;
 import java.awt.Color;
@@ -22,22 +24,32 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
- * Student ID cards on A4: ten to a page, two across and five down, each the
- * size of a bank card (85.6 x 54 mm). The thin border round each card is
+ * Student ID cards on A4: nine to a page, three across and three down, each
+ * a standing bank card (54 x 85.6 mm). The thin border round each card is
  * where to cut.
+ *
+ * <p>The look comes from an {@link IdCardTemplate}; today the owner's
+ * sample (2026-10-30): a navy band with the school's logo in its top right
+ * corner and the school's name in capitals, address and phone beside it; a
+ * navy strip down the left carrying the session, edged by a green and a
+ * yellow curve; "IDENTITY CARD"; the photo large in the middle with the
+ * child's name under it; the details as "LABEL : value"; and the
+ * principal's signature, when the school has uploaded one, above "Principal".
  *
  * <p>What a card shows is the owner's decision (2026-10-30): the school's
  * logo, name, address and phone; the child's photo, name, class and section,
- * roll number and blood group; how long it is valid; and a line for the
- * principal to sign. Nothing else -- no date of birth, admission number or
- * parent's details -- since a lost card is read by strangers.
+ * roll number and blood group; how long it is valid; the principal's
+ * signature. Nothing else -- no date of birth, admission number or parent's
+ * details -- since a lost card is read by strangers.
  */
 final class IdCardPdf {
 
     /** What the card needs from the school. */
-    record School(String name, String address, String phone, byte[] logo, LocalDate validTill) {
+    record School(String name, String address, String phone, byte[] logo, byte[] signature,
+                  String session, LocalDate validTill) {
     }
 
     /** What the card needs from one child. */
@@ -45,34 +57,44 @@ final class IdCardPdf {
     }
 
     private static final float MM = 72f / 25.4f;
-    static final float WIDTH = 85.6f * MM;
-    static final float HEIGHT = 53.98f * MM;
-    static final int ACROSS = 2;
-    static final int DOWN = 5;
+    static final float WIDTH = 53.98f * MM;
+    static final float HEIGHT = 85.6f * MM;
+    static final int ACROSS = 3;
+    static final int DOWN = 3;
     static final int PER_PAGE = ACROSS * DOWN;
 
-    private static final float BAND = 40;
-    private static final float PAD = 8;
-    private static final float PHOTO_W = 60;
-    private static final float PHOTO_H = 75;
+    private static final float HEADER = 48;
+    private static final float LOGO = 34;
+    private static final float STRIP = 14;
+    private static final float CONTENT_LEFT = 22;
+    private static final float RIGHT = 6;
+    private static final float ROW = 9.5f;
+    /** Passport shape: width over height. */
+    private static final float PHOTO_RATIO = 0.8f;
 
-    private static final Color BRAND = new Color(30, 64, 175);
     private static final Color INK = new Color(17, 24, 39);
     private static final Color MUTED = new Color(75, 85, 99);
     private static final Color CUT = new Color(190, 195, 205);
-    private static final Color PHOTO_EMPTY = new Color(229, 231, 235);
+    private static final Color HEADER_SOFT = new Color(214, 226, 243);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd-MM-yyyy");
 
     private IdCardPdf() {
     }
 
+    /** In the school's design. */
     static byte[] write(School school, List<Card> cards) {
+        return write(IdCardTemplate.forSchool(), school, cards);
+    }
+
+    static byte[] write(IdCardTemplate design, School school, List<Card> cards) {
         try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             document.getDocumentInformation().setTitle("Student ID cards - " + school.name());
             document.getDocumentInformation().setCreator("EasyFlowSchool");
             PdfText text = new PdfText(document);
-            // One copy of the logo, however many cards show it.
-            PDImageXObject logo = logo(document, school.logo());
+            // One copy of the logo and the signature, however many cards show them.
+            PDImageXObject logo = picture(document, school.logo(), 240, false);
+            // Ink only, also for a signature uploaded before signatures were cleaned.
+            PDImageXObject signature = picture(document, school.signature(), 300, true);
 
             for (int first = 0; first < cards.size(); first += PER_PAGE) {
                 PDPage page = new PDPage(PDRectangle.A4);
@@ -84,7 +106,7 @@ final class IdCardPdf {
                         int slot = i - first;
                         float x = left + (slot % ACROSS) * WIDTH;
                         float y = top - (slot / ACROSS + 1) * HEIGHT;
-                        card(document, content, text, school, logo, cards.get(i), x, y);
+                        card(document, content, text, design, school, logo, signature, cards.get(i), x, y);
                     }
                 }
             }
@@ -95,81 +117,145 @@ final class IdCardPdf {
         }
     }
 
-    /** One card with its bottom-left corner at (x, y). */
-    private static void card(PDDocument document, PDPageContentStream page, PdfText text, School school,
-                             PDImageXObject logo, Card card, float x, float y) throws IOException {
+    /** One card with its bottom-left corner at (x, y), drawn as the template says. */
+    private static void card(PDDocument document, PDPageContentStream page, PdfText text, IdCardTemplate design,
+                             School school, PDImageXObject logo, PDImageXObject signature, Card card,
+                             float x, float y) throws IOException {
         float right = x + WIDTH;
-        float topEdge = y + HEIGHT;
-        float textLeft = logo == null ? x + PAD : x + 41;
-        float bandWidth = right - PAD + 2 - textLeft;
+        float top = y + HEIGHT;
 
-        // The school's band across the top, a little deeper when the name needs two lines.
-        PdfText.Lines schoolName = text.layout(school.name(), bandWidth, 10, 7, true);
-        float nameLine = schoolName.size() + 1;
-        float band = BAND + (schoolName.lines().size() - 1) * (nameLine - 2);
-        page.setNonStrokingColor(BRAND);
-        page.addRect(x, topEdge - band, WIDTH, band);
+        // The band: the logo in a top corner on white, the school's details beside it.
+        boolean logoRight = design.logo() == IdCardTemplate.LogoPosition.HEADER_RIGHT;
+        float logoLeft = logoRight ? right - 6 - LOGO : x + 6;
+        float textLeft = logo == null ? x + 8 : logoRight ? x + 8 : logoLeft + LOGO + 6;
+        float textRight = logo == null ? right - 8 : logoRight ? logoLeft - 6 : right - 8;
+        float textWidth = textRight - textLeft;
+        PdfText.Lines name = text.layout(school.name().toUpperCase(Locale.ROOT), textWidth, 9.5f, 6, true, 3);
+        PdfText.Lines address = school.address() == null ? null
+                : text.layout(school.address(), textWidth, 5.3f, 4.6f, false, 2);
+        float nameStep = name.size() + 2;
+        float smallStep = 6.8f;
+        float block = name.size() + (name.lines().size() - 1) * nameStep
+                + (address == null ? 0 : 3 + address.lines().size() * smallStep)
+                + (school.phone() == null ? 0 : smallStep);
+        // A long name or address makes the band a little deeper.
+        float header = Math.max(HEADER, Math.max(block, logo == null ? 0 : LOGO) + 12);
+        float bodyTop = top - header;
+
+        // The body, the band, and the strip down the left with its two curves.
+        fill(page, design.body(), x, y, WIDTH, HEIGHT - header);
+        fill(page, design.brand(), x, bodyTop, WIDTH, header);
+        page.setNonStrokingColor(design.brand());
+        strip(page, x, y, bodyTop, 0);
         page.fill();
+        page.setLineWidth(2.4f);
+        page.setStrokingColor(design.accent());
+        stripEdge(page, x, y, bodyTop, 1.4f);
+        page.stroke();
+        page.setStrokingColor(design.accent2());
+        page.setLineWidth(1.4f);
+        stripEdge(page, x, y, bodyTop, 3.6f);
+        page.stroke();
 
         if (logo != null) {
-            float box = 30;
-            float boxX = x + 5;
-            float boxY = topEdge - 5 - box;
+            float logoY = top - header / 2 - LOGO / 2;
+            roundedRect(page, logoLeft, logoY, LOGO, LOGO, 5);
             page.setNonStrokingColor(Color.WHITE);
-            page.addRect(boxX, boxY, box, box);
             page.fill();
-            drawContained(page, logo, boxX + 2, boxY + 2, box - 4, box - 4);
+            drawContained(page, logo, logoLeft + 2.5f, logoY + 2.5f, LOGO - 5, LOGO - 5);
         }
-        float line = text.draw(page, schoolName, textLeft, topEdge - 15, bandWidth, nameLine, true, Color.WHITE) - 9.5f;
-        if (school.address() != null) {
-            text.drawFitted(page, school.address(), textLeft, line, bandWidth, 6, 5, false, Color.WHITE);
-            line -= 8;
+        float line = top - (header - block) / 2 - name.size() * 0.8f;
+        for (String part : name.lines()) {
+            text.drawFitted(page, part, textLeft, line, textWidth, name.size(), 5, true, Color.WHITE);
+            line -= nameStep;
+        }
+        line += nameStep - smallStep - 3;
+        if (address != null) {
+            for (String part : address.lines()) {
+                line -= smallStep;
+                text.drawFitted(page, part, textLeft, line + 3, textWidth, address.size(), 4.6f, false, HEADER_SOFT);
+            }
         }
         if (school.phone() != null) {
-            text.drawFitted(page, "Phone: " + school.phone(), textLeft, line, bandWidth, 6, 5, false, Color.WHITE);
+            line -= smallStep;
+            text.drawFitted(page, "Ph: " + school.phone(), textLeft, line + 3, textWidth, 5.3f, 4.6f, false, HEADER_SOFT);
         }
 
-        // The photo, or an empty grey frame for one to be stuck on.
-        float photoX = x + PAD;
-        float photoY = y + 22;
+        // The session, reading upwards on the strip.
+        if (design.showSession() && school.session() != null) {
+            float w = text.width(school.session(), 7, true);
+            page.saveGraphicsState();
+            page.transform(Matrix.getRotateInstance(Math.PI / 2, x + STRIP / 2 + 2.5f, bodyTop - 70 - w / 2));
+            text.draw(page, school.session(), 0, 0, 7, true, Color.WHITE);
+            page.restoreGraphicsState();
+        }
+
+        // The middle: IDENTITY CARD, the photo large and centred, the name under it, then the details.
+        float contentLeft = x + CONTENT_LEFT;
+        float contentWidth = right - RIGHT - contentLeft;
+        centred(text, page, "IDENTITY CARD", contentLeft, bodyTop - 12, 7.5f, true, design.brand(), contentWidth);
+
+        PdfText.Lines child = text.layout(card.name(), contentWidth, 9.5f, 6.5f, true);
+        List<String[]> rows = rows(design, card, school);
+        float photoTop = bodyTop - 17;
+        // As large as the space allows, above every detail the design has and clear of the
+        // signature: the same for every card of a section, whatever each child has filled in.
+        // A name on two lines takes its extra line from the photo.
+        float room = photoTop - (y + 34) - 10 - 9.5f - 6 - design.fields().size() * ROW
+                - (child.lines().size() - 1) * (child.size() + 2);
+        float photoH = Math.max(56, Math.min(92, room));
+        float photoW = photoH * PHOTO_RATIO;
+        float photoX = contentLeft + (contentWidth - photoW) / 2;
+        float photoY = photoTop - photoH;
         PDImageXObject photo = photo(document, card.photo());
+        roundedRect(page, photoX, photoY, photoW, photoH, 7);
+        page.setNonStrokingColor(Color.WHITE);
+        page.fill();
         if (photo == null) {
-            page.setNonStrokingColor(PHOTO_EMPTY);
-            page.addRect(photoX, photoY, PHOTO_W, PHOTO_H);
-            page.fill();
-            float w = text.width("Photo", 6.5f, false);
-            text.draw(page, "Photo", photoX + (PHOTO_W - w) / 2, photoY + PHOTO_H / 2 - 2, 6.5f, false, MUTED);
+            centred(text, page, "Photo", photoX, photoY + photoH / 2 - 2, 6.5f, false, MUTED, photoW);
         } else {
-            page.drawImage(photo, photoX, photoY, PHOTO_W, PHOTO_H);
+            page.saveGraphicsState();
+            roundedRect(page, photoX, photoY, photoW, photoH, 7);
+            page.clip();
+            page.drawImage(photo, photoX, photoY, photoW, photoH);
+            page.restoreGraphicsState();
         }
-        page.setStrokingColor(CUT);
-        page.setLineWidth(0.5f);
-        page.addRect(photoX, photoY, PHOTO_W, PHOTO_H);
+        page.setStrokingColor(design.brand());
+        page.setLineWidth(1.3f);
+        roundedRect(page, photoX, photoY, photoW, photoH, 7);
         page.stroke();
 
-        // The child.
-        float column = photoX + PHOTO_W + 9;
-        float columnWidth = right - PAD - column;
-        PdfText.Lines name = text.layout(card.name(), columnWidth, 11, 7.5f, true);
-        float row = text.draw(page, name, column, photoY + PHOTO_H - 9, columnWidth, name.size() + 1.5f, true, INK) - 16;
-        for (String[] item : rows(card)) {
-            text.draw(page, item[0], column, row, 6.5f, false, MUTED);
-            text.drawFitted(page, item[1], column + 44, row, columnWidth - 44, 8.5f, 6, true, INK);
-            row -= 12.5f;
+        float row = photoY - 10;
+        for (String part : child.lines()) {
+            centred(text, page, part, contentLeft, row, child.size(), true, design.brand(), contentWidth);
+            row -= child.size() + 2;
+        }
+        row -= 6;
+        float labelX = x + 32;
+        float colonX = x + 82;
+        float valueX = colonX + 5;
+        float valueWidth = right - RIGHT - valueX;
+        for (String[] item : rows) {
+            text.draw(page, item[0], labelX, row, 5.8f, true, design.brand());
+            text.draw(page, ":", colonX, row, 6, true, design.brand());
+            text.drawFitted(page, item[1], valueX, row, valueWidth, 6.8f, 5, false, INK);
+            row -= ROW;
         }
 
-        // Valid till, and the principal's line.
-        if (school.validTill() != null) {
-            text.draw(page, "Valid till " + DAY.format(school.validTill()), x + PAD, y + 8, 6.5f, false, MUTED);
+        // The principal: the signature when there is one, else a line to sign on.
+        float signRight = right - RIGHT;
+        float signLeft = signRight - 54;
+        if (signature != null) {
+            drawContained(page, signature, signLeft, y + 13, 54, 20);
+        } else {
+            page.setStrokingColor(MUTED);
+            page.setLineWidth(0.5f);
+            page.moveTo(signLeft, y + 15);
+            page.lineTo(signRight, y + 15);
+            page.stroke();
         }
-        float signLeft = right - PAD - 64;
-        page.setStrokingColor(MUTED);
-        page.setLineWidth(0.5f);
-        page.moveTo(signLeft, y + 17);
-        page.lineTo(right - PAD, y + 17);
-        page.stroke();
-        float w = text.width("Principal", 6.5f, false);
-        text.draw(page, "Principal", signLeft + (64 - w) / 2, y + 8, 6.5f, false, MUTED);
+        float w = text.width("Principal", 6.5f, true);
+        text.draw(page, "Principal", signLeft + (54 - w) / 2, y + 6, 6.5f, true, design.brand());
 
         // Where to cut.
         page.setStrokingColor(CUT);
@@ -178,33 +264,103 @@ final class IdCardPdf {
         page.stroke();
     }
 
-    private static List<String[]> rows(Card card) {
+    /** The template's details, in its order, leaving out any this child does not have. */
+    private static List<String[]> rows(IdCardTemplate design, Card card, School school) {
         List<String[]> rows = new ArrayList<>();
-        if (card.classAndSection() != null) {
-            rows.add(new String[] {"Class", card.classAndSection()});
-        }
-        if (card.rollNumber() != null) {
-            rows.add(new String[] {"Roll no.", card.rollNumber()});
-        }
-        if (card.bloodGroup() != null) {
-            rows.add(new String[] {"Blood group", card.bloodGroup()});
+        for (IdCardTemplate.Field field : design.fields()) {
+            String value = switch (field) {
+                case CLASS_SECTION -> card.classAndSection();
+                case ROLL_NUMBER -> card.rollNumber();
+                case BLOOD_GROUP -> card.bloodGroup();
+                case VALID_TILL -> school.validTill() == null ? null : DAY.format(school.validTill());
+            };
+            if (value != null) {
+                rows.add(new String[] {field.label, value});
+            }
         }
         return rows;
+    }
+
+    // =====================================================================
+    // Shapes
+    // =====================================================================
+
+    /**
+     * The left strip: narrow under the band, sweeping wider to the bottom.
+     * {@code shift} moves its curved edge right, for the green and yellow lines.
+     */
+    private static void strip(PDPageContentStream page, float x, float y, float bodyTop, float shift)
+            throws IOException {
+        page.moveTo(x, bodyTop);
+        page.lineTo(x + STRIP + shift, bodyTop);
+        curve(page, x, y, bodyTop, shift);
+        page.lineTo(x, y);
+        page.closePath();
+    }
+
+    private static void stripEdge(PDPageContentStream page, float x, float y, float bodyTop, float shift)
+            throws IOException {
+        page.moveTo(x + STRIP + shift, bodyTop);
+        curve(page, x, y, bodyTop, shift);
+    }
+
+    private static void curve(PDPageContentStream page, float x, float y, float bodyTop, float shift)
+            throws IOException {
+        float height = bodyTop - y;
+        page.curveTo(x + STRIP + shift, y + height * 0.45f,
+                x + STRIP + 4 + shift, y + height * 0.18f,
+                x + STRIP + 18 + shift, y);
+    }
+
+    private static void roundedRect(PDPageContentStream page, float x, float y, float w, float h, float r)
+            throws IOException {
+        float k = 0.5523f * r;
+        page.moveTo(x + r, y);
+        page.lineTo(x + w - r, y);
+        page.curveTo(x + w - r + k, y, x + w, y + r - k, x + w, y + r);
+        page.lineTo(x + w, y + h - r);
+        page.curveTo(x + w, y + h - r + k, x + w - r + k, y + h, x + w - r, y + h);
+        page.lineTo(x + r, y + h);
+        page.curveTo(x + r - k, y + h, x, y + h - r + k, x, y + h - r);
+        page.lineTo(x, y + r);
+        page.curveTo(x, y + r - k, x + r - k, y, x + r, y);
+        page.closePath();
+    }
+
+    private static void fill(PDPageContentStream page, Color color, float x, float y, float w, float h)
+            throws IOException {
+        page.setNonStrokingColor(color);
+        page.addRect(x, y, w, h);
+        page.fill();
+    }
+
+    /** A line centred in the box from {@code left}, {@code width} wide; smaller if it does not fit. */
+    private static void centred(PdfText text, PDPageContentStream page, String line, float left, float y,
+                                float size, boolean bold, Color color, float width) throws IOException {
+        float w = Math.min(text.width(line, size, bold), width);
+        text.drawFitted(page, line, left + (width - w) / 2, y, width, size, Math.max(5, size - 2), bold, color);
     }
 
     // =====================================================================
     // Pictures
     // =====================================================================
 
-    /** The logo kept as it is, transparency and all, no larger than it needs to print. */
-    private static PDImageXObject logo(PDDocument document, byte[] bytes) throws IOException {
+    /**
+     * A logo or signature, transparency and all, no larger than it needs to
+     * print; a signature with its paper made see-through.
+     */
+    private static PDImageXObject picture(PDDocument document, byte[] bytes, int longestSide, boolean inkOnly)
+            throws IOException {
         BufferedImage image = decode(bytes);
         if (image == null) {
             return null;
         }
+        if (inkOnly) {
+            image = SignatureInk.cleanAndTrim(image);
+        }
         int longest = Math.max(image.getWidth(), image.getHeight());
-        if (longest > 240) {
-            float scale = 240f / longest;
+        if (longest > longestSide) {
+            float scale = (float) longestSide / longest;
             image = scaled(image, Math.max(1, Math.round(image.getWidth() * scale)),
                     Math.max(1, Math.round(image.getHeight() * scale)), BufferedImage.TYPE_INT_ARGB);
         }
@@ -217,7 +373,7 @@ final class IdCardPdf {
         if (image == null) {
             return null;
         }
-        float want = PHOTO_W / PHOTO_H;
+        float want = PHOTO_RATIO;
         int w = image.getWidth();
         int h = image.getHeight();
         int cropW = w;
@@ -229,7 +385,7 @@ final class IdCardPdf {
         }
         BufferedImage cropped = image.getSubimage((w - cropW) / 2, (h - cropH) / 2, cropW, cropH);
         // About 300 dots an inch at the printed size; on white, as a JPEG has no transparency.
-        BufferedImage printed = scaled(cropped, 250, 312, BufferedImage.TYPE_INT_RGB);
+        BufferedImage printed = scaled(cropped, 280, 350, BufferedImage.TYPE_INT_RGB);
         return JPEGFactory.createFromImage(document, printed, 0.85f);
     }
 

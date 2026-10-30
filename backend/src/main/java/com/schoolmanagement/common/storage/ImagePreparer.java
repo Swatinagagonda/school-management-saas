@@ -50,7 +50,9 @@ public final class ImagePreparer {
         /** A student's or staff member's photo: JPEG, longest side at most 1200 px. */
         PHOTO(1200, ImageType.JPEG),
         /** The school's logo: PNG, longest side at most 1000 px. */
-        LOGO(1000, ImageType.PNG);
+        LOGO(1000, ImageType.PNG),
+        /** The principal's signature: PNG, so a transparent background stays transparent. */
+        SIGNATURE(800, ImageType.PNG);
 
         private final int maxSide;
         private final ImageType output;
@@ -80,6 +82,10 @@ public final class ImagePreparer {
         image = scaleDown(image, use.maxSide);
         if (type == ImageType.JPEG) {
             image = upright(image, JpegOrientation.read(content));
+        }
+        if (use == Use.SIGNATURE) {
+            // Only the ink: the paper it was signed on becomes see-through, its empty margins cut away.
+            image = SignatureInk.cleanAndTrim(image);
         }
         return new Prepared(use.output == ImageType.JPEG ? jpeg(image) : png(image), use.output);
     }

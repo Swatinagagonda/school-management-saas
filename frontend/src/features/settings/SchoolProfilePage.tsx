@@ -16,6 +16,7 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { setMoneyCurrency } from '@/features/finance/money'
 import { useSaved } from '@/lib/useSaved'
 import { SchoolLogoCard } from './SchoolLogoCard'
+import { SchoolSignatureCard } from './SchoolSignatureCard'
 
 const DAYS: DayOfWeek[] = [
   'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY',
@@ -172,6 +173,12 @@ export function SchoolProfilePage() {
       <div className="mb-6">
         <SchoolLogoCard logoUrl={data.logoUrl} canEdit={can('school:configure')} />
       </div>
+      {/* Only the office sees it: a signature is not for every screen. */}
+      {can('school:configure') && (
+        <div className="mb-6">
+          <SchoolSignatureCard signatureUrl={data.signatureUrl} />
+        </div>
+      )}
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
         {formError && (

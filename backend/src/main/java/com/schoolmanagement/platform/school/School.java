@@ -96,6 +96,10 @@ public class School extends BaseEntity {
     @Column(name = "logo_url", length = 500)
     private String logoUrl;
 
+    /** The principal's signature for ID cards (V39): a storage key. */
+    @Column(name = "signature_url", length = 500)
+    private String signatureUrl;
+
     @Column(name = "timezone", nullable = false, length = 50)
     private String timezone = "Asia/Kolkata";
 
@@ -232,6 +236,14 @@ public class School extends BaseEntity {
 
     public void setLogoUrl(String logoUrl) {
         this.logoUrl = logoUrl;
+    }
+
+    public String getSignatureUrl() {
+        return signatureUrl;
+    }
+
+    public void setSignatureUrl(String signatureUrl) {
+        this.signatureUrl = signatureUrl;
     }
 
     public String getTimezone() {

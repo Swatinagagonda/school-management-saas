@@ -26,6 +26,8 @@ public record SchoolResponse(
         String city,
         String country,
         String logoUrl,
+        /** Where the office fetches the principal's signature (school:configure only), or null. */
+        String signatureUrl,
         String timezone,
         String currency,
         String locale,
@@ -36,6 +38,8 @@ public record SchoolResponse(
                 school.getUuid(), school.getName(), school.getCode(), school.getSubdomain(),
                 school.getStatus(), school.getTrialEndsAt(), school.getEmail(), school.getPhone(),
                 school.getAddress(), school.getCity(), school.getCountry(), logoPath(school.getLogoUrl()),
+                com.schoolmanagement.common.storage.ImageUpload.apiPath("/settings/school/signature",
+                        school.getSignatureUrl()),
                 school.getTimezone(), school.getCurrency(), school.getLocale(),
                 SchoolSettingsDto.from(school.getSettings()));
     }

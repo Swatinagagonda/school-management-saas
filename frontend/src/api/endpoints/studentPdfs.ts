@@ -3,10 +3,24 @@ import { filenameFrom, saveBlob } from './reports'
 
 /**
  * A student's PDFs -- ID cards and the admission receipt -- made by the
- * server and saved straight to the computer. Through apiClient, so the
- * request carries the sign-in token.
+ * server. Through apiClient, so the request carries the sign-in token.
  */
-async function download(path: string, fallback: string): Promise<void> {
+
+/** A PDF and the name the server gave it. */
+export interface PdfFile {
+  blob: Blob
+  fileName: string
+}
+
+/** A picture of ID cards to look at before downloading or printing, and the totals. */
+export interface IdCardPreview {
+  /** A data: URL, ready for an <img>; nothing to revoke. */
+  image: string
+  cards: number
+  pages: number
+}
+
+async function fetchPdf(path: string, fallback: string): Promise<PdfFile> {
   const response = await apiClient.get<Blob>(path, {
     responseType: 'blob',
     // A section of forty, each with a photo, takes longer than a screen.
@@ -14,20 +28,44 @@ async function download(path: string, fallback: string): Promise<void> {
   })
   const disposition: unknown = response.headers['content-disposition']
   const named = typeof disposition === 'string' && disposition.includes('filename=')
-  saveBlob(response.data, named ? filenameFrom(disposition, fallback) : fallback)
+  return { blob: response.data, fileName: named ? filenameFrom(disposition, fallback) : fallback }
+}
+
+async function fetchPreview(path: string): Promise<IdCardPreview> {
+  const response = await apiClient.get<Blob>(path, { responseType: 'blob', timeout: 60_000 })
+  const image = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error ?? new Error('Could not read the preview'))
+    reader.readAsDataURL(response.data)
+  })
+  return {
+    image,
+    cards: Number(response.headers['x-cards'] ?? 1),
+    pages: Number(response.headers['x-pages'] ?? 1),
+  }
 }
 
 /** One child's card. */
-export function downloadStudentIdCard(studentId: string): Promise<void> {
-  return download(`/students/${studentId}/id-card`, 'id-card.pdf')
+export function fetchStudentIdCard(studentId: string): Promise<PdfFile> {
+  return fetchPdf(`/students/${studentId}/id-card`, 'id-card.pdf')
 }
 
-/** Everyone studying in a section, ten cards to an A4 page. */
-export function downloadSectionIdCards(sectionId: string): Promise<void> {
-  return download(`/academics/sections/${sectionId}/id-cards`, 'id-cards.pdf')
+export function fetchStudentIdCardPreview(studentId: string): Promise<IdCardPreview> {
+  return fetchPreview(`/students/${studentId}/id-card/preview`)
 }
 
-/** The admission receipt for the family. */
-export function downloadAdmissionReceipt(studentId: string): Promise<void> {
-  return download(`/students/${studentId}/admission-receipt`, 'admission-receipt.pdf')
+/** Everyone studying in a section, nine cards to an A4 page. */
+export function fetchSectionIdCards(sectionId: string): Promise<PdfFile> {
+  return fetchPdf(`/academics/sections/${sectionId}/id-cards`, 'id-cards.pdf')
+}
+
+export function fetchSectionIdCardsPreview(sectionId: string): Promise<IdCardPreview> {
+  return fetchPreview(`/academics/sections/${sectionId}/id-cards/preview`)
+}
+
+/** The admission receipt for the family, saved straight away. */
+export async function downloadAdmissionReceipt(studentId: string): Promise<void> {
+  const file = await fetchPdf(`/students/${studentId}/admission-receipt`, 'admission-receipt.pdf')
+  saveBlob(file.blob, file.fileName)
 }

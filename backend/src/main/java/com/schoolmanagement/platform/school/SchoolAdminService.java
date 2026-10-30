@@ -5,6 +5,7 @@ import com.schoolmanagement.common.storage.FileStorage;
 import com.schoolmanagement.common.storage.ImagePreparer;
 import com.schoolmanagement.common.storage.StoredFiles;
 import com.schoolmanagement.common.storage.ImageType;
+import com.schoolmanagement.common.storage.SignatureInk;
 import com.schoolmanagement.platform.school.dto.SchoolResponse;
 import com.schoolmanagement.platform.school.dto.UpdateSchoolRequest;
 import com.schoolmanagement.tenant.TenantContext;
@@ -13,6 +14,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.Optional;
 
 /**
@@ -77,6 +84,63 @@ public class SchoolAdminService {
         }
         return fileStorage.read(school.getId(), key)
                 .flatMap(bytes -> ImageType.fromKey(key).map(type -> new Logo(bytes, type.contentType())));
+    }
+
+    /**
+     * Replaces the principal's signature, printed on student ID cards. Checked
+     * and cleaned like the logo, and kept as a PNG so a transparent
+     * background stays transparent.
+     */
+    @Transactional
+    public SchoolResponse uploadSignature(byte[] content) {
+        ImagePreparer.Prepared signature = ImagePreparer.prepare(content, ImagePreparer.Use.SIGNATURE, "signature");
+
+        School school = loadCurrentSchool();
+        String previous = school.getSignatureUrl();
+        String key = fileStorage.store(school.getId(), "signature", signature.type().extension(), signature.content());
+        school.setSignatureUrl(key);
+        School saved = schoolRepository.save(school);
+        storedFiles.replaced(school.getId(), key, previous);
+        log.info("School {} principal's signature replaced", school.getId());
+        return SchoolResponse.from(saved);
+    }
+
+    /**
+     * The signature as it prints: ink only. One uploaded before signatures
+     * were cleaned is cleaned here too, so the office sees what the cards show.
+     */
+    @Transactional(readOnly = true)
+    public Optional<Logo> signature() {
+        School school = loadCurrentSchool();
+        String key = school.getSignatureUrl();
+        if (key == null) {
+            return Optional.empty();
+        }
+        return fileStorage.read(school.getId(), key).map(SchoolAdminService::inkOnly);
+    }
+
+    private static Logo inkOnly(byte[] stored) {
+        try {
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(stored));
+            if (image == null) {
+                return new Logo(stored, "image/png");
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            ImageIO.write(SignatureInk.cleanAndTrim(image), "png", out);
+            return new Logo(out.toByteArray(), "image/png");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @Transactional
+    public SchoolResponse removeSignature() {
+        School school = loadCurrentSchool();
+        String key = school.getSignatureUrl();
+        school.setSignatureUrl(null);
+        School saved = schoolRepository.save(school);
+        storedFiles.removed(school.getId(), key);
+        return SchoolResponse.from(saved);
     }
 
     @Transactional
