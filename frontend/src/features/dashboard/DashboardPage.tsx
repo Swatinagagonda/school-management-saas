@@ -47,6 +47,7 @@ import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States'
 import { SchoolMark } from '@/components/layout/SchoolMark'
 import { LeaveRequestsCard } from '@/features/leave/LeaveRequestsCard'
+import { StudentLeaveCard } from '@/features/leave/StudentLeaveCard'
 import { QUICK_LINK_LIMIT, visibleShortcuts } from '@/components/layout/shortcuts'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { compareMoney, formatMoney } from '@/features/finance/money'
@@ -368,6 +369,8 @@ export function DashboardPage() {
 
           {/* Waiting on the reader, so above what merely needs attention. */}
           {can('leave:approve') && <LeaveRequestsCard />}
+          {/* A class teacher's own class; or, for the principal, what came to them while a class teacher is away. */}
+          {(can('attendance:mark') || can('leave:approve')) && <StudentLeaveCard />}
 
           <Attention items={attention} />
         </div>

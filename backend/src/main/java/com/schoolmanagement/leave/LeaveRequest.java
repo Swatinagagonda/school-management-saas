@@ -1,6 +1,8 @@
 package com.schoolmanagement.leave;
 
+import com.schoolmanagement.academics.section.Section;
 import com.schoolmanagement.people.staff.Staff;
+import com.schoolmanagement.people.student.Student;
 import com.schoolmanagement.tenant.TenantAware;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -19,9 +21,10 @@ import java.util.UUID;
 /**
  * Someone asking for days off, and what was decided.
  *
- * <p>Step A holds staff leave; the student columns of {@code leave_requests}
- * are for Step B. The days asked for are counted once, when asked, so every
- * screen shows the same number. The service checks what may change when.
+ * <p>Staff leave (the person themselves asks) and student leave (a parent
+ * asks; the class teacher decides). The days asked for are counted once,
+ * when asked, so every screen shows the same number. The services check what
+ * may change when.
  */
 @Entity
 @Table(name = "leave_requests")
@@ -37,6 +40,15 @@ public class LeaveRequest extends TenantAware {
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "staff_id", updatable = false)
     private Staff staff;
+
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "student_id", updatable = false)
+    private Student student;
+
+    /** The child's section when asked: whose class teacher decides. */
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "section_id", updatable = false)
+    private Section section;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "leave_type", nullable = false, length = 10, updatable = false)
@@ -76,6 +88,10 @@ public class LeaveRequest extends TenantAware {
     @Column(name = "cut_short_on")
     private LocalDate cutShortOn;
 
+    /** Recorded by the person themselves, as nobody else could approve it (V36). */
+    @Column(name = "self_recorded", nullable = false)
+    private boolean selfRecorded;
+
     protected LeaveRequest() {
         // Required by JPA.
     }
@@ -96,10 +112,32 @@ public class LeaveRequest extends TenantAware {
         return request;
     }
 
+    /** A student's leave, asked for by a parent. Full days only. */
+    static LeaveRequest forStudent(Student student, Section section, LeaveType type, LocalDate from, LocalDate to,
+                                   BigDecimal days, String reason, Long requestedBy) {
+        LeaveRequest request = new LeaveRequest();
+        request.kind = LeaveKind.STUDENT;
+        request.student = student;
+        request.section = section;
+        request.leaveType = type;
+        request.fromDate = from;
+        request.toDate = to;
+        request.days = days;
+        request.reason = reason;
+        request.requestedBy = requestedBy;
+        return request;
+    }
+
     void approve(Long by, Instant at) {
         this.status = LeaveStatus.APPROVED;
         this.decidedBy = by;
         this.decidedAt = at;
+    }
+
+    /** The only person who could approve it is the person asking: recorded, not approved by another. */
+    void recordBySelf(Long by, Instant at) {
+        approve(by, at);
+        this.selfRecorded = true;
     }
 
     void reject(Long by, Instant at, String note) {
@@ -134,6 +172,14 @@ public class LeaveRequest extends TenantAware {
 
     public Staff getStaff() {
         return staff;
+    }
+
+    public Student getStudent() {
+        return student;
+    }
+
+    public Section getSection() {
+        return section;
     }
 
     public LeaveType getLeaveType() {
@@ -182,5 +228,9 @@ public class LeaveRequest extends TenantAware {
 
     public LocalDate getCutShortOn() {
         return cutShortOn;
+    }
+
+    public boolean isSelfRecorded() {
+        return selfRecorded;
     }
 }

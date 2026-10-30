@@ -55,6 +55,10 @@ export function leaveLine(row: Pick<LeaveSummary, 'fromDate' | 'toDate' | 'days'
 export function clashLine(row: Pick<LeaveSummary, 'clash'>): string | null {
   const clash = row.clash
   if (!clash || clash.others < 1) return null
+  const when = day(clash.date, { weekday: 'short', day: 'numeric', month: 'short' })
+  if (clash.group) {
+    return `${clash.others} ${clash.others === 1 ? 'other' : 'others'} in ${clash.group} on leave ${when}`
+  }
   const who = clash.teaching
     ? clash.others === 1 ? 'other teacher' : 'other teachers'
     : clash.others === 1 ? 'other member of staff' : 'other staff'

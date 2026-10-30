@@ -8,6 +8,7 @@ import com.schoolmanagement.common.error.BusinessRuleException;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
 import com.schoolmanagement.common.event.SystemEvents;
 import com.schoolmanagement.common.storage.ImageUpload;
+import com.schoolmanagement.communication.AudienceResolver;
 import com.schoolmanagement.iam.user.User;
 import com.schoolmanagement.iam.user.UserRepository;
 import com.schoolmanagement.leave.dto.AskLeaveRequest;
@@ -76,6 +77,7 @@ public class LeaveService {
     private final CurrentUser currentUser;
     private final SchoolClock clock;
     private final ApplicationEventPublisher events;
+    private final AudienceResolver audiences;
 
     public LeaveService(LeaveRequestRepository requests,
                         StaffRepository staffRepository,
@@ -85,7 +87,8 @@ public class LeaveService {
                         UserRepository users,
                         CurrentUser currentUser,
                         SchoolClock clock,
-                        ApplicationEventPublisher events) {
+                        ApplicationEventPublisher events,
+                        AudienceResolver audiences) {
         this.requests = requests;
         this.staffRepository = staffRepository;
         this.attendance = attendance;
@@ -95,6 +98,7 @@ public class LeaveService {
         this.currentUser = currentUser;
         this.clock = clock;
         this.events = events;
+        this.audiences = audiences;
     }
 
     // =====================================================================
@@ -117,7 +121,7 @@ public class LeaveService {
         }
         return new LeavePreview(days(count.days()),
                 count.skipped().stream().map(s -> new LeavePreview.SkippedDay(s.date(), s.why())).toList(),
-                problem);
+                problem, nobodyElseDecides());
     }
 
     @Transactional
@@ -129,6 +133,13 @@ public class LeaveService {
         LeaveRequest saved = requests.save(LeaveRequest.forStaff(me, request.leaveType(), request.fromDate(),
                 request.toDate(), request.halfDay(), count.days(), request.reason().trim(), currentUser.id()));
         log.info("Leave {} asked for by staff {}", saved.getId(), me.getId());
+        if (nobodyElseDecides()) {
+            // The only head: nobody else could approve it, so it is recorded now, and marked as such.
+            markLeave(saved, currentUser.id());
+            saved.recordBySelf(currentUser.id(), clock.now());
+            log.info("Leave {} recorded by the only person who could approve it", saved.getId());
+            return detail(requests.save(saved));
+        }
         events.publishEvent(new SystemEvents.StaffLeaveRequested(TenantContext.require(), saved.getId(),
                 saved.getUuid(), currentUser.id(), me.fullName(), dates(saved), saved.getLeaveType().label()));
         return detail(saved);
@@ -187,9 +198,12 @@ public class LeaveService {
                 } else {
                     request.cutShort(today);
                 }
-                events.publishEvent(new SystemEvents.StaffLeaveCancelled(TenantContext.require(), request.getId(),
-                        request.getUuid(), request.getDecidedBy(), me.fullName(), dates(request.getFromDate(),
-                        request.getToDate(), request.isHalfDay())));
+                // Recorded by themselves: there is nobody else to tell.
+                if (!request.isSelfRecorded()) {
+                    events.publishEvent(new SystemEvents.LeaveCancelled(TenantContext.require(), request.getId(),
+                            request.getUuid(), request.getDecidedBy(), me.fullName(), dates(request.getFromDate(),
+                            request.getToDate(), request.isHalfDay()), false));
+                }
             }
             default -> throw new BusinessRuleException("This request is already %s"
                     .formatted(request.getStatus().name().toLowerCase()));
@@ -230,22 +244,8 @@ public class LeaveService {
     public LeaveDetail approve(UUID id) {
         LeaveRequest request = waiting(id);
         refuseOwn(request);
-        Staff staff = request.getStaff();
         Long by = currentUser.id();
-        String remarks = "Approved leave (%s%s)".formatted(request.getLeaveType().label(),
-                request.isHalfDay() ? ", half day" : "");
-
-        for (LocalDate day : leaveDays.forStaff(staff, request.getFromDate(), request.getToDate(),
-                request.isHalfDay()).working()) {
-            StaffAttendance row = attendance.findByStaffIdAndAttendanceDate(staff.getId(), day).orElse(null);
-            if (row == null) {
-                row = new StaffAttendance(staff, day, StaffAttendanceStatus.LEAVE, AttendanceSource.LEAVE, by);
-            } else if (row.getStatus().isAtSchool()) {
-                continue;
-            }
-            row.markLeave(remarks, by);
-            attendance.save(row);
-        }
+        markLeave(request, by);
         request.approve(by, clock.now());
         log.info("Leave {} approved", request.getId());
         publishDecision(request, true);
@@ -262,6 +262,33 @@ public class LeaveService {
     }
 
     // =====================================================================
+
+    /** Each working day of the request becomes "Leave" in staff attendance; a day showing them at school stays. */
+    private void markLeave(LeaveRequest request, Long by) {
+        Staff staff = request.getStaff();
+        String remarks = "Approved leave (%s%s)".formatted(request.getLeaveType().label(),
+                request.isHalfDay() ? ", half day" : "");
+        for (LocalDate day : leaveDays.forStaff(staff, request.getFromDate(), request.getToDate(),
+                request.isHalfDay()).working()) {
+            StaffAttendance row = attendance.findByStaffIdAndAttendanceDate(staff.getId(), day).orElse(null);
+            if (row == null) {
+                row = new StaffAttendance(staff, day, StaffAttendanceStatus.LEAVE, AttendanceSource.LEAVE, by);
+            } else if (row.getStatus().isAtSchool()) {
+                continue;
+            }
+            row.markLeave(remarks, by);
+            attendance.save(row);
+        }
+    }
+
+    /**
+     * Whether nobody but the signed-in person could approve their leave: no
+     * other principal and no other administrator. Then their own leave is
+     * recorded straight away rather than waiting for ever (owner decision).
+     */
+    private boolean nobodyElseDecides() {
+        return audiences.leaveDeciders(currentUser.id()).userIds().isEmpty();
+    }
 
     /** What would stop a request: the rules, in the order someone filling in the form meets them. */
     private void check(Staff me, LeaveType type, LocalDate from, LocalDate to, boolean halfDay, LeaveDays.Count count) {
@@ -355,12 +382,12 @@ public class LeaveService {
     private LeaveSummary summary(LeaveRequest request) {
         Staff staff = request.getStaff();
         LeaveSummary.Clash clash = request.getStatus() == LeaveStatus.REQUESTED ? clash(request) : null;
-        return new LeaveSummary(request.getUuid(), request.getKind(), request.getStatus(), staff.getUuid(),
+        return new LeaveSummary(request.getUuid(), request.getKind(), request.getStatus(), staff.getUuid(), null,
                 staff.fullName(), staff.getDesignation(), staff.getStaffType(),
                 ImageUpload.apiPath("/staff/" + staff.getUuid() + "/photo", staff.getPhotoUrl()),
                 request.getLeaveType(), request.getFromDate(), request.getToDate(), request.isHalfDay(),
                 days(request.getDays()), request.getCutShortOn(),
-                request.getCreatedAt(), clash, isMine(request));
+                request.getCreatedAt(), clash, isMine(request), false, request.isSelfRecorded());
     }
 
     private LeaveDetail detail(LeaveRequest request) {
@@ -391,7 +418,7 @@ public class LeaveService {
                     .filter(o -> !o.getFromDate().isAfter(day) && !o.lastDay().isBefore(day))
                     .map(o -> o.getStaff().getId()).distinct().count();
             if (count > 0 && (busiest == null || count > busiest.others())) {
-                busiest = new LeaveSummary.Clash(day, count, teaching);
+                busiest = new LeaveSummary.Clash(day, count, teaching, null);
             }
         }
         return busiest;
@@ -407,7 +434,7 @@ public class LeaveService {
     }
 
     /** "3 Nov 2026", "3 Nov 2026 (half day)", "3–5 Nov 2026", "30 Nov – 2 Dec 2026". */
-    static String dates(LocalDate from, LocalDate to, boolean halfDay) {
+    public static String dates(LocalDate from, LocalDate to, boolean halfDay) {
         if (from.equals(to)) {
             return from.format(DAY_MONTH_YEAR) + (halfDay ? " (half day)" : "");
         }

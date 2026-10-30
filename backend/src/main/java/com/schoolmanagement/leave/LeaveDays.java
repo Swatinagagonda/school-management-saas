@@ -4,6 +4,8 @@ import com.schoolmanagement.attendance.AttendanceCalendarService;
 import com.schoolmanagement.attendance.AttendanceSettings;
 import com.schoolmanagement.attendance.Holiday;
 import com.schoolmanagement.attendance.HolidayRepository;
+import com.schoolmanagement.academics.schoolclass.SchoolClass;
+import com.schoolmanagement.academics.section.Section;
 import com.schoolmanagement.people.staff.Staff;
 import org.springframework.stereotype.Component;
 
@@ -17,9 +19,10 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Which days of a leave are working days, counted the way salary counts them:
- * the school's weekly offs, and holidays for the whole school or for this
- * person's own campus, are skipped. A half day is 0.5.
+ * Which days of a leave are working days, counted the way salary and the
+ * register count them: the school's weekly offs, and holidays for the whole
+ * school or for the campus (the person's own, or their class's), are skipped.
+ * A half day is 0.5.
  */
 @Component
 public class LeaveDays {
@@ -41,7 +44,17 @@ public class LeaveDays {
     }
 
     public Count forStaff(Staff staff, LocalDate from, LocalDate to, boolean halfDay) {
-        Long campusId = staff.getCampus() == null ? null : staff.getCampus().getId();
+        return count(staff.getCampus() == null ? null : staff.getCampus().getId(), from, to, halfDay);
+    }
+
+    /** A student's school days: the holidays of their class's campus, as the register uses. Full days only. */
+    public Count forSection(Section section, LocalDate from, LocalDate to) {
+        SchoolClass schoolClass = section == null ? null : section.getSchoolClass();
+        Long campusId = schoolClass == null || schoolClass.getCampus() == null ? null : schoolClass.getCampus().getId();
+        return count(campusId, from, to, false);
+    }
+
+    private Count count(Long campusId, LocalDate from, LocalDate to, boolean halfDay) {
         AttendanceSettings week = calendar.settings();
         List<Holiday> inRange = holidays.findAllByHolidayDateBetweenOrderByHolidayDateAsc(from, to);
 

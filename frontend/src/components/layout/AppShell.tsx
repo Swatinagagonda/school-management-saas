@@ -1,4 +1,4 @@
-import { ChevronDown, KeyRound, LogOut, Menu as MenuIcon, UsersRound, X } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, KeyRound, LogOut, Menu as MenuIcon, UsersRound, X } from 'lucide-react'
 import { Suspense, useEffect, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
@@ -8,6 +8,7 @@ import { Menu, type MenuItem } from '@/components/ui/Menu'
 import { PageSkeleton } from '@/components/ui/States'
 import { hasPortal } from '@/features/auth/access'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { SwitchAccountDialog } from '@/features/auth/SwitchAccountDialog'
 import { BRAND_NAME } from '@/features/landing/brand'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
@@ -42,6 +43,7 @@ function readCollapsed(): boolean {
 export function AppShell() {
   const { user, signOut, can } = useAuth()
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [switching, setSwitching] = useState(false)
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const location = useLocation()
   const here = locate(location.pathname)
@@ -82,6 +84,7 @@ export function AppShell() {
     ...(hasPortal(user)
       ? [{ kind: 'link' as const, label: 'Open Parent Portal', to: '/portal', icon: <UsersRound className="size-4" /> }]
       : []),
+    { kind: 'button', label: 'Switch account', onSelect: () => setSwitching(true), icon: <ArrowLeftRight className="size-4" /> },
     { kind: 'separator' },
     { kind: 'button', label: 'Sign out', onSelect: () => void signOut(), icon: <LogOut className="size-4" />, tone: 'danger' },
   ]
@@ -231,6 +234,7 @@ export function AppShell() {
           </ErrorBoundary>
         </main>
       </div>
+      {switching && <SwitchAccountDialog onClose={() => setSwitching(false)} />}
     </div>
     </CampusScopeProvider>
   )

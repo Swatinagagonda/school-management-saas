@@ -30,6 +30,11 @@ public record AuthenticatedUserResponse(
          * {@code GET /settings/school/logo?v=…}, the version changing with each
          * upload so an old logo is never shown from cache. Null without one.
          */
-        String schoolLogoUrl
+        String schoolLogoUrl,
+        /**
+         * Linked to a staff record: someone who works here. False for an
+         * office-only account, which has no "own" leave to ask for.
+         */
+        boolean staffMember
 ) {
 }

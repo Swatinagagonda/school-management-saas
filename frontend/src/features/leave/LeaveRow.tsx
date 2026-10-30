@@ -38,7 +38,16 @@ export function LeaveRow({ row, onOpen, onApprove, onReject, approving, showStat
           >
             {row.name}
           </button>
-          <p className="text-xs text-ink-600">{leaveLine(row)}</p>
+          <p className="text-xs text-ink-600">
+            {row.kind === 'STUDENT' && row.designation ? `${row.designation} · ` : ''}
+            {leaveLine(row)}
+          </p>
+          {row.selfRecorded && (
+            <p className="mt-0.5 text-xs text-ink-600">Recorded by self: nobody else could approve it</p>
+          )}
+          {row.rerouted && row.status === 'REQUESTED' && (
+            <p className="mt-0.5 text-xs text-ink-600">Class teacher away: sent to you</p>
+          )}
           {clash && (
             <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-warning-700">
               <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />

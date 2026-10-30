@@ -86,6 +86,8 @@ export interface AuthenticatedUser {
   mustChangePassword: boolean
   /** The school's logo, "/settings/school/logo?v=…"; absent without one. */
   schoolLogoUrl?: string | null
+  /** Linked to a staff record: someone who works here, with their own leave to ask for. */
+  staffMember?: boolean
 }
 
 export interface LoginResponse {
@@ -618,6 +620,8 @@ export interface AttendanceRosterEntry {
   /** Null means not yet marked -- deliberately not defaulted to PRESENT. */
   status: AttendanceStatus | null
   remarks: string | null
+  /** Approved leave covers this day: shown as Excused until the teacher marks it otherwise. */
+  onLeave: boolean
 }
 
 export interface AttendanceRosterResponse {
@@ -2673,10 +2677,13 @@ export interface LeaveSummary {
   id: string
   kind: LeaveKind
   status: LeaveStatus
-  staffId: string
+  /** Staff leave: the member of staff. */
+  staffId?: string | null
+  /** Student leave: the child. Their class is in designation. */
+  studentId?: string | null
   name: string
   designation?: string | null
-  staffType: StaffType
+  staffType?: StaffType | null
   photoUrl?: string | null
   leaveType: LeaveType
   fromDate: string
@@ -2687,10 +2694,20 @@ export interface LeaveSummary {
   /** Approved leave called off once under way ends on this day. */
   cutShortOn?: string | null
   requestedAt: string
-  /** The busiest of its days: how many other teachers (or other staff) are already off. */
-  clash?: { date: string; others: number; teaching: boolean } | null
+  /** The busiest of its days: how many other teachers (or other staff, or others in the class) are already off. */
+  clash?: { date: string; others: number; teaching: boolean; group?: string | null } | null
   /** The signed-in person asked for it, so they cannot decide on it. */
   yours: boolean
+  /** Student leave sent past the class teacher, who is away or missing. */
+  rerouted: boolean
+  /** Recorded by the person themselves, as nobody else could approve it. */
+  selfRecorded?: boolean
+}
+
+/** Student leave for whoever decides: the classes they teach and the requests that are theirs. */
+export interface StudentLeaveBoard {
+  classTeacherOf: string[]
+  requests: LeaveSummary[]
 }
 
 export interface LeaveDetail {
@@ -2722,4 +2739,6 @@ export interface LeavePreview {
   skipped: { date: string; why: string }[]
   /** What would stop it being sent; null when nothing. */
   problem?: string | null
+  /** Nobody else could approve it, so sending records it straight away. */
+  recordedDirectly?: boolean
 }

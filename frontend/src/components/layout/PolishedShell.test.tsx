@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PageHeader } from './PageHeader'
+import { visibleGroups } from './navigation'
 import { pageIdentity } from './pageIdentity'
 import { Sidebar } from './Sidebar'
 
@@ -93,6 +94,11 @@ describe('Menu groups fold', () => {
     expect(nav.getByRole('button', { name: 'People' })).toBeInTheDocument()
   })
 
+  it('My leave is only for a login linked to a staff record', () => {
+    expect(visibleGroups(() => true, true).flatMap((g) => g.items).map((i) => i.label)).toContain('My leave')
+    expect(visibleGroups(() => true, false).flatMap((g) => g.items).map((i) => i.label)).not.toContain('My leave')
+  })
+
   it('a short menu, which is never folded, has the icons too', () => {
     auth.permissions = ['staff_attendance:mark', 'staff_attendance:read']
     const { nav } = renderSidebar('/')
@@ -136,6 +142,8 @@ describe('Page header colours', () => {
     expect(pageIdentity('/staff/abc')).toMatchObject({ group: 'People' })
     expect(pageIdentity('/staff/abc')!.tone.tile).toContain('bg-violet-600')
     expect(pageIdentity('/timetable/periods')!.tone.tile).toContain('bg-teal-600')
+    // The portal's own pages: Leave is its own, not Home.
+    expect(pageIdentity('/portal/leave')).toMatchObject({ group: 'Leave' })
     expect(pageIdentity('/settings/school')!.tone.tile).toContain('bg-ink-700')
     expect(pageIdentity('/portal/children/x/invoices')).toMatchObject({ group: 'Children' })
   })

@@ -35,6 +35,9 @@ export function SubjectLayout() {
     { label: 'Results', to: `${root}/results` },
     { label: 'Timetable', to: `${root}/timetable` },
   ]
+  if (scope.kind === 'child') {
+    tabs.push({ label: 'Leave', to: `${root}/leave` })
+  }
   if (scope.kind === 'child' && can(FEES_PERMISSION)) {
     tabs.push({ label: 'Fees', to: `${root}/invoices` }, { label: 'Payments', to: `${root}/payments` })
   }
@@ -67,7 +70,7 @@ export function SubjectLayout() {
                     <Badge tone={studentStatusTone(profile.status)}>{humanize(profile.status)}</Badge>
                   )}
                 </div>
-                <p className="text-sm text-ink-500">
+                <p className="text-sm text-ink-600">
                   {[profile.className, profile.sectionName].filter(Boolean).join(' - ') || 'Not placed in a class'}
                   {profile.sessionName ? ` · ${profile.sessionName}` : ''}
                 </p>

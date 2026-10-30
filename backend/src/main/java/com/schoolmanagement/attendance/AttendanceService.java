@@ -98,6 +98,7 @@ public class AttendanceService {
      * decided entirely on the other side.
      */
     private final ApplicationEventPublisher events;
+    private final StudentLeaveCalendar leave;
 
     public AttendanceService(AttendanceRecordRepository attendanceRepository,
                              EnrollmentRepository enrollmentRepository,
@@ -106,7 +107,8 @@ public class AttendanceService {
                              AcademicStructureService academics,
                              AttendanceCalendarService calendar,
                              AttendanceAuthorizer authorizer,
-                             ApplicationEventPublisher events) {
+                             ApplicationEventPublisher events,
+                             StudentLeaveCalendar leave) {
         this.attendanceRepository = attendanceRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.studentRepository = studentRepository;
@@ -115,6 +117,7 @@ public class AttendanceService {
         this.calendar = calendar;
         this.authorizer = authorizer;
         this.events = events;
+        this.leave = leave;
     }
 
     // =====================================================================
@@ -145,8 +148,12 @@ public class AttendanceService {
                     .forEach(record -> existing.put(record.getStudent().getId(), record));
         }
 
+        Set<Long> onLeave = enrolled.isEmpty() ? Set.of()
+                : leave.onLeave(enrolled.stream().map(e -> e.getStudent().getId()).toList(), date);
+
         List<AttendanceRosterEntry> entries = enrolled.stream().map(enrollment -> {
             AttendanceRecord record = existing.get(enrollment.getStudent().getId());
+            boolean away = onLeave.contains(enrollment.getStudent().getId());
             return new AttendanceRosterEntry(
                     enrollment.getStudent().getUuid(),
                     enrollment.getStudent().getAdmissionNumber(),
@@ -154,8 +161,11 @@ public class AttendanceService {
                     enrollment.getRollNumber(),
                     // Null when unmarked. NOT defaulted to PRESENT: that would
                     // let an untouched register be submitted as a full house.
-                    record == null ? null : record.getStatus(),
-                    record == null ? null : record.getRemarks());
+                    // Approved leave is the one exception: Excused, which the
+                    // teacher can still change.
+                    record != null ? record.getStatus() : away ? AttendanceStatus.EXCUSED : null,
+                    record != null ? record.getRemarks() : away ? "Approved leave" : null,
+                    away);
         }).toList();
 
         AttendanceCalendarService.Markability markability = calendar.markability(section, date);

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as portalApi from '@/api/endpoints/portal'
@@ -70,6 +70,16 @@ describe('Getting into the portal', () => {
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Go to the home page' })).toHaveAttribute('href', '/portal')
     expect(screen.getAllByRole('navigation', { name: 'Portal' }).length).toBeGreaterThan(0)
+  })
+
+  it("puts Leave in a parent's menu, after Children", async () => {
+    auth.current = parentUser()
+    renderPortal('/portal')
+    const [nav] = await screen.findAllByRole('navigation', { name: 'Portal' })
+    if (!nav) throw new Error('portal navigation rendered')
+    const labels = within(nav).getAllByRole('link').map((link) => link.textContent?.trim())
+    expect(labels).toEqual(['Home', 'Children', 'Leave', 'Notices', 'Inbox'])
+    expect(within(nav).getByRole('link', { name: 'Leave' })).toHaveAttribute('href', '/portal/leave')
   })
 
   it('sends a parent away from the student-only pages', async () => {

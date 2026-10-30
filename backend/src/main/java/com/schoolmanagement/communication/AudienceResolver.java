@@ -150,6 +150,11 @@ public class AudienceResolver {
         return Audience.staff(deciders, "The school has no principal or administrator who could decide.");
     }
 
+    /** One portal account: the parent who asked for a child's leave. */
+    public Audience portalUser(Long userId) {
+        return Audience.portal(userId == null ? List.of() : List.of(userId), "The account no longer exists.");
+    }
+
     /** One member of staff's own account: who asked for leave, or who approved it. */
     public Audience staffUser(Long userId) {
         return Audience.staff(userId == null ? List.of() : List.of(userId), "The account no longer exists.");

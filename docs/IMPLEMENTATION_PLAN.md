@@ -3055,6 +3055,93 @@ your own, the reason only in the detail, my leave, schools kept apart). Frontend
 ask, decide on the card, the day shows Leave; the accessibility check in light and dark, full and
 empty; no sideways scroll at 360 px.
 
+### Leave requests, Step B: student leave — **COMPLETE** (2026-10-27)
+
+A parent asks for a child's leave in the portal; the class teacher decides, on their dashboard.
+
+**Asking: the portal's "Leave" tab** on each child (parents only; a student does not ask for
+their own). Type (Sick, Family event, Other), From, To, reason. Whole days only: the register is
+taken once a day. The school days are counted as the dates are picked, with the holidays of the
+child's class's campus. Sick leave up to 3 days back; the others from today on; at most 30 days;
+no overlap with the child's own waiting or approved leave; a child not in a class this session
+cannot be asked for yet. Withdraw while waiting; call off approved leave before it starts, or from
+tomorrow once under way (owner rule, as for staff); days already marked Excused stay.
+
+**Who decides**: the class teacher of the child's section when asked. **Rerouted to the principal**
+(anyone with `leave:approve`; the school admin when there is no principal) when the section has no
+class teacher, the class teacher has no login or has left, or is on approved leave today. Worked
+out each time the list is read, so it hands over when the teacher goes on leave and comes back when
+they return. Another teacher can neither see nor decide it.
+
+**The dashboard card**, "Student leave requests": shown to a class teacher always ("Class teacher
+of Grade 5 - A"; "No leave requests waiting." when empty), and to the principal only when something
+was rerouted to them ("Class teacher away: sent to you"). Each row: child, class, dates, school days,
+type, and the clash ("3 others in Grade 5 - A on leave Mon, 9 Nov"), with Approve and Reject (a
+reason the family sees). Never the reason on the card; it is in the detail. The menu's "Leave
+requests" count adds these; the page has Staff and Students tabs (`?tab=students`).
+
+**What approval does**: a register cannot be marked ahead and a register with anyone in it counts as
+taken, so leave is not written ahead. Days whose register was already taken: the child becomes
+Excused (a day they were there stays). Days not yet taken: the register opens with the child
+pre-set to Excused and tagged "On approved leave" (`StudentLeaveCalendar`, asked by attendance and
+answered by the leave module); the teacher can still change it. Excused is not an absence: no
+absence message to the family, and it counts on neither side of the percentage.
+
+**Inbox**: the class teacher (or the principals when rerouted) when asked; the parent, in the
+portal, when decided; whoever approved it when called off. The call-off event is now general
+(`LeaveCancelled`).
+
+**Leave in the portal's top menu** (owner request): Home · Children · Leave · Notices · Inbox, for
+parents only (on a phone, the bottom bar's fifth item). `/portal/leave`: with one child at school,
+their form straight away; with several, a "For" choice of child; every child's requests in one
+list, newest first, each with the child's name. A child who has left or graduated is not offered.
+The child's own Leave tab stays (the same form). `PortalLeavePage.test.tsx` (3), the menu order and
+a student's menu in the portal tests, and the browser test opens it from the menu, dark at 360 px.
+
+**Also**: the line under a child's name on every portal child page ("Grade 5 - A · 2026-2027") was
+`ink-500` on the grey page, 4.47:1; now `ink-600`.
+
+**Tests**: backend `StudentLeaveTest` (12: asking and counting, refusals, own child only, approve
+and the register, reject, another teacher, the clash, rerouted when the class teacher is on leave,
+no class teacher, withdraw and call off, cut short, schools kept apart). Frontend
+`StudentLeaveCard.test.tsx` (5), `ChildLeavePage.test.tsx` (3). Browser `leave-students.spec.ts`:
+the parent asks, the class teacher approves on the card, the register shows Excused on both kinds
+of day, a class without a class teacher goes to the principal; the accessibility check in light and
+dark, full and empty, and no sideways scroll at 360 px.
+
+### My leave for staff only, the only head's leave, and switching account (2026-10-27)
+
+Owner questions: why the principal and the office admin have My leave, and how to move between the
+principal's and the admin's accounts.
+
+**My leave only for a login with a staff record.** Sign-in and `/auth/me` now say `staffMember`
+(the login is linked to a staff record; `StaffMembership`, read under the account's school like
+`StudentAccountStanding`). The menu item is `staffMemberOnly`. An office-only login, such as the
+administrator made when the school registered, no longer sees it; opening the address anyway says
+"This login is an office account" and points to Leave requests.
+
+**The only head's own leave is recorded straight away** (owner decision). When nobody else could
+approve it (no other principal and no other administrator), sending records it as approved, marks
+the days Leave, and flags it `self_recorded` (V36), shown as "Recorded by you" / "Recorded by
+self". The form says so first ("Nobody else approves leave in this school…") and the button reads
+"Record leave". Nobody is notified. With a principal or another admin, nothing changes.
+
+**Who sees money** (answered, unchanged by owner decision): teachers, clerks and other staff never
+see amounts; the admin and accountant enter money; the principal reads it. When the principal and
+the admin are the same person, they use the one school admin login.
+
+**Switch account**, in the account menu of the office and of the portal. The accounts signed in to
+recently on this device are listed by name and role (email, name, role and sign-in page only, never
+a password or token; at most five; `recent-accounts` in local storage). Choosing one signs out and
+opens that sign-in page with the email filled in and the cursor in the password. "Use another
+account" opens an empty sign-in; "Forget these accounts" clears the list. Nothing stays signed in.
+
+**Tests**: backend `LeaveTest` (the flag on `/auth/me`; recorded directly for the only head; the
+principal still decides an admin's leave). Frontend `SwitchAccount.test.tsx` (4), `MyLeavePage`
+(office account; recorded directly), the menu filter. Browser `switch-account.spec.ts`: the office
+admin has no My leave, switches to the principal by name, the email is filled in, and the principal
+has My leave; the dialog passes the accessibility check.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

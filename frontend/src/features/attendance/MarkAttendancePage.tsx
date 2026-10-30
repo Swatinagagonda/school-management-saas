@@ -283,6 +283,7 @@ export function MarkAttendancePage() {
                       </p>
                     </div>
 
+                    {entry.onLeave && <Badge tone="info">On approved leave</Badge>}
                     {!marks[entry.studentId] && <Badge tone="neutral">Not marked</Badge>}
                   </div>
 

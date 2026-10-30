@@ -32,7 +32,7 @@ function row(over: Partial<LeaveSummary>): LeaveSummary {
   return {
     id: 'l-1', kind: 'STAFF', status: 'REQUESTED', staffId: 's-1', name: 'Kavitha Rao', designation: 'Teacher',
     staffType: 'TEACHING', photoUrl: null, leaveType: 'SICK', fromDate: '2026-11-09', toDate: '2026-11-11',
-    halfDay: false, days: '3', cutShortOn: null, requestedAt: '2026-10-27T10:00:00Z', clash: null, yours: false,
+    halfDay: false, days: '3', cutShortOn: null, requestedAt: '2026-10-27T10:00:00Z', clash: null, yours: false, rerouted: false,
     ...over,
   }
 }
