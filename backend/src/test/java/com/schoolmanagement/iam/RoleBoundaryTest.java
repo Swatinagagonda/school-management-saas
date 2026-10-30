@@ -276,13 +276,17 @@ class RoleBoundaryTest {
                     "report:financial", "loan:approve", "marks:correct", "dashboard:principal",
                     "enquiry:read",
                     // Their own leave, and deciding on everyone else's (V35).
-                    "leave:request", "leave:approve"),
+                    "leave:request", "leave:approve",
+                    // A whole section's ID cards (V37).
+                    "id_card:bulk"),
             "OFFICE_CLERK", Set.of(
                     "student:read", "student:create", "student:update", "academics:read",
                     "notice:read", "notice:manage", "dashboard:clerk",
                     "enquiry:read", "enquiry:manage",
                     // Their own leave only; deciding is the principal's (V35).
-                    "leave:request"));
+                    "leave:request",
+                    // A whole section's ID cards (V37).
+                    "id_card:bulk"));
 
     @Test
     @DisplayName("every permission is decided for every system role")

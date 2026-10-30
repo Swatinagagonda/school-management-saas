@@ -20,6 +20,7 @@ import { useToast } from '@/components/ui/ToastProvider'
 import { PORTAL_MANAGE_PERMISSION } from '@/features/auth/access'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { GuardianAlertChoices } from './GuardianAlertChoices'
+import { StudentIdCardButton } from './IdCards'
 import { PortalAccessPanel } from './PortalAccessPanel'
 import { StudentPhotoCard } from './StudentPhotoCard'
 import { showDate, showDateTime } from '@/lib/dates'
@@ -144,6 +145,8 @@ export function StudentDetailPage() {
         action={
           <div className="flex flex-wrap gap-2">
             <PrintLink to={`/print/admission-form/${data.id}`} label="Print admission form" />
+            {/* Only a child studying here now gets a card; the server says the same. */}
+            {data.status === 'ACTIVE' && <StudentIdCardButton studentId={data.id} name={data.fullName} />}
             {can('student:update') && (
               <Button
                                 onClick={() => navigate(`/students/${data.id}/edit`)}

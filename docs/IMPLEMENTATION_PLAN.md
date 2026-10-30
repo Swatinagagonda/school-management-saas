@@ -3198,6 +3198,38 @@ Owner request (2 of 5 that day): keep the enquired list on the dashboard.
   frontend `EnquiriesCard.test.tsx` (5), `DashboardPage.test.tsx` (a teacher gets no card); browser
   `dashboard-enquiries.spec.ts`, with the accessibility check in light and dark.
 
+### Student ID cards (2026-10-30)
+
+Owner request (3 of 5 that day): ID cards from the student's Actions, as a PDF to download.
+
+- **What a card shows** (owner decision): the school's logo, name, address and phone; the child's photo,
+  name, class and section, roll number and blood group (when filled in); "Valid till" the end of the
+  current session; a line for the principal to sign. **Never** the date of birth, admission number or
+  the parent's name and phone: a lost card is read by strangers. No QR code, no back side.
+- **Print:** bank-card size (85.6 x 54 mm), ten to an A4 page, two across and five down, the thin
+  border round each card being where to cut. One child is one card at the top of an A4 page.
+- **Where:** "ID card (PDF)" on the student's page and in the row's actions (View, Edit, ID card,
+  Reset password) for anyone with `student:read`; "ID cards" on the Students list opens a window to
+  choose the class and section, for the admin, clerk and principal only (`id_card:bulk`, V37). Only
+  a child studying here now (ACTIVE) gets a card; the server refuses others and says why.
+- **Row actions, re-measured with four:** words from a table of 1175 px (a window of about 1490 px),
+  icons from 715 px, else the "⋯" menu. A 1366 px laptop shows icons; 1024 (beside the open sidebar)
+  shows the menu.
+- **Server PDFs:** Apache PDFBox 3.0.5, and Noto Sans, Noto Sans Kannada and Noto Sans Devanagari
+  (regular and bold, SIL OFL 1.1) in `resources/fonts`. PDFBox cannot join Kannada and Devanagari
+  letters, so `common/pdf/PdfText` shapes each line with Java's own text engine and draws it as
+  outlines, with the same words underneath as invisible text so the PDF can be searched and copied
+  from. Long names go onto two lines rather than being cut. The same code will serve the admission
+  receipt (Step 4).
+- **Downloads that are refused** now show the server's reason: the API client unpacks an error that
+  came back as a file (this also helps report exports).
+- Tests: backend `IdCardPdfTest` (8: pages, contents, blanks, Kannada and Hindi searchable, letters
+  joined, long names, a broken photo) and `IdCardTest` (6 over HTTP: one card, nothing private,
+  a section without those who left, refusals, who may, another school); `RoleBoundaryTest` records
+  `id_card:bulk`. Frontend `idCards.test.ts` (3), `StudentsListPage.test.tsx` (+4, and the row action
+  tests for four actions); browser `id-cards.spec.ts` (both downloads are real PDFs; accessibility in
+  light and dark) and `students-list.spec.ts` (the new widths).
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

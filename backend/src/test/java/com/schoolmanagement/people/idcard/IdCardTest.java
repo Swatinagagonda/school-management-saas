@@ -1,0 +1,270 @@
+package com.schoolmanagement.people.idcard;
+
+import com.schoolmanagement.academics.AcademicStructureService;
+import com.schoolmanagement.academics.dto.ClassRequest;
+import com.schoolmanagement.academics.dto.ClassResponse;
+import com.schoolmanagement.academics.dto.SectionRequest;
+import com.schoolmanagement.academics.dto.SectionResponse;
+import com.schoolmanagement.iam.role.RoleRepository;
+import com.schoolmanagement.iam.user.User;
+import com.schoolmanagement.iam.user.UserRepository;
+import com.schoolmanagement.people.guardian.Relationship;
+import com.schoolmanagement.people.guardian.dto.GuardianRequest;
+import com.schoolmanagement.people.student.Gender;
+import com.schoolmanagement.people.student.StudentService;
+import com.schoolmanagement.people.student.StudentStatus;
+import com.schoolmanagement.people.student.dto.StudentDetail;
+import com.schoolmanagement.people.student.dto.StudentRequest;
+import com.schoolmanagement.people.student.dto.UpdateStudentStatusRequest;
+import com.schoolmanagement.platform.plan.PlanRepository;
+import com.schoolmanagement.platform.school.School;
+import com.schoolmanagement.platform.school.SchoolClock;
+import com.schoolmanagement.platform.school.SchoolRepository;
+import com.schoolmanagement.platform.session.AcademicSession;
+import com.schoolmanagement.platform.session.AcademicSessionRepository;
+import com.schoolmanagement.security.jwt.JwtService;
+import com.schoolmanagement.tenant.TenantContext;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Supplier;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+
+/**
+ * Student ID cards over HTTP, as a browser asks for them: one child's card,
+ * a whole section's, who may download which, what a card must never print,
+ * and the separation of schools.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@DisplayName("Student ID cards")
+class IdCardTest {
+
+    private static final LocalDate BORN = LocalDate.of(2015, 6, 15);
+
+    @Autowired private StudentService students;
+    @Autowired private AcademicStructureService academics;
+    @Autowired private SchoolClock clock;
+    @Autowired private SchoolRepository schoolRepository;
+    @Autowired private PlanRepository planRepository;
+    @Autowired private AcademicSessionRepository sessionRepository;
+    @Autowired private UserRepository userRepository;
+    @Autowired private RoleRepository roleRepository;
+    @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired private TransactionTemplate transactionTemplate;
+    @Autowired private MockMvc mvc;
+    @Autowired private JwtService jwt;
+    @Autowired private EntityManager entityManager;
+
+    private Long schoolId;
+    private LocalDate today;
+    private LocalDate sessionEnd;
+    private SectionResponse fiveA;
+    private SectionResponse sixB;
+    private String admin;
+
+    @BeforeEach
+    void setUp() {
+        schoolId = newSchool("Cards");
+        in(schoolId, () -> {
+            School school = schoolRepository.findById(schoolId).orElseThrow();
+            school.setAddress("12 MG Road");
+            school.setCity("Mysuru");
+            school.setPhone("0821 245 6789");
+            return schoolRepository.save(school);
+        });
+        today = in(schoolId, () -> clock.today());
+        LocalDate start = today.minusMonths(6).withDayOfMonth(1);
+        sessionEnd = start.plusYears(1).minusDays(1);
+        in(schoolId, () -> sessionRepository.save(new AcademicSession("Current", start, sessionEnd, true)));
+        ClassResponse grade5 = in(schoolId, () -> academics.createClass(new ClassRequest("Grade 5", 5, null)));
+        ClassResponse grade6 = in(schoolId, () -> academics.createClass(new ClassRequest("Grade 6", 6, null)));
+        fiveA = in(schoolId, () -> academics.createSection(grade5.id(), new SectionRequest("A", 40, null)));
+        sixB = in(schoolId, () -> academics.createSection(grade6.id(), new SectionRequest("B", 40, null)));
+        admin = token(schoolId, "SCHOOL_ADMIN");
+    }
+
+    @AfterEach
+    void clear() {
+        SecurityContextHolder.clearContext();
+        TenantContext.clear();
+    }
+
+    @Test
+    @DisplayName("one child's card: a PDF to save, with the school, name, class, roll number, blood group and validity")
+    void oneCard() throws Exception {
+        StudentDetail asha = admit("Asha", "Rao", "7", "B+", fiveA);
+
+        MockHttpServletResponse response = call("/students/" + asha.id() + "/id-card", admin);
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(response.getContentType()).isEqualTo("application/pdf");
+        assertThat(response.getHeader(HttpHeaders.CONTENT_DISPOSITION))
+                .startsWith("attachment").contains("id-card-" + asha.admissionNumber() + ".pdf");
+        assertThat(response.getHeader(HttpHeaders.CACHE_CONTROL)).contains("no-store");
+
+        byte[] pdf = response.getContentAsByteArray();
+        assertThat(IdCardPdfTest.pageCount(pdf)).isEqualTo(1);
+        assertThat(IdCardPdfTest.text(pdf)).contains("Cards ", "12 MG Road, Mysuru", "Phone: 0821 245 6789",
+                "Asha Rao", "Grade 5 – A", "Roll no.", "7", "Blood group", "B+",
+                "Valid till " + day(sessionEnd), "Principal");
+    }
+
+    @Test
+    @DisplayName("a card never prints the date of birth, the admission number, or the parent's name and phone")
+    void nothingPrivate() throws Exception {
+        StudentDetail asha = admit("Asha", "Rao", "7", "B+", fiveA);
+        String text = IdCardPdfTest.text(call("/students/" + asha.id() + "/id-card", admin).getContentAsByteArray());
+
+        assertThat(text).doesNotContain(asha.admissionNumber())
+                .doesNotContain(day(BORN), BORN.toString())
+                .doesNotContain("Lata", "98450", "11111");
+        String section = IdCardPdfTest.text(call("/academics/sections/" + fiveA.id() + "/id-cards", admin)
+                .getContentAsByteArray());
+        assertThat(section).doesNotContain(asha.admissionNumber()).doesNotContain("Lata", "98450");
+    }
+
+    @Test
+    @DisplayName("a section's cards: everyone studying there, ten to a page; not those who left, nor another section")
+    void wholeSection() throws Exception {
+        for (int i = 1; i <= 11; i++) {
+            admit("Child" + i, "Rao", String.valueOf(i), null, fiveA);
+        }
+        StudentDetail left = admit("Gone", "Away", "12", null, fiveA);
+        in(schoolId, () -> students.changeStatus(left.id(), new UpdateStudentStatusRequest(StudentStatus.WITHDRAWN, "Moved")));
+        admit("Other", "Section", "1", null, sixB);
+
+        MockHttpServletResponse response = call("/academics/sections/" + fiveA.id() + "/id-cards", admin);
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(response.getHeader(HttpHeaders.CONTENT_DISPOSITION)).contains("id-cards-Grade-5-A.pdf");
+        byte[] pdf = response.getContentAsByteArray();
+        assertThat(IdCardPdfTest.pageCount(pdf)).isEqualTo(2);
+        assertThat(IdCardPdfTest.text(pdf)).contains("Child1 Rao", "Child10 Rao", "Child11 Rao")
+                .doesNotContain("Gone Away", "Other Section");
+    }
+
+    @Test
+    @DisplayName("refused, with the reason: a child who has left, and a section with nobody studying in it")
+    void refused() throws Exception {
+        StudentDetail left = admit("Gone", "Away", "1", null, fiveA);
+        in(schoolId, () -> students.changeStatus(left.id(), new UpdateStudentStatusRequest(StudentStatus.WITHDRAWN, "Moved")));
+
+        MockHttpServletResponse one = call("/students/" + left.id() + "/id-card", admin);
+        assertThat(one.getStatus()).isEqualTo(422);
+        assertThat(one.getContentAsString()).contains("Only a student who is studying here gets an ID card. Gone Away has left the school.");
+
+        MockHttpServletResponse empty = call("/academics/sections/" + sixB.id() + "/id-cards", admin);
+        assertThat(empty.getStatus()).isEqualTo(422);
+        assertThat(empty.getContentAsString()).contains("No students are studying in Grade 6 B this session.");
+    }
+
+    @Test
+    @DisplayName("one card for anyone who sees students; a whole section only for the admin, clerk and principal; never the portal")
+    void whoMay() throws Exception {
+        StudentDetail asha = admit("Asha", "Rao", "7", null, fiveA);
+        String one = "/students/" + asha.id() + "/id-card";
+        String section = "/academics/sections/" + fiveA.id() + "/id-cards";
+
+        for (String role : List.of("SCHOOL_ADMIN", "OFFICE_CLERK", "PRINCIPAL")) {
+            String t = token(schoolId, role);
+            assertThat(call(one, t).getStatus()).as(role + " one card").isEqualTo(200);
+            assertThat(call(section, t).getStatus()).as(role + " section").isEqualTo(200);
+        }
+        String teacher = token(schoolId, "TEACHER");
+        assertThat(call(one, teacher).getStatus()).as("teacher one card").isEqualTo(200);
+        assertThat(call(section, teacher).getStatus()).as("teacher section").isEqualTo(403);
+        String accountant = token(schoolId, "ACCOUNTANT");
+        assertThat(call(section, accountant).getStatus()).as("accountant section").isEqualTo(403);
+        // The child's own student login, and a parent login: the portal has no ID cards yet.
+        String own = studentLogin(asha);
+        assertThat(call(one, own).getStatus()).as("the child's own login, one card").isEqualTo(403);
+        assertThat(call(section, own).getStatus()).as("the child's own login, section").isEqualTo(403);
+        String parent = token(schoolId, "PARENT");
+        assertThat(call(one, parent).getStatus()).as("parent one card").isEqualTo(403);
+        assertThat(call(section, parent).getStatus()).as("parent section").isEqualTo(403);
+    }
+
+    @Test
+    @DisplayName("another school gets 404 for this school's child and section")
+    void otherSchool() throws Exception {
+        StudentDetail asha = admit("Asha", "Rao", "7", null, fiveA);
+        String other = token(newSchool("Other"), "SCHOOL_ADMIN");
+        assertThat(call("/students/" + asha.id() + "/id-card", other).getStatus()).isEqualTo(404);
+        assertThat(call("/academics/sections/" + fiveA.id() + "/id-cards", other).getStatus()).isEqualTo(404);
+        assertThat(call("/students/" + UUID.randomUUID() + "/id-card", admin).getStatus()).isEqualTo(404);
+    }
+
+    // =====================================================================
+
+    private StudentDetail admit(String first, String last, String roll, String bloodGroup, SectionResponse section) {
+        StudentRequest request = new StudentRequest(first, last, BORN, Gender.FEMALE, today, null, bloodGroup,
+                null, null, null, null, null, null, null,
+                List.of(new GuardianRequest("Lata", last, "98450 11111", null, null, null, null,
+                        Relationship.MOTHER, true, true, true, null)),
+                section.id(), roll);
+        return in(schoolId, () -> students.admit(request));
+    }
+
+    private MockHttpServletResponse call(String path, String token) throws Exception {
+        return mvc.perform(get("/api/v1" + path).header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andReturn().getResponse();
+    }
+
+    private static String day(LocalDate date) {
+        return String.format("%02d-%02d-%d", date.getDayOfMonth(), date.getMonthValue(), date.getYear());
+    }
+
+    private Long newSchool(String prefix) {
+        TenantContext.clear();
+        var premium = planRepository.findByCode("PREMIUM").orElseThrow();
+        return transactionTemplate.execute(status -> {
+            String u = UUID.randomUUID().toString().substring(0, 8);
+            return schoolRepository.save(new School(prefix + " " + u, "IC" + u, "ic" + u, premium)).getId();
+        });
+    }
+
+    private <T> T in(Long school, Supplier<T> action) {
+        return TenantContext.runAs(school, () -> transactionTemplate.execute(s -> action.get()));
+    }
+
+    /** A STUDENT login linked from the child's record, as the portal makes one. */
+    private String studentLogin(StudentDetail child) {
+        User user = login(schoolId, "STUDENT");
+        in(schoolId, () -> entityManager.createNativeQuery("UPDATE students SET user_id = :user WHERE uuid = :id")
+                .setParameter("user", user.getId()).setParameter("id", child.id()).executeUpdate());
+        return jwt.issueAccessToken(user.getId(), user.getUuid(), user.getSchoolId(), user.roleCodes());
+    }
+
+    private String token(Long school, String roleCode) {
+        User user = login(school, roleCode);
+        return jwt.issueAccessToken(user.getId(), user.getUuid(), user.getSchoolId(), user.roleCodes());
+    }
+
+    private User login(Long school, String roleCode) {
+        return in(school, () -> {
+            var role = roleRepository.findSystemRoleByCode(roleCode).orElseThrow();
+            User u = new User(school, roleCode.toLowerCase() + "+" + UUID.randomUUID().toString().substring(0, 8)
+                    + "@school.test", passwordEncoder.encode("IrrelevantPass12345"), "Card", "Tester");
+            u.addRole(role);
+            return userRepository.save(u);
+        });
+    }
+}

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as academicsApi from '@/api/endpoints/academics'
+import * as idCardsApi from '@/api/endpoints/idCards'
 import * as portalApi from '@/api/endpoints/portalAccounts'
 import * as studentsApi from '@/api/endpoints/students'
 import type { PageResponse, PortalAccountsResponse, StudentSummary } from '@/api/types'
@@ -22,6 +23,7 @@ vi.mock('@/api/endpoints/academics', () => ({ fetchClasses: vi.fn() }))
 vi.mock('@/api/endpoints/schoolAdmin', () => ({ fetchCampuses: vi.fn() }))
 vi.mock('@/components/ui/ToastProvider', () => ({ useToast: () => ({ error: vi.fn(), success: vi.fn() }) }))
 vi.mock('@/api/endpoints/portalAccounts', () => ({ fetchPortalAccounts: vi.fn(), resetPortalPassword: vi.fn() }))
+vi.mock('@/api/endpoints/idCards', () => ({ downloadStudentIdCard: vi.fn(), downloadSectionIdCards: vi.fn() }))
 
 const asha: StudentSummary = {
   id: 'st-1', admissionNumber: 'ADM-2026-0001', firstName: 'Asha', lastName: 'Rao', fullName: 'Asha Rao',
@@ -153,7 +155,7 @@ describe('StudentsListPage', () => {
     expect(ageCell).toHaveClass('@5xl:px-4!')
   })
 
-  it('offers view, edit and reset in the row menu to an administrator', async () => {
+  it('offers view, edit, the ID card and reset in the row menu to an administrator', async () => {
     const user = userEvent.setup()
     renderPage()
 
@@ -163,15 +165,16 @@ describe('StudentsListPage', () => {
     expect(within(menu).getByRole('menuitem', { name: /View profile/ })).toHaveAttribute('href', '/students/st-1')
     expect(within(menu).getByRole('menuitem', { name: /Edit/ })).toHaveAttribute('href', '/students/st-1/edit')
     expect(within(menu).getByRole('menuitem', { name: /Reset portal password/ })).toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: /ID card/ })).toBeInTheDocument()
   })
 
-  it('offers only View profile to someone who can only read students', async () => {
+  it('offers View profile and the ID card to someone who can only read students', async () => {
     auth.permissions = ['student:read']
     const user = userEvent.setup()
     renderPage()
 
     await user.click(await screen.findByRole('button', { name: 'Actions for Asha Rao' }))
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['View profile'])
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['View profile', 'ID card (PDF)'])
   })
 
   it("resets a parent's portal password from the row", async () => {
@@ -197,8 +200,8 @@ describe('StudentsListPage', () => {
     expect(portalApi.resetPortalPassword).toHaveBeenCalledWith({ kind: 'guardian', id: 'g-1' }, 'Temporary-Pass-2026')
   })
 
-  it('shows View, Edit and Reset password as coloured buttons with words on a wide table, and nothing else', async () => {
-    tableWidth(1000)
+  it('shows View, Edit, ID card and Reset password as coloured buttons with words on a wide table, and nothing else', async () => {
+    tableWidth(1175)
     vi.mocked(portalApi.fetchPortalAccounts).mockResolvedValue(accounts)
     const user = userEvent.setup()
     renderPage()
@@ -216,10 +219,11 @@ describe('StudentsListPage', () => {
     expect(edit).toHaveClass('bg-success-50', 'text-success-700')
     expect(reset).toHaveTextContent('Reset password')
     expect(reset).toHaveClass('bg-warning-50', 'text-warning-700')
+    expect(within(cell).getByRole('button', { name: 'ID card for Asha Rao' })).toHaveTextContent('ID card')
     // One set only: no menu, and no hidden icon copies.
     expect(within(cell).queryByRole('button', { name: /^Actions for/ })).not.toBeInTheDocument()
     expect(within(cell).getAllByRole('link')).toHaveLength(2)
-    expect(within(cell).getAllByRole('button')).toHaveLength(1)
+    expect(within(cell).getAllByRole('button')).toHaveLength(2)
 
     // Reset opens the same dialog as the menu did.
     await user.click(reset)
@@ -227,7 +231,7 @@ describe('StudentsListPage', () => {
   })
 
   it('shows them as small coloured icons with tooltips on a medium table', async () => {
-    tableWidth(999)
+    tableWidth(1174)
     renderPage()
     const cell = within(await ashaRow()).getAllByRole('cell').at(-1)!
 
@@ -239,13 +243,14 @@ describe('StudentsListPage', () => {
     const reset = within(cell).getByRole('button', { name: 'Reset portal password for Asha Rao' })
     expect(reset).toHaveAttribute('title', 'Reset password')
     expect(reset).toHaveClass('bg-warning-50')
+    expect(within(cell).getByRole('button', { name: 'ID card for Asha Rao' })).toHaveAttribute('title', 'ID card')
     expect(within(cell).queryByRole('button', { name: /^Actions for/ })).not.toBeInTheDocument()
     expect(within(cell).getAllByRole('link')).toHaveLength(2)
-    expect(within(cell).getAllByRole('button')).toHaveLength(1)
+    expect(within(cell).getAllByRole('button')).toHaveLength(2)
   })
 
   it('keeps the one "⋯" menu on a narrow table', async () => {
-    tableWidth(679)
+    tableWidth(714)
     renderPage()
     const cell = within(await ashaRow()).getAllByRole('cell').at(-1)!
     expect(within(cell).getByRole('button', { name: 'Actions for Asha Rao' })).toBeInTheDocument()
@@ -253,14 +258,14 @@ describe('StudentsListPage', () => {
     expect(within(cell).getAllByRole('button')).toHaveLength(1)
   })
 
-  it('shows only View as a button to someone who can only read students', async () => {
+  it('shows only View and the ID card as buttons to someone who can only read students', async () => {
     tableWidth(1200)
     auth.permissions = ['student:read']
     renderPage()
     const cell = within(await ashaRow()).getAllByRole('cell').at(-1)!
     expect(within(cell).getByRole('link', { name: 'View Asha Rao' })).toBeInTheDocument()
     expect(within(cell).queryByRole('link', { name: 'Edit Asha Rao' })).not.toBeInTheDocument()
-    expect(within(cell).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(cell).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['ID card for Asha Rao'])
   })
 
   it('says so when nobody has a portal login yet', async () => {
@@ -277,5 +282,51 @@ describe('StudentsListPage', () => {
 
     expect(await screen.findByText('No portal logins yet')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: "student's profile" })).toHaveAttribute('href', '/students/st-1')
+  })
+
+  it("downloads the ID card from the row", async () => {
+    vi.mocked(idCardsApi.downloadStudentIdCard).mockResolvedValue(undefined)
+    tableWidth(1200)
+    const user = userEvent.setup()
+    renderPage()
+    const cell = within(await ashaRow()).getAllByRole('cell').at(-1)!
+    await user.click(within(cell).getByRole('button', { name: 'ID card for Asha Rao' }))
+    expect(idCardsApi.downloadStudentIdCard).toHaveBeenCalledWith('st-1')
+  })
+
+  it('no ID card for a student who has left', async () => {
+    vi.mocked(studentsApi.fetchStudents).mockResolvedValue({ ...page, content: [{ ...asha, status: 'WITHDRAWN' }] })
+    tableWidth(1200)
+    renderPage()
+    const cell = within(await ashaRow()).getAllByRole('cell').at(-1)!
+    expect(within(cell).queryByRole('button', { name: 'ID card for Asha Rao' })).not.toBeInTheDocument()
+  })
+
+  it("a whole section's ID cards: the button for the office and the principal, the section chosen, then the PDF", async () => {
+    auth.permissions = ['student:read', 'academics:read', 'id_card:bulk']
+    vi.mocked(academicsApi.fetchClasses).mockResolvedValue([{
+      id: 'c5', name: 'Grade 5', numericLevel: 5, displayOrder: 5, campusId: null, campusName: null, totalStudents: 30,
+      sections: [{ id: 'sec-a', name: 'A', displayName: 'Grade 5 - A', classId: 'c5', className: 'Grade 5' } as never],
+    }])
+    vi.mocked(idCardsApi.downloadSectionIdCards).mockResolvedValue(undefined)
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'ID cards' }))
+    const dialog = await screen.findByRole('dialog', { name: 'ID cards for a section' })
+    const download = within(dialog).getByRole('button', { name: 'Download PDF' })
+    expect(download).toBeDisabled()
+    await user.selectOptions(within(dialog).getByLabelText('Class'), 'c5')
+    await user.selectOptions(within(dialog).getByLabelText('Section'), 'sec-a')
+    await user.click(download)
+    expect(idCardsApi.downloadSectionIdCards).toHaveBeenCalledWith('sec-a')
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  }, 20_000)
+
+  it('no section ID cards button for a teacher', async () => {
+    auth.permissions = ['student:read', 'academics:read']
+    renderPage()
+    await ashaRow()
+    expect(screen.queryByRole('button', { name: 'ID cards' })).not.toBeInTheDocument()
   })
 })

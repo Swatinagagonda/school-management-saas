@@ -152,6 +152,16 @@ apiClient.interceptors.response.use(
       }
     }
 
+    // A download (a PDF, an export) that is refused still answers with the
+    // standard error, but packed as a file: unpack it so its message shows.
+    if (error.response?.data instanceof Blob && error.response.data.type.includes('json')) {
+      try {
+        error.response.data = JSON.parse(await error.response.data.text())
+      } catch {
+        // Not readable after all: falls through to the generic message.
+      }
+    }
+
     return Promise.reject(toApiError(error))
   },
 )

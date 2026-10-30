@@ -65,6 +65,15 @@
 			<version>1.28.0</version>
 		</dependency>
 
+		<!-- PDF: student ID cards and the admission receipt. Apache 2.0, pure Java.
+		     Indian scripts are shaped by Java's own text engine and drawn as
+		     outlines; PDFBox writes the page and a hidden, searchable text layer. -->
+		<dependency>
+			<groupId>org.apache.pdfbox</groupId>
+			<artifactId>pdfbox</artifactId>
+			<version>3.0.5</version>
+		</dependency>
+
 		<!-- Authentication and authorisation (Phase 3) -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
