@@ -13,8 +13,10 @@ import com.schoolmanagement.people.guardian.Relationship;
 import com.schoolmanagement.people.guardian.dto.GuardianRequest;
 import com.schoolmanagement.people.student.Gender;
 import com.schoolmanagement.people.student.StudentService;
+import com.schoolmanagement.people.student.StudentStatus;
 import com.schoolmanagement.people.student.dto.StudentDetail;
 import com.schoolmanagement.people.student.dto.StudentRequest;
+import com.schoolmanagement.people.student.dto.UpdateStudentStatusRequest;
 import com.schoolmanagement.platform.plan.PlanRepository;
 import com.schoolmanagement.platform.school.School;
 import com.schoolmanagement.platform.school.SchoolClock;
@@ -146,6 +148,81 @@ class AdmissionFormTest {
         assertThat(mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, "Bearer " + token(other, "SCHOOL_ADMIN")))
                 .andReturn().getResponse().getStatus()).isEqualTo(404);
         assertThat(mvc.perform(get(path)).andReturn().getResponse().getStatus()).isEqualTo(401);
+    }
+
+    // ------------------------------------------------------------- receipt
+
+    @Test
+    @DisplayName("the admission receipt: a PDF for the family with the school, the admission, the child and both parents, mother first")
+    void receipt() throws Exception {
+        StudentDetail meera = admit(fiveA.id(), "7");
+        in(schoolId, () -> {
+            School school = schoolRepository.findById(schoolId).orElseThrow();
+            school.setAddress("1 Temple Road");
+            school.setCity("Mysuru");
+            school.setPhone("0821 245 6789");
+            return schoolRepository.save(school);
+        });
+
+        var response = mvc.perform(get("/api/v1/students/" + meera.id() + "/admission-receipt")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token(schoolId, "OFFICE_CLERK"))).andReturn().getResponse();
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(response.getContentType()).isEqualTo("application/pdf");
+        assertThat(response.getHeader(HttpHeaders.CONTENT_DISPOSITION))
+                .isEqualTo("attachment; filename=\"admission-receipt-" + meera.admissionNumber() + ".pdf\"");
+        assertThat(response.getHeader(HttpHeaders.CACHE_CONTROL)).contains("no-store");
+
+        String text = pdfText(response.getContentAsByteArray());
+        assertThat(text).contains(schoolName, "1 Temple Road, Mysuru", "Phone: 0821 245 6789", "Admission receipt",
+                "Admission no. " + meera.admissionNumber(), "Date of admission " + day(today), "Session 2026-27",
+                "Student's name Meera Iyer", "Date of birth 15-06-2015", "Gender Female",
+                "Class and section Grade 5 – A", "Roll no. 7",
+                "Lata Iyer", "Mother", "+919845011111", "Ravi Iyer", "Father", "+919845022222",
+                "Received by (school office)", "Printed on " + day(today));
+        assertThat(text.indexOf("Lata Iyer")).isLessThan(text.indexOf("Ravi Iyer"));
+    }
+
+    @Test
+    @DisplayName("the receipt for a child not yet placed says so; and one who has since left still gets theirs")
+    void receiptNotPlacedOrLeft() throws Exception {
+        StudentDetail meera = admit(null, null);
+        String text = pdfText(mvc.perform(get("/api/v1/students/" + meera.id() + "/admission-receipt")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token(schoolId, "SCHOOL_ADMIN")))
+                .andReturn().getResponse().getContentAsByteArray());
+        assertThat(text).contains("Class and section Not yet placed in a class").doesNotContain("Roll no.");
+
+        in(schoolId, () -> students.changeStatus(meera.id(),
+                new UpdateStudentStatusRequest(StudentStatus.WITHDRAWN, "Moved away")));
+        assertThat(mvc.perform(get("/api/v1/students/" + meera.id() + "/admission-receipt")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token(schoolId, "SCHOOL_ADMIN")))
+                .andReturn().getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("the receipt over HTTP: a teacher may; a parent login may not; another school gets 404; nobody signed in gets 401")
+    void receiptAccess() throws Exception {
+        StudentDetail meera = admit(fiveA.id(), null);
+        String path = "/api/v1/students/" + meera.id() + "/admission-receipt";
+        assertThat(status(path, token(schoolId, "TEACHER"))).isEqualTo(200);
+        assertThat(status(path, token(schoolId, "PARENT"))).isEqualTo(403);
+        Long other = newSchool("Other " + UUID.randomUUID().toString().substring(0, 8));
+        assertThat(status(path, token(other, "SCHOOL_ADMIN"))).isEqualTo(404);
+        assertThat(mvc.perform(get(path)).andReturn().getResponse().getStatus()).isEqualTo(401);
+    }
+
+    private int status(String path, String token) throws Exception {
+        return mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, "Bearer " + token)).andReturn().getResponse().getStatus();
+    }
+
+    private static String pdfText(byte[] pdf) throws java.io.IOException {
+        try (var document = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            // One space between a label and its value, however far apart they sit on the page.
+            return new org.apache.pdfbox.text.PDFTextStripper().getText(document).replaceAll("[ \t]+", " ");
+        }
+    }
+
+    private static String day(LocalDate date) {
+        return String.format("%02d-%02d-%d", date.getDayOfMonth(), date.getMonthValue(), date.getYear());
     }
 
     // -------------------------------------------------------------- helpers

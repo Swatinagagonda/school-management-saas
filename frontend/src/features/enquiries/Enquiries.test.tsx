@@ -57,7 +57,7 @@ function page(content: Enquiry[]): PageResponse<Enquiry> {
 
 function Where() {
   const location = useLocation()
-  return <p data-testid="where">{location.pathname + location.search}</p>
+  return <p data-testid="where" data-state={JSON.stringify(location.state)}>{location.pathname + location.search}</p>
 }
 
 function renderAt(path: string) {
@@ -239,5 +239,7 @@ describe('Admitting from an enquiry', () => {
     }), 'e1'))
     // The button says Saved for a moment, then the student's page opens.
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/students/st1'))
+    // The student's page is told the child was just admitted, so it offers the admission receipt.
+    expect(screen.getByTestId('where')).toHaveAttribute('data-state', '{"admitted":true}')
   })
 })

@@ -216,7 +216,8 @@ export function StudentFormPage() {
       void queryClient.invalidateQueries({ queryKey: ['students'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       if (enquiryId) void queryClient.invalidateQueries({ queryKey: ['enquiries'] })
-      button.markSavedThen(() => navigate(`/students/${student.id}`))
+      // A new admission opens with the note offering the admission receipt.
+      button.markSavedThen(() => navigate(`/students/${student.id}`, isEdit ? undefined : { state: { admitted: true } }))
     },
   })
 

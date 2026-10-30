@@ -2,13 +2,13 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { IdCard } from 'lucide-react'
 import { useState } from 'react'
 import { fetchClasses } from '@/api/endpoints/academics'
-import { downloadSectionIdCards } from '@/api/endpoints/idCards'
+import { downloadSectionIdCards } from '@/api/endpoints/studentPdfs'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useToast } from '@/components/ui/ToastProvider'
-import { errorText, useStudentIdCard } from './useStudentIdCard'
+import { errorText, useStudentIdCard } from './useStudentPdfs'
 
 /** "ID card (PDF)" on a student's page. */
 export function StudentIdCardButton({ studentId, name }: { studentId: string; name: string }) {

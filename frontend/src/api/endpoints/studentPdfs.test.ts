@@ -1,7 +1,7 @@
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, apiClient } from '@/api/client'
-import { downloadSectionIdCards, downloadStudentIdCard } from './idCards'
+import { downloadAdmissionReceipt, downloadSectionIdCards, downloadStudentIdCard } from './studentPdfs'
 import * as reports from './reports'
 
 vi.mock('./reports', async (original) => ({ ...(await original<typeof import('./reports')>()), saveBlob: vi.fn() }))
@@ -18,7 +18,7 @@ afterEach(() => {
   apiClient.defaults.adapter = realAdapter
 })
 
-describe('ID card downloads', () => {
+describe('Student PDF downloads', () => {
   it("saves one child's PDF under the name the server gives", async () => {
     const pdf = new Blob(['%PDF-1.7'], { type: 'application/pdf' })
     answer((config) => {
@@ -52,5 +52,14 @@ describe('ID card downloads', () => {
     expect(refused).toBeInstanceOf(ApiError)
     expect((refused as ApiError).message).toBe(body.message)
     expect(reports.saveBlob).not.toHaveBeenCalled()
+  })
+  it('the admission receipt: its own address and file name', async () => {
+    answer((config) => {
+      expect(config.url).toBe('/students/st-1/admission-receipt')
+      return { data: new Blob(['%PDF']), status: 200, statusText: 'OK', config,
+        headers: new AxiosHeaders({ 'content-disposition': 'attachment; filename="admission-receipt-ADM-2026-000001.pdf"' }) }
+    })
+    await downloadAdmissionReceipt('st-1')
+    expect(reports.saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'admission-receipt-ADM-2026-000001.pdf')
   })
 })

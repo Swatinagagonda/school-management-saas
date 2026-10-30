@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Activity, Archive, History, Pencil, Phone, Trash2, UserPlus, UserRound, Users } from 'lucide-react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import {
   archiveStudent,
@@ -19,6 +20,7 @@ import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
 import { PORTAL_MANAGE_PERMISSION } from '@/features/auth/access'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { AdmissionReceiptButton, JustAdmittedNote } from './AdmissionReceipt'
 import { GuardianAlertChoices } from './GuardianAlertChoices'
 import { StudentIdCardButton } from './IdCards'
 import { PortalAccessPanel } from './PortalAccessPanel'
@@ -39,8 +41,15 @@ export function StudentDetailPage() {
   const toast = useToast()
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const location = useLocation()
   const queryClient = useQueryClient()
   const { can } = useAuth()
+  // Set by the admission form when it opens this page for the child it just admitted.
+  // Shown once: the browser would otherwise bring the note back on every refresh.
+  const [justAdmitted] = useState(() => (location.state as { admitted?: boolean } | null)?.admitted === true)
+  useEffect(() => {
+    if (justAdmitted) navigate(location.pathname, { replace: true, state: null })
+  }, [justAdmitted, navigate, location.pathname])
 
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ['students', id],
@@ -145,6 +154,7 @@ export function StudentDetailPage() {
         action={
           <div className="flex flex-wrap gap-2">
             <PrintLink to={`/print/admission-form/${data.id}`} label="Print admission form" />
+            <AdmissionReceiptButton studentId={data.id} name={data.fullName} />
             {/* Only a child studying here now gets a card; the server says the same. */}
             {data.status === 'ACTIVE' && <StudentIdCardButton studentId={data.id} name={data.fullName} />}
             {can('student:update') && (
@@ -167,6 +177,8 @@ export function StudentDetailPage() {
           </div>
         }
       />
+
+      {justAdmitted && <JustAdmittedNote studentId={data.id} name={data.fullName} />}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
