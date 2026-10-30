@@ -20,6 +20,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -61,15 +65,79 @@ public class IdCardService {
         return new IdCardPreviewImage(picture.png(), file.cards(), picture.pages());
     }
 
+    /** Whether the school's logo will print well on every card. */
+    public enum LogoCheck {
+        OK, MISSING, LOW_QUALITY
+    }
+
+    /** A logo whose shorter side is below this prints blurry at the card's size. */
+    static final int LOGO_MIN_PIXELS = 200;
+
+    /**
+     * One card in a design that may not be saved yet, for the design page:
+     * the chosen student's, or -- none chosen -- a student with a photo,
+     * else any student at school, else a made-up one.
+     */
+    @Transactional(readOnly = true)
+    public IdCardPreviewImage previewWith(IdCardTemplate design, UUID studentId) {
+        Loaded school = loaded();
+        IdCardPdf.Card card;
+        if (studentId != null) {
+            Student student = students.findByUuid(studentId)
+                    .filter(s -> !s.isDeleted())
+                    .orElseThrow(() -> ResourceNotFoundException.of("Student", studentId));
+            Enrollment now = enrollments.findCurrentForStudents(List.of(student.getId())).stream().findFirst().orElse(null);
+            card = card(student, now);
+        } else {
+            card = sampleStudent();
+        }
+        IdCardPreview.Picture picture = IdCardPreview.ofCard(IdCardPdf.write(design, school.parts(), List.of(card)));
+        return new IdCardPreviewImage(picture.png(), 1, picture.pages());
+    }
+
+    /** Whether the logo is there, and big enough to print sharp. */
+    @Transactional(readOnly = true)
+    public LogoCheck logoCheck() {
+        byte[] logo = loaded().parts().logo();
+        if (logo == null) {
+            return LogoCheck.MISSING;
+        }
+        try {
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(logo));
+            if (image == null) {
+                return LogoCheck.MISSING;
+            }
+            return Math.min(image.getWidth(), image.getHeight()) < LOGO_MIN_PIXELS ? LogoCheck.LOW_QUALITY : LogoCheck.OK;
+        } catch (IOException e) {
+            return LogoCheck.MISSING;
+        }
+    }
+
+    private IdCardPdf.Card sampleStudent() {
+        List<Enrollment> enrolled = sessions.findByCurrentTrue()
+                .map(session -> enrollments.findEnrolledInSession(session.getId()))
+                .orElse(List.of())
+                .stream()
+                .filter(e -> !e.getStudent().isDeleted() && e.getStudent().getStatus() == StudentStatus.ACTIVE)
+                .toList();
+        return enrolled.stream().filter(e -> e.getStudent().getPhotoUrl() != null).findFirst()
+                .or(() -> enrolled.stream().findFirst())
+                .map(e -> card(e.getStudent(), e))
+                .orElse(new IdCardPdf.Card("Student Name", "Class – Section", "1", "B+", null));
+    }
+
     private final StudentRepository students;
     private final SectionRepository sections;
     private final EnrollmentRepository enrollments;
     private final AcademicSessionRepository sessions;
     private final SchoolRepository schools;
     private final FileStorage files;
+    private final IdCardDesignPolicy designs;
 
     public IdCardService(StudentRepository students, SectionRepository sections, EnrollmentRepository enrollments,
-                         AcademicSessionRepository sessions, SchoolRepository schools, FileStorage files) {
+                         AcademicSessionRepository sessions, SchoolRepository schools, FileStorage files,
+                         IdCardDesignPolicy designs) {
+        this.designs = designs;
         this.students = students;
         this.sections = sections;
         this.enrollments = enrollments;
@@ -89,7 +157,8 @@ public class IdCardService {
         }
         Enrollment now = enrollments.findCurrentForStudents(List.of(student.getId())).stream()
                 .findFirst().orElse(null);
-        byte[] pdf = IdCardPdf.write(school(), List.of(card(student, now)));
+        Loaded school = loaded();
+        byte[] pdf = IdCardPdf.write(school.design(), school.parts(), List.of(card(student, now)));
         log.info("ID card for student {}", student.getId());
         return new IdCardFile("id-card-" + fileSafe(student.getAdmissionNumber()) + ".pdf", pdf, 1);
     }
@@ -109,7 +178,8 @@ public class IdCardService {
         if (cards.isEmpty()) {
             throw new BusinessRuleException("No students are studying in " + group + " this session.");
         }
-        byte[] pdf = IdCardPdf.write(school(), cards);
+        Loaded school = loaded();
+        byte[] pdf = IdCardPdf.write(school.design(), school.parts(), cards);
         log.info("{} ID cards for section {}", cards.size(), section.getId());
         return new IdCardFile("id-cards-" + fileSafe(group) + ".pdf", pdf, cards.size());
     }
@@ -125,10 +195,19 @@ public class IdCardService {
         return new IdCardPdf.Card(name(student), placed, roll, blankToNull(student.getBloodGroup()), photo);
     }
 
-    private IdCardPdf.School school() {
+    /** The school as its cards need it, and the design they are drawn in (its own, or the default). */
+    private record Loaded(IdCardPdf.School parts, IdCardTemplate design) {
+    }
+
+    private Loaded loaded() {
         Long schoolId = TenantContext.require();
         School school = schools.findById(schoolId)
                 .orElseThrow(() -> ResourceNotFoundException.of("School", schoolId));
+        return new Loaded(parts(school), designs.template(school));
+    }
+
+    private IdCardPdf.School parts(School school) {
+        Long schoolId = school.getId();
         String address = String.join(", ", Stream.of(school.getAddress(), school.getCity())
                 .filter(part -> part != null && !part.isBlank())
                 .map(String::strip)

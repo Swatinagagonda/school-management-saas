@@ -81,9 +81,9 @@ final class IdCardPdf {
     private IdCardPdf() {
     }
 
-    /** In the school's design. */
+    /** In the default design, Classic navy. */
     static byte[] write(School school, List<Card> cards) {
-        return write(IdCardTemplate.forSchool(), school, cards);
+        return write(IdCardTemplate.CLASSIC, school, cards);
     }
 
     static byte[] write(IdCardTemplate design, School school, List<Card> cards) {

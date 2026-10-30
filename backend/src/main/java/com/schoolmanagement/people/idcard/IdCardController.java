@@ -43,14 +43,14 @@ public class IdCardController {
     @PreAuthorize("hasAuthority('student:read')")
     @Operation(summary = "A picture of one student's ID card, to look at before downloading or printing")
     public ResponseEntity<byte[]> previewForStudent(@PathVariable UUID id) {
-        return png(service.previewForStudent(id));
+        return png(service.previewForStudent(id), service.logoCheck());
     }
 
     @GetMapping("/academics/sections/{sectionId}/id-cards/preview")
     @PreAuthorize("hasAuthority('id_card:bulk')")
     @Operation(summary = "A picture of the first page of a section's ID cards; X-Cards and X-Pages give the totals")
     public ResponseEntity<byte[]> previewForSection(@PathVariable UUID sectionId) {
-        return png(service.previewForSection(sectionId));
+        return png(service.previewForSection(sectionId), service.logoCheck());
     }
 
     @GetMapping("/academics/sections/{sectionId}/id-cards")
@@ -60,13 +60,15 @@ public class IdCardController {
         return pdf(service.forSection(sectionId));
     }
 
-    private static ResponseEntity<byte[]> png(IdCardService.IdCardPreviewImage preview) {
+    /** X-Logo-Check: OK, MISSING or LOW_QUALITY, so whoever prints sees a logo problem first. */
+    private static ResponseEntity<byte[]> png(IdCardService.IdCardPreviewImage preview, IdCardService.LogoCheck logo) {
         return ResponseEntity.ok()
                 .contentType(MediaType.IMAGE_PNG)
                 .cacheControl(CacheControl.noStore())
                 .header("X-Content-Type-Options", "nosniff")
                 .header("X-Cards", String.valueOf(preview.cards()))
                 .header("X-Pages", String.valueOf(preview.pages()))
+                .header("X-Logo-Check", logo.name())
                 .body(preview.png());
     }
 

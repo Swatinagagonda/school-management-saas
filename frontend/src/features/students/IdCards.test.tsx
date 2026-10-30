@@ -28,7 +28,7 @@ function renderIn(ui: React.ReactNode) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(pdfs.fetchStudentIdCardPreview).mockResolvedValue({ image: 'data:image/png;base64,AAAA', cards: 1, pages: 1 })
+  vi.mocked(pdfs.fetchStudentIdCardPreview).mockResolvedValue({ image: 'data:image/png;base64,AAAA', cards: 1, pages: 1, logo: 'OK' })
   vi.mocked(pdfs.fetchStudentIdCard).mockResolvedValue({ blob: pdf, fileName: 'id-card-ADM-1.pdf' })
 })
 
@@ -62,6 +62,12 @@ describe('The ID card preview', () => {
     renderIn(<IdCardPreviewDialog target={{ kind: 'student', id: 'st-1', name: 'Asha Rao' }} onClose={() => undefined} />)
     expect(screen.getByRole('button', { name: 'Print' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Download PDF' })).toBeDisabled()
+  })
+
+  it('a missing or small logo is pointed out before printing', async () => {
+    vi.mocked(pdfs.fetchStudentIdCardPreview).mockResolvedValue({ image: 'data:image/png;base64,AAAA', cards: 1, pages: 1, logo: 'LOW_QUALITY' })
+    renderIn(<IdCardPreviewDialog target={{ kind: 'student', id: 'st-1', name: 'Asha Rao' }} onClose={() => undefined} />)
+    expect(await screen.findByText('The logo is small and may print blurry')).toBeInTheDocument()
   })
 
   it("a refusal shows the server's reason in the window", async () => {

@@ -3350,6 +3350,44 @@ paper out so only the ink prints, for existing signatures too.
   `SchoolAdministrationTest` (+2: an upload is stored as ink; one stored before cleaning is shown clean),
   `IdCardPdfTest` (+1: on the printed card the paper's place shows the card, the stroke shows ink).
 
+### Each school's own ID card design, Step A (2026-10-30)
+
+Owner request: let each school choose its ID card's look, with "Reset to default", a preview on any real
+student, a logo check, and a record of who changed it. Notes from the owner: check the curves against all
+eight colours; keep the choices in one place so a subscription plan check can be added later.
+
+- **Administration -> ID card design** (`school:configure`): brand colour (Navy, Maroon, Green, Royal blue,
+  Purple, Teal, Brown, Black, or a custom colour), logo top right or top left, which details print (class &
+  section, roll number, blood group, valid till; at least one). A colour too light for the band's white
+  writing (WCAG contrast under 4.5) is refused, on the page and by the server. **Reset to default** (after
+  asking) brings back Classic navy, logo top right, every detail.
+- **Preview** on the right, drawn by the server from the unsaved choices: on a student the school picks
+  (one with a photo, else any at school, else a made-up one) or any student searched for under "Preview
+  with a student" -- long names and missing photos show before printing.
+- **Logo check**: "Your school has no logo" or "The logo is small and may print blurry" (shorter side under
+  200 pixels) on the design page and in the ID card preview window (`X-Logo-Check`).
+- **Who changed it**: "Last changed by Swati Office on ..." on the page; every save and reset in the audit
+  log (`ID_CARD_DESIGN_CHANGED`, `ID_CARD_DESIGN_RESET`) with the old and new design.
+- **One place for the choices**: `IdCardDesignPolicy` offers the choices (`choices`), checks a save
+  (`check`), and turns the saved design into the template every card and preview is drawn from
+  (`template`). A plan check goes in `choices`; nothing else knows the list.
+- **Stored** in its own column, `schools.id_card_design` (V40), not in `schools.settings`: the School
+  profile form saves the whole settings document and would wipe a design kept there. Null means the default.
+- **Curves that suit the colour** (owner, 2026-10-31, after the eight colours were checked on rendered
+  cards: on green the green line disappeared into the strip, on teal nearly, and on maroon and purple green
+  and yellow looked loud): gold and white for maroon, purple, green and teal -- white beside the strip, gold
+  outside it, as a white line against the pale body would vanish -- and green and yellow for navy, royal
+  blue, black and brown. A school's own colour gets the pair that reads better against it, by hue: green and
+  yellow for blues, near-greys and dark muted browns; gold and white for greens, teals, reds, pinks and
+  purples. The rule gives every ready colour its listed pair. Decided in `IdCardDesignPolicy.Curves`.
+- Tests: backend `IdCardDesignPolicyTest` (6: the eight colours readable, refusals, tidying, each ready
+  colour's curves and the rule agreeing with them, own colours, a card drawn in each colour with its band and
+  curve checked), `IdCardDesignTest` (8 over HTTP: the default, a save printing in maroon with the audit
+  entry, refusals, Reset, the profile form keeping the design, the preview, the logo check, who may and
+  another school). Frontend `IdCardDesignPage.test.tsx` (7), `IdCards.test.tsx` (+1, the logo warning).
+  Browser `id-card-design.spec.ts` (from the menu; maroon and top left previewed on a long name; saved;
+  the student's card maroon; Reset; accessibility in light and dark).
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
