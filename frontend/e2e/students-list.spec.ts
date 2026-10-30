@@ -140,10 +140,13 @@ test('sort by class and age, reset a parent password from the row, and fit besid
 
   // ------------------------------- the actions and the columns, by width
   // Nothing scrolls sideways at any of these widths, and each row has one set
-  // of actions for the room the table has: the menu, icons, or words. From
-  // 1280 up the narrow columns keep their own widths and the leftover goes to
-  // Student and Primary guardian, so Age sits beside Class.
-  const expected = { 700: 'menu', 768: 'icons', 800: 'icons', 1024: 'icons', 1280: 'icons', 1600: 'labels' } as const
+  // of actions for the room the table has: the menu, icons, or words. Four
+  // actions (View, Edit, ID card, Reset password): words from a window of
+  // about 1490 px, icons when the table has 715 px (1024, beside the opened
+  // sidebar, is just short of that). From 1280 up the narrow columns keep
+  // their own widths and the leftover goes to Student and Primary guardian,
+  // so Age sits beside Class.
+  const expected = { 700: 'menu', 768: 'icons', 800: 'icons', 1024: 'menu', 1280: 'icons', 1366: 'icons', 1600: 'labels' } as const
   for (const [w, layout] of Object.entries(expected)) {
     const width = Number(w)
     await page.setViewportSize({ width, height: 1000 })
@@ -157,6 +160,7 @@ test('sort by class and age, reset a parent password from the row, and fit besid
       await expect(view).toBeVisible()
       await expect(actions.getByRole('link', { name: 'Edit Meera Rao' })).toBeVisible()
       await expect(actions.getByRole('button', { name: 'Reset portal password for Meera Rao' })).toBeVisible()
+      await expect(actions.getByRole('button', { name: 'ID card for Meera Rao' })).toBeVisible()
       await expect(actions.getByRole('button', { name: /^Actions for/ })).toHaveCount(0)
       if (layout === 'labels') {
         await expect(view).toHaveText('View')
@@ -168,7 +172,7 @@ test('sort by class and age, reset a parent password from the row, and fit besid
     }
     // Only that one set: no hidden copies.
     await expect(actions.getByRole('link')).toHaveCount(layout === 'menu' ? 0 : 2)
-    await expect(actions.getByRole('button')).toHaveCount(1)
+    await expect(actions.getByRole('button')).toHaveCount(layout === 'menu' ? 1 : 2)
     const m = await page.evaluate<{ page: number; table: number; cols: Record<string, number>; gap: number }>(`(() => {
       const box = document.querySelector('table').parentElement
       const cols = {}

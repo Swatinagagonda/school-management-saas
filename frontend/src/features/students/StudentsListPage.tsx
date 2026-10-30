@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { FileSpreadsheet, GraduationCap, Plus, Search } from 'lucide-react'
+import { FileSpreadsheet, GraduationCap, IdCard, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError } from '@/api/client'
@@ -22,6 +22,7 @@ import { ExportMenu } from '@/components/data/ExportMenu'
 import { FilterBar } from '@/components/data/FilterBar'
 import { useCampusScope } from '@/features/scope/useCampusScope'
 import { localToday } from '@/lib/dates'
+import { SectionIdCardsDialog } from './IdCards'
 import { StudentRowActions } from './StudentRowActions'
 import { showPhone } from '@/lib/phone'
 
@@ -144,6 +145,7 @@ export function StudentsListPage() {
   const [status, setStatus] = useState<StudentStatus | ''>('')
   const [gender, setGender] = useState<Gender | ''>('')
   const [classFilter, setClassFilter] = useState<ClassFilter>(NO_CLASS_FILTER)
+  const [idCards, setIdCards] = useState(false)
   const [pageSize, setPageSize] = usePageSize('students')
   const [sort, setSort] = useState<SortState>({ key: 'name', direction: 'asc' })
 
@@ -205,6 +207,15 @@ export function StudentsListPage() {
         action={
           <div className="flex flex-wrap gap-2">
             <ExportMenu build={buildExport} disabled={!data || data.totalElements === 0} />
+            {can('id_card:bulk') && (
+              <Button
+                variant="secondary"
+                onClick={() => setIdCards(true)}
+                leftIcon={<IdCard className="size-4" aria-hidden="true" />}
+              >
+                ID cards
+              </Button>
+            )}
             {can('student:create') && (
               <Button
                 variant="secondary"
@@ -348,6 +359,7 @@ export function StudentsListPage() {
           )}
         </CardBody>
       </Card>
+      {idCards && <SectionIdCardsDialog initial={classFilter} onClose={() => setIdCards(false)} />}
     </PageContainer>
   )
 }

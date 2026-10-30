@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Eye, KeyRound, Pencil } from 'lucide-react'
+import { Eye, IdCard, KeyRound, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '@/api/client'
@@ -11,24 +11,26 @@ import { Modal } from '@/components/ui/Modal'
 import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { TemporaryPasswordDialog } from '@/features/auth/TemporaryPasswordDialog'
+import { useStudentIdCard } from './useStudentIdCard'
 
 /**
  * Table widths (px) at which the Students list has room for its actions as
  * buttons with words, or as icons; narrower, they go in the "⋯" menu.
- * Measured with three actions: words need a table of about 990 px (a window
- * of about 1312 px beside the sidebar), icons about 670 px; each with a
- * little to spare.
+ * Measured with four actions (View, Edit, ID card, Reset password): words
+ * need a table of 1165 px (a window of about 1490 px beside the sidebar),
+ * icons 704 px; each with a little to spare.
  */
-export const STUDENT_ACTIONS_LABELS_FROM = 1000
-export const STUDENT_ACTIONS_ICONS_FROM = 680
+export const STUDENT_ACTIONS_LABELS_FROM = 1175
+export const STUDENT_ACTIONS_ICONS_FROM = 715
 
 /**
- * The actions at the end of a student's row: view, edit, and reset a portal
- * password. Each only for a role that may do it; the server checks again.
+ * The actions at the end of a student's row: view, edit, the ID card, and
+ * reset a portal password. Each only for a role that may do it; the server checks again.
  */
 export function StudentRowActions({ student }: { student: StudentSummary }) {
   const { can } = useAuth()
   const [resetting, setResetting] = useState(false)
+  const idCard = useStudentIdCard()
   const name = student.fullName
 
   const actions: RowAction[] = [
@@ -38,6 +40,11 @@ export function StudentRowActions({ student }: { student: StudentSummary }) {
   if (can('student:update')) {
     actions.push({ label: 'Edit', short: 'Edit', accessibleName: `Edit ${name}`, tone: 'success',
       icon: <Pencil className="size-4" />, to: `/students/${student.id}/edit` })
+  }
+  // Only a child studying here now gets a card.
+  if (student.status === 'ACTIVE') {
+    actions.push({ label: 'ID card (PDF)', short: 'ID card', accessibleName: `ID card for ${name}`, tone: 'brand',
+      icon: <IdCard className="size-4" />, onSelect: () => idCard.mutate({ id: student.id, name }) })
   }
   if (can('portal:manage')) {
     actions.push({ label: 'Reset portal password', short: 'Reset password', accessibleName: `Reset portal password for ${name}`,
