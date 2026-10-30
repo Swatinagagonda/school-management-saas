@@ -16,6 +16,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Skeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useToast } from '@/components/ui/ToastProvider'
+import { LogoWarning } from '@/features/settings/IdCardDesignPage'
 import { printPdf } from '@/lib/printPdf'
 import { errorText } from './useStudentPdfs'
 
@@ -118,6 +119,8 @@ export function IdCardPreviewDialog({ target, onClose, onBack }: {
     >
       <div className="space-y-3">
         {error && <Alert tone="danger">{error}</Alert>}
+        {/* The logo prints on every card: say so before anyone prints a section's worth. */}
+        {preview.data && <LogoWarning check={preview.data.logo} linked={false} />}
         {preview.isError && <Alert tone="danger">{errorText(preview.error, 'Could not make the ID cards.')}</Alert>}
         {preview.isPending && <Skeleton className={target.kind === 'student' ? 'mx-auto h-80 w-52' : 'mx-auto h-96 w-72'} />}
         {preview.data && (

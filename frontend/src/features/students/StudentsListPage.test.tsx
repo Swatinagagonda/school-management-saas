@@ -293,7 +293,7 @@ describe('StudentsListPage', () => {
   })
 
   it('the row\'s ID card opens the preview, with Download PDF', async () => {
-    vi.mocked(pdfsApi.fetchStudentIdCardPreview).mockResolvedValue({ image: 'data:image/png;base64,AAAA', cards: 1, pages: 1 })
+    vi.mocked(pdfsApi.fetchStudentIdCardPreview).mockResolvedValue({ image: 'data:image/png;base64,AAAA', cards: 1, pages: 1, logo: 'OK' })
     const pdf = new Blob(['%PDF'])
     vi.mocked(pdfsApi.fetchStudentIdCard).mockResolvedValue({ blob: pdf, fileName: 'id-card-ADM-1.pdf' })
     tableWidth(1200)
@@ -324,7 +324,7 @@ describe('StudentsListPage', () => {
       id: 'c5', name: 'Grade 5', numericLevel: 5, displayOrder: 5, campusId: null, campusName: null, totalStudents: 30,
       sections: [{ id: 'sec-a', name: 'A', displayName: 'Grade 5 - A', classId: 'c5', className: 'Grade 5' } as never],
     }])
-    vi.mocked(pdfsApi.fetchSectionIdCardsPreview).mockResolvedValue({ image: 'data:image/png;base64,AAAA', cards: 10, pages: 2 })
+    vi.mocked(pdfsApi.fetchSectionIdCardsPreview).mockResolvedValue({ image: 'data:image/png;base64,AAAA', cards: 10, pages: 2, logo: 'OK' })
     vi.mocked(pdfsApi.fetchSectionIdCards).mockResolvedValue({ blob: new Blob(['%PDF']), fileName: 'id-cards-Grade-5-A.pdf' })
     const user = userEvent.setup()
     renderPage()

@@ -18,6 +18,8 @@ export interface IdCardPreview {
   image: string
   cards: number
   pages: number
+  /** Whether the school's logo will print well: OK, MISSING or LOW_QUALITY. */
+  logo: 'OK' | 'MISSING' | 'LOW_QUALITY'
 }
 
 async function fetchPdf(path: string, fallback: string): Promise<PdfFile> {
@@ -43,6 +45,7 @@ async function fetchPreview(path: string): Promise<IdCardPreview> {
     image,
     cards: Number(response.headers['x-cards'] ?? 1),
     pages: Number(response.headers['x-pages'] ?? 1),
+    logo: (response.headers['x-logo-check'] as IdCardPreview['logo'] | undefined) ?? 'OK',
   }
 }
 

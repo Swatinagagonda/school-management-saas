@@ -96,6 +96,11 @@ public class School extends BaseEntity {
     @Column(name = "logo_url", length = 500)
     private String logoUrl;
 
+    /** The school's own ID card design (V40); null for the default. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "id_card_design", columnDefinition = "jsonb")
+    private IdCardDesign idCardDesign;
+
     /** The principal's signature for ID cards (V39): a storage key. */
     @Column(name = "signature_url", length = 500)
     private String signatureUrl;
@@ -236,6 +241,14 @@ public class School extends BaseEntity {
 
     public void setLogoUrl(String logoUrl) {
         this.logoUrl = logoUrl;
+    }
+
+    public IdCardDesign getIdCardDesign() {
+        return idCardDesign;
+    }
+
+    public void setIdCardDesign(IdCardDesign idCardDesign) {
+        this.idCardDesign = idCardDesign;
     }
 
     public String getSignatureUrl() {

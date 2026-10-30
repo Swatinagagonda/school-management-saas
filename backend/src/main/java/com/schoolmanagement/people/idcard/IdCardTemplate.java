@@ -8,11 +8,11 @@ import java.util.List;
  * it prints, in order. {@link IdCardPdf} draws whatever template it is given,
  * so a new design is a new template here, not new drawing code.
  *
- * <p>One design ships for now ({@link #CLASSIC}, the owner's sample of
- * 2026-10-30). The way in for a school's own choices later -- a brand colour,
- * and one of two or three designs -- is {@link #forSchool}: a school setting
- * picks the design and the colour, and nothing else changes. There is
- * deliberately no card designer.
+ * <p>One design ships ({@link #CLASSIC}, the owner's sample of 2026-10-30).
+ * Each school's own colour, logo corner and details are applied to it by
+ * {@link IdCardDesignPolicy}, the one place that knows what a school may
+ * choose. A second or third design is another constant here, offered by that
+ * policy. There is deliberately no card designer.
  *
  * @param brand       the header band and the strip down the left
  * @param accent      the first curve along the strip
@@ -71,18 +71,14 @@ record IdCardTemplate(
         fields = List.copyOf(fields);
     }
 
-    /**
-     * The design a school's cards use. Today every school gets
-     * {@link #CLASSIC}; a school setting for the design and the brand colour
-     * comes in here, e.g. {@code byId(setting.design()).withBrand(setting.colour())}.
-     */
-    static IdCardTemplate forSchool() {
-        return CLASSIC;
-    }
-
     /** The same design in a school's own colour. */
     IdCardTemplate withBrand(Color colour) {
         return new IdCardTemplate(id, colour, accent, accent2, body, logo, fields, showSession);
+    }
+
+    /** The two curves along the strip: the first beside the strip, the second outside it. */
+    IdCardTemplate withAccents(Color first, Color second) {
+        return new IdCardTemplate(id, brand, first, second, body, logo, fields, showSession);
     }
 
     IdCardTemplate withLogo(LogoPosition position) {
