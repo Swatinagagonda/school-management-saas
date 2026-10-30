@@ -76,6 +76,18 @@ public record StaffRequest(
         BigDecimal basicSalary,
 
         /** Optional. When present, a login account is created atomically. */
-        @Valid CreateLoginRequest login
+        @Valid CreateLoginRequest login,
+
+        /** Optional; for the staff ID card (V41). */
+        @Size(max = 5) String bloodGroup
 ) {
+
+    /** The request as it was before blood group (V41): none given. */
+    public StaffRequest(String firstName, String lastName, Gender gender, String phone, String designation,
+                        StaffType staffType, LocalDate joiningDate, LocalDate dateOfBirth, UUID campusId,
+                        String email, String address, String city, String department, String qualification,
+                        Integer experienceYears, BigDecimal basicSalary, CreateLoginRequest login) {
+        this(firstName, lastName, gender, phone, designation, staffType, joiningDate, dateOfBirth, campusId,
+                email, address, city, department, qualification, experienceYears, basicSalary, login, null);
+    }
 }

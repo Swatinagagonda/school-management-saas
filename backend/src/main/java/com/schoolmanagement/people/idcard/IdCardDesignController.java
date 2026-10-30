@@ -25,8 +25,15 @@ import java.util.UUID;
 @Tag(name = "ID card design", description = "Each school's own ID card colour, logo corner and details")
 public class IdCardDesignController {
 
-    /** A design to preview, and optionally whose card to show it on. */
-    public record PreviewRequest(String brandColour, String logoPosition, List<String> fields, UUID studentId) {
+    /** Whose card a preview is drawn on. */
+    public enum Kind { STUDENT, STAFF }
+
+    /**
+     * A design to preview, on a student's card or a staff card (STUDENT when
+     * not given), and optionally whose card to show it on.
+     */
+    public record PreviewRequest(String brandColour, String logoPosition, List<String> fields,
+                                 List<String> staffFields, Kind kind, UUID studentId, UUID staffId) {
     }
 
     private final IdCardDesignService service;
@@ -54,10 +61,13 @@ public class IdCardDesignController {
     }
 
     @PostMapping("/preview")
-    @Operation(summary = "A card in a design that is not saved yet, on a chosen or a picked student")
+    @Operation(summary = "A card in a design that is not saved yet, on a chosen or picked student or member of staff")
     public ResponseEntity<byte[]> preview(@RequestBody PreviewRequest request) {
-        var picture = service.preview(new Chosen(request.brandColour(), request.logoPosition(), request.fields()),
-                request.studentId());
+        Chosen chosen = new Chosen(request.brandColour(), request.logoPosition(), request.fields(),
+                request.staffFields());
+        var picture = request.kind() == Kind.STAFF
+                ? service.previewStaff(chosen, request.staffId())
+                : service.preview(chosen, request.studentId());
         return ResponseEntity.ok()
                 .contentType(MediaType.IMAGE_PNG)
                 .cacheControl(CacheControl.noStore())

@@ -34,6 +34,7 @@ public record StaffDetail(
         String photoUrl,
         String designation,
         String department,
+        String bloodGroup,
         StaffType staffType,
         LocalDate joiningDate,
         int yearsOfService,

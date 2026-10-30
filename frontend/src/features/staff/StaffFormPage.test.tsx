@@ -22,6 +22,7 @@ function renderAt(path: string) {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/staff/new" element={<StaffFormPage />} />
+          <Route path="/staff/:id" element={<p>Staff page</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -53,4 +54,25 @@ describe('StaffFormPage, hiring with a sign-in account', () => {
     expect(within(role).getByRole('option', { name: 'Office clerk' })).toBeInTheDocument()
     expect(within(role).getByRole('option', { name: 'Principal' })).toBeInTheDocument()
   })
+})
+
+describe('StaffFormPage, blood group', () => {
+  it('the blood group, for the staff ID card, is sent with the rest, without spaces', async () => {
+    const user = userEvent.setup()
+    vi.mocked(staffApi.hireStaff).mockResolvedValue({ id: 'sf-1' } as never)
+    renderAt('/staff/new')
+    await user.type(await screen.findByLabelText(/^First name/), 'Lakshmi')
+    await user.type(screen.getByLabelText(/^Last name/), 'Narayanan')
+    await user.selectOptions(screen.getByLabelText(/^Gender/), 'FEMALE')
+    await user.type(screen.getByLabelText(/^Phone/), '98450 12345')
+    await user.type(screen.getByLabelText(/^Designation/), 'Senior Teacher')
+    await user.type(screen.getByLabelText(/^Joining date/), '2019-06-01')
+    const blood = screen.getByLabelText('Blood group')
+    expect(blood).toHaveAccessibleDescription('Printed on the staff ID card.')
+    await user.type(blood, ' B+ ')
+    await user.click(screen.getByRole('button', { name: 'Add staff member' }))
+
+    expect(staffApi.hireStaff).toHaveBeenCalledWith(expect.objectContaining({ designation: 'Senior Teacher', bloodGroup: 'B+' }))
+    expect(await screen.findByText('Staff page', {}, { timeout: 5_000 })).toBeInTheDocument()
+  }, 20_000)
 })

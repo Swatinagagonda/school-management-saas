@@ -192,6 +192,62 @@ class IdCardPdfTest {
         assertThat(darkest).isLessThan(450);
     }
 
+    // ------------------------------------------------------- staff cards
+
+    @Test
+    @DisplayName("a staff card: the designation under the name, then the staff details, and STAFF on a solid strip along the bottom")
+    void staffCard() throws IOException {
+        var details = new java.util.EnumMap<IdCardTemplate.Field, java.util.Optional<String>>(IdCardTemplate.Field.class);
+        details.put(IdCardTemplate.Field.EMPLOYEE_ID, java.util.Optional.of("EMP-0042"));
+        details.put(IdCardTemplate.Field.DEPARTMENT, java.util.Optional.of("Mathematics"));
+        details.put(IdCardTemplate.Field.BLOOD_GROUP, java.util.Optional.empty());
+        details.put(IdCardTemplate.Field.JOINING_DATE, java.util.Optional.of("01-04-2020"));
+        byte[] pdf = IdCardPdf.write(IdCardTemplate.CLASSIC, SCHOOL,
+                List.of(IdCardPdf.Card.staff("Ravi Kumar", "Senior Teacher", details, png(Color.ORANGE))));
+
+        String text = text(pdf);
+        assertThat(text).contains("Ravi Kumar", "Senior Teacher", "EMP ID", "EMP-0042", "DEPT / SUBJECT",
+                "Mathematics", "JOINED", "01-04-2020", "VALID TILL", "31-03-2027", "Principal", "STAFF");
+        // No blood group given: the detail is left off, not printed empty. No student details either.
+        assertThat(text).doesNotContain("BLOOD GROUP", "CLASS & SEC", "ROLL NO");
+        assertThat(text.indexOf("Ravi Kumar")).isLessThan(text.indexOf("Senior Teacher"));
+        assertThat(text.indexOf("Senior Teacher")).isLessThan(text.indexOf("EMP ID"));
+
+        // The strip: the second curve colour right across the bottom, on both sides of STAFF.
+        BufferedImage card = firstCard(pdf);
+        Color strip = IdCardTemplate.CLASSIC.accent2();
+        int bottom = Math.round(IdCardPdf.HEIGHT) - 6;
+        assertThat(near(card.getRGB(12, bottom), strip)).isTrue();
+        assertThat(near(card.getRGB(Math.round(IdCardPdf.WIDTH) - 12, bottom), strip)).isTrue();
+        assertThat(near(card.getRGB(12, bottom - 30), strip)).as("only a strip, not the card").isFalse();
+    }
+
+    @Test
+    @DisplayName("a student's card has no STAFF strip and no staff details")
+    void studentCardIsNotStaff() throws IOException {
+        String text = text(IdCardPdf.write(SCHOOL, List.of(new IdCardPdf.Card("Asha Rao", "Grade 5 – A", "12", "B+", null))));
+        assertThat(text).doesNotContain("STAFF", "EMP ID", "DEPT / SUBJECT", "JOINED");
+    }
+
+    @Test
+    @DisplayName("the template decides which staff details print, and in what order")
+    void staffTemplateFields() throws IOException {
+        var design = IdCardTemplate.CLASSIC.withStaffFields(List.of(IdCardTemplate.Field.JOINING_DATE, IdCardTemplate.Field.EMPLOYEE_ID));
+        var details = java.util.Map.of(
+                IdCardTemplate.Field.EMPLOYEE_ID, java.util.Optional.of("EMP-0042"),
+                IdCardTemplate.Field.DEPARTMENT, java.util.Optional.of("Mathematics"),
+                IdCardTemplate.Field.JOINING_DATE, java.util.Optional.of("01-04-2020"));
+        String text = text(IdCardPdf.write(design, SCHOOL, List.of(IdCardPdf.Card.staff("Ravi Kumar", "Teacher", details, null))));
+        assertThat(text).contains("JOINED", "EMP ID").doesNotContain("DEPT / SUBJECT", "Mathematics", "VALID TILL");
+        assertThat(text.indexOf("JOINED")).isLessThan(text.indexOf("EMP ID"));
+    }
+
+    private static boolean near(int rgb, Color expected) {
+        Color c = new Color(rgb);
+        return Math.abs(c.getRed() - expected.getRed()) < 12 && Math.abs(c.getGreen() - expected.getGreen()) < 12
+                && Math.abs(c.getBlue() - expected.getBlue()) < 12;
+    }
+
     /** The first card of the first page at one pixel a point, from its top left corner. */
     private static BufferedImage firstCard(byte[] pdf) throws IOException {
         try (PDDocument document = Loader.loadPDF(pdf)) {

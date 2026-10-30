@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { KeyRound, Plus, Search, Users } from 'lucide-react'
+import { IdCard, KeyRound, Plus, Search, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError } from '@/api/client'
@@ -22,6 +22,7 @@ import { FilterBar } from '@/components/data/FilterBar'
 import { useCampusScope } from '@/features/scope/useCampusScope'
 import { localToday } from '@/lib/dates'
 import { StaffRowActions } from './StaffRowActions'
+import { IdCardPreviewDialog } from '@/features/students/IdCards'
 import { showPhone } from '@/lib/phone'
 
 const STATUS_TONES: Record<StaffStatus, BadgeTone> = {
@@ -127,6 +128,7 @@ export function StaffListPage() {
   const navigate = useNavigate()
   const { campusId, campuses } = useCampusScope()
 
+  const [idCards, setIdCards] = useState(false)
   const [searchInput, setSearchInput] = useState('')
   const [type, setType] = useState<StaffType | ''>('')
   const [status, setStatus] = useState<StaffStatus | ''>('')
@@ -182,6 +184,15 @@ export function StaffListPage() {
         action={
           <div className="flex flex-wrap gap-2">
             <ExportMenu build={buildExport} disabled={!data || data.totalElements === 0} />
+            {can('id_card:bulk') && (
+              <Button
+                variant="secondary"
+                onClick={() => setIdCards(true)}
+                leftIcon={<IdCard className="size-4" aria-hidden="true" />}
+              >
+                ID cards
+              </Button>
+            )}
             {can('staff:create') && (
               <Button
                 onClick={() => navigate('/staff/new')}
@@ -306,6 +317,7 @@ export function StaffListPage() {
           )}
         </CardBody>
       </Card>
+      {idCards && <IdCardPreviewDialog target={{ kind: 'allStaff' }} onClose={() => setIdCards(false)} />}
     </PageContainer>
   )
 }

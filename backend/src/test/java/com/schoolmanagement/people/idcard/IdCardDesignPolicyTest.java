@@ -54,6 +54,33 @@ class IdCardDesignPolicyTest {
     }
 
     @Test
+    @DisplayName("staff details: all five by default; refused with none, or with a student or private detail")
+    void staffDetails() {
+        assertThat(IdCardDesignPolicy.DEFAULT.staffFields())
+                .containsExactly("EMPLOYEE_ID", "DEPARTMENT", "BLOOD_GROUP", "JOINING_DATE", "VALID_TILL");
+        assertThat(policy.choices(null).staffFields()).isEqualTo(IdCardDesignPolicy.DEFAULT.staffFields());
+        List<String> student = IdCardDesignPolicy.DEFAULT.fields();
+        // A design chosen without staff details (as before staff cards) keeps all of them.
+        assertThat(policy.check(null, new Chosen("#0D2B54", "HEADER_RIGHT", student)).staffFields())
+                .isEqualTo(IdCardDesignPolicy.DEFAULT.staffFields());
+
+        assertThatThrownBy(() -> policy.check(null, new Chosen("#0D2B54", "HEADER_RIGHT", student, List.of())))
+                .hasMessage("Keep at least one detail on staff cards.");
+        for (String notAllowed : List.of("ROLL_NUMBER", "CLASS_SECTION", "PHONE", "ADDRESS", "DATE_OF_BIRTH",
+                "SALARY", "AADHAAR")) {
+            assertThatThrownBy(() -> policy.check(null, new Chosen("#0D2B54", "HEADER_RIGHT", student, List.of(notAllowed))))
+                    .as(notAllowed).hasMessage("A staff card cannot show that detail.");
+        }
+        // And the staff details are not a student's.
+        assertThatThrownBy(() -> policy.check(null, new Chosen("#0D2B54", "HEADER_RIGHT", List.of("EMPLOYEE_ID"))))
+                .hasMessage("A student card cannot show that detail.");
+
+        var template = policy.template(policy.check(null, new Chosen("#0D2B54", "HEADER_RIGHT", student,
+                List.of("VALID_TILL", "VALID_TILL", "EMPLOYEE_ID"))));
+        assertThat(template.staffFields()).containsExactly(IdCardTemplate.Field.VALID_TILL, IdCardTemplate.Field.EMPLOYEE_ID);
+    }
+
+    @Test
     @DisplayName("a custom dark colour is fine, tidied to capitals; repeated details are kept once, in order")
     void tidied() {
         Chosen checked = policy.check(null, new Chosen(" #7a1f2b ", "HEADER_LEFT",

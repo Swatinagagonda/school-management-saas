@@ -7,6 +7,9 @@ import com.schoolmanagement.common.error.ResourceNotFoundException;
 import com.schoolmanagement.common.storage.FileStorage;
 import com.schoolmanagement.people.enrollment.Enrollment;
 import com.schoolmanagement.people.enrollment.EnrollmentRepository;
+import com.schoolmanagement.people.staff.Staff;
+import com.schoolmanagement.people.staff.StaffRepository;
+import com.schoolmanagement.people.staff.StaffStatus;
 import com.schoolmanagement.people.student.Student;
 import com.schoolmanagement.people.student.StudentRepository;
 import com.schoolmanagement.people.student.StudentStatus;
@@ -24,17 +27,23 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
 /**
- * Student ID cards as a PDF: one child, or everyone studying in a section.
+ * ID cards as a PDF: one child, everyone studying in a section, one member of
+ * staff, or all the staff.
  *
- * <p>Only a child who is studying here now gets a card. Everything is read
- * through the tenant-filtered repositories, so another school's student or
- * section is simply not found.
+ * <p>Only a child who is studying here now, or someone who works here now
+ * (on leave included), gets a card. Everything is read through the
+ * tenant-filtered repositories, so another school's student, section or
+ * staff member is simply not found.
  */
 @Service
 public class IdCardService {
@@ -54,6 +63,22 @@ public class IdCardService {
     public IdCardPreviewImage previewForStudent(UUID studentId) {
         IdCardFile file = forStudent(studentId);
         IdCardPreview.Picture picture = IdCardPreview.ofCard(file.pdf());
+        return new IdCardPreviewImage(picture.png(), file.cards(), picture.pages());
+    }
+
+    /** One member of staff's card, as a picture. */
+    @Transactional(readOnly = true)
+    public IdCardPreviewImage previewForStaffMember(UUID staffId) {
+        IdCardFile file = forStaffMember(staffId);
+        IdCardPreview.Picture picture = IdCardPreview.ofCard(file.pdf());
+        return new IdCardPreviewImage(picture.png(), file.cards(), picture.pages());
+    }
+
+    /** The first page of all the staff's cards, as a picture. */
+    @Transactional(readOnly = true)
+    public IdCardPreviewImage previewForAllStaff() {
+        IdCardFile file = forAllStaff();
+        IdCardPreview.Picture picture = IdCardPreview.ofFirstPage(file.pdf());
         return new IdCardPreviewImage(picture.png(), file.cards(), picture.pages());
     }
 
@@ -90,6 +115,34 @@ public class IdCardService {
             card = card(student, now);
         } else {
             card = sampleStudent();
+        }
+        IdCardPreview.Picture picture = IdCardPreview.ofCard(IdCardPdf.write(design, school.parts(), List.of(card)));
+        return new IdCardPreviewImage(picture.png(), 1, picture.pages());
+    }
+
+    /**
+     * One staff card in a design that may not be saved yet, for the design
+     * page: the chosen member of staff's, or -- none chosen -- someone working
+     * here with a photo, else anyone working here, else a made-up one.
+     */
+    @Transactional(readOnly = true)
+    public IdCardPreviewImage previewStaffWith(IdCardTemplate design, UUID staffId) {
+        Loaded school = loaded();
+        IdCardPdf.Card card;
+        if (staffId != null) {
+            card = card(staffRepository.findByUuid(staffId)
+                    .filter(s -> !s.isDeleted())
+                    .orElseThrow(() -> ResourceNotFoundException.of("Staff", staffId)));
+        } else {
+            List<Staff> working = working();
+            card = working.stream().filter(s -> s.getPhotoUrl() != null).findFirst()
+                    .or(() -> working.stream().findFirst())
+                    .map(this::card)
+                    .orElse(IdCardPdf.Card.staff("Staff Name", "Teacher", Map.of(
+                            IdCardTemplate.Field.EMPLOYEE_ID, Optional.of("EMP-001"),
+                            IdCardTemplate.Field.DEPARTMENT, Optional.of("Science"),
+                            IdCardTemplate.Field.BLOOD_GROUP, Optional.of("O+"),
+                            IdCardTemplate.Field.JOINING_DATE, Optional.of("01-06-2024")), null));
         }
         IdCardPreview.Picture picture = IdCardPreview.ofCard(IdCardPdf.write(design, school.parts(), List.of(card)));
         return new IdCardPreviewImage(picture.png(), 1, picture.pages());
@@ -133,11 +186,13 @@ public class IdCardService {
     private final SchoolRepository schools;
     private final FileStorage files;
     private final IdCardDesignPolicy designs;
+    private final StaffRepository staffRepository;
 
     public IdCardService(StudentRepository students, SectionRepository sections, EnrollmentRepository enrollments,
                          AcademicSessionRepository sessions, SchoolRepository schools, FileStorage files,
-                         IdCardDesignPolicy designs) {
+                         IdCardDesignPolicy designs, StaffRepository staffRepository) {
         this.designs = designs;
+        this.staffRepository = staffRepository;
         this.students = students;
         this.sections = sections;
         this.enrollments = enrollments;
@@ -184,7 +239,62 @@ public class IdCardService {
         return new IdCardFile("id-cards-" + fileSafe(group) + ".pdf", pdf, cards.size());
     }
 
+    @Transactional(readOnly = true)
+    public IdCardFile forStaffMember(UUID staffId) {
+        Staff member = staffRepository.findByUuid(staffId)
+                .filter(s -> !s.isDeleted())
+                .orElseThrow(() -> ResourceNotFoundException.of("Staff", staffId));
+        if (!member.getStatus().isCurrentlyEmployed()) {
+            throw new BusinessRuleException("Only someone who works here gets an ID card. "
+                    + name(member) + " " + why(member.getStatus()) + ".");
+        }
+        Loaded school = loaded();
+        byte[] pdf = IdCardPdf.write(school.design(), school.parts(), List.of(card(member)));
+        log.info("ID card for staff {}", member.getId());
+        return new IdCardFile("staff-id-card-" + fileSafe(member.getEmployeeNumber()) + ".pdf", pdf, 1);
+    }
+
+    /** Everyone working here, on leave included, by name. */
+    @Transactional(readOnly = true)
+    public IdCardFile forAllStaff() {
+        List<IdCardPdf.Card> cards = working().stream().map(this::card).toList();
+        if (cards.isEmpty()) {
+            throw new BusinessRuleException("No staff are working here yet.");
+        }
+        Loaded school = loaded();
+        byte[] pdf = IdCardPdf.write(school.design(), school.parts(), cards);
+        log.info("{} staff ID cards", cards.size());
+        return new IdCardFile("staff-id-cards.pdf", pdf, cards.size());
+    }
+
     // =====================================================================
+
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+
+    private List<Staff> working() {
+        return Stream.of(StaffStatus.ACTIVE, StaffStatus.ON_LEAVE)
+                .flatMap(status -> staffRepository.findAllByStatusAndDeletedAtIsNullOrderByFirstNameAscLastNameAsc(status).stream())
+                .sorted(Comparator.comparing(Staff::getFirstName, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(Staff::getLastName, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    /**
+     * A member of staff's card: only what the school may show. Never their
+     * phone, home address, date of birth, salary or Aadhaar -- this is the
+     * one place staff details reach a card, and it reads none of those.
+     */
+    private IdCardPdf.Card card(Staff member) {
+        Map<IdCardTemplate.Field, Optional<String>> details = new EnumMap<>(IdCardTemplate.Field.class);
+        details.put(IdCardTemplate.Field.EMPLOYEE_ID, Optional.ofNullable(member.getEmployeeNumber()));
+        details.put(IdCardTemplate.Field.DEPARTMENT, Optional.ofNullable(member.getDepartment()));
+        details.put(IdCardTemplate.Field.BLOOD_GROUP, Optional.ofNullable(member.getBloodGroup()));
+        details.put(IdCardTemplate.Field.JOINING_DATE, Optional.ofNullable(member.getJoiningDate()).map(DAY::format));
+        byte[] photo = Optional.ofNullable(member.getPhotoUrl())
+                .flatMap(key -> files.read(TenantContext.require(), key))
+                .orElse(null);
+        return IdCardPdf.Card.staff(name(member), blankToNull(member.getDesignation()), details, photo);
+    }
 
     private IdCardPdf.Card card(Student student, Enrollment now) {
         String placed = now == null ? null : now.getSchoolClass().getName() + " – " + now.getSection().getName();
@@ -226,6 +336,19 @@ public class IdCardService {
 
     private static String name(Student student) {
         return (student.getFirstName() + " " + student.getLastName()).strip();
+    }
+
+    private static String name(Staff member) {
+        return (member.getFirstName() + " " + member.getLastName()).strip();
+    }
+
+    private static String why(StaffStatus status) {
+        return switch (status) {
+            case RESIGNED -> "has resigned";
+            case TERMINATED -> "no longer works here";
+            case SUSPENDED -> "is suspended";
+            case ACTIVE, ON_LEAVE -> "works here";
+        };
     }
 
     private static String why(StudentStatus status) {

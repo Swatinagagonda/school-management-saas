@@ -372,6 +372,8 @@ public class StaffService {
         // No photo here: it is uploaded on its own, so saving the form can
         // neither erase it nor point it at another file.
         staff.setDepartment(request.department());
+        staff.setBloodGroup(request.bloodGroup() == null || request.bloodGroup().isBlank()
+                ? null : request.bloodGroup().strip());
         staff.setQualification(request.qualification());
         staff.setExperienceYears(request.experienceYears());
         staff.setBasicSalary(request.basicSalary());

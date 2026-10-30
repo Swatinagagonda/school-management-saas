@@ -82,7 +82,7 @@ export function StaffAttendancePage() {
               <FileBarChart className="size-4" aria-hidden="true" />
               Reports
             </Link>
-            {can('staff:update') && <PrintLink to="/print/staff-cards" label="Print ID cards" className="border border-ink-200" />}
+            {can('staff:update') && <PrintLink to="/print/staff-cards" label="Print check-in cards" className="border border-ink-200" />}
             {canMark && (
               <Link
                 to="/scan"

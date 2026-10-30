@@ -17,13 +17,15 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 /**
- * Student ID cards to download as a PDF. One child's card for anyone who can
- * see the student; a whole section's only for the office and the principal
- * (id_card:bulk, owner decision 2026-10-30).
+ * ID cards to download as a PDF. One child's or one staff member's card for
+ * anyone who can see them; a whole section's only for the office and the
+ * principal (id_card:bulk, owner decision 2026-10-30), and all the staff's
+ * only for those of them who also see staff -- not the clerk, who has no
+ * access to staff records (V31).
  */
 @RestController
 @RequestMapping("/api/v1")
-@Tag(name = "ID cards", description = "Student ID cards as a PDF, ten to an A4 page")
+@Tag(name = "ID cards", description = "Student and staff ID cards as a PDF, ten to an A4 page")
 public class IdCardController {
 
     private final IdCardService service;
@@ -60,6 +62,35 @@ public class IdCardController {
         return pdf(service.forSection(sectionId));
     }
 
+    /** Before "/staff/{id}/...", though Spring prefers the literal path anyway. */
+    @GetMapping("/staff/id-cards/preview")
+    @PreAuthorize("hasAuthority('staff:read') and hasAuthority('id_card:bulk')")
+    @Operation(summary = "A picture of the first page of all the staff's ID cards; X-Cards and X-Pages give the totals")
+    public ResponseEntity<byte[]> previewForAllStaff() {
+        return png(service.previewForAllStaff(), service.logoCheck());
+    }
+
+    @GetMapping("/staff/id-cards")
+    @PreAuthorize("hasAuthority('staff:read') and hasAuthority('id_card:bulk')")
+    @Operation(summary = "ID cards for everyone working here, on leave included (PDF)")
+    public ResponseEntity<byte[]> forAllStaff() {
+        return pdf(service.forAllStaff());
+    }
+
+    @GetMapping("/staff/{id}/id-card")
+    @PreAuthorize("hasAuthority('staff:read')")
+    @Operation(summary = "One staff member's ID card (PDF); only for someone working here now")
+    public ResponseEntity<byte[]> forStaffMember(@PathVariable UUID id) {
+        return pdf(service.forStaffMember(id));
+    }
+
+    @GetMapping("/staff/{id}/id-card/preview")
+    @PreAuthorize("hasAuthority('staff:read')")
+    @Operation(summary = "A picture of one staff member's ID card, to look at before downloading or printing")
+    public ResponseEntity<byte[]> previewForStaffMember(@PathVariable UUID id) {
+        return png(service.previewForStaffMember(id), service.logoCheck());
+    }
+
     /** X-Logo-Check: OK, MISSING or LOW_QUALITY, so whoever prints sees a logo problem first. */
     private static ResponseEntity<byte[]> png(IdCardService.IdCardPreviewImage preview, IdCardService.LogoCheck logo) {
         return ResponseEntity.ok()
@@ -77,7 +108,7 @@ public class IdCardController {
                 .contentType(MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                         .filename(file.fileName()).build().toString())
-                // Children's photos: never kept by a shared cache.
+                // Children's and staff's photos: never kept by a shared cache.
                 .cacheControl(CacheControl.noStore())
                 .header("X-Content-Type-Options", "nosniff")
                 .body(file.pdf());

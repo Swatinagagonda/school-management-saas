@@ -23,8 +23,11 @@ import java.io.UncheckedIOException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 
 /**
  * Student ID cards on A4: nine to a page, three across and three down, each
@@ -52,8 +55,38 @@ final class IdCardPdf {
                   String session, LocalDate validTill) {
     }
 
-    /** What the card needs from one child. */
-    record Card(String name, String classAndSection, String rollNumber, String bloodGroup, byte[] photo) {
+    /**
+     * What one card needs: a child's or a member of staff's.
+     *
+     * @param subtitle a member of staff's designation, in bold under the name; null for a child
+     * @param details  the values the template's details are filled from
+     * @param staff    a staff card: the staff details, and the STAFF strip along the bottom
+     */
+    record Card(String name, String subtitle, Map<IdCardTemplate.Field, String> details, byte[] photo, boolean staff) {
+
+        Card {
+            details = details == null ? Map.of() : Map.copyOf(details);
+        }
+
+        /** A child's card. */
+        Card(String name, String classAndSection, String rollNumber, String bloodGroup, byte[] photo) {
+            this(name, null, present(Map.of(
+                    IdCardTemplate.Field.CLASS_SECTION, Optional.ofNullable(classAndSection),
+                    IdCardTemplate.Field.ROLL_NUMBER, Optional.ofNullable(rollNumber),
+                    IdCardTemplate.Field.BLOOD_GROUP, Optional.ofNullable(bloodGroup))), photo, false);
+        }
+
+        /** A member of staff's card. */
+        static Card staff(String name, String designation, Map<IdCardTemplate.Field, Optional<String>> details,
+                          byte[] photo) {
+            return new Card(name, designation, present(details), photo, true);
+        }
+
+        private static Map<IdCardTemplate.Field, String> present(Map<IdCardTemplate.Field, Optional<String>> values) {
+            Map<IdCardTemplate.Field, String> present = new EnumMap<>(IdCardTemplate.Field.class);
+            values.forEach((field, value) -> value.filter(v -> !v.isBlank()).ifPresent(v -> present.put(field, v)));
+            return present;
+        }
     }
 
     private static final float MM = 72f / 25.4f;
@@ -69,6 +102,12 @@ final class IdCardPdf {
     private static final float CONTENT_LEFT = 22;
     private static final float RIGHT = 6;
     private static final float ROW = 9.5f;
+    /** The designation's line under a member of staff's name. */
+    private static final float SUBTITLE = 9f;
+    /** A staff card's rows: a little closer, to fit five details and the strip. */
+    private static final float STAFF_ROW = 8.5f;
+    /** The solid strip along a staff card's bottom, with STAFF across it. */
+    private static final float STAFF_STRIP = 20;
     /** Passport shape: width over height. */
     private static final float PHOTO_RATIO = 0.8f;
 
@@ -191,19 +230,30 @@ final class IdCardPdf {
         }
 
         // The middle: IDENTITY CARD, the photo large and centred, the name under it, then the details.
+        // A staff card has five details, the designation and the STAFF strip to fit: the strip says
+        // what the card is, so it leaves out the title, and its rows sit a little closer.
         float contentLeft = x + CONTENT_LEFT;
         float contentWidth = right - RIGHT - contentLeft;
-        centred(text, page, "IDENTITY CARD", contentLeft, bodyTop - 12, 7.5f, true, design.brand(), contentWidth);
+        if (!card.staff()) {
+            centred(text, page, "IDENTITY CARD", contentLeft, bodyTop - 12, 7.5f, true, design.brand(), contentWidth);
+        }
+        float rowStep = card.staff() ? STAFF_ROW : ROW;
+        // Clear of the signature box and Principal under it.
+        float signTop = card.staff() ? 30 : 34;
 
         PdfText.Lines child = text.layout(card.name(), contentWidth, 9.5f, 6.5f, true);
         List<String[]> rows = rows(design, card, school);
-        float photoTop = bodyTop - 17;
+        // A staff card keeps a strip along the bottom: everything else sits above it.
+        float bottom = y + (card.staff() ? STAFF_STRIP : 0);
+        float photoTop = bodyTop - (card.staff() ? 7 : 17);
         // As large as the space allows, above every detail the design has and clear of the
-        // signature: the same for every card of a section, whatever each child has filled in.
+        // signature: the same for every card of a section, whatever each one has filled in.
         // A name on two lines takes its extra line from the photo.
-        float room = photoTop - (y + 34) - 10 - 9.5f - 6 - design.fields().size() * ROW
-                - (child.lines().size() - 1) * (child.size() + 2);
-        float photoH = Math.max(56, Math.min(92, room));
+        int detailCount = card.staff() ? design.staffFields().size() : design.fields().size();
+        float room = photoTop - (bottom + signTop) - 10 - 9.5f - 6 - detailCount * rowStep
+                - (child.lines().size() - 1) * (child.size() + 2)
+                - (card.subtitle() == null ? 0 : SUBTITLE);
+        float photoH = Math.max(card.staff() ? 48 : 56, Math.min(92, room));
         float photoW = photoH * PHOTO_RATIO;
         float photoX = contentLeft + (contentWidth - photoW) / 2;
         float photoY = photoTop - photoH;
@@ -230,6 +280,11 @@ final class IdCardPdf {
             centred(text, page, part, contentLeft, row, child.size(), true, design.brand(), contentWidth);
             row -= child.size() + 2;
         }
+        if (card.subtitle() != null) {
+            // The designation, in bold under the name.
+            centred(text, page, card.subtitle(), contentLeft, row + 0.5f, 7.5f, true, INK, contentWidth);
+            row -= SUBTITLE;
+        }
         row -= 6;
         float labelX = x + 32;
         float colonX = x + 82;
@@ -239,23 +294,30 @@ final class IdCardPdf {
             text.draw(page, item[0], labelX, row, 5.8f, true, design.brand());
             text.draw(page, ":", colonX, row, 6, true, design.brand());
             text.drawFitted(page, item[1], valueX, row, valueWidth, 6.8f, 5, false, INK);
-            row -= ROW;
+            row -= rowStep;
         }
 
         // The principal: the signature when there is one, else a line to sign on.
         float signRight = right - RIGHT;
         float signLeft = signRight - 54;
         if (signature != null) {
-            drawContained(page, signature, signLeft, y + 13, 54, 20);
+            drawContained(page, signature, signLeft, bottom + 13, 54, signTop - 14);
         } else {
             page.setStrokingColor(MUTED);
             page.setLineWidth(0.5f);
-            page.moveTo(signLeft, y + 15);
-            page.lineTo(signRight, y + 15);
+            page.moveTo(signLeft, bottom + 15);
+            page.lineTo(signRight, bottom + 15);
             page.stroke();
         }
         float w = text.width("Principal", 6.5f, true);
-        text.draw(page, "Principal", signLeft + (54 - w) / 2, y + 6, 6.5f, true, design.brand());
+        text.draw(page, "Principal", signLeft + (54 - w) / 2, bottom + 6, 6.5f, true, design.brand());
+
+        if (card.staff()) {
+            // A solid strip in the second curve's colour, STAFF large across it in the brand colour.
+            fill(page, design.accent2(), x, y, WIDTH, STAFF_STRIP);
+            float staffWidth = text.width("STAFF", 14, true);
+            text.draw(page, "STAFF", x + (WIDTH - staffWidth) / 2, y + 5.5f, 14, true, design.brand());
+        }
 
         // Where to cut.
         page.setStrokingColor(CUT);
@@ -264,16 +326,13 @@ final class IdCardPdf {
         page.stroke();
     }
 
-    /** The template's details, in its order, leaving out any this child does not have. */
+    /** The template's details for this kind of card, in its order, leaving out any this one does not have. */
     private static List<String[]> rows(IdCardTemplate design, Card card, School school) {
         List<String[]> rows = new ArrayList<>();
-        for (IdCardTemplate.Field field : design.fields()) {
-            String value = switch (field) {
-                case CLASS_SECTION -> card.classAndSection();
-                case ROLL_NUMBER -> card.rollNumber();
-                case BLOOD_GROUP -> card.bloodGroup();
-                case VALID_TILL -> school.validTill() == null ? null : DAY.format(school.validTill());
-            };
+        for (IdCardTemplate.Field field : card.staff() ? design.staffFields() : design.fields()) {
+            String value = field == IdCardTemplate.Field.VALID_TILL
+                    ? (school.validTill() == null ? null : DAY.format(school.validTill()))
+                    : card.details().get(field);
             if (value != null) {
                 rows.add(new String[] {field.label, value});
             }

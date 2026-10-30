@@ -6,7 +6,7 @@ import { ApiError } from '@/api/client'
 import * as reports from '@/api/endpoints/reports'
 import * as pdfs from '@/api/endpoints/studentPdfs'
 import * as printing from '@/lib/printPdf'
-import { IdCardPreviewDialog, StudentIdCardButton } from './IdCards'
+import { IdCardPreviewDialog, StaffIdCardButton, StudentIdCardButton } from './IdCards'
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('@/components/ui/ToastProvider', () => ({ useToast: () => toast }))
@@ -17,6 +17,10 @@ vi.mock('@/api/endpoints/studentPdfs', () => ({
   fetchStudentIdCardPreview: vi.fn(),
   fetchSectionIdCards: vi.fn(),
   fetchSectionIdCardsPreview: vi.fn(),
+  fetchStaffIdCard: vi.fn(),
+  fetchStaffIdCardPreview: vi.fn(),
+  fetchAllStaffIdCards: vi.fn(),
+  fetchAllStaffIdCardsPreview: vi.fn(),
 }))
 
 const pdf = new Blob(['%PDF'], { type: 'application/pdf' })
@@ -76,5 +80,41 @@ describe('The ID card preview', () => {
     renderIn(<IdCardPreviewDialog target={{ kind: 'section', id: 'sec-b', label: 'Grade 6 B' }} onClose={() => undefined} />)
     expect(await screen.findByRole('alert')).toHaveTextContent('No students are studying in Grade 6 B this session.')
     expect(screen.getByRole('button', { name: 'Download PDF' })).toBeDisabled()
+  })
+})
+
+describe('Staff ID cards', () => {
+  it("the staff member's page: Staff ID card opens their card; Download PDF saves it", async () => {
+    const user = userEvent.setup()
+    vi.mocked(pdfs.fetchStaffIdCardPreview).mockResolvedValue({ image: 'data:image/png;base64,BBBB', cards: 1, pages: 1, logo: 'OK' })
+    vi.mocked(pdfs.fetchStaffIdCard).mockResolvedValue({ blob: pdf, fileName: 'staff-id-card-EMP-7.pdf' })
+    renderIn(<StaffIdCardButton staffId="sf-7" name="Lakshmi Narayanan" />)
+    await user.click(screen.getByRole('button', { name: 'Staff ID card' }))
+
+    expect(await screen.findByRole('img', { name: 'Staff ID card for Lakshmi Narayanan' })).toHaveAttribute('src', 'data:image/png;base64,BBBB')
+    expect(pdfs.fetchStaffIdCardPreview).toHaveBeenCalledWith('sf-7')
+    expect(pdfs.fetchStaffIdCard).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Download PDF' }))
+    await waitFor(() => expect(reports.saveBlob).toHaveBeenCalledWith(pdf, 'staff-id-card-EMP-7.pdf'))
+    expect(toast.success).toHaveBeenCalledWith("Lakshmi Narayanan's ID card is in your downloads.")
+  })
+
+  it("everyone's cards: the first page, the totals, and Print", async () => {
+    const user = userEvent.setup()
+    vi.mocked(pdfs.fetchAllStaffIdCardsPreview).mockResolvedValue({ image: 'data:image/png;base64,CCCC', cards: 12, pages: 2, logo: 'OK' })
+    vi.mocked(pdfs.fetchAllStaffIdCards).mockResolvedValue({ blob: pdf, fileName: 'staff-id-cards.pdf' })
+    renderIn(<IdCardPreviewDialog target={{ kind: 'allStaff' }} onClose={() => undefined} />)
+
+    expect(await screen.findByRole('img', { name: 'First page of the staff ID cards' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Staff ID cards' })).toHaveTextContent('12 cards on 2 A4 pages. Page 1 shown.')
+    await user.click(screen.getByRole('button', { name: 'Print' }))
+    await waitFor(() => expect(printing.printPdf).toHaveBeenCalledWith(pdf))
+  })
+
+  it("a refusal shows the server's reason", async () => {
+    vi.mocked(pdfs.fetchStaffIdCardPreview).mockRejectedValue(
+      new ApiError(422, 'BUSINESS_RULE_VIOLATION', 'Only someone who works here gets an ID card. Gone Away has resigned.'))
+    renderIn(<IdCardPreviewDialog target={{ kind: 'staff', id: 'sf-1', name: 'Gone Away' }} onClose={() => undefined} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Gone Away has resigned.')
   })
 })

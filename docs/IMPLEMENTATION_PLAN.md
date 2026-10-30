@@ -3388,6 +3388,45 @@ eight colours; keep the choices in one place so a subscription plan check can be
   Browser `id-card-design.spec.ts` (from the menu; maroon and top left previewed on a long name; saved;
   the student's card maroon; Reset; accessibility in light and dark).
 
+### Staff ID cards, Step 1: the front (2026-10-31)
+
+Owner request: ID cards for all staff, in the student card's design, plus a solid strip with "STAFF" and the
+designation in bold under the name; staff details chosen by tick box on the design page; never the personal
+phone, home address, date of birth, salary or Aadhaar. Planned in three steps (each its own "ok"): 1 the
+front; 2 the card code (QR by default, or a barcode) on staff and student cards, the verify page, switching
+a card off and reissuing it, and the setting that stops old check-in cards; 3 an optional back side.
+Decisions: D1 A (one code per staff member for check-in and verify), D2 A (blood group on the staff form),
+D3 A ("DEPT / SUBJECT"), D4 A (verify page for any signed-in staff user of the same school). Reprinting keeps
+the code, only "reissue" makes a new one, renewing only extends validity.
+
+- **The card**: the student card's band, logo, curves and signature; the designation in bold under the name;
+  then the staff details; a solid strip along the bottom in the second curve colour (yellow, or gold for the
+  gold-and-white colours) with "STAFF" in the brand colour. To fit five details, the designation and the
+  strip, a staff card leaves out the "IDENTITY CARD" title (the strip says what the card is), and its rows
+  and signature box sit a little closer. Student cards are unchanged.
+- **Details** (design page, "Details on staff cards", at least one): employee ID, department or subject,
+  blood group, date of joining, valid till (the session's end, as on student cards). `IdCardService.card(Staff)`
+  is the one place staff details reach a card and reads none of the private ones. A design saved before staff
+  cards prints every staff detail.
+- **Blood group** on the staff form and page (V41, `staff.blood_group`, optional).
+- **Where**: "Staff ID card" at the top of a staff member's page, for anyone working here (active or on
+  leave); "ID cards" on the Staff list for everyone working here, nine to an A4 page. The same preview window
+  as students' cards, with Print and Download PDF. On the design page, "Student card / Staff card" switches
+  the preview, and "Preview with a staff member" picks whose.
+- **Who**: one card needs `staff:read`; everyone's needs `staff:read` and `id_card:bulk` -- the admin and
+  the principal. The office clerk and teachers have no access to staff records (V31), so no staff cards.
+- **The old printed check-in card stays for now**, renamed "Print check-in card(s)": it is the only card
+  carrying the check-in QR until step 2 puts the code on the new card, and goes then.
+- Endpoints: `GET /staff/{id}/id-card` and `/preview`, `GET /staff/id-cards` and `/preview`; the design
+  preview takes `kind` (STUDENT or STAFF), `staffId` and `staffFields`.
+- Tests: backend `StaffIdCardTest` (8 over HTTP: one card, nothing private, everyone's, refusals, who may,
+  previews, chosen details, another school), `IdCardPdfTest` (+3: the staff card and its strip, no strip on
+  a student's, the template's staff details), `IdCardDesignPolicyTest` (+1, staff details). Frontend
+  `IdCards.test.tsx` (+3), `IdCardDesignPage.test.tsx` (+3), `StaffFormPage.test.tsx` (+1, blood group).
+  Browser `staff-id-cards.spec.ts` (blood group; one card with its yellow strip, as a PDF; none for someone
+  who left; everyone's from the list; staff details and a staff preview on the design page; accessibility
+  in light and dark).
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

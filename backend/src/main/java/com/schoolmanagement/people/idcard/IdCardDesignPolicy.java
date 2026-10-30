@@ -69,11 +69,33 @@ public class IdCardDesignPolicy {
 
     /** What a school may choose from. */
     public record Choices(List<NamedColour> colours, boolean customColour, List<String> logoPositions,
-                          List<String> fields) {
+                          List<String> fields, List<String> staffFields) {
     }
 
-    /** A design as chosen on the page, before it is saved. */
-    public record Chosen(String brandColour, String logoPosition, List<String> fields) {
+    /** A design as chosen on the page, before it is saved. No staff details given means all of them. */
+    public record Chosen(String brandColour, String logoPosition, List<String> fields, List<String> staffFields) {
+
+        public Chosen {
+            staffFields = staffFields == null ? STAFF_FIELDS : List.copyOf(staffFields);
+        }
+
+        /** A design chosen before staff cards: every staff detail. */
+        public Chosen(String brandColour, String logoPosition, List<String> fields) {
+            this(brandColour, logoPosition, fields, null);
+        }
+    }
+
+    /** What a child's card may show. */
+    static final List<String> STUDENT_FIELDS = names(IdCardTemplate.Field.CLASS_SECTION,
+            IdCardTemplate.Field.ROLL_NUMBER, IdCardTemplate.Field.BLOOD_GROUP, IdCardTemplate.Field.VALID_TILL);
+
+    /** What a member of staff's card may show. Never their phone, address, date of birth, salary or Aadhaar. */
+    static final List<String> STAFF_FIELDS = names(IdCardTemplate.Field.EMPLOYEE_ID,
+            IdCardTemplate.Field.DEPARTMENT, IdCardTemplate.Field.BLOOD_GROUP, IdCardTemplate.Field.JOINING_DATE,
+            IdCardTemplate.Field.VALID_TILL);
+
+    private static List<String> names(IdCardTemplate.Field... fields) {
+        return Arrays.stream(fields).map(Enum::name).toList();
     }
 
     /** White text on the band must reach at least this contrast (WCAG AA). */
@@ -93,13 +115,13 @@ public class IdCardDesignPolicy {
 
     /** Classic, navy, logo top right, every detail: what "Reset to default" brings back. */
     public static final Chosen DEFAULT = new Chosen("#0D2B54", IdCardTemplate.LogoPosition.HEADER_RIGHT.name(),
-            Arrays.stream(IdCardTemplate.Field.values()).map(Enum::name).toList());
+            STUDENT_FIELDS, STAFF_FIELDS);
 
     /** What this school may choose from. */
     public Choices choices(School school) {
         return new Choices(COLOURS, true,
                 Arrays.stream(IdCardTemplate.LogoPosition.values()).map(Enum::name).toList(),
-                Arrays.stream(IdCardTemplate.Field.values()).map(Enum::name).toList());
+                STUDENT_FIELDS, STAFF_FIELDS);
     }
 
     /** Refuses anything this school may not choose, saying what is wrong. Returns it tidied. */
@@ -119,29 +141,40 @@ public class IdCardDesignPolicy {
         if (chosen.logoPosition() == null || !choices.logoPositions().contains(chosen.logoPosition())) {
             throw new BusinessRuleException("Choose where the logo goes.");
         }
-        List<String> fields = chosen.fields() == null ? List.of() : new ArrayList<>(new LinkedHashSet<>(chosen.fields()));
+        List<String> fields = details(chosen.fields(), choices.fields(), "student");
+        List<String> staffFields = details(chosen.staffFields(), choices.staffFields(), "staff");
+        return new Chosen(colour, chosen.logoPosition(), fields, staffFields);
+    }
+
+    /** At least one, each one allowed, each once and in the order chosen. */
+    private static List<String> details(List<String> chosen, List<String> allowed, String whose) {
+        List<String> fields = chosen == null ? List.of() : new ArrayList<>(new LinkedHashSet<>(chosen));
         if (fields.isEmpty()) {
-            throw new BusinessRuleException("Keep at least one detail on the card.");
+            throw new BusinessRuleException("Keep at least one detail on " + whose + " cards.");
         }
         for (String field : fields) {
-            if (!choices.fields().contains(field)) {
-                throw new BusinessRuleException("A card cannot show that detail.");
+            if (!allowed.contains(field)) {
+                throw new BusinessRuleException("A " + whose + " card cannot show that detail.");
             }
         }
-        return new Chosen(colour, chosen.logoPosition(), fields);
+        return fields;
     }
 
     /** The school's cards: its saved design, or the default. */
     public IdCardTemplate template(School school) {
         IdCardDesign saved = school.getIdCardDesign();
         return saved == null ? template(DEFAULT)
-                : template(new Chosen(saved.brandColour(), saved.logoPosition(), saved.fields()));
+                : template(new Chosen(saved.brandColour(), saved.logoPosition(), saved.fields(),
+                        saved.staffFields().isEmpty() ? null : saved.staffFields()));
     }
 
     /** A design as chosen, for a preview before it is saved, or a saved one. */
     public IdCardTemplate template(Chosen chosen) {
         List<IdCardTemplate.Field> fields = chosen.fields().stream()
-                .map(f -> IdCardTemplate.Field.valueOf(f))
+                .map(IdCardTemplate.Field::valueOf)
+                .toList();
+        List<IdCardTemplate.Field> staffFields = chosen.staffFields().stream()
+                .map(IdCardTemplate.Field::valueOf)
                 .toList();
         Color brand = Color.decode(chosen.brandColour());
         Curves curves = curvesFor(chosen.brandColour());
@@ -149,7 +182,8 @@ public class IdCardDesignPolicy {
                 .withBrand(brand)
                 .withAccents(curves.first, curves.second)
                 .withLogo(IdCardTemplate.LogoPosition.valueOf(chosen.logoPosition()))
-                .withFields(fields);
+                .withFields(fields)
+                .withStaffFields(staffFields);
     }
 
     /** A ready colour's own curves; for a school's own colour, the pair that reads better against it. */
