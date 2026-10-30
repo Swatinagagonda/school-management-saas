@@ -12,6 +12,8 @@ export interface EnquiryFilters {
   search?: string
   status?: EnquiryStatus
   classId?: string
+  /** Only those still being followed up: booked visits first, soonest first, then newest. */
+  open?: boolean
   page?: number
   size?: number
 }

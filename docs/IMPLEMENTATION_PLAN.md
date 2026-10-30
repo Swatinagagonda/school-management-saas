@@ -3180,6 +3180,24 @@ Owner request (1 of 5 that day): after saving, the button should say so.
   the form closes, not on a refusal), `Enquiries.test.tsx` (waits for the student page); browser `saved-button.spec.ts`, with the accessibility check in
   light and dark.
 
+### Enquiries on the dashboard (2026-10-30)
+
+Owner request (2 of 5 that day): keep the enquired list on the dashboard.
+
+- **Who:** whoever reads enquiries (`enquiry:read`): the school admin, the office clerk, and the
+  principal, who reads only. No new permission.
+- **The card:** "Enquiries" with the number open; New / Contacted / Visit booked counts; up to 5 open
+  enquiries -- booked visits first, soonest first, then the newest -- each with the child, class,
+  parent, phone, status and the visit ("Visit today 10:30", "Visit tomorrow", or "Visit was ..." in
+  amber when the day has passed and nobody has followed up). A row opens the same enquiry window as
+  the Enquiries page. "Record enquiry" (only with `enquiry:manage`; just a + on a phone) opens the
+  form there. "See all" and "N more open" go to the Enquiries page.
+- **Server:** `GET /enquiries?open=true`: New, Contacted and Visit booked only, ordered by visit day,
+  then visit time, then newest. Without it the list is unchanged.
+- Tests: backend `EnquiryTest` (+1: order, closed left out, teacher 403, another school sees none);
+  frontend `EnquiriesCard.test.tsx` (5), `DashboardPage.test.tsx` (a teacher gets no card); browser
+  `dashboard-enquiries.spec.ts`, with the accessibility check in light and dark.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

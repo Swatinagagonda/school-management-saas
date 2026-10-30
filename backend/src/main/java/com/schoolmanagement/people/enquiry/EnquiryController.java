@@ -37,6 +37,11 @@ public class EnquiryController {
     /** As on the student list: a page is never larger than this. */
     private static final int MAX_PAGE_SIZE = 100;
 
+    private static final Sort NEWEST = Sort.by(Sort.Direction.DESC, "id");
+    /** Booked visits first, soonest first (only they have a day; Postgres puts no day last), then newest. */
+    private static final Sort OPEN_ORDER = Sort.by(Sort.Order.asc("visitOn"), Sort.Order.asc("visitTime"),
+            Sort.Order.desc("id"));
+
     private final EnquiryService service;
 
     public EnquiryController(EnquiryService service) {
@@ -45,16 +50,17 @@ public class EnquiryController {
 
     @GetMapping
     @PreAuthorize("hasAuthority('enquiry:read')")
-    @Operation(summary = "Enquiries, newest first; by status, class, or a name, phone or enquiry number")
+    @Operation(summary = "Enquiries, newest first; by status, class, or a name, phone or enquiry number. "
+            + "With open=true, only those still being followed up: booked visits first, soonest first, then newest")
     public ResponseEntity<PageResponse<EnquiryResponse>> list(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) EnquiryStatus status,
             @RequestParam(required = false) UUID classId,
+            @RequestParam(defaultValue = "false") boolean open,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        var pageable = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE),
-                Sort.by(Sort.Direction.DESC, "id"));
-        return ResponseEntity.ok(service.list(search, status, classId, pageable));
+        var pageable = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE), open ? OPEN_ORDER : NEWEST);
+        return ResponseEntity.ok(service.list(search, status, classId, open, pageable));
     }
 
     @GetMapping("/counts")

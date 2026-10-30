@@ -156,6 +156,48 @@ class EnquiryTest {
         assertThat(counts.open()).isEqualTo(3);
     }
 
+    @Test
+    @DisplayName("open only, for the dashboard: booked visits first, soonest first, then the newest; never admitted or closed, never another school's")
+    void openOnly() throws Exception {
+        record("Meera", "Iyer", "Lata", "98450 11111", EnquirySource.WALK_IN);
+        UUID arjun = record("Arjun", "Shah", "Raj", "98450 22222", EnquirySource.PHONE).id();
+        UUID kabir = record("Kabir", "Das", "Nisha", "98450 33333", EnquirySource.REFERRAL).id();
+        UUID tara = record("Tara", "Rao", "Uma", "98450 44444", EnquirySource.WALK_IN).id();
+        UUID ravi = record("Ravi", "Nair", "Anu", "98450 55555", EnquirySource.PHONE).id();
+        UUID isha = record("Isha", "Sen", "Rita", "98450 66666", EnquirySource.WEBSITE).id();
+        change(arjun, new EnquiryStatusRequest(EnquiryStatus.VISIT_BOOKED, today.plusDays(3), null, null));
+        change(kabir, new EnquiryStatusRequest(EnquiryStatus.VISIT_BOOKED, today, LocalTime.of(10, 30), null));
+        change(tara, new EnquiryStatusRequest(EnquiryStatus.VISIT_BOOKED, today, LocalTime.of(9, 0), null));
+        change(ravi, new EnquiryStatusRequest(EnquiryStatus.CLOSED, null, null, "Moved away"));
+        change(isha, status(EnquiryStatus.CONTACTED));
+
+        String principal = token(schoolId, "PRINCIPAL");
+        String body = mvc.perform(get("/api/v1/enquiries").param("open", "true").param("size", "5")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + principal))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(firstNames(body)).containsExactly("Tara", "Kabir", "Arjun", "Isha", "Meera");
+        assertThat(body).contains("\"totalElements\":5");
+
+        // Without open, the list is as before: newest first, closed ones included.
+        assertThat(names(null, null, null)).containsExactly("Isha", "Ravi", "Tara", "Kabir", "Arjun", "Meera");
+
+        String teacher = token(schoolId, "TEACHER");
+        assertThat(status(get("/api/v1/enquiries").param("open", "true"), teacher)).isEqualTo(403);
+        String otherAdmin = token(newSchool("Other"), "SCHOOL_ADMIN");
+        assertThat(mvc.perform(get("/api/v1/enquiries").param("open", "true")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + otherAdmin))
+                .andReturn().getResponse().getContentAsString()).contains("\"totalElements\":0");
+    }
+
+    private static List<String> firstNames(String body) {
+        var matcher = java.util.regex.Pattern.compile("\"childFirstName\":\"([^\"]+)\"").matcher(body);
+        var names = new java.util.ArrayList<String>();
+        while (matcher.find()) {
+            names.add(matcher.group(1));
+        }
+        return names;
+    }
+
     // --------------------------------------------------------------- status
 
     @Test
