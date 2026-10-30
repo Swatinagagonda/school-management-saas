@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as academicsApi from '@/api/endpoints/academics'
-import * as idCardsApi from '@/api/endpoints/idCards'
+import * as pdfsApi from '@/api/endpoints/studentPdfs'
 import * as portalApi from '@/api/endpoints/portalAccounts'
 import * as studentsApi from '@/api/endpoints/students'
 import type { PageResponse, PortalAccountsResponse, StudentSummary } from '@/api/types'
@@ -23,7 +23,7 @@ vi.mock('@/api/endpoints/academics', () => ({ fetchClasses: vi.fn() }))
 vi.mock('@/api/endpoints/schoolAdmin', () => ({ fetchCampuses: vi.fn() }))
 vi.mock('@/components/ui/ToastProvider', () => ({ useToast: () => ({ error: vi.fn(), success: vi.fn() }) }))
 vi.mock('@/api/endpoints/portalAccounts', () => ({ fetchPortalAccounts: vi.fn(), resetPortalPassword: vi.fn() }))
-vi.mock('@/api/endpoints/idCards', () => ({ downloadStudentIdCard: vi.fn(), downloadSectionIdCards: vi.fn() }))
+vi.mock('@/api/endpoints/studentPdfs', () => ({ downloadStudentIdCard: vi.fn(), downloadSectionIdCards: vi.fn(), downloadAdmissionReceipt: vi.fn() }))
 
 const asha: StudentSummary = {
   id: 'st-1', admissionNumber: 'ADM-2026-0001', firstName: 'Asha', lastName: 'Rao', fullName: 'Asha Rao',
@@ -285,13 +285,13 @@ describe('StudentsListPage', () => {
   })
 
   it("downloads the ID card from the row", async () => {
-    vi.mocked(idCardsApi.downloadStudentIdCard).mockResolvedValue(undefined)
+    vi.mocked(pdfsApi.downloadStudentIdCard).mockResolvedValue(undefined)
     tableWidth(1200)
     const user = userEvent.setup()
     renderPage()
     const cell = within(await ashaRow()).getAllByRole('cell').at(-1)!
     await user.click(within(cell).getByRole('button', { name: 'ID card for Asha Rao' }))
-    expect(idCardsApi.downloadStudentIdCard).toHaveBeenCalledWith('st-1')
+    expect(pdfsApi.downloadStudentIdCard).toHaveBeenCalledWith('st-1')
   })
 
   it('no ID card for a student who has left', async () => {
@@ -308,7 +308,7 @@ describe('StudentsListPage', () => {
       id: 'c5', name: 'Grade 5', numericLevel: 5, displayOrder: 5, campusId: null, campusName: null, totalStudents: 30,
       sections: [{ id: 'sec-a', name: 'A', displayName: 'Grade 5 - A', classId: 'c5', className: 'Grade 5' } as never],
     }])
-    vi.mocked(idCardsApi.downloadSectionIdCards).mockResolvedValue(undefined)
+    vi.mocked(pdfsApi.downloadSectionIdCards).mockResolvedValue(undefined)
     const user = userEvent.setup()
     renderPage()
 
@@ -319,7 +319,7 @@ describe('StudentsListPage', () => {
     await user.selectOptions(within(dialog).getByLabelText('Class'), 'c5')
     await user.selectOptions(within(dialog).getByLabelText('Section'), 'sec-a')
     await user.click(download)
-    expect(idCardsApi.downloadSectionIdCards).toHaveBeenCalledWith('sec-a')
+    expect(pdfsApi.downloadSectionIdCards).toHaveBeenCalledWith('sec-a')
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   }, 20_000)
 

@@ -11,7 +11,7 @@ import { Modal } from '@/components/ui/Modal'
 import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { TemporaryPasswordDialog } from '@/features/auth/TemporaryPasswordDialog'
-import { useStudentIdCard } from './useStudentIdCard'
+import { useStudentIdCard } from './useStudentPdfs'
 
 /**
  * Table widths (px) at which the Students list has room for its actions as

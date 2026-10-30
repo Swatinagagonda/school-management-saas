@@ -3230,6 +3230,29 @@ Owner request (3 of 5 that day): ID cards from the student's Actions, as a PDF t
   tests for four actions); browser `id-cards.spec.ts` (both downloads are real PDFs; accessibility in
   light and dark) and `students-list.spec.ts` (the new widths).
 
+### Admission receipt (2026-10-30)
+
+Owner request (4 of 5 that day): after admitting, an option to save an admission receipt as a PDF.
+
+- **What it is:** one A4 page for the family confirming the admission. Not a fee receipt (those are
+  made when fees are paid). The school's logo, name, address, phone and email; "Admission receipt";
+  then Admission no. (the receipt's number too, so shown once), date of admission, session, the
+  student's name, date of birth, gender, class and section (or "Not yet placed in a class"), roll
+  number; every parent or guardian with relationship and phone, the primary one first; a "School seal"
+  box, a "Received by (school office)" signature line, and "Printed on".
+- **Where:** after admitting (the form, or admitting from an enquiry), the student's page opens with
+  a green note, "Asha Rao is admitted.", and "Save admission receipt (PDF)". The note shows once: the
+  page clears the browser's memory of it, so a refresh does not bring it back. Any time later,
+  "Admission receipt (PDF)" on the student's page. Anyone with `student:read`; any status, since it
+  records an admission that happened.
+- **Server:** `GET /students/{id}/admission-receipt`, built from the same `AdmissionFormService.print`
+  as the printed admission form, so they cannot disagree; the same PDF code as the ID cards.
+- Tests: backend `AdmissionFormTest` (+3: the receipt's contents, mother first; not placed and a child
+  who has left; teacher yes, parent no, another school 404, nobody signed in 401). Frontend
+  `AdmissionReceipt.test.tsx` (2), `studentPdfs.test.ts` (+1), `Enquiries.test.tsx` (admitting tells
+  the page); browser `admission-receipt.spec.ts` (admit, save from the note, the note gone after a
+  refresh, save from the page; accessibility in light and dark).
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
