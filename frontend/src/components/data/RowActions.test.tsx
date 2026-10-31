@@ -87,3 +87,44 @@ describe('RowActions', () => {
     expect(screen.getByRole('button', { name: 'Actions for Asha Rao' })).toBeInTheDocument()
   })
 })
+
+describe('RowActions, steady', () => {
+  const steady = (onSelect: () => void): RowAction[] => [
+    { label: 'Edit', short: 'Edit', accessibleName: 'Edit Asha Rao', tone: 'success', icon: <svg />, to: '/students/st-1/edit', pinned: true },
+    { label: 'Reset portal password', short: 'Reset password', accessibleName: 'Reset portal password for Asha Rao',
+      tone: 'warning', icon: <svg />, onSelect },
+  ]
+
+  it('pinned actions as buttons with words, the rest in "More", whatever the width; under 48rem the words hide', async () => {
+    for (const width of [null, 300, 2000]) {
+      const onSelect = vi.fn()
+      const { unmount } = render(
+        <MemoryRouter>
+          <TableWidthContext value={width}><RowActions name="Asha Rao" actions={steady(onSelect)} steady /></TableWidthContext>
+        </MemoryRouter>,
+      )
+      expect(screen.getByRole('link', { name: 'Edit Asha Rao' })).toHaveTextContent('Edit')
+      // On a table under 48rem the words hide (still read out), the icons stay, and the tooltip says it.
+      expect(screen.getByText('Edit')).toHaveClass('@max-3xl:sr-only')
+      expect(screen.getByRole('link', { name: 'Edit Asha Rao' })).toHaveAttribute('title', 'Edit')
+      const more = screen.getByRole('button', { name: 'More actions for Asha Rao' })
+      expect(more).toHaveAttribute('title', 'More')
+      expect(more).toHaveTextContent('More')
+      expect(more).toHaveAttribute('aria-haspopup', 'menu')
+      await userEvent.click(more)
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Reset portal password' }))
+      expect(onSelect).toHaveBeenCalledTimes(1)
+      unmount()
+    }
+  })
+
+  it('no More when everything is pinned, and nothing at all with no actions', () => {
+    const { unmount } = render(
+      <MemoryRouter><RowActions name="Asha Rao" actions={steady(vi.fn()).slice(0, 1)} steady /></MemoryRouter>,
+    )
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    unmount()
+    const { container } = render(<MemoryRouter><RowActions name="Asha Rao" actions={[]} steady /></MemoryRouter>)
+    expect(container).toBeEmptyDOMElement()
+  })
+})

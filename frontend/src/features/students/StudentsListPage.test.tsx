@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as academicsApi from '@/api/endpoints/academics'
 import * as reportsApi from '@/api/endpoints/reports'
@@ -114,7 +114,7 @@ describe('StudentsListPage', () => {
     expect(screen.queryByRole('button', { name: /^Status/ })).not.toBeInTheDocument()
   })
 
-  it('shows the status under the name and one Actions icon button in its own last column', async () => {
+  it('shows the status under the name, and Edit and More in their own last column', async () => {
     renderPage()
     const row = (await screen.findAllByRole('row')).find((r) => within(r).queryByText('Asha Rao'))!
 
@@ -127,13 +127,15 @@ describe('StudentsListPage', () => {
     // ...and the parent shows under the name only then.
     expect(within(row).getByText('Lata Rao · +91 98450 00001')).toHaveClass('@4xl:hidden')
 
-    // The status sits in the name cell; the one button sits in the last cell, an icon with a tooltip.
+    // The status sits in the name cell; Edit, with its word, and More sit in the last cell.
     const cells = within(row).getAllByRole('cell')
     expect(within(cells[0]!).getByText('Active')).toBeInTheDocument()
-    expect(within(row).getAllByRole('button', { name: /^Actions for/ })).toHaveLength(1)
-    const actions = within(cells.at(-1)!).getByRole('button', { name: 'Actions for Asha Rao' })
-    expect(actions).toHaveAttribute('title', 'Actions')
-    expect(actions).toHaveTextContent('')
+    const last = within(cells.at(-1)!)
+    expect(last.getByRole('link', { name: 'Edit Asha Rao' })).toHaveTextContent('Edit')
+    expect(last.getByRole('button', { name: 'More actions for Asha Rao' })).toHaveTextContent('More')
+    // No View button: the row opens the profile, and the name is the link for the keyboard.
+    expect(last.queryByRole('link', { name: /^View/ })).not.toBeInTheDocument()
+    expect(within(cells[0]!).getByRole('link', { name: 'Asha Rao' })).toHaveAttribute('href', '/students/st-1')
   })
 
   it('keeps Admission no., Class, Age and Actions narrow, Age beside Class, and the cells light', async () => {
@@ -163,35 +165,101 @@ describe('StudentsListPage', () => {
     expect(ageCell).toHaveClass('@5xl:px-4!')
   })
 
-  it('offers view, edit, the ID card and reset in the row menu to an administrator', async () => {
+  it('Edit on the row, and the ID card and reset in More, for an administrator', async () => {
     const user = userEvent.setup()
     renderPage()
+    const cell = within(within(await ashaRow()).getAllByRole('cell').at(-1)!)
 
-    const actions = await screen.findByRole('button', { name: 'Actions for Asha Rao' })
-    await user.click(actions)
-    const menu = screen.getByRole('menu', { name: 'Actions for Asha Rao' })
-    expect(within(menu).getByRole('menuitem', { name: /View profile/ })).toHaveAttribute('href', '/students/st-1')
-    expect(within(menu).getByRole('menuitem', { name: /Edit/ })).toHaveAttribute('href', '/students/st-1/edit')
-    expect(within(menu).getByRole('menuitem', { name: /Reset portal password/ })).toBeInTheDocument()
-    expect(within(menu).getByRole('menuitem', { name: /ID card/ })).toBeInTheDocument()
+    const edit = cell.getByRole('link', { name: 'Edit Asha Rao' })
+    expect(edit).toHaveAttribute('href', '/students/st-1/edit')
+    expect(edit).toHaveClass('bg-success-50', 'text-success-700')
+    await user.click(cell.getByRole('button', { name: 'More actions for Asha Rao' }))
+    const menu = screen.getByRole('menu', { name: 'More actions for Asha Rao' })
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['ID card', 'Reset portal password'])
   })
 
-  it('offers View profile and the ID card to someone who can only read students', async () => {
+  it('someone who can only read students: no Edit, and the ID card in More', async () => {
     auth.permissions = ['student:read']
     const user = userEvent.setup()
     renderPage()
+    const cell = within(within(await ashaRow()).getAllByRole('cell').at(-1)!)
 
-    await user.click(await screen.findByRole('button', { name: 'Actions for Asha Rao' }))
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['View profile', 'ID card'])
+    expect(cell.queryByRole('link', { name: 'Edit Asha Rao' })).not.toBeInTheDocument()
+    await user.click(cell.getByRole('button', { name: 'More actions for Asha Rao' }))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['ID card'])
   })
 
-  it("resets a parent's portal password from the row", async () => {
+  it('the same Edit and More at every table width: no icons-only or "⋯" layouts any more', async () => {
+    for (const px of [0, 714, 1174, 1600]) {
+      vi.restoreAllMocks()
+      vi.mocked(studentsApi.fetchStudents).mockResolvedValue(page)
+      vi.mocked(academicsApi.fetchClasses).mockResolvedValue([])
+      tableWidth(px)
+      const view = render(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter><StudentsListPage /></MemoryRouter>
+        </QueryClientProvider>,
+      )
+      const cell = within(within(await ashaRow()).getAllByRole('cell').at(-1)!)
+      expect(cell.getAllByRole('link').map((l) => l.textContent), `${px}px`).toEqual(['Edit'])
+      expect(cell.getAllByRole('button').map((b) => b.textContent), `${px}px`).toEqual(['More'])
+      view.unmount()
+    }
+  })
+
+  it('a click anywhere on the row opens the profile; Edit and More still do only their own thing', async () => {
+    const user = userEvent.setup()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/students']}>
+          <Routes>
+            <Route path="/students" element={<StudentsListPage />} />
+            <Route path="/students/:id" element={<p>Profile page</p>} />
+            <Route path="/students/:id/edit" element={<p>Edit page</p>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const row = await ashaRow()
+    expect(row).toHaveClass('cursor-pointer')
+
+    // More opens its menu and stays on the list.
+    await user.click(within(row).getByRole('button', { name: 'More actions for Asha Rao' }))
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByText('Profile page')).not.toBeInTheDocument()
+
+    // The class cell, an empty part of the row: the profile.
+    await user.click(within(row).getByText('Grade 5 A'))
+    expect(await screen.findByText('Profile page')).toBeInTheDocument()
+  })
+
+  it('Edit on the row goes to the edit form, not the profile', async () => {
+    const user = userEvent.setup()
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/students']}>
+          <Routes>
+            <Route path="/students" element={<StudentsListPage />} />
+            <Route path="/students/:id" element={<p>Profile page</p>} />
+            <Route path="/students/:id/edit" element={<p>Edit page</p>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await user.click(within(await ashaRow()).getByRole('link', { name: 'Edit Asha Rao' }))
+    expect(await screen.findByText('Edit page')).toBeInTheDocument()
+    expect(screen.queryByText('Profile page')).not.toBeInTheDocument()
+  })
+
+  it("resets a parent's portal password from the row's More menu, and stays on the list", async () => {
     vi.mocked(portalApi.fetchPortalAccounts).mockResolvedValue(accounts)
     vi.mocked(portalApi.resetPortalPassword).mockResolvedValue(undefined)
     const user = userEvent.setup()
     renderPage()
 
-    await user.click(await screen.findByRole('button', { name: 'Actions for Asha Rao' }))
+    await user.click(await screen.findByRole('button', { name: 'More actions for Asha Rao' }))
     await user.click(screen.getByRole('menuitem', { name: /Reset portal password/ }))
 
     const dialog = await screen.findByRole('dialog', { name: 'Reset a portal password' })
@@ -208,74 +276,6 @@ describe('StudentsListPage', () => {
     expect(portalApi.resetPortalPassword).toHaveBeenCalledWith({ kind: 'guardian', id: 'g-1' }, 'Temporary-Pass-2026')
   })
 
-  it('shows View, Edit, ID card and Reset password as coloured buttons with words on a wide table, and nothing else', async () => {
-    tableWidth(1175)
-    vi.mocked(portalApi.fetchPortalAccounts).mockResolvedValue(accounts)
-    const user = userEvent.setup()
-    renderPage()
-    const row = await ashaRow()
-    const cell = within(row).getAllByRole('cell').at(-1)!
-
-    const view = within(cell).getByRole('link', { name: 'View Asha Rao' })
-    const edit = within(cell).getByRole('link', { name: 'Edit Asha Rao' })
-    const reset = within(cell).getByRole('button', { name: 'Reset portal password for Asha Rao' })
-    expect(view).toHaveTextContent('View')
-    expect(view).toHaveAttribute('href', '/students/st-1')
-    expect(view).toHaveClass('bg-brand-50', 'text-brand-700')
-    expect(edit).toHaveTextContent('Edit')
-    expect(edit).toHaveAttribute('href', '/students/st-1/edit')
-    expect(edit).toHaveClass('bg-success-50', 'text-success-700')
-    expect(reset).toHaveTextContent('Reset password')
-    expect(reset).toHaveClass('bg-warning-50', 'text-warning-700')
-    expect(within(cell).getByRole('button', { name: 'ID card for Asha Rao' })).toHaveTextContent('ID card')
-    // One set only: no menu, and no hidden icon copies.
-    expect(within(cell).queryByRole('button', { name: /^Actions for/ })).not.toBeInTheDocument()
-    expect(within(cell).getAllByRole('link')).toHaveLength(2)
-    expect(within(cell).getAllByRole('button')).toHaveLength(2)
-
-    // Reset opens the same dialog as the menu did.
-    await user.click(reset)
-    expect(await screen.findByRole('dialog', { name: 'Reset a portal password' })).toHaveTextContent('lata@home.test')
-  })
-
-  it('shows them as small coloured icons with tooltips on a medium table', async () => {
-    tableWidth(1174)
-    renderPage()
-    const cell = within(await ashaRow()).getAllByRole('cell').at(-1)!
-
-    const view = within(cell).getByRole('link', { name: 'View Asha Rao' })
-    expect(view).toHaveAttribute('title', 'View')
-    expect(view).toHaveTextContent('')
-    expect(view.querySelector('svg')).not.toBeNull()
-    expect(within(cell).getByRole('link', { name: 'Edit Asha Rao' })).toHaveAttribute('title', 'Edit')
-    const reset = within(cell).getByRole('button', { name: 'Reset portal password for Asha Rao' })
-    expect(reset).toHaveAttribute('title', 'Reset password')
-    expect(reset).toHaveClass('bg-warning-50')
-    expect(within(cell).getByRole('button', { name: 'ID card for Asha Rao' })).toHaveAttribute('title', 'ID card')
-    expect(within(cell).queryByRole('button', { name: /^Actions for/ })).not.toBeInTheDocument()
-    expect(within(cell).getAllByRole('link')).toHaveLength(2)
-    expect(within(cell).getAllByRole('button')).toHaveLength(2)
-  })
-
-  it('keeps the one "⋯" menu on a narrow table', async () => {
-    tableWidth(714)
-    renderPage()
-    const cell = within(await ashaRow()).getAllByRole('cell').at(-1)!
-    expect(within(cell).getByRole('button', { name: 'Actions for Asha Rao' })).toBeInTheDocument()
-    expect(within(cell).queryByRole('link')).not.toBeInTheDocument()
-    expect(within(cell).getAllByRole('button')).toHaveLength(1)
-  })
-
-  it('shows only View and the ID card as buttons to someone who can only read students', async () => {
-    tableWidth(1200)
-    auth.permissions = ['student:read']
-    renderPage()
-    const cell = within(await ashaRow()).getAllByRole('cell').at(-1)!
-    expect(within(cell).getByRole('link', { name: 'View Asha Rao' })).toBeInTheDocument()
-    expect(within(cell).queryByRole('link', { name: 'Edit Asha Rao' })).not.toBeInTheDocument()
-    expect(within(cell).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['ID card for Asha Rao'])
-  })
-
   it('says so when nobody has a portal login yet', async () => {
     vi.mocked(portalApi.fetchPortalAccounts).mockResolvedValue({
       ...accounts,
@@ -285,7 +285,7 @@ describe('StudentsListPage', () => {
     const user = userEvent.setup()
     renderPage()
 
-    await user.click(await screen.findByRole('button', { name: 'Actions for Asha Rao' }))
+    await user.click(await screen.findByRole('button', { name: 'More actions for Asha Rao' }))
     await user.click(screen.getByRole('menuitem', { name: /Reset portal password/ }))
 
     expect(await screen.findByText('No portal logins yet')).toBeInTheDocument()
@@ -296,11 +296,10 @@ describe('StudentsListPage', () => {
     vi.mocked(pdfsApi.fetchStudentIdCardPreview).mockResolvedValue({ image: 'data:image/png;base64,AAAA', cards: 1, pages: 1, logo: 'OK' })
     const pdf = new Blob(['%PDF'])
     vi.mocked(pdfsApi.fetchStudentIdCard).mockResolvedValue({ blob: pdf, fileName: 'id-card-ADM-1.pdf' })
-    tableWidth(1200)
     const user = userEvent.setup()
     renderPage()
-    const cell = within(await ashaRow()).getAllByRole('cell').at(-1)!
-    await user.click(within(cell).getByRole('button', { name: 'ID card for Asha Rao' }))
+    await user.click(await screen.findByRole('button', { name: 'More actions for Asha Rao' }))
+    await user.click(screen.getByRole('menuitem', { name: /ID card/ }))
 
     const dialog = within(await screen.findByRole('dialog', { name: 'ID card for Asha Rao' }))
     expect(await dialog.findByRole('img', { name: 'ID card for Asha Rao' })).toBeInTheDocument()
@@ -312,10 +311,10 @@ describe('StudentsListPage', () => {
 
   it('no ID card for a student who has left', async () => {
     vi.mocked(studentsApi.fetchStudents).mockResolvedValue({ ...page, content: [{ ...asha, status: 'WITHDRAWN' }] })
-    tableWidth(1200)
+    const user = userEvent.setup()
     renderPage()
-    const cell = within(await ashaRow()).getAllByRole('cell').at(-1)!
-    expect(within(cell).queryByRole('button', { name: 'ID card for Asha Rao' })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'More actions for Asha Rao' }))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Reset portal password'])
   })
 
   it("a whole section's ID cards: the button for the office and the principal, the section chosen, then the PDF", async () => {

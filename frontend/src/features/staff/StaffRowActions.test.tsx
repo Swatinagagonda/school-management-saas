@@ -31,39 +31,49 @@ beforeEach(() => {
 })
 
 describe('Staff row actions, as on the students list', () => {
-  it('on a wide table: coloured View, Edit and Reset password buttons with words', () => {
+  it('Edit as a button with its word, and Reset password in More; no View (the row opens the profile)', async () => {
+    const user = userEvent.setup()
     renderAt(1200)
-    expect(screen.getByRole('link', { name: 'View Priya Nair' })).toHaveAttribute('href', '/staff/st1')
-    expect(screen.getByRole('link', { name: 'Edit Priya Nair' })).toHaveAttribute('href', '/staff/st1/edit')
-    expect(screen.getByRole('button', { name: 'Reset password for Priya Nair' })).toHaveTextContent('Reset password')
+    const edit = screen.getByRole('link', { name: 'Edit Priya Nair' })
+    expect(edit).toHaveAttribute('href', '/staff/st1/edit')
+    expect(edit).toHaveTextContent('Edit')
+    expect(screen.queryByRole('link', { name: /^View/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'More actions for Priya Nair' }))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Reset password'])
   })
 
   it('resets the password with the same temporary-password step as the profile', async () => {
     vi.mocked(staffApi.resetStaffPassword).mockResolvedValue()
     const user = userEvent.setup()
     renderAt(1200)
-    await user.click(screen.getByRole('button', { name: 'Reset password for Priya Nair' }))
+    await user.click(screen.getByRole('button', { name: 'More actions for Priya Nair' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Reset password' }))
     expect(await screen.findByRole('dialog')).toHaveTextContent('Priya Nair')
   })
 
-  it('offers no reset to someone who cannot sign in, nor to a user without user:manage', () => {
+  it('offers no reset to someone who cannot sign in: just Edit, and no empty More', () => {
     renderAt(1200, { ...PRIYA, hasLogin: false })
-    expect(screen.queryByRole('button', { name: /Reset password/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Edit Priya Nair' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /More actions/ })).not.toBeInTheDocument()
   })
 
-  it('without staff:update or user:manage: only View', () => {
+  it('without staff:update or user:manage: nothing on the row (the row still opens the profile)', () => {
     auth.permissions = ['staff:read']
     renderAt(1200)
-    expect(screen.getByRole('link', { name: 'View Priya Nair' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Edit Priya Nair' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Reset password/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('on a narrow table: one "⋯" menu holding the same actions', async () => {
-    const user = userEvent.setup()
-    renderAt(null)
-    await user.click(screen.getByRole('button', { name: 'Actions for Priya Nair' }))
-    expect(screen.getByRole('menuitem', { name: /Edit profile/ })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: /Reset password/ })).toBeInTheDocument()
+  it('the same at every table width', () => {
+    for (const width of [null, 600, 1600]) {
+      const { unmount } = render(
+        <MemoryRouter>
+          <TableWidthContext value={width}><StaffRowActions member={PRIYA} /></TableWidthContext>
+        </MemoryRouter>,
+      )
+      expect(screen.getByRole('link', { name: 'Edit Priya Nair' })).toHaveTextContent('Edit')
+      expect(screen.getByRole('button', { name: 'More actions for Priya Nair' })).toHaveTextContent('More')
+      unmount()
+    }
   })
 })

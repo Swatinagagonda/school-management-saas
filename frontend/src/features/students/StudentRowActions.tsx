@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Eye, IdCard, KeyRound, Pencil } from 'lucide-react'
+import { IdCard, KeyRound, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '@/api/client'
@@ -14,18 +14,10 @@ import { TemporaryPasswordDialog } from '@/features/auth/TemporaryPasswordDialog
 import { IdCardPreviewDialog } from './IdCards'
 
 /**
- * Table widths (px) at which the Students list has room for its actions as
- * buttons with words, or as icons; narrower, they go in the "⋯" menu.
- * Measured with four actions (View, Edit, ID card, Reset password): words
- * need a table of 1165 px (a window of about 1490 px beside the sidebar),
- * icons 704 px; each with a little to spare.
- */
-export const STUDENT_ACTIONS_LABELS_FROM = 1175
-export const STUDENT_ACTIONS_ICONS_FROM = 715
-
-/**
- * The actions at the end of a student's row: view, edit, the ID card, and
- * reset a portal password. Each only for a role that may do it; the server checks again.
+ * The actions at the end of a student's row: Edit as a button, and "More"
+ * with the ID card and reset a portal password. Each only for a role that
+ * may do it; the server checks again. The row itself opens the profile (the
+ * View button it replaced, Step C).
  */
 export function StudentRowActions({ student }: { student: StudentSummary }) {
   const { can } = useAuth()
@@ -33,13 +25,10 @@ export function StudentRowActions({ student }: { student: StudentSummary }) {
   const [idCard, setIdCard] = useState(false)
   const name = student.fullName
 
-  const actions: RowAction[] = [
-    { label: 'View profile', short: 'View', accessibleName: `View ${name}`, tone: 'brand',
-      icon: <Eye className="size-4" />, to: `/students/${student.id}` },
-  ]
+  const actions: RowAction[] = []
   if (can('student:update')) {
     actions.push({ label: 'Edit', short: 'Edit', accessibleName: `Edit ${name}`, tone: 'success',
-      icon: <Pencil className="size-4" />, to: `/students/${student.id}/edit` })
+      icon: <Pencil className="size-4" />, to: `/students/${student.id}/edit`, pinned: true })
   }
   // Only a child studying here now gets a card.
   if (student.status === 'ACTIVE') {
@@ -53,8 +42,7 @@ export function StudentRowActions({ student }: { student: StudentSummary }) {
 
   return (
     <>
-      <RowActions name={name} actions={actions}
-        labelsFrom={STUDENT_ACTIONS_LABELS_FROM} iconsFrom={STUDENT_ACTIONS_ICONS_FROM} />
+      <RowActions name={name} actions={actions} steady />
       {resetting && <PortalResetDialog student={student} onClose={() => setResetting(false)} />}
       {idCard && (
         <IdCardPreviewDialog target={{ kind: 'student', id: student.id, name }} onClose={() => setIdCard(false)} />
