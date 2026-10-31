@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { cn } from '@/lib/cn'
 import { pageIdentity } from './pageIdentity'
+import { SectionTabs } from './SectionTabs'
 
 export interface Crumb {
   label: string
@@ -134,6 +135,8 @@ export function PageContainer({
 }) {
   return (
     <div className={cn('mx-auto w-full px-4 py-6 animate-rise-in sm:px-6 lg:px-8 lg:py-8', WIDTHS[width])}>
+      {/* The screens sharing this page's menu link, as tabs; nothing for a screen on its own. */}
+      <SectionTabs />
       {children}
     </div>
   )

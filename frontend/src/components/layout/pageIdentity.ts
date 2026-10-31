@@ -27,15 +27,15 @@ const TONES = {
   slate: { band: 'from-ink-100 via-white to-white border-ink-200', tile: 'bg-ink-700 text-white shadow-ink-700/30', eyebrow: 'text-ink-700', glyph: 'text-ink-300' },
 } satisfies Record<string, Tone>
 
-/** People violet, Academics blue, Timetable teal, Finance green, Reports amber, Communication pink, Administration slate. */
+/** Students violet, Staff teal, Academics blue, Fees green, Reports amber, Messages pink, Administration slate. */
 const GROUP_TONES: Record<string, Tone> = {
-  Overview: TONES.blue,
-  People: TONES.violet,
+  Home: TONES.blue,
+  Students: TONES.violet,
+  Staff: TONES.teal,
   Academics: TONES.blue,
-  Timetable: TONES.teal,
-  Finance: TONES.green,
+  Fees: TONES.green,
   Reports: TONES.amber,
-  Communication: TONES.pink,
+  Messages: TONES.pink,
   Administration: TONES.slate,
 }
 
