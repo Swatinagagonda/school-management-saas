@@ -70,7 +70,8 @@ test('the theme lives in the account menu: keyboard, remembered, readable in lig
   await expect(page.getByRole('heading', { level: 1, name: 'Invoices' })).toBeVisible()
   await page.waitForLoadState('networkidle')
 
-  // The bar: no theme button and no "where am I" text; the title and the tabs say it.
+  // The bar: no three-way theme button (the light-or-dark one beside the bell came back on
+  // 2026-10-31; see theme-switch.spec.ts) and no "where am I" text; the title and the tabs say it.
   const bar = page.locator('header').first()
   await expect(bar.getByTestId('theme-toggle')).toHaveCount(0)
   await expect(bar.getByText('Invoices', { exact: true })).toHaveCount(0)
