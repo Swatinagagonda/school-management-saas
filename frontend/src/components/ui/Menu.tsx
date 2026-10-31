@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
@@ -7,6 +8,10 @@ export type MenuItem =
   | { kind: 'link'; label: string; to: string; icon?: ReactNode }
   | { kind: 'button'; label: string; onSelect: () => void; icon?: ReactNode; tone?: 'default' | 'danger' }
   | { kind: 'separator' }
+  /** A small heading over the items after it, e.g. "Appearance". Not focusable. */
+  | { kind: 'heading'; label: string }
+  /** One of a set of choices, with a tick on the chosen one. Choosing keeps the menu open, so the change can be seen. */
+  | { kind: 'choice'; label: string; checked: boolean; onSelect: () => void; icon?: ReactNode }
 
 interface MenuProps {
   /** The trigger's accessible name. */
@@ -50,7 +55,7 @@ export function Menu({ label, trigger, items, header, align = 'right', triggerCl
   const menuId = useId()
 
   const focusables = () =>
-    Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
+    Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]') ?? [])
 
   useEffect(() => {
     if (!open) return
@@ -143,6 +148,23 @@ export function Menu({ label, trigger, items, header, align = 'right', triggerCl
       {items.map((item, index) =>
         item.kind === 'separator' ? (
           <div key={`sep-${index}`} role="separator" className="my-1 h-px bg-ink-100" />
+        ) : item.kind === 'heading' ? (
+          <p key={`heading-${item.label}`} role="presentation" className="px-2.5 pb-1 pt-1.5 text-xs font-semibold uppercase tracking-wider text-ink-600">
+            {item.label}
+          </p>
+        ) : item.kind === 'choice' ? (
+          <button
+            key={item.label}
+            type="button"
+            role="menuitemradio"
+            aria-checked={item.checked}
+            onClick={item.onSelect}
+            className={cn(itemClass, item.checked ? 'font-medium text-ink-900' : 'text-ink-700', 'hover:bg-ink-100')}
+          >
+            <span className="text-ink-400">{item.icon}</span>
+            <span className="flex-1">{item.label}</span>
+            {item.checked && <Check className="size-4 text-brand-600" aria-hidden="true" />}
+          </button>
         ) : item.kind === 'link' ? (
           <Link
             key={item.label}

@@ -3511,6 +3511,25 @@ backend behaviour changed.**
   reached before. `SectionTabs.test.tsx`: the tabs, the open one marked, none for a screen on its own.
   Browser journeys updated to the new menu names.
 
+### Easier to use, Step B: a calmer screen (2026-10-31)
+
+Layout only, same rule as Step A: **nothing removed, no behaviour or permission changed.**
+
+- **Page title:** the coloured box around it is gone; the icon beside the title keeps its group's colour as
+  the accent. Less space above and below, so the work starts higher. The small line above the title names
+  the place: the group for a page of its own ("Students"), group and menu link for a tab ("Fees · Fee
+  records"). On a laptop a tabbed page leaves that line out (the tabs and the lit menu link already say it);
+  on a phone, where the menu is hidden, it always shows (owner).
+- **Top bar:** search, campus, session, trial badge, bell, "+ New" and the account menu stay. The theme
+  button moved into the account menu as **Appearance: Light · Dark · Match device** (the same three choices,
+  remembered on the device as before; arrow keys, Enter and Space work; the menu stays open to show the
+  change). The bar's "Portal" button is gone: the same link was already in the account menu ("Open Parent
+  Portal"). The "where am I" text is gone: the title says it. The phone's menu drawer keeps its theme button.
+- Proof: `calmer-screen.spec.ts` (keyboard, remembered after a reload, contrast measured on the rendered page
+  with the menu open in light and dark, the phone title); unit tests for the title line and menu choices;
+  all 36 menu screens fit at 360, 390, 1280, 1366 and 1536 except the dashboard at 360 (17px, as before
+  Step B; left for Step D).
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

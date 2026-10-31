@@ -1,9 +1,10 @@
 import { ArrowLeft, ChevronRight, type LucideIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useContext, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { cn } from '@/lib/cn'
 import { pageIdentity } from './pageIdentity'
 import { SectionTabs } from './SectionTabs'
+import { SectionTabsContext } from './sectionTabsContext'
 
 export interface Crumb {
   label: string
@@ -35,24 +36,26 @@ export function PageHeader({
 }) {
   const { pathname } = useLocation()
   const identity = pageIdentity(pathname)
+  const section = useContext(SectionTabsContext)
   const Icon: LucideIcon | undefined = icon ?? identity?.icon
+  // Where the page sits: "Fees · Fee records" for a tab, "Students" for a page of its own.
+  const place = identity && section && section.label !== identity.group ? `${identity.group} · ${section.label}` : identity?.group
+  // With tabs above the title, a laptop already shows where you are (the tabs and the lit menu link),
+  // so the small line is for phones only, where the menu is hidden (owner, Step B).
+  const tabsShown = !!section && section.tabs.length > 1
 
-  // Every page wears its menu group's colour and its menu icon, found from
-  // the address, so no page has to remember to (owner decision, 2026-10-16).
+  // Every page wears its menu group's colour on its icon, found from the address, so no
+  // page has to remember to (owner decision, 2026-10-16). Step B (2026-10-31) dropped the
+  // coloured box around the title and kept the coloured icon as the group's accent.
   return (
-    <div className="mb-6 lg:mb-8">
+    <div className="mb-6">
       {breadcrumbs && breadcrumbs.length > 0 && <Breadcrumbs items={breadcrumbs} />}
-      <div
-        className={cn(
-          'flex flex-col gap-4 rounded-2xl border bg-linear-to-r px-5 py-4 shadow-xs sm:flex-row sm:items-center sm:justify-between',
-          identity ? identity.tone.band : 'from-brand-50 via-white to-white border-brand-100',
-        )}
-      >
-        <div className="flex min-w-0 items-center gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3.5">
           {Icon && (
             <span
               className={cn(
-                'flex size-11 shrink-0 items-center justify-center rounded-xl shadow-md',
+                'flex size-10 shrink-0 items-center justify-center rounded-xl shadow-sm',
                 identity ? identity.tone.tile : 'bg-brand-600 text-white shadow-brand-600/30',
               )}
               aria-hidden="true"
@@ -61,13 +64,19 @@ export function PageHeader({
             </span>
           )}
           <div className="min-w-0">
-            {(eyebrow ?? identity?.group) && (
-              <p className={cn('mb-0.5 text-xs font-semibold uppercase tracking-wider', identity?.tone.eyebrow ?? 'text-brand-700')}>
-                {eyebrow ?? identity?.group}
+            {(eyebrow ?? place) && (
+              <p
+                className={cn(
+                  'mb-0.5 text-xs font-semibold uppercase tracking-wider',
+                  identity?.tone.eyebrow ?? 'text-brand-700',
+                  !eyebrow && tabsShown && 'lg:hidden',
+                )}
+              >
+                {eyebrow ?? place}
               </p>
             )}
             <h1 className="text-2xl font-semibold tracking-tight text-ink-950">{title}</h1>
-            {description && <p className="mt-1 text-sm text-ink-600">{description}</p>}
+            {description && <p className="mt-0.5 text-sm text-ink-600">{description}</p>}
           </div>
         </div>
         {action && <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>}
@@ -134,7 +143,7 @@ export function PageContainer({
   width?: keyof typeof WIDTHS
 }) {
   return (
-    <div className={cn('mx-auto w-full px-4 py-6 animate-rise-in sm:px-6 lg:px-8 lg:py-8', WIDTHS[width])}>
+    <div className={cn('mx-auto w-full px-4 py-5 animate-rise-in sm:px-6 lg:px-8 lg:py-6', WIDTHS[width])}>
       {/* The screens sharing this page's menu link, as tabs; nothing for a screen on its own. */}
       <SectionTabs />
       {children}

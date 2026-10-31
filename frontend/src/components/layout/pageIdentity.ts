@@ -7,9 +7,7 @@ import { locate } from './navigation'
  * part of the system they are in. Full class names, so Tailwind keeps them.
  */
 export interface Tone {
-  /** The header band: a soft wash and its border. */
-  band: string
-  /** The icon tile. */
+  /** The icon tile beside the page title: the group's accent. */
   tile: string
   /** The small group name above the title. */
   eyebrow: string
@@ -18,13 +16,13 @@ export interface Tone {
 }
 
 const TONES = {
-  blue: { band: 'from-brand-50 via-white to-white border-brand-100', tile: 'bg-brand-600 text-white shadow-brand-600/30', eyebrow: 'text-brand-700', glyph: 'text-brand-400' },
-  violet: { band: 'from-violet-50 via-white to-white border-violet-100', tile: 'bg-violet-600 text-white shadow-violet-600/30', eyebrow: 'text-violet-700', glyph: 'text-violet-400' },
-  teal: { band: 'from-teal-50 via-white to-white border-teal-100', tile: 'bg-teal-600 text-white shadow-teal-600/30', eyebrow: 'text-teal-700', glyph: 'text-teal-400' },
-  green: { band: 'from-success-50 via-white to-white border-success-100', tile: 'bg-success-600 text-white shadow-success-600/30', eyebrow: 'text-success-700', glyph: 'text-success-500' },
-  amber: { band: 'from-amber-50 via-white to-white border-amber-100', tile: 'bg-amber-500 text-white shadow-amber-500/30', eyebrow: 'text-amber-700', glyph: 'text-amber-400' },
-  pink: { band: 'from-pink-50 via-white to-white border-pink-100', tile: 'bg-pink-600 text-white shadow-pink-600/30', eyebrow: 'text-pink-700', glyph: 'text-pink-400' },
-  slate: { band: 'from-ink-100 via-white to-white border-ink-200', tile: 'bg-ink-700 text-white shadow-ink-700/30', eyebrow: 'text-ink-700', glyph: 'text-ink-300' },
+  blue: { tile: 'bg-brand-600 text-white shadow-brand-600/30', eyebrow: 'text-brand-700', glyph: 'text-brand-400' },
+  violet: { tile: 'bg-violet-600 text-white shadow-violet-600/30', eyebrow: 'text-violet-700', glyph: 'text-violet-400' },
+  teal: { tile: 'bg-teal-600 text-white shadow-teal-600/30', eyebrow: 'text-teal-700', glyph: 'text-teal-400' },
+  green: { tile: 'bg-success-600 text-white shadow-success-600/30', eyebrow: 'text-success-700', glyph: 'text-success-500' },
+  amber: { tile: 'bg-amber-500 text-white shadow-amber-500/30', eyebrow: 'text-amber-700', glyph: 'text-amber-400' },
+  pink: { tile: 'bg-pink-600 text-white shadow-pink-600/30', eyebrow: 'text-pink-700', glyph: 'text-pink-400' },
+  slate: { tile: 'bg-ink-700 text-white shadow-ink-700/30', eyebrow: 'text-ink-700', glyph: 'text-ink-300' },
 } satisfies Record<string, Tone>
 
 /** Students violet, Staff teal, Academics blue, Fees green, Reports amber, Messages pink, Administration slate. */
