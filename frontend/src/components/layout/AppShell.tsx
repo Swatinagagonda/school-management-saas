@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ChevronDown, KeyRound, LogOut, Menu as MenuIcon, UsersRound, X } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, KeyRound, LogOut, Menu as MenuIcon, Monitor, Moon, Sun, UsersRound, X } from 'lucide-react'
 import { Suspense, useEffect, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
@@ -11,9 +11,9 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { SwitchAccountDialog } from '@/features/auth/SwitchAccountDialog'
 import { BRAND_NAME } from '@/features/landing/brand'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
-import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { CampusScopeProvider } from '@/features/scope/CampusScope'
 import { cn } from '@/lib/cn'
+import { useTheme } from '@/lib/theme'
 import { locate, roleLabel, visibleTabs } from './navigation'
 import { SectionTabsContext } from './sectionTabsContext'
 import { GlobalSearch } from './GlobalSearch'
@@ -38,14 +38,15 @@ function readCollapsed(): boolean {
  *
  * A full-height navigation rail on the left from the large breakpoint up
  * (collapsible to icons, remembered per browser), a slide-over drawer below
- * it, and a slim header across the workspace that says where you are and
- * holds the account menu.
+ * it, and a slim header across the workspace with search, the school year
+ * and the account menu. The page's own title says where you are.
  */
 export function AppShell() {
   const { user, signOut, can } = useAuth()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [switching, setSwitching] = useState(false)
   const [collapsed, setCollapsed] = useState(readCollapsed)
+  const { choice, choose } = useTheme()
   const location = useLocation()
   const here = locate(location.pathname)
   const section = here?.parent.tabs
@@ -89,6 +90,12 @@ export function AppShell() {
       ? [{ kind: 'link' as const, label: 'Open Parent Portal', to: '/portal', icon: <UsersRound className="size-4" /> }]
       : []),
     { kind: 'button', label: 'Switch account', onSelect: () => setSwitching(true), icon: <ArrowLeftRight className="size-4" /> },
+    // Was a round button in the top bar (Step B, 2026-10-31): set once and left, so it lives here.
+    { kind: 'separator' },
+    { kind: 'heading', label: 'Appearance' },
+    { kind: 'choice', label: 'Light', checked: choice === 'light', onSelect: () => choose('light'), icon: <Sun className="size-4" /> },
+    { kind: 'choice', label: 'Dark', checked: choice === 'dark', onSelect: () => choose('dark'), icon: <Moon className="size-4" /> },
+    { kind: 'choice', label: 'Match device', checked: choice === 'system', onSelect: () => choose('system'), icon: <Monitor className="size-4" /> },
     { kind: 'separator' },
     { kind: 'button', label: 'Sign out', onSelect: () => void signOut(), icon: <LogOut className="size-4" />, tone: 'danger' },
   ]
@@ -157,21 +164,6 @@ export function AppShell() {
             <span className="truncate text-sm font-semibold text-ink-900">{user?.schoolName ?? BRAND_NAME}</span>
           </Link>
 
-          {/* Desktop: where you are. Shown from xl, not lg: the bar also
-              carries the trial badge and "+ New" now, and at 1366 this was
-              clipping to "Dashb...". A hidden breadcrumb beats a truncated
-              one, and the menu already shows where you are. */}
-          {/* From 1360 (a 1366 laptop), and the group's name only from 1536 ("Students", not "Students /
-              Students"): any longer, and the bar ran past the screen on some pages, pushing the account
-              menu off the edge. Measured on every menu screen at 1280, 1366 and 1536. */}
-          {here && (
-            <p className="hidden shrink-0 items-center gap-2 text-sm min-[1360px]:flex">
-              <span className="hidden text-ink-500 2xl:inline">{here.group}</span>
-              <span className="hidden text-ink-300 2xl:inline" aria-hidden="true">/</span>
-              <span className="font-medium text-ink-800">{here.item.label}</span>
-            </p>
-          )}
-
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
             {(can('student:read') || can('staff:read')) && <GlobalSearch />}
             <HeaderCampusPicker />
@@ -179,19 +171,7 @@ export function AppShell() {
             {/* Beside the session, where the rest of "which school, which
                 year" already lives. */}
             <TrialBadge />
-            {/* A teacher whose child is at the school holds one account with
-                both roles (D2); this is their way across. */}
-            {hasPortal(user) && (
-              <Link
-                to="/portal"
-                className="hidden items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50 sm:inline-flex"
-              >
-                <UsersRound className="size-4" aria-hidden="true" />
-                Portal
-              </Link>
-            )}
-            {/* From tablet width up; on a phone the bar is full, so it lives in the menu drawer. */}
-            <span className="hidden sm:contents"><ThemeToggle /></span>
+            {/* The Portal and the theme are in the account menu (Step B): the page title says where you are. */}
             <NotificationBell />
 
             {/* Starting a job should never require going home first. */}

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PageHeader } from './PageHeader'
 import { visibleGroups } from './navigation'
 import { pageIdentity } from './pageIdentity'
+import { SectionTabsContext } from './sectionTabsContext'
 import { Sidebar } from './Sidebar'
 
 const auth = vi.hoisted(() => ({ permissions: [] as string[] }))
@@ -159,14 +160,40 @@ describe('Page header colours', () => {
     expect(pageIdentity('/portal/children/x/invoices')).toMatchObject({ group: 'Children' })
   })
 
-  it('shows the group name above the title, in a band of the group\'s colour', () => {
+  it('no coloured box any more: the coloured icon beside the title is the group\'s accent', () => {
     render(
-      <MemoryRouter initialEntries={['/fees/invoices']}>
-        <PageHeader title="Invoices" description="What was billed." />
+      <MemoryRouter initialEntries={['/students']}>
+        <PageHeader title="Students" description="Everyone on roll." />
       </MemoryRouter>,
     )
-    const title = screen.getByRole('heading', { level: 1, name: 'Invoices' })
-    expect(screen.getByText('Fees')).toBeInTheDocument()
-    expect(title.closest('.rounded-2xl')).toHaveClass('from-success-50')
+    const title = screen.getByRole('heading', { level: 1, name: 'Students' })
+    expect(title.closest('.rounded-2xl')).toBeNull()
+    expect(document.querySelector('.bg-violet-600')).not.toBeNull()
+    // A page with no tabs names its group above the title, at every width.
+    expect(screen.getByText('Students', { selector: 'p' })).not.toHaveClass('lg:hidden')
+  })
+
+  it('on a tab, the line above the title says the group and the menu link; hidden on a laptop, where the tabs show it', () => {
+    const feeRecords = visibleGroups(() => true).flatMap((g) => g.items).find((i) => i.label === 'Fee records')!
+    render(
+      <MemoryRouter initialEntries={['/fees/invoices']}>
+        <SectionTabsContext.Provider value={{ label: 'Fee records', tabs: feeRecords.tabs! }}>
+          <PageHeader title="Invoices" description="What was billed." />
+        </SectionTabsContext.Provider>
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Fees · Fee records')).toHaveClass('lg:hidden')
+    expect(document.querySelector('.bg-success-600')).not.toBeNull()
+  })
+
+  it('a link with only one tab left keeps the line on every width, as there is no tab row', () => {
+    render(
+      <MemoryRouter initialEntries={['/settings/school']}>
+        <SectionTabsContext.Provider value={{ label: 'Settings', tabs: [] }}>
+          <PageHeader title="School profile" />
+        </SectionTabsContext.Provider>
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Administration · Settings')).not.toHaveClass('lg:hidden')
   })
 })

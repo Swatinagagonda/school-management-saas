@@ -79,5 +79,11 @@ export function useTheme() {
     })
   }, [])
 
-  return { choice, theme, cycle }
+  /** Straight to one choice (the account menu's Light / Dark / Match device). */
+  const choose = useCallback((next: ThemeChoice) => {
+    store(next)
+    setChoice(next)
+  }, [])
+
+  return { choice, theme, cycle, choose }
 }
