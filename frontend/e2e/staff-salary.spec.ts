@@ -83,8 +83,9 @@ test('generate last month, add a bonus, issue, pay and print', async ({ page, re
   await page.getByRole('button', { name: /sign in/i }).click()
   await expect(page).not.toHaveURL(/\/login/)
 
-  await openMenuGroup(page, 'Finance')
-  await page.getByRole('link', { name: 'Staff salary' }).first().click()
+  await openMenuGroup(page, 'Staff')
+  await page.getByRole('link', { name: 'Salary & loans' }).first().click()
+  await page.getByRole('navigation', { name: 'Salary & loans sections' }).getByRole('link', { name: 'Staff salary' }).click()
   await expect(page).toHaveURL(/\/payroll$/)
   await page.getByLabel('Month', { exact: true }).fill(period)
   await page.getByRole('button', { name: `Generate salary for ${monthName}` }).click()
