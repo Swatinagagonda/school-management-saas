@@ -3548,6 +3548,23 @@ Layout only, same rule: **nothing removed, no behaviour or permission changed.**
 - Found, not changed here: on a page whose title has many buttons (a student's profile, the Students list)
   the buttons squeeze the title at 700-1024 px; it was so before Steps B and C.
 
+### Sidebar shape and a light/dark button (2026-10-31)
+
+Layout only: every role reaches exactly the same pages (measured in the running app, and
+`navigation.test.ts` unchanged).
+
+- **Sidebar:** Home's pages (Dashboard, Leave requests, My leave) are plain buttons at the top with no
+  heading. A group with several pages the reader may open is a dropdown with an arrow, for every role (it
+  used to fold only on menus over 12 links); the group holding the current page opens itself. A group with
+  only one such page is that page's button, named after the page and wearing the group's icon and colour:
+  Reports and Settings for the admin; per role, e.g. a teacher's Notices, a gatekeeper's Staff attendance.
+  The unused `foldable` flag left `navigation.ts`.
+- **Light or dark beside the bell** (from tablet width up; the phone's menu drawer has the same button):
+  one click each way between Light and Dark. Match device stays in the account menu only and is still the
+  default; from it, the first click goes to the opposite of what the screen shows. Every theme control on
+  the page shares one choice (`useTheme` tells the others), so the button and the account menu always
+  agree. The public pages keep their three-way button.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

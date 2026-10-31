@@ -89,14 +89,8 @@ export interface NavItem extends NavPage {
 
 export interface NavGroup {
   label: string
-  /** Beside the group's heading in the sidebar, in the group's colour. Not used by any item. */
+  /** Beside the group's heading in the sidebar, in the group's colour; a group of one wears it on its link. */
   icon: LucideIcon
-  /**
-   * true: folds even with one item, like the groups around it (Reports).
-   * false: never folds (Home: the home page should never sit behind an arrow).
-   * Unset: folds when it has more than one item.
-   */
-  foldable?: boolean
   items: NavItem[]
 }
 
@@ -124,7 +118,6 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Home',
     icon: Gauge,
-    foldable: false,
     items: [
       { label: 'Dashboard', to: '/', icon: LayoutDashboard },
       // Staff leave for whoever decides it; student leave for class teachers (and the principal while one is away).
@@ -197,7 +190,6 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Reports',
     icon: ChartColumn,
-    foldable: false,
     items: [
       tabbed('Reports', FileBarChart, [
         { label: 'Report hub', to: '/reports', icon: FileBarChart, anyPermission: ['report:academic', 'report:financial', 'staff_attendance:read'] },
@@ -219,7 +211,6 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Administration',
     icon: Settings,
-    foldable: false,
     items: [
       tabbed('Settings', Settings, [
         { label: 'School profile', to: '/settings/school', icon: School, permission: 'school:read' },

@@ -34,20 +34,29 @@ function renderSidebar(path: string) {
   return { nav: within(screen.getByRole('navigation', { name: 'Main' })), view }
 }
 
-describe('Menu groups fold', () => {
+describe('The sidebar: plain Home buttons, dropdown groups, single buttons', () => {
   beforeEach(() => {
-    // An office admin's menu: still long enough to fold (18 links), though Step A shortened it from 37.
+    // An office admin's menu (18 links).
     auth.permissions = ['student:read', 'enquiry:read', 'staff:read', 'staff_attendance:read', 'academics:read',
       'attendance:read', 'attendance:mark', 'result:read', 'timetable:read', 'invoice:read', 'fee:collect',
       'report:financial', 'school:read', 'payroll:read', 'notice:read', 'messaging:manage']
   })
 
-  it('shows every group by name, but only the current page\'s group open', () => {
+  it('Home as plain buttons, a dropdown for each group of several pages, one button for a group of one', () => {
     const { nav } = renderSidebar('/fees/invoices')
-    // Every group is named, so Fees, Administration and the rest are on screen without scrolling.
-    for (const group of ['Students', 'Fees', 'Administration']) {
-      expect(nav.getByText(group)).toBeInTheDocument()
+    // Home: no heading, no arrow, its pages as buttons.
+    expect(nav.queryByText('Home')).not.toBeInTheDocument()
+    expect(nav.queryByRole('button', { name: 'Home' })).not.toBeInTheDocument()
+    expect(nav.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/')
+    // Several pages: a dropdown with an arrow, named after the group.
+    for (const group of ['Students', 'Staff', 'Academics', 'Fees', 'Messages']) {
+      expect(nav.getByRole('button', { name: group }), group).toHaveAttribute('aria-expanded')
     }
+    // One page: that page's button, named after the page, with no heading.
+    expect(nav.queryByText('Administration')).not.toBeInTheDocument()
+    expect(nav.queryByRole('button', { name: 'Reports' })).not.toBeInTheDocument()
+    expect(nav.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings/school')
+    expect(nav.getByRole('link', { name: 'Reports' })).toHaveAttribute('href', '/reports')
     // Invoices is a tab of Fee records: the menu link it sits under is the lit one.
     expect(nav.getByRole('link', { name: 'Fee records' })).toHaveAttribute('aria-current', 'page')
     expect(nav.queryByRole('link', { name: 'Students' })).not.toBeInTheDocument()
@@ -71,12 +80,27 @@ describe('Menu groups fold', () => {
     expect(again.queryByRole('link', { name: 'Students' })).not.toBeInTheDocument()
   })
 
-  it("a short menu, such as a gatekeeper's, is never folded: their screens stay one tap away", () => {
+  it("a gatekeeper's one Staff page is a single button, one tap away", () => {
     auth.permissions = ['staff_attendance:mark', 'staff_attendance:read']
     const { nav } = renderSidebar('/')
     // Staff attendance, with Scan attendance as its tab.
     expect(nav.getByRole('link', { name: 'Staff attendance' })).toHaveAttribute('href', '/staff/attendance')
     expect(nav.queryByRole('button', { name: 'Staff' })).not.toBeInTheDocument()
+  })
+
+  it("a short menu still has its dropdowns: a teacher's groups of several pages fold like the admin's", async () => {
+    auth.permissions = ['student:read', 'attendance:read', 'attendance:mark', 'academics:read', 'timetable:read',
+      'result:read', 'marks:enter', 'notice:read']
+    const user = userEvent.setup()
+    const { nav } = renderSidebar('/')
+    const students = nav.getByRole('button', { name: 'Students' })
+    expect(students).toHaveAttribute('aria-expanded', 'false')
+    await user.click(students)
+    expect(nav.getByRole('link', { name: 'Students' })).toBeInTheDocument()
+    expect(nav.getByRole('link', { name: 'Attendance' })).toBeInTheDocument()
+    // Messages holds only the notice board for a teacher: one button.
+    expect(nav.queryByRole('button', { name: 'Messages' })).not.toBeInTheDocument()
+    expect(nav.getByRole('link', { name: 'Notices' })).toBeInTheDocument()
   })
 
   it('a gatekeeper who may only scan: the menu link opens the scanner', () => {
@@ -85,24 +109,23 @@ describe('Menu groups fold', () => {
     expect(nav.getByRole('link', { name: 'Staff attendance' })).toHaveAttribute('href', '/scan')
   })
 
-  it("marks each group with its own icon in the group's colour, where a dot used to be", () => {
+  it("marks each group with its own icon in the group's colour; a group of one wears it on its button", () => {
     const { nav } = renderSidebar('/')
     const expected: Record<string, [icon: string, colour: string]> = {
-      Home: ['lucide-gauge', 'text-brand-400'],
       Students: ['lucide-graduation-cap', 'text-violet-400'],
       Staff: ['lucide-users-round', 'text-teal-400'],
       Fees: ['lucide-indian-rupee', 'text-success-500'],
-      Administration: ['lucide-settings', 'text-ink-300'],
     }
     for (const [group, [icon, colour]] of Object.entries(expected)) {
-      const heading = nav.getAllByText(group)[0]!.parentElement!
+      const heading = nav.getByRole('button', { name: group })
       const glyph = heading.querySelector('svg[data-group-icon]')!
       expect(glyph, group).toHaveClass(icon, colour)
       // Decoration only: the heading's name is still just the group's name.
       expect(glyph).toHaveAttribute('aria-hidden', 'true')
       expect(heading.querySelector('.rounded-full')).toBeNull()
     }
-    expect(nav.getByRole('button', { name: 'Students' })).toBeInTheDocument()
+    // Administration's one page: Settings, with the group's icon and colour.
+    expect(nav.getByRole('link', { name: 'Settings' }).querySelector('svg[data-group-icon]')).toHaveClass('lucide-settings', 'text-ink-300')
   })
 
   it('My leave is only for a login linked to a staff record', () => {
@@ -110,10 +133,10 @@ describe('Menu groups fold', () => {
     expect(visibleGroups(() => true, false).flatMap((g) => g.items).map((i) => i.label)).not.toContain('My leave')
   })
 
-  it('a short menu, which is never folded, has the icons too', () => {
+  it("a gatekeeper's single Staff button has the group's icon too", () => {
     auth.permissions = ['staff_attendance:mark', 'staff_attendance:read']
     const { nav } = renderSidebar('/')
-    expect(nav.getByText('Staff').querySelector('svg[data-group-icon]')).toHaveClass('lucide-users-round', 'text-teal-400')
+    expect(nav.getByRole('link', { name: 'Staff attendance' }).querySelector('svg[data-group-icon]')).toHaveClass('lucide-users-round', 'text-teal-400')
   })
 
   it('a group of one link is never folded: Reports and Settings are one tap away; so is Home', () => {
