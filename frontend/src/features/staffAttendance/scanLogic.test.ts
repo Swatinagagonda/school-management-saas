@@ -16,6 +16,15 @@ describe('scan logic', () => {
     expect(isOurCard('SMSTAFF1:1234')).toBe(false)
   })
 
+  it('recognises the new ID card: its link to the verify page, in capitals or not, from any site', () => {
+    expect(isOurCard(`HTTPS://APP.SCHOOLSOFT.IN/V/${'A1'.repeat(16)}`)).toBe(true)
+    expect(isOurCard(`http://localhost:5173/v/${'a1'.repeat(16)}`)).toBe(true)
+    expect(isOurCard(`https://example.in/school/V/${'A1'.repeat(16)}/`)).toBe(true)
+    expect(isOurCard('https://shop.in/v/1234')).toBe(false)
+    expect(isOurCard(`https://shop.in/product/${'a1'.repeat(16)}`)).toBe(false)
+    expect(isOurCard(`ftp://x.in/v/${'a1'.repeat(16)}`)).toBe(false)
+  })
+
   it('ignores a card held in front of the camera, but lets the next card straight through', () => {
     const guard = new RepeatGuard(4000)
     expect(guard.accept(CARD, 0)).toBe(true)
@@ -32,6 +41,8 @@ describe('scan logic', () => {
     expect(flashKind(result('UNKNOWN_CARD'))).toBe('refused')
     expect(flashKind(result('BLOCKED'))).toBe('refused')
     expect(flashKind(result('NOT_ACTIVE'))).toBe('refused')
+    expect(flashKind(result('CARD_SWITCHED_OFF'))).toBe('refused')
+    expect(flashKind(result('OLD_CARD'))).toBe('refused')
   })
 
   it('words the running count', () => {

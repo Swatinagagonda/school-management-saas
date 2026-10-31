@@ -41,6 +41,18 @@ public class StaffCheckinSettings extends TenantAware {
     @Column(name = "allowed_networks", length = 500)
     private String allowedNetworks;
 
+    /** Only the new ID cards check in; the old printed check-in cards are refused (V42). */
+    @Column(name = "new_cards_only", nullable = false)
+    private boolean newCardsOnly;
+
+    public boolean isNewCardsOnly() {
+        return newCardsOnly;
+    }
+
+    public void setNewCardsOnly(boolean newCardsOnly) {
+        this.newCardsOnly = newCardsOnly;
+    }
+
     public LocalTime getLateAfter() {
         return lateAfter;
     }

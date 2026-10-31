@@ -278,7 +278,9 @@ class RoleBoundaryTest {
                     // Their own leave, and deciding on everyone else's (V35).
                     "leave:request", "leave:approve",
                     // A whole section's ID cards (V37).
-                    "id_card:bulk"),
+                    "id_card:bulk",
+                    // Checking a staff ID card's QR code on the verify page (V42).
+                    "staff_card:verify"),
             "OFFICE_CLERK", Set.of(
                     "student:read", "student:create", "student:update", "academics:read",
                     "notice:read", "notice:manage", "dashboard:clerk",
@@ -286,7 +288,9 @@ class RoleBoundaryTest {
                     // Their own leave only; deciding is the principal's (V35).
                     "leave:request",
                     // A whole section's ID cards (V37).
-                    "id_card:bulk"));
+                    "id_card:bulk",
+                    // Checking a staff ID card's QR code on the verify page (V42).
+                    "staff_card:verify"));
 
     @Test
     @DisplayName("every permission is decided for every system role")

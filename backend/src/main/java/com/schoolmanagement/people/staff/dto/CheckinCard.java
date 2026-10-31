@@ -10,7 +10,7 @@ import java.util.UUID;
  * never in the ordinary staff list or profile.
  *
  * @param photoUrl  API path of the photo; null when there is none
- * @param qrPayload the text to encode in the card's QR code
+ * @param qrPayload what the card's QR code holds: the link to the verify page
  */
 public record CheckinCard(
         UUID staffId,

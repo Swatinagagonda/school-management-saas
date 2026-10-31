@@ -14,6 +14,7 @@ import java.time.LocalTime;
  * When "late" starts, and where scans must come from.
  *
  * @param allowedNetworks the school's internet addresses, comma-separated
+ * @param newCardsOnly    refuse the old printed check-in cards; left out, it stays as it is
  */
 public record CheckinSettingsRequest(
         @NotNull(message = "Choose when late starts") LocalTime lateAfter,
@@ -24,6 +25,14 @@ public record CheckinSettingsRequest(
         @Max(value = 5000, message = "The distance must be at most 5,000 m")
         int radiusMeters,
         boolean requireNetwork,
-        @Size(max = 500) String allowedNetworks
+        @Size(max = 500) String allowedNetworks,
+        Boolean newCardsOnly
 ) {
+
+    /** The request before the new ID cards: old cards stay as they are. */
+    public CheckinSettingsRequest(LocalTime lateAfter, boolean requireLocation, BigDecimal latitude,
+                                  BigDecimal longitude, int radiusMeters, boolean requireNetwork,
+                                  String allowedNetworks) {
+        this(lateAfter, requireLocation, latitude, longitude, radiusMeters, requireNetwork, allowedNetworks, null);
+    }
 }

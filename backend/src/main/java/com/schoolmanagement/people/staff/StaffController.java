@@ -113,13 +113,6 @@ public class StaffController {
         return ResponseEntity.ok(staffService.card(id));
     }
 
-    @PostMapping("/{id}/checkin-card/reissue")
-    @PreAuthorize("hasAuthority('staff:update')")
-    @Operation(summary = "Issue a new ID card; the old card's QR code stops working at once")
-    public ResponseEntity<CheckinCard> reissueCheckinCard(@PathVariable UUID id) {
-        return ResponseEntity.ok(staffService.reissueCard(id));
-    }
-
     @PostMapping(path = "/{id}/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('staff:update')")
     @Operation(summary = "Upload a staff member's photo (PNG, JPEG or WebP, up to 2 MB)")

@@ -169,6 +169,13 @@ app:
     pay-base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
     api-base-url: ${PUBLIC_API_BASE_URL:http://localhost:8080}
 
+  # Staff ID cards (owner, 2026-10-31): the QR code on a staff card opens
+  # <verify-base-url>/v/<the card's secret code>, the verify page. A printed
+  # card cannot be changed, so real cards must NOT be printed until this is
+  # the school's real web address.
+  id-cards:
+    verify-base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
+
   # Self-service password reset by email. Email is sent only when BOTH a mail
   # server (SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME,
   # SPRING_MAIL_PASSWORD) and MAIL_FROM are set; until then no link leaves the

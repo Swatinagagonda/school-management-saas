@@ -3427,6 +3427,52 @@ the code, only "reissue" makes a new one, renewing only extends validity.
   who left; everyone's from the list; staff details and a staff preview on the design page; accessibility
   in light and dark).
 
+### Staff ID cards, Step 2: the QR code and the verify page (2026-10-31)
+
+Owner's change to the plan: **staff cards only, QR only.** Student cards get no code, no secret code, no new
+student column, no verify page and no switch-off or reissue panel; they stay as approved (photo large and
+centred). No barcode option.
+
+> **Do not print real staff cards until the site address is the real domain.** The QR code holds
+> `<FRONTEND_BASE_URL>/V/<code>` (setting `app.id-cards.verify-base-url`, from `FRONTEND_BASE_URL`; in
+> development `http://localhost:5173`). A printed card cannot be changed: cards printed now would open the
+> wrong address. The scanner and the verify page read the code from any address, so check-in keeps working,
+> but a phone camera would not open the verify page.
+
+- **The code**: each staff member's existing check-in code (128 random bits; D1 A: one code for check-in and
+  verify). The card's QR holds only the link to the verify page with that code, in capitals -- a QR stores
+  capitals and digits in far fewer squares, so each square on the card's small corner is bigger (40 pt,
+  14 mm; read back from rendered cards by ZXing at full and half resolution). Never a name or number.
+- **On the card**: bottom left, on its own white square standing on the STAFF strip; STAFF is centred in the
+  rest of the strip. Drawn as squares (sharp at any size) with the ZXing library (Apache 2.0).
+- **Verify page** `/v/<code>` (routes ignore capitals): for anyone signed in on the same school's staff
+  (`staff_card:verify`, V42: admin, principal, clerk, teacher, accountant, staff; never parents or students).
+  Signed out, the login page sends them back (the address is kept in memory, never in the login page's
+  address). Shows the photo, name, designation and **Valid** or **Not valid** with the reason: switched off by
+  the office (when, and the reason), no longer works here, or not one of the school's current cards (another
+  school's, a replaced card, or never issued -- all read the same, so nothing leaks).
+- **The code stays secret**: the page moves it out of the address bar at once; it goes to the server in a
+  request body (`POST /staff-cards/check`), never an address; no answer, error message or log line contains it
+  (tested by capturing the log). The office's panel never shows it.
+- **Office controls** ("ID card" panel on the staff page, `staff:update`): Switch off (optional reason, shown
+  to whoever scans), Switch on, Issue new card (asks first; a new code, the old card stops at once, the new
+  one is on). Each in the audit log (`STAFF_CARD_SWITCHED_OFF`, `_ON`, `_REISSUED`). Reprinting keeps the code;
+  renewing for the next year needs nothing (valid while working here and switched on).
+- **Check-in**: accepts the new card's link and the old printed `SMSTAFF1:` cards. A switched-off card is
+  refused ("This card has been switched off by the office."). Check-in settings: **Accept only the new staff
+  ID cards** (off by default); on, old cards are refused with "This is an old card. Please use your new ID
+  card." (V42, `staff_checkin_settings.new_cards_only`).
+- **Gone**: the old browser-printed check-in card (`/print/staff-card/:id`, `/print/staff-cards`), its links,
+  and the check-in card panel with its on-screen QR code.
+- Tests: backend `CheckinTokenTest` (3), `StaffCardTest` (5 over HTTP: valid for every staff role, not for
+  portal roles; the reasons; office only and the audit log; check-in with new, switched-off and old cards;
+  the code in no answer or log), `IdCardPdfTest` (+2: the QR reads back; never on a student card),
+  `StaffIdCardTest` and `IdCardTest` (the staff card's QR is the verify link; none on a student's).
+  Frontend `VerifyStaffCardPage.test.tsx` (6), `StaffCardPanel.test.tsx` (3), `scanLogic.test.ts` (+1),
+  `StaffAttendancePage.test.tsx` (+1). Browser `staff-card-qr.spec.ts` (camera link while signed out, sign in,
+  Valid; switch off with a reason, Not valid, no check-in; on again; old cards stopped; a new card; the code
+  never on the page; accessibility in light and dark).
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

@@ -989,23 +989,29 @@ export interface PaymentResponse {
 
 /* ------------------------------------------------------ staff check-in */
 
-/**
- * A staff ID card. The QR payload is a credential -- whoever holds the card
- * checks in as this person -- so it is only ever fetched by staff:update.
- */
-export interface CheckinCard {
-  staffId: string
-  employeeNumber: string
-  fullName: string
-  designation: string
-  department?: string | null
-  photoUrl?: string | null
-  qrPayload: string
+/** Whether a staff member's ID card works, for the office's panel. Never the card's code. */
+export interface StaffCardStatus {
+  on: boolean
+  switchedOffAt?: string | null
+  switchedOffReason?: string | null
+  switchedOffByName?: string | null
+}
+
+/** The verify page's answer for a scanned staff card. Never the card's code. */
+export interface StaffCardCheck {
+  result: 'VALID' | 'NOT_VALID' | 'UNKNOWN'
+  reason?: string | null
+  fullName?: string | null
+  designation?: string | null
+  /** The photo as a data: URL. */
+  photo?: string | null
 }
 
 export type StaffAttendanceStatus = 'PRESENT' | 'LATE' | 'HALF_DAY' | 'ABSENT' | 'LEAVE'
 
-export type ScanOutcome = 'MARKED' | 'ALREADY_MARKED' | 'UNKNOWN_CARD' | 'NOT_ACTIVE' | 'BLOCKED'
+export type ScanOutcome =
+  | 'MARKED' | 'ALREADY_MARKED' | 'UNKNOWN_CARD' | 'NOT_ACTIVE' | 'BLOCKED'
+  | 'CARD_SWITCHED_OFF' | 'OLD_CARD'
 
 export interface ScanRequest {
   code: string
@@ -1074,6 +1080,8 @@ export interface CheckinSettings {
   radiusMeters: number
   requireNetwork: boolean
   allowedNetworks?: string | null
+  /** Refuse the old printed check-in cards: only the new ID cards check in. */
+  newCardsOnly: boolean
   /** The address this request came from, to add with one tap. */
   yourAddress?: string | null
 }

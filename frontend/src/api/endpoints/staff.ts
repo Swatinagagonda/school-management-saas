@@ -1,6 +1,7 @@
 import { apiClient } from '../client'
 import type {
-  CheckinCard,
+  StaffCardCheck,
+  StaffCardStatus,
   GrantableRole,
   GrantableRoleOption,
   PageResponse,
@@ -77,19 +78,32 @@ export async function removeStaffPhoto(staffId: string): Promise<StaffDetail> {
   return data
 }
 
-export async function fetchCheckinCard(staffId: string): Promise<CheckinCard> {
-  const { data } = await apiClient.get<CheckinCard>(`/staff/${staffId}/checkin-card`)
+/** Whether the staff member's ID card works. */
+export async function fetchStaffCard(staffId: string): Promise<StaffCardStatus> {
+  const { data } = await apiClient.get<StaffCardStatus>(`/staff/${staffId}/card`)
   return data
 }
 
-/** A replacement card: the old card's QR code stops working at once. */
-export async function reissueCheckinCard(staffId: string): Promise<CheckinCard> {
-  const { data } = await apiClient.post<CheckinCard>(`/staff/${staffId}/checkin-card/reissue`)
+/** The card fails the verify page and cannot check in until switched on again. */
+export async function switchOffStaffCard(staffId: string, reason: string): Promise<StaffCardStatus> {
+  const { data } = await apiClient.post<StaffCardStatus>(`/staff/${staffId}/card/switch-off`, { reason: reason || null })
   return data
 }
 
-export async function fetchCheckinCards(): Promise<CheckinCard[]> {
-  const { data } = await apiClient.get<CheckinCard[]>('/staff/checkin-cards')
+export async function switchOnStaffCard(staffId: string): Promise<StaffCardStatus> {
+  const { data } = await apiClient.post<StaffCardStatus>(`/staff/${staffId}/card/switch-on`)
+  return data
+}
+
+/** A new card for a lost or stolen one: a new code, so the old card stops working at once. */
+export async function reissueStaffCard(staffId: string): Promise<StaffCardStatus> {
+  const { data } = await apiClient.post<StaffCardStatus>(`/staff/${staffId}/card/reissue`)
+  return data
+}
+
+/** The verify page: the scanned code goes in the request body, never in an address. */
+export async function checkStaffCard(code: string): Promise<StaffCardCheck> {
+  const { data } = await apiClient.post<StaffCardCheck>('/staff-cards/check', { code })
   return data
 }
 

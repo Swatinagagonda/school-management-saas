@@ -223,15 +223,15 @@ class StaffServiceTest {
     }
 
     @Test
-    @DisplayName("a new check-in card replaces the old QR code, which stops matching")
+    @DisplayName("a new card replaces the old QR code, which stops matching; the code is a link to the verify page")
     void reissueCard() {
         StaffDetail staff = as(() -> staffService.hire(teacher("Card", "Holder")));
 
         var first = as(() -> staffService.card(staff.id()));
-        assertThat(first.qrPayload()).matches("SMSTAFF1:[0-9a-f]{32}");
+        assertThat(first.qrPayload()).matches("HTTPS?://[^/]+/V/[0-9A-F]{32}");
 
         var second = as(() -> staffService.reissueCard(staff.id()));
-        assertThat(second.qrPayload()).isNotEqualTo(first.qrPayload()).matches("SMSTAFF1:[0-9a-f]{32}");
+        assertThat(second.qrPayload()).isNotEqualTo(first.qrPayload()).matches("HTTPS?://[^/]+/V/[0-9A-F]{32}");
         assertThat(as(() -> staffService.card(staff.id())).qrPayload()).isEqualTo(second.qrPayload());
     }
 

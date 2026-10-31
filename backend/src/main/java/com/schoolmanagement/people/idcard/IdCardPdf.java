@@ -2,6 +2,12 @@ package com.schoolmanagement.people.idcard;
 
 import com.schoolmanagement.common.pdf.PdfText;
 import com.schoolmanagement.common.storage.SignatureInk;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.EncodeHintType;
+import com.google.zxing.WriterException;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.qrcode.QRCodeWriter;
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -61,11 +67,18 @@ final class IdCardPdf {
      * @param subtitle a member of staff's designation, in bold under the name; null for a child
      * @param details  the values the template's details are filled from
      * @param staff    a staff card: the staff details, and the STAFF strip along the bottom
+     * @param qr       what the QR code in the bottom left corner holds -- a staff card's link
+     *                 to the verify page; null for no code. Student cards never have one.
      */
-    record Card(String name, String subtitle, Map<IdCardTemplate.Field, String> details, byte[] photo, boolean staff) {
+    record Card(String name, String subtitle, Map<IdCardTemplate.Field, String> details, byte[] photo, boolean staff,
+                String qr) {
 
         Card {
             details = details == null ? Map.of() : Map.copyOf(details);
+        }
+
+        Card(String name, String subtitle, Map<IdCardTemplate.Field, String> details, byte[] photo, boolean staff) {
+            this(name, subtitle, details, photo, staff, null);
         }
 
         /** A child's card. */
@@ -76,10 +89,16 @@ final class IdCardPdf {
                     IdCardTemplate.Field.BLOOD_GROUP, Optional.ofNullable(bloodGroup))), photo, false);
         }
 
-        /** A member of staff's card. */
+        /** A member of staff's card, without a code. */
         static Card staff(String name, String designation, Map<IdCardTemplate.Field, Optional<String>> details,
                           byte[] photo) {
-            return new Card(name, designation, present(details), photo, true);
+            return staff(name, designation, details, photo, null);
+        }
+
+        /** A member of staff's card, with the QR code that opens the verify page. */
+        static Card staff(String name, String designation, Map<IdCardTemplate.Field, Optional<String>> details,
+                          byte[] photo, String qr) {
+            return new Card(name, designation, present(details), photo, true, qr);
         }
 
         private static Map<IdCardTemplate.Field, String> present(Map<IdCardTemplate.Field, Optional<String>> values) {
@@ -108,6 +127,10 @@ final class IdCardPdf {
     private static final float STAFF_ROW = 8.5f;
     /** The solid strip along a staff card's bottom, with STAFF across it. */
     private static final float STAFF_STRIP = 20;
+    /** The QR code's white square: 40 pt (14 mm), its left edge, and its foot inside the strip. */
+    private static final float QR_SIZE = 40;
+    private static final float QR_LEFT = 5;
+    private static final float QR_BOTTOM = 3;
     /** Passport shape: width over height. */
     private static final float PHOTO_RATIO = 0.8f;
 
@@ -315,8 +338,14 @@ final class IdCardPdf {
         if (card.staff()) {
             // A solid strip in the second curve's colour, STAFF large across it in the brand colour.
             fill(page, design.accent2(), x, y, WIDTH, STAFF_STRIP);
+            // With a code, it sits in the bottom left corner on its own white square, standing on
+            // the strip; STAFF is centred in the rest of the strip.
+            float from = card.qr() == null ? x : x + QR_LEFT + QR_SIZE;
             float staffWidth = text.width("STAFF", 14, true);
-            text.draw(page, "STAFF", x + (WIDTH - staffWidth) / 2, y + 5.5f, 14, true, design.brand());
+            text.draw(page, "STAFF", from + (x + WIDTH - from - staffWidth) / 2, y + 5.5f, 14, true, design.brand());
+            if (card.qr() != null) {
+                qr(page, card.qr(), x + QR_LEFT, y + QR_BOTTOM, QR_SIZE);
+            }
         }
 
         // Where to cut.
@@ -384,6 +413,44 @@ final class IdCardPdf {
         page.lineTo(x, y + r);
         page.curveTo(x, y + r - k, x + r - k, y, x + r, y);
         page.closePath();
+    }
+
+    /**
+     * A QR code as squares, so it prints sharp at any size: on a white square
+     * with a quiet border two modules wide, as scanners need. Medium error
+     * correction: a scratched or bent card still reads.
+     */
+    private static void qr(PDPageContentStream page, String content, float x, float y, float size) throws IOException {
+        BitMatrix matrix;
+        try {
+            matrix = new QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, 0, 0, Map.of(
+                    EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M,
+                    EncodeHintType.MARGIN, 0));
+        } catch (WriterException e) {
+            throw new IllegalStateException("The card's code does not fit in a QR code", e);
+        }
+        int modules = matrix.getWidth();
+        float cell = size / (modules + 4);
+        fill(page, Color.WHITE, x, y, size, size);
+        page.setNonStrokingColor(Color.BLACK);
+        float left = x + 2 * cell;
+        float top = y + size - 2 * cell;
+        for (int row = 0; row < modules; row++) {
+            int col = 0;
+            while (col < modules) {
+                if (!matrix.get(col, row)) {
+                    col++;
+                    continue;
+                }
+                int start = col;
+                while (col < modules && matrix.get(col, row)) {
+                    col++;
+                }
+                // A hair wider and taller, so neighbouring squares leave no white seam.
+                page.addRect(left + start * cell, top - (row + 1) * cell, (col - start) * cell + 0.02f, cell + 0.02f);
+            }
+        }
+        page.fill();
     }
 
     private static void fill(PDPageContentStream page, Color color, float x, float y, float w, float h)
