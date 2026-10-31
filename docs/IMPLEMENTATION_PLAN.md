@@ -3530,6 +3530,24 @@ Layout only, same rule as Step A: **nothing removed, no behaviour or permission 
   all 36 menu screens fit at 360, 390, 1280, 1366 and 1536 except the dashboard at 360 (17px, as before
   Step B; left for Step D).
 
+### Easier to use, Step C: clearer lists (2026-10-31)
+
+Layout only, same rule: **nothing removed, no behaviour or permission changed.**
+
+- **Students and Teachers & staff: the whole row opens the record** (Ctrl or Cmd click: a new tab). The name
+  stays a real link for the keyboard and screen readers. A click on the row's buttons or menus, inside a
+  dialog opened from the row, or at the end of selecting text opens nothing. Phones already opened the
+  record from the card. `DataTable` takes `rowHref` for this; other lists are unchanged.
+- **One steady set of row actions** instead of three layouts chosen by width (words, icons, "⋯"):
+  **Edit** as a button with its word, then **More ▾** with the rest (students: ID card, Reset portal password;
+  staff: Reset password). The View button came off the row: the row and the name do the same. On a table
+  under 48rem (a tablet, or a 1024 window beside the menu) the same two buttons keep their icons, names and
+  tooltips and drop their words, so nothing scrolls sideways. A role with nothing to do on a row sees an
+  empty Actions cell (the principal and accountant on staff).
+- Invoices, receipts and the other lists are unchanged (no record page to open from them).
+- Found, not changed here: on a page whose title has many buttons (a student's profile, the Students list)
+  the buttons squeeze the title at 700-1024 px; it was so before Steps B and C.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

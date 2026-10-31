@@ -295,6 +295,7 @@ export function StaffListPage() {
               columns={COLUMNS}
               page={data}
               rowKey={(m) => m.id}
+              rowHref={(m) => `/staff/${m.id}`}
               caption="Teachers and staff"
               noun="staff"
               onPageChange={setPage}

@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
-import { useRef, type CSSProperties, type ReactNode } from 'react'
+import { useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import type { PageResponse } from '@/api/types'
 import { Pagination } from '@/components/ui/Pagination'
 import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table'
@@ -28,6 +29,12 @@ interface DataTableProps<T> {
   onSortChange?: (sort: SortState) => void
   /** Slightly less space either side of each cell on wide tables; same row height. */
   compact?: boolean
+  /**
+   * Where a row leads: a click anywhere on it opens this (Ctrl or Cmd: a new
+   * tab). The row's own link stays for the keyboard and screen readers; its
+   * buttons and menus still do only their own thing.
+   */
+  rowHref?: (row: T) => string
 }
 
 /** See DataColumn.hideWhenNarrow; the container is the table's scroll box. */
@@ -66,7 +73,19 @@ export function DataTable<T>({
   sort,
   onSortChange,
   compact,
+  rowHref,
 }: DataTableProps<T>) {
+  const navigate = useNavigate()
+  function openRow(event: MouseEvent<HTMLTableRowElement>, href: string) {
+    const target = event.target as HTMLElement
+    // Only a plain click on the row itself: not on its links, buttons or menus, not inside a dialog
+    // opened from it (React passes those clicks up through the portal), and not the end of selecting text.
+    if (event.button !== 0 || !event.currentTarget.contains(target)) return
+    if (target.closest('a, button, input, select, textarea, label, [role="menu"]')) return
+    if (window.getSelection()?.toString()) return
+    if (event.ctrlKey || event.metaKey) window.open(href, '_blank', 'noopener')
+    else navigate(href)
+  }
   const shown = screenColumns(columns)
   const padding = cn(NARROW_PADDING, compact && COMPACT_PADDING)
   // Shared with the rows, so a cell can pick one layout for the room it has.
@@ -119,7 +138,11 @@ export function DataTable<T>({
         </THead>
         <TBody>
           {page.content.map((row) => (
-            <Tr key={rowKey(row)}>
+            <Tr
+              key={rowKey(row)}
+              className={rowHref ? 'cursor-pointer' : undefined}
+              onClick={rowHref ? (event) => openRow(event, rowHref(row)) : undefined}
+            >
               {shown.map((c) => (
                 <Td
                   key={c.key}

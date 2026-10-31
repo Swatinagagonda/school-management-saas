@@ -124,8 +124,7 @@ const COLUMNS: DataColumn<StudentSummary>[] = [
   // On screen the status sits under the name.
   { key: 'status', header: 'Status', exportOnly: true, value: (s) => statusLabel(s.status) },
   {
-    // Its own last column at every width: the "⋯" menu, coloured icons or
-    // coloured buttons with words, one set per row, for the room there is.
+    // Its own last column, the same at every width: Edit, then "More". The row opens the profile.
     key: 'actions',
     header: 'Actions',
     screenOnly: true,
@@ -329,6 +328,7 @@ export function StudentsListPage() {
               columns={COLUMNS}
               page={data}
               rowKey={(s) => s.id}
+              rowHref={(s) => `/students/${s.id}`}
               caption="Students"
               noun="students"
               onPageChange={setPage}
