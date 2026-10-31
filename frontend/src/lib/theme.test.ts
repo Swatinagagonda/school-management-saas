@@ -29,3 +29,15 @@ describe('Choosing a theme straight away (the account menu)', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('light')
   })
 })
+
+describe('One choice for the whole page', () => {
+  it('a change from one place reaches the others at once (the top bar button and the account menu)', () => {
+    const bar = renderHook(() => useTheme())
+    const menu = renderHook(() => useTheme())
+    act(() => bar.result.current.flip())
+    expect(menu.result.current.choice).toBe('dark')
+    act(() => menu.result.current.choose('system'))
+    expect(bar.result.current.choice).toBe('system')
+  })
+})
+

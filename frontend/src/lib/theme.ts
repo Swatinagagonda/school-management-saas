@@ -13,6 +13,8 @@ export type Theme = 'light' | 'dark'
 
 const KEY = 'efs-theme'
 const QUERY = '(prefers-color-scheme: dark)'
+/** Told to every useTheme on the page when the choice changes, so the top bar's button and the account menu agree. */
+const CHANGED = 'efs-theme-changed'
 
 /** The order the button moves through. */
 export const NEXT: Record<ThemeChoice, ThemeChoice> = { light: 'dark', dark: 'system', system: 'light' }
@@ -50,10 +52,19 @@ function store(choice: ThemeChoice) {
   }
 }
 
-/** The current choice and theme, and a way to move to the next choice. */
+/**
+ * The current choice and theme, and ways to change it. Every place that uses
+ * it on the page shares the one choice: a change in one updates the others.
+ */
 export function useTheme() {
   const [choice, setChoice] = useState<ThemeChoice>(readChoice)
   const [theme, setTheme] = useState<Theme>(() => resolve(readChoice()))
+
+  useEffect(() => {
+    const hear = (event: Event) => setChoice((event as CustomEvent<ThemeChoice>).detail)
+    window.addEventListener(CHANGED, hear)
+    return () => window.removeEventListener(CHANGED, hear)
+  }, [])
 
   useEffect(() => {
     const next = resolve(choice)
@@ -71,19 +82,21 @@ export function useTheme() {
     return () => media.removeEventListener('change', follow)
   }, [choice])
 
-  const cycle = useCallback(() => {
-    setChoice((current) => {
-      const next = NEXT[current]
-      store(next)
-      return next
-    })
-  }, [])
-
   /** Straight to one choice (the account menu's Light / Dark / Match device). */
   const choose = useCallback((next: ThemeChoice) => {
     store(next)
     setChoice(next)
+    window.dispatchEvent(new CustomEvent<ThemeChoice>(CHANGED, { detail: next }))
   }, [])
 
-  return { choice, theme, cycle, choose }
+  /** Light, dark, match device, light... (the public pages' button). */
+  const cycle = useCallback(() => choose(NEXT[choice]), [choose, choice])
+
+  /**
+   * Light or dark, the opposite of what the screen shows now (the office's
+   * top bar button). From "Match device" too: a dark device goes light.
+   */
+  const flip = useCallback(() => choose(theme === 'dark' ? 'light' : 'dark'), [choose, theme])
+
+  return { choice, theme, cycle, choose, flip }
 }

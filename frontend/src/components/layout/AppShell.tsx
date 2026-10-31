@@ -12,6 +12,7 @@ import { SwitchAccountDialog } from '@/features/auth/SwitchAccountDialog'
 import { BRAND_NAME } from '@/features/landing/brand'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { CampusScopeProvider } from '@/features/scope/CampusScope'
+import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { cn } from '@/lib/cn'
 import { useTheme } from '@/lib/theme'
 import { locate, roleLabel, visibleTabs } from './navigation'
@@ -171,7 +172,9 @@ export function AppShell() {
             {/* Beside the session, where the rest of "which school, which
                 year" already lives. */}
             <TrialBadge />
-            {/* The Portal and the theme are in the account menu (Step B): the page title says where you are. */}
+            {/* The Portal is in the account menu (Step B). Light or dark in one click (owner, 2026-10-31);
+                Match device stays in the account menu. From tablet width up: a phone's bar is full. */}
+            <span className="hidden sm:contents"><ThemeToggle twoWay /></span>
             <NotificationBell />
 
             {/* Starting a job should never require going home first. */}
