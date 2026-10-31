@@ -50,8 +50,11 @@ export function PageHeader({
   return (
     <div className="mb-6">
       {breadcrumbs && breadcrumbs.length > 0 && <Breadcrumbs items={breadcrumbs} />}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-center gap-3.5">
+      {/* The buttons sit beside the title while both fit, and wrap onto their own row below it
+          when they do not: the title keeps the width its words need and is never covered. Before,
+          the buttons kept their width and squeezed the title to nothing at 700-1024 px. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div data-page-title className="flex min-w-0 max-w-full items-center gap-3.5">
           {Icon && (
             <span
               className={cn(
@@ -79,7 +82,7 @@ export function PageHeader({
             {description && <p className="mt-0.5 text-sm text-ink-600">{description}</p>}
           </div>
         </div>
-        {action && <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>}
+        {action && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{action}</div>}
       </div>
     </div>
   )
