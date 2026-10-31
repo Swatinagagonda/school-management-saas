@@ -3485,6 +3485,32 @@ each failed the contrast check: white writing on amber. The writing is now dark 
 banner keeps its colours in the dark theme (`data-fixed-colors`). Tests: `OfflineBanner.test.tsx` (2);
 browser `offline-banner.spec.ts` (the browser taken offline, the check in light and dark, back online).
 
+### Easier to use, Step A: a shorter menu (2026-10-31)
+
+Owner request: the app felt complicated. Plan of five steps (A shorter menu; B calmer screen; C lists that
+explain themselves; D a short dashboard per role; E phone and wording), each with its own "ok". Step A only
+moves where screens are found. **No feature, page, button, setting, report, print, permission, address or
+backend behaviour changed.**
+
+- **38 menu links became 19** (the admin sees 18, the principal 16, the accountant 11, the teacher 10, the
+  clerk 6). Related screens sit behind one link as **tabs** across the top of each of them:
+  Attendance (Attendance · Register), Staff attendance (Staff attendance · Scan attendance), Salary & loans
+  (Staff salary · Staff loans) under **Staff** (owner's choice), Classes & subjects, Timetable (Section ·
+  Teacher · Period timings), Exams (Exams · Enter marks · Results · Grading scale) under **Academics** (the
+  owner's name for the group), Fee records (Invoices · Receipts · Daily collection · Defaulters), Reports
+  (Report hub · Finance overview), Notices (Notice board · Manage notices), Settings (School profile ·
+  Campuses · ID card design · Academic sessions · Parent alerts · Online payments). Groups: Home, Students,
+  Staff, Academics, Fees, Reports, Messages, Administration. Leave requests (with its count) moved to Home,
+  beside My leave: it is the reader's to-do list, staff leave or students'.
+- **Every screen keeps its name, address and permission**; a tab shows only if its screen did before, and a
+  menu link opens the first tab the reader may see (a gatekeeper who may only scan goes straight to the
+  scanner). No address changed, so nothing needed redirecting.
+- Proof: `navigation.test.ts` freezes the old menu screen by screen and checks each is still there with the
+  same name, address and permission, and that every system role (admin, principal, clerk, accountant,
+  teacher, staff, a scan-only gatekeeper; with and without a staff record) reaches exactly the screens it
+  reached before. `SectionTabs.test.tsx`: the tabs, the open one marked, none for a screen on its own.
+  Browser journeys updated to the new menu names.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

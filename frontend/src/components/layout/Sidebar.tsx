@@ -56,10 +56,11 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: Si
   const counts: Record<string, number> = {
     pendingLeave: (pendingLeave.data?.filter((r) => !r.yours).length ?? 0) + (pendingStudentLeave.data?.requests.length ?? 0),
   }
-  // One active item: the longest match. prefix matching alone would light up
-  // both "Fee collection" (/fees) and "Invoices" (/fees/invoices).
+  // One active item: the menu link the page sits under -- itself, or one of
+  // its tabs -- by the longest match. Prefix matching alone would light up
+  // both "Fee collection" (/fees) and "Fee records" (/fees/invoices).
   const located = locate(useLocation().pathname)
-  const current = located?.item.to
+  const current = located?.parent.label
   // Groups fold, so every group's name fits on a laptop screen without
   // scrolling (owner request, 2026-10-16). The current page's group is
   // always open; others open when their name is clicked, and stay open.
@@ -147,17 +148,17 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: Si
                     to={item.to}
                     onClick={onNavigate}
                     title={collapsed ? item.label : undefined}
-                    aria-current={item.to === current ? 'page' : undefined}
+                    aria-current={item.label === current ? 'page' : undefined}
                     className={cn(
                       'group relative flex items-center gap-3 rounded-lg text-sm font-medium transition-colors duration-150',
                       'focus-visible:outline-brand-300',
                       collapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2',
-                      item.to === current
+                      item.label === current
                         ? 'bg-white/[0.1] text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06)]'
                         : 'text-white/65 hover:bg-white/[0.06] hover:text-white',
                     )}
                   >
-                    {item.to === current && (
+                    {item.label === current && (
                       <span
                         className={cn('absolute inset-y-1.5 w-1 rounded-r-full bg-brand-400', collapsed ? '-left-2' : '-left-3')}
                         aria-hidden="true"
@@ -166,7 +167,7 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: Si
                     <item.icon
                       className={cn(
                         'size-[18px] shrink-0 transition-colors',
-                        item.to === current ? 'text-brand-300' : 'text-white/45 group-hover:text-white/80',
+                        item.label === current ? 'text-brand-300' : 'text-white/45 group-hover:text-white/80',
                       )}
                       aria-hidden="true"
                     />

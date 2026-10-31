@@ -47,11 +47,18 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 
-export interface NavItem {
+/**
+ * One screen: a menu link of its own, or a tab inside a menu link.
+ *
+ * Every screen keeps its own address, name and permission. Grouping screens
+ * as tabs behind one menu link (owner, 2026-10-31, "Step A: a shorter menu")
+ * changes only where they are found, never what they do or who may open them.
+ */
+export interface NavPage {
   label: string
   to: string
   icon: LucideIcon
-  /** Permission required to see this item. Undefined means always visible. */
+  /** Permission required to see this screen. Undefined means always visible. */
   permission?: string
   /**
    * Visible when the caller holds ANY of these.
@@ -67,8 +74,17 @@ export interface NavItem {
    * administrator made when the school registered) has no "own" leave.
    */
   staffMemberOnly?: boolean
+}
+
+export interface NavItem extends NavPage {
   /** A live count shown beside the label: what is waiting on this reader there. */
   count?: 'pendingLeave'
+  /**
+   * Related screens shown as tabs at the top of each of them. The menu link
+   * is visible when any tab is, and opens the first one the caller may see.
+   * An item with tabs has no permission of its own: its tabs carry them.
+   */
+  tabs?: NavPage[]
 }
 
 export interface NavGroup {
@@ -77,11 +93,16 @@ export interface NavGroup {
   icon: LucideIcon
   /**
    * true: folds even with one item, like the groups around it (Reports).
-   * false: never folds (Overview: the home page should never sit behind an arrow).
+   * false: never folds (Home: the home page should never sit behind an arrow).
    * Unset: folds when it has more than one item.
    */
   foldable?: boolean
   items: NavItem[]
+}
+
+/** An item made of tabs: the first tab's address until the caller's own tabs are known. */
+function tabbed(label: string, icon: LucideIcon, tabs: NavPage[]): NavItem {
+  return { label, icon, to: tabs[0]!.to, tabs }
 }
 
 /**
@@ -94,128 +115,167 @@ export interface NavGroup {
  *
  * The dashboard needs no permission: it composes only the panels the caller
  * can see, so every member of staff has a home page.
+ *
+ * Every screen of the menu before Step A is here, with the same name,
+ * address and permission -- as a link or as a tab (navigation.test.ts
+ * checks it, screen by screen).
  */
 export const NAV_GROUPS: NavGroup[] = [
   {
-    label: 'Overview',
+    label: 'Home',
     icon: Gauge,
     foldable: false,
     items: [
       { label: 'Dashboard', to: '/', icon: LayoutDashboard },
+      // Staff leave for whoever decides it; student leave for class teachers (and the principal while one is away).
+      { label: 'Leave requests', to: '/leave/requests', icon: CalendarOff, anyPermission: ['leave:approve', 'attendance:mark'], count: 'pendingLeave' },
       { label: 'My leave', to: '/leave/mine', icon: CalendarPlus, permission: 'leave:request', staffMemberOnly: true },
     ],
   },
   {
-    label: 'People',
-    icon: UsersRound,
+    label: 'Students',
+    icon: GraduationCap,
     items: [
       { label: 'Students', to: '/students', icon: GraduationCap, permission: 'student:read' },
       { label: 'Enquiries', to: '/enquiries', icon: Inbox, permission: 'enquiry:read' },
+      tabbed('Attendance', ClipboardCheck, [
+        { label: 'Attendance', to: '/attendance', icon: ClipboardCheck, permission: 'attendance:read' },
+        { label: 'Register', to: '/attendance/register', icon: CalendarDays, permission: 'attendance:read' },
+      ]),
+    ],
+  },
+  {
+    label: 'Staff',
+    icon: UsersRound,
+    items: [
       { label: 'Teachers & staff', to: '/staff', icon: Users, permission: 'staff:read' },
-      { label: 'Scan attendance', to: '/scan', icon: ScanLine, permission: 'staff_attendance:mark' },
-      { label: 'Staff attendance', to: '/staff/attendance', icon: UserCheck, permission: 'staff_attendance:read' },
-      // Staff leave for whoever decides it; student leave for class teachers (and the principal while one is away).
-      { label: 'Leave requests', to: '/leave/requests', icon: CalendarOff, anyPermission: ['leave:approve', 'attendance:mark'], count: 'pendingLeave' },
+      tabbed('Staff attendance', UserCheck, [
+        { label: 'Staff attendance', to: '/staff/attendance', icon: UserCheck, permission: 'staff_attendance:read' },
+        { label: 'Scan attendance', to: '/scan', icon: ScanLine, permission: 'staff_attendance:mark' },
+      ]),
+      tabbed('Salary & loans', Banknote, [
+        { label: 'Staff salary', to: '/payroll', icon: Banknote, permission: 'payroll:read' },
+        { label: 'Staff loans', to: '/payroll/loans', icon: HandCoins, permission: 'payroll:read' },
+      ]),
     ],
   },
   {
     label: 'Academics',
     icon: Library,
     items: [
-      { label: 'Classes', to: '/academics/classes', icon: Layers, permission: 'academics:read' },
-      { label: 'Subjects', to: '/academics/subjects', icon: BookOpen, permission: 'academics:read' },
-      { label: 'Attendance', to: '/attendance', icon: ClipboardCheck, permission: 'attendance:read' },
-      { label: 'Register', to: '/attendance/register', icon: CalendarDays, permission: 'attendance:read' },
-      { label: 'Exams', to: '/exams', icon: FileCheck2, permission: 'result:read' },
-      { label: 'Enter marks', to: '/exams/marks', icon: PenLine, permission: 'marks:enter' },
-      { label: 'Results', to: '/exams/results', icon: Award, permission: 'result:read' },
-      { label: 'Grading scale', to: '/exams/grading', icon: Scale, permission: 'result:read' },
+      tabbed('Classes & subjects', Layers, [
+        { label: 'Classes', to: '/academics/classes', icon: Layers, permission: 'academics:read' },
+        { label: 'Subjects', to: '/academics/subjects', icon: BookOpen, permission: 'academics:read' },
+      ]),
+      tabbed('Timetable', CalendarClock, [
+        { label: 'Section timetable', to: '/timetable', icon: CalendarRange, permission: 'timetable:read' },
+        { label: 'Teacher timetable', to: '/timetable/teacher', icon: UserRound, permission: 'timetable:read' },
+        { label: 'Period timings', to: '/timetable/periods', icon: Clock, permission: 'timetable:manage' },
+      ]),
+      tabbed('Exams', FileCheck2, [
+        { label: 'Exams', to: '/exams', icon: FileCheck2, permission: 'result:read' },
+        { label: 'Enter marks', to: '/exams/marks', icon: PenLine, permission: 'marks:enter' },
+        { label: 'Results', to: '/exams/results', icon: Award, permission: 'result:read' },
+        { label: 'Grading scale', to: '/exams/grading', icon: Scale, permission: 'result:read' },
+      ]),
     ],
   },
   {
-    label: 'Timetable',
-    icon: CalendarClock,
-    items: [
-      { label: 'Section timetable', to: '/timetable', icon: CalendarRange, permission: 'timetable:read' },
-      { label: 'Teacher timetable', to: '/timetable/teacher', icon: UserRound, permission: 'timetable:read' },
-      { label: 'Period timings', to: '/timetable/periods', icon: Clock, permission: 'timetable:manage' },
-    ],
-  },
-  {
-    label: 'Finance',
+    label: 'Fees',
     icon: IndianRupee,
     items: [
       { label: 'Fee collection', to: '/fees', icon: Receipt, permission: 'fee:collect' },
-      { label: 'Invoices', to: '/fees/invoices', icon: FileText, permission: 'invoice:read' },
-      { label: 'Receipts', to: '/fees/receipts', icon: ReceiptText, permission: 'invoice:read' },
-      { label: 'Daily collection', to: '/fees/daily', icon: CalendarCheck2, permission: 'invoice:read' },
-      { label: 'Staff salary', to: '/payroll', icon: Banknote, permission: 'payroll:read' },
-      { label: 'Staff loans', to: '/payroll/loans', icon: HandCoins, permission: 'payroll:read' },
+      tabbed('Fee records', FileText, [
+        { label: 'Invoices', to: '/fees/invoices', icon: FileText, permission: 'invoice:read' },
+        { label: 'Receipts', to: '/fees/receipts', icon: ReceiptText, permission: 'invoice:read' },
+        { label: 'Daily collection', to: '/fees/daily', icon: CalendarCheck2, permission: 'invoice:read' },
+        { label: 'Defaulters', to: '/fees/defaulters', icon: TriangleAlert, permission: 'report:financial' },
+      ]),
       { label: 'Fee setup', to: '/fees/setup', icon: SlidersHorizontal, permission: 'invoice:read' },
-      { label: 'Defaulters', to: '/fees/defaulters', icon: TriangleAlert, permission: 'report:financial' },
-      { label: 'Finance overview', to: '/finance', icon: Wallet, permission: 'report:financial' },
     ],
   },
   {
     label: 'Reports',
     icon: ChartColumn,
-    foldable: true,
+    foldable: false,
     items: [
-      {
-        label: 'Report hub',
-        to: '/reports',
-        icon: FileBarChart,
-        anyPermission: ['report:academic', 'report:financial', 'staff_attendance:read'],
-      },
+      tabbed('Reports', FileBarChart, [
+        { label: 'Report hub', to: '/reports', icon: FileBarChart, anyPermission: ['report:academic', 'report:financial', 'staff_attendance:read'] },
+        { label: 'Finance overview', to: '/finance', icon: Wallet, permission: 'report:financial' },
+      ]),
     ],
   },
   {
-    label: 'Communication',
+    label: 'Messages',
     icon: MessagesSquare,
     items: [
-      { label: 'Notice board', to: '/notices', icon: Megaphone, permission: 'notice:read' },
-      { label: 'Manage notices', to: '/notices/manage', icon: Send, permission: 'notice:manage' },
+      tabbed('Notices', Megaphone, [
+        { label: 'Notice board', to: '/notices', icon: Megaphone, permission: 'notice:read' },
+        { label: 'Manage notices', to: '/notices/manage', icon: Send, permission: 'notice:manage' },
+      ]),
       { label: 'Parent messages', to: '/messages', icon: MessageSquareText, permission: 'messaging:manage' },
     ],
   },
   {
     label: 'Administration',
     icon: Settings,
+    foldable: false,
     items: [
-      { label: 'School profile', to: '/settings/school', icon: School, permission: 'school:read' },
-      { label: 'Campuses', to: '/settings/campuses', icon: Building2, permission: 'school:read' },
-      { label: 'ID card design', to: '/settings/id-card-design', icon: IdCard, permission: 'school:configure' },
-      // academics:manage, not academics:read: a principal needs the read
-      // permission to monitor, and it would otherwise put this settings page
-      // in their menu. Nobody who cannot change a session needs the screen.
-      { label: 'Academic sessions', to: '/settings/sessions', icon: CalendarRange, permission: 'academics:manage' },
-      { label: 'Parent alerts', to: '/settings/parent-alerts', icon: BellRing, permission: 'messaging:manage' },
-      { label: 'Online payments', to: '/settings/online-payments', icon: CreditCard, permission: 'payment_gateway:manage' },
+      tabbed('Settings', Settings, [
+        { label: 'School profile', to: '/settings/school', icon: School, permission: 'school:read' },
+        { label: 'Campuses', to: '/settings/campuses', icon: Building2, permission: 'school:read' },
+        { label: 'ID card design', to: '/settings/id-card-design', icon: IdCard, permission: 'school:configure' },
+        // academics:manage, not academics:read: a principal needs the read
+        // permission to monitor, and it would otherwise put this settings page
+        // in their menu. Nobody who cannot change a session needs the screen.
+        { label: 'Academic sessions', to: '/settings/sessions', icon: CalendarRange, permission: 'academics:manage' },
+        { label: 'Parent alerts', to: '/settings/parent-alerts', icon: BellRing, permission: 'messaging:manage' },
+        { label: 'Online payments', to: '/settings/online-payments', icon: CreditCard, permission: 'payment_gateway:manage' },
+      ]),
     ],
   },
 ]
 
-/** The groups and items this caller may see. */
+/** Whether this caller may see this screen. */
+function allowed(page: NavPage, can: (permission: string) => boolean, staffMember: boolean): boolean {
+  return (!page.staffMemberOnly || staffMember) &&
+    (page.anyPermission ? page.anyPermission.some((p) => can(p)) : !page.permission || can(page.permission))
+}
+
+/** The tabs of an item this caller may see; empty for an item without tabs. */
+export function visibleTabs(item: NavItem, can: (permission: string) => boolean, staffMember = false): NavPage[] {
+  return (item.tabs ?? []).filter((tab) => allowed(tab, can, staffMember))
+}
+
+/**
+ * The groups and items this caller may see. An item made of tabs is shown
+ * when any of its tabs is, opens the first of those, and carries only those.
+ */
 export function visibleGroups(can: (permission: string) => boolean, staffMember = false): NavGroup[] {
   return NAV_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) =>
-      (!item.staffMemberOnly || staffMember) &&
-      (item.anyPermission ? item.anyPermission.some((p) => can(p)) : !item.permission || can(item.permission)),
-    ),
+    items: group.items.flatMap((item): NavItem[] => {
+      if (!item.tabs) return allowed(item, can, staffMember) ? [item] : []
+      const tabs = visibleTabs(item, can, staffMember)
+      return tabs.length === 0 ? [] : [{ ...item, to: tabs[0]!.to, tabs }]
+    }),
   })).filter((group) => group.items.length > 0)
 }
 
 /**
- * The nav entry a path belongs to, for the header's "Finance / Invoices".
+ * Where a path belongs: its group, the screen itself (a link, or a tab), and
+ * the menu link it sits under -- for the header's "Fees / Invoices", the
+ * page's icon and colour, the lit menu link, and the tabs above the page.
  * Longest match wins, so /attendance/register is Register, not Attendance.
  */
-export function locate(pathname: string): { group: string; item: NavItem } | null {
-  let best: { group: string; item: NavItem } | null = null
+export function locate(pathname: string): { group: string; item: NavPage; parent: NavItem } | null {
+  let best: { group: string; item: NavPage; parent: NavItem } | null = null
   for (const group of NAV_GROUPS) {
-    for (const item of group.items) {
-      const hit = item.to === '/' ? pathname === '/' : pathname === item.to || pathname.startsWith(item.to + '/')
-      if (hit && (!best || item.to.length > best.item.to.length)) best = { group: group.label, item }
+    for (const parent of group.items) {
+      for (const page of parent.tabs ?? [parent]) {
+        const hit = page.to === '/' ? pathname === '/' : pathname === page.to || pathname.startsWith(page.to + '/')
+        if (hit && (!best || page.to.length > best.item.to.length)) best = { group: group.label, item: page, parent }
+      }
     }
   }
   return best

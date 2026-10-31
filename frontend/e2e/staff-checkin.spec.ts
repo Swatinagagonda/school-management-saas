@@ -153,11 +153,12 @@ test('an administrator marks twenty staff present in well under a minute, withou
   await page.getByRole('button', { name: /sign in/i }).click()
   await expect(page).not.toHaveURL(/\/login/)
 
-  // One tap from the menu; the camera opens straight away.
+  // From the menu: Staff attendance, then its Scan attendance tab; the camera opens straight away.
   await page.goto('/')
   await page.getByRole('button', { name: 'Open navigation' }).click()
-  await openMenuGroup(page, 'People')
-  await page.getByRole('link', { name: 'Scan attendance' }).first().click()
+  await openMenuGroup(page, 'Staff')
+  await page.getByRole('link', { name: 'Staff attendance' }).first().click()
+  await page.getByRole('navigation', { name: 'Staff attendance sections' }).getByRole('link', { name: 'Scan attendance' }).click()
   await expect(page).toHaveURL(/\/scan$/)
   const started = Date.now()
 

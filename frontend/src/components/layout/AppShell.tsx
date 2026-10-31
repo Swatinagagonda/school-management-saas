@@ -14,7 +14,8 @@ import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { CampusScopeProvider } from '@/features/scope/CampusScope'
 import { cn } from '@/lib/cn'
-import { locate, roleLabel } from './navigation'
+import { locate, roleLabel, visibleTabs } from './navigation'
+import { SectionTabsContext } from './sectionTabsContext'
 import { GlobalSearch } from './GlobalSearch'
 import { HeaderCampusPicker, HeaderSessionPicker } from './HeaderScopePickers'
 import { NewMenu } from './NewMenu'
@@ -47,6 +48,9 @@ export function AppShell() {
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const location = useLocation()
   const here = locate(location.pathname)
+  const section = here?.parent.tabs
+    ? { label: here.parent.label, tabs: visibleTabs(here.parent, can, user?.staffMember === true) }
+    : null
 
   // Close the drawer on navigation, otherwise it covers the page just opened.
   useEffect(() => {
@@ -157,10 +161,13 @@ export function AppShell() {
               carries the trial badge and "+ New" now, and at 1366 this was
               clipping to "Dashb...". A hidden breadcrumb beats a truncated
               one, and the menu already shows where you are. */}
+          {/* From 1360 (a 1366 laptop), and the group's name only from 1536 ("Students", not "Students /
+              Students"): any longer, and the bar ran past the screen on some pages, pushing the account
+              menu off the edge. Measured on every menu screen at 1280, 1366 and 1536. */}
           {here && (
-            <p className="hidden shrink-0 items-center gap-2 text-sm xl:flex">
-              <span className="text-ink-500">{here.group}</span>
-              <span className="text-ink-300" aria-hidden="true">/</span>
+            <p className="hidden shrink-0 items-center gap-2 text-sm min-[1360px]:flex">
+              <span className="hidden text-ink-500 2xl:inline">{here.group}</span>
+              <span className="hidden text-ink-300 2xl:inline" aria-hidden="true">/</span>
               <span className="font-medium text-ink-800">{here.item.label}</span>
             </p>
           )}
@@ -229,7 +236,9 @@ export function AppShell() {
               somewhere else. */}
           <ErrorBoundary key={location.pathname}>
             <Suspense fallback={<PageSkeleton />}>
-              <Outlet />
+              <SectionTabsContext.Provider value={section}>
+                <Outlet />
+              </SectionTabsContext.Provider>
             </Suspense>
           </ErrorBoundary>
         </main>

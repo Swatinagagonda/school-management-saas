@@ -84,24 +84,22 @@ describe('The leave card on the dashboard', () => {
     const user = userEvent.setup()
     leave.fetchLeaveRequests.mockResolvedValueOnce([KAVITHA, FARIDA]).mockResolvedValue([FARIDA])
     leave.approveLeave.mockResolvedValue({ summary: { ...KAVITHA, status: 'APPROVED' }, reason: 'x' })
-    // An office admin's long menu, which folds: People is closed, so its heading carries the count.
-    auth.permissions = [...auth.permissions, 'student:read', 'academics:read', 'attendance:read', 'invoice:read',
-      'fee:collect', 'report:financial', 'school:read', 'payroll:read']
+    // An office admin's long menu, which folds. Leave requests sits in Home, which never folds, so the
+    // count is always beside the link itself.
+    auth.permissions = [...auth.permissions, 'student:read', 'enquiry:read', 'academics:read', 'attendance:read',
+      'result:read', 'timetable:read', 'invoice:read', 'fee:collect', 'report:financial', 'school:read', 'payroll:read',
+      'notice:read', 'messaging:manage']
     renderCard({ withMenu: true })
 
     const card = await screen.findByTestId('leave-card')
     await within(card).findAllByTestId('leave-row')
-    expect(screen.getByTestId('group-count')).toHaveTextContent('2 waiting')
-    expect(screen.getByRole('button', { name: 'People 2 waiting' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('link', { name: 'Leave requests 2 waiting' })).toHaveAttribute('href', '/leave/requests')
+    expect(screen.getByRole('button', { name: 'Students' })).toHaveAttribute('aria-expanded', 'false')
 
     await user.click(within(card).getByRole('button', { name: 'Approve leave for Kavitha Rao' }))
     expect(leave.approveLeave).toHaveBeenCalledWith('l-1')
     await waitFor(() => expect(within(card).getAllByTestId('leave-row')).toHaveLength(1))
     expect(within(card).queryByText('Kavitha Rao')).not.toBeInTheDocument()
-    expect(screen.getByTestId('group-count')).toHaveTextContent('1 waiting')
-
-    // Opened, the count sits beside the item itself.
-    await user.click(screen.getByRole('button', { name: 'People 1 waiting' }))
     expect(screen.getByRole('link', { name: 'Leave requests 1 waiting' })).toHaveAttribute('href', '/leave/requests')
   })
 

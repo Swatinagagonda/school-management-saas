@@ -76,13 +76,14 @@ test('a school admin changes a teacher into an office clerk; nobody changes thei
   page.on('pageerror', (e) => errors.push(e.message))
   await page.setViewportSize({ width: 1366, height: 900 })
 
-  // Priya, a teacher: Enter marks, no Enquiries.
+  // Priya, a teacher: Enter marks (a tab of Exams), no Enquiries.
   await signIn(page, priya.email, priya.own)
   const nav = page.getByRole('navigation', { name: 'Main' })
-  await openGroup(page, 'People')
+  await openGroup(page, 'Students')
   await openGroup(page, 'Academics')
-  await expect(nav.getByRole('link', { name: 'Enter marks' })).toBeVisible()
   await expect(nav.getByRole('link', { name: 'Enquiries' })).toHaveCount(0)
+  await nav.getByRole('link', { name: 'Exams' }).click()
+  await expect(page.getByRole('navigation', { name: 'Exams sections' }).getByRole('link', { name: 'Enter marks' })).toBeVisible()
 
   // ----------------------------------------------- the founder changes her role
   await signIn(page, founder.email, founder.password)
@@ -100,10 +101,13 @@ test('a school admin changes a teacher into an office clerk; nobody changes thei
 
   // ------------------------------------- Priya, signing in again, is a clerk
   await signIn(page, priya.email, priya.own)
-  await openGroup(page, 'People')
+  await openGroup(page, 'Students')
   await openGroup(page, 'Academics')
   await expect(nav.getByRole('link', { name: 'Enquiries' })).toBeVisible()
-  await expect(nav.getByRole('link', { name: 'Enter marks' })).toHaveCount(0)
+  // No exams at all for a clerk, so no Enter marks.
+  await expect(nav.getByRole('link', { name: 'Exams' })).toHaveCount(0)
+  await page.goto('/academics/classes')
+  await expect(page.getByRole('link', { name: 'Enter marks' })).toHaveCount(0)
 
   // ------------------------------------------ Anil cannot change his own role
   await signIn(page, anil.email, anil.own)

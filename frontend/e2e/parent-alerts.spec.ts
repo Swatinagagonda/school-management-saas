@@ -1,10 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-
-/** Menu groups fold on a long menu: open this one, as a person would, unless it is open already. */
-async function openMenuGroup(page: Page, group: string) {
-  const heading = page.getByRole('button', { name: group, exact: true }).locator('visible=true').first()
-  if ((await heading.getAttribute('aria-expanded')) === 'false') await heading.click()
-}
+import { expect, test, type APIRequestContext } from '@playwright/test'
 
 /**
  * STEP 2G-a: parent alerts by SMS and WhatsApp, in test mode.
@@ -75,8 +69,9 @@ test('record WhatsApp agreement, change the settings, and see absence alerts in 
   await expect(page.getByRole('checkbox', { name: /^Agreed to WhatsApp on / })).toBeChecked()
 
   // Settings: test mode said plainly; no quiet hours for this test, a limit of 100.
-  await openMenuGroup(page, 'Administration')
-  await page.getByRole('link', { name: 'Parent alerts' }).click()
+  // Settings from the menu, then its Parent alerts tab.
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings' }).click()
+  await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Parent alerts' }).click()
   await expect(page.getByRole('heading', { name: 'Parent alerts' })).toBeVisible()
   await expect(page.getByText('Test mode', { exact: true })).toBeVisible()
   await page.getByLabel('No messages from').fill('00:00')

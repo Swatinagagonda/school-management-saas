@@ -35,7 +35,8 @@ function renderSidebar(path: string) {
 describe('Sidebar', () => {
   it('marks exactly one item current, even where paths nest', () => {
     const nav = renderSidebar('/fees/invoices')
-    expect(nav.getByRole('link', { name: 'Invoices' })).toHaveAttribute('aria-current', 'page')
+    // Invoices is a tab of Fee records.
+    expect(nav.getByRole('link', { name: 'Fee records' })).toHaveAttribute('aria-current', 'page')
     expect(nav.getByRole('link', { name: 'Fee collection' })).not.toHaveAttribute('aria-current')
   })
 
@@ -55,7 +56,9 @@ describe('Sidebar', () => {
 describe('navigation helpers', () => {
   it('locates the longest matching entry', () => {
     expect(locate('/attendance/register')?.item.label).toBe('Register')
+    expect(locate('/attendance/register')?.parent.label).toBe('Attendance')
     expect(locate('/attendance/mark')?.item.label).toBe('Attendance')
+    expect(locate('/fees/invoices/abc')).toMatchObject({ group: 'Fees', item: { label: 'Invoices' }, parent: { label: 'Fee records' } })
     expect(locate('/nowhere')).toBeNull()
   })
 

@@ -66,8 +66,9 @@ test('record, approve, repay by hand with a receipt, and repay the rest from sal
   await expect(page).not.toHaveURL(/\/login/)
 
   // ------------------------------------------------------------ the loan
-  await openMenuGroup(page, 'Finance')
-  await page.getByRole('link', { name: 'Staff loans' }).first().click()
+  await openMenuGroup(page, 'Staff')
+  await page.getByRole('link', { name: 'Salary & loans' }).first().click()
+  await page.getByRole('navigation', { name: 'Salary & loans sections' }).getByRole('link', { name: 'Staff loans' }).click()
   await expect(page).toHaveURL(/\/payroll\/loans$/)
   await page.getByRole('button', { name: 'New loan' }).click()
   let dialog = page.getByRole('dialog')
@@ -106,8 +107,9 @@ test('record, approve, repay by hand with a receipt, and repay the rest from sal
   await page.keyboard.press('Escape')
 
   // ------------------------------------------------------------ two months of salary
-  await openMenuGroup(page, 'Finance')
-  await page.getByRole('link', { name: 'Staff salary' }).first().click()
+  await openMenuGroup(page, 'Staff')
+  await page.getByRole('link', { name: 'Salary & loans' }).first().click()
+  await page.getByRole('navigation', { name: 'Salary & loans sections' }).getByRole('link', { name: 'Staff salary' }).click()
   for (const [month, net, left] of [[first, '₹27,000.00', '₹2,000.00'], [second, '₹28,000.00', '₹0.00']] as const) {
     await page.getByLabel('Month', { exact: true }).fill(month.period)
     await page.getByRole('button', { name: `Generate salary for ${month.name}` }).click()
@@ -120,8 +122,9 @@ test('record, approve, repay by hand with a receipt, and repay the rest from sal
   }
 
   // ------------------------------------------------------------ repaid
-  await openMenuGroup(page, 'Finance')
-  await page.getByRole('link', { name: 'Staff loans' }).first().click()
+  await openMenuGroup(page, 'Staff')
+  await page.getByRole('link', { name: 'Salary & loans' }).first().click()
+  await page.getByRole('navigation', { name: 'Salary & loans sections' }).getByRole('link', { name: 'Staff loans' }).click()
   await page.getByRole('button', { name: 'Repaid', exact: true }).click()
   await page.getByRole('button', { name: /Priya Nair, LN-.*, Repaid, ₹0.00 left/ }).click()
   dialog = page.getByRole('dialog')

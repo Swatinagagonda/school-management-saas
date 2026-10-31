@@ -67,9 +67,9 @@ test('the admin designs the school\'s ID cards, previews on a long name, saves, 
   await page.getByRole('button', { name: /sign in/i }).click()
   await expect(page).not.toHaveURL(/\/login/)
 
-  // From the menu: Administration opens, then ID card design.
-  await page.getByRole('button', { name: 'Administration' }).click()
-  await page.getByRole('link', { name: 'ID card design' }).click()
+  // From the menu: Settings, then its ID card design tab.
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings' }).click()
+  await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'ID card design' }).click()
   await expect(page.getByRole('heading', { name: 'ID card design' })).toBeVisible()
   await expect(page.getByTestId('last-changed')).toHaveText('Never changed: the default design, Classic navy.')
   await expect(page.getByText('Your school has no logo')).toBeVisible()
