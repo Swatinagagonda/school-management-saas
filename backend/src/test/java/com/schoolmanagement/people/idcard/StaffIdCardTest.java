@@ -112,6 +112,10 @@ class StaffIdCardTest {
 
         byte[] pdf = response.getContentAsByteArray();
         assertThat(IdCardPdfTest.pageCount(pdf)).isEqualTo(1);
+        // The QR code: the link to the verify page with this card's code, the same as check-in uses.
+        String link = in(schoolId, () -> staff.card(ravi.id())).qrPayload();
+        assertThat(IdCardPdfTest.qr(pdf)).contains(link);
+        assertThat(link).matches("HTTPS?://[^/]+/V/[0-9A-F]{32}");
         assertThat(IdCardPdfTest.text(pdf)).contains("STAFF CARDS ", "Ravi Kumar", "Head of Science", "STAFF",
                 "EMP ID", ravi.employeeNumber(), "DEPT / SUBJECT", "Science", "BLOOD GROUP", "O+",
                 "JOINED", day(JOINED), "VALID TILL", day(sessionEnd), "Principal");

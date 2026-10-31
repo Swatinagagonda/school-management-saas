@@ -74,7 +74,7 @@ describe('ScanAttendancePage', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     camera.start.mockResolvedValue(undefined)
-    mocked.fetchCheckinSettings.mockResolvedValue({ lateAfter: '09:15:00', requireLocation: false, radiusMeters: 200, requireNetwork: false })
+    mocked.fetchCheckinSettings.mockResolvedValue({ lateAfter: '09:15:00', requireLocation: false, radiusMeters: 200, requireNetwork: false, newCardsOnly: false })
     mocked.fetchStaffDay.mockResolvedValue({ date: '2026-09-29', lateAfter: '09:15:00', atSchool: 13, notMarked: 7, staff: [] })
   })
   afterEach(() => vi.useRealTimers())
@@ -162,7 +162,7 @@ describe('ScanAttendancePage', () => {
 
   it('sends the phone\'s position with each scan when the school checks location', async () => {
     mocked.fetchCheckinSettings.mockResolvedValue({
-      lateAfter: '09:15:00', requireLocation: true, latitude: 12.3, longitude: 76.6, radiusMeters: 200, requireNetwork: false,
+      lateAfter: '09:15:00', requireLocation: true, latitude: 12.3, longitude: 76.6, radiusMeters: 200, requireNetwork: false, newCardsOnly: false,
     })
     const watchPosition = vi.fn((ok: PositionCallback) => {
       ok({ coords: { latitude: 12.3001, longitude: 76.6002, accuracy: 12 } } as GeolocationPosition)

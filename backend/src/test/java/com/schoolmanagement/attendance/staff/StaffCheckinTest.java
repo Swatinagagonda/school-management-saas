@@ -444,7 +444,7 @@ class StaffCheckinTest {
                     .andReturn().getResponse().getContentAsString();
             String list = mvc.perform(get("/api/v1/staff").header("Authorization", "Bearer " + admin))
                     .andReturn().getResponse().getContentAsString();
-            String secret = payload.substring("SMSTAFF1:".length());
+            String secret = payload.substring(payload.length() - 32).toLowerCase(java.util.Locale.ROOT);
             assertThat(profile).doesNotContain(secret);
             assertThat(list).doesNotContain(secret);
         }

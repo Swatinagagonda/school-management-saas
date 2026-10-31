@@ -8,6 +8,7 @@ import com.schoolmanagement.common.storage.FileStorage;
 import com.schoolmanagement.people.enrollment.Enrollment;
 import com.schoolmanagement.people.enrollment.EnrollmentRepository;
 import com.schoolmanagement.people.staff.Staff;
+import com.schoolmanagement.people.staff.StaffCardLinks;
 import com.schoolmanagement.people.staff.StaffRepository;
 import com.schoolmanagement.people.staff.StaffStatus;
 import com.schoolmanagement.people.student.Student;
@@ -187,10 +188,12 @@ public class IdCardService {
     private final FileStorage files;
     private final IdCardDesignPolicy designs;
     private final StaffRepository staffRepository;
+    private final StaffCardLinks cardLinks;
 
     public IdCardService(StudentRepository students, SectionRepository sections, EnrollmentRepository enrollments,
                          AcademicSessionRepository sessions, SchoolRepository schools, FileStorage files,
-                         IdCardDesignPolicy designs, StaffRepository staffRepository) {
+                         IdCardDesignPolicy designs, StaffRepository staffRepository, StaffCardLinks cardLinks) {
+        this.cardLinks = cardLinks;
         this.designs = designs;
         this.staffRepository = staffRepository;
         this.students = students;
@@ -282,7 +285,9 @@ public class IdCardService {
     /**
      * A member of staff's card: only what the school may show. Never their
      * phone, home address, date of birth, salary or Aadhaar -- this is the
-     * one place staff details reach a card, and it reads none of those.
+     * one place staff details reach a card, and it reads none of those. The
+     * QR code holds only the link to the verify page with the card's secret
+     * code; reprinting keeps it, only a new card changes it.
      */
     private IdCardPdf.Card card(Staff member) {
         Map<IdCardTemplate.Field, Optional<String>> details = new EnumMap<>(IdCardTemplate.Field.class);
@@ -293,7 +298,8 @@ public class IdCardService {
         byte[] photo = Optional.ofNullable(member.getPhotoUrl())
                 .flatMap(key -> files.read(TenantContext.require(), key))
                 .orElse(null);
-        return IdCardPdf.Card.staff(name(member), blankToNull(member.getDesignation()), details, photo);
+        return IdCardPdf.Card.staff(name(member), blankToNull(member.getDesignation()), details, photo,
+                cardLinks.forCard(member));
     }
 
     private IdCardPdf.Card card(Student student, Enrollment now) {

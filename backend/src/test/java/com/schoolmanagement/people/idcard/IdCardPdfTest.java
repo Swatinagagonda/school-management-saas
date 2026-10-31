@@ -223,6 +223,31 @@ class IdCardPdfTest {
     }
 
     @Test
+    @DisplayName("a staff card's QR code, bottom left on the strip, reads back as the link it was given")
+    void staffQr() throws IOException {
+        String link = "HTTPS://APP.SCHOOLSOFT.IN/V/3F9A1C7E5B2D4A6F8E0C1B3D5F7A9C2E";
+        byte[] pdf = IdCardPdf.write(IdCardTemplate.CLASSIC, SCHOOL, List.of(IdCardPdf.Card.staff("Ravi Kumar", "Teacher",
+                java.util.Map.of(IdCardTemplate.Field.EMPLOYEE_ID, java.util.Optional.of("EMP-0042")), null, link)));
+        assertThat(qr(pdf)).contains(link);
+        // In the bottom left corner: white with black squares, where the strip would be yellow.
+        BufferedImage card = firstCard(pdf);
+        assertThat(near(card.getRGB(Math.round(IdCardPdf.WIDTH) - 12, Math.round(IdCardPdf.HEIGHT) - 6),
+                IdCardTemplate.CLASSIC.accent2())).as("the strip, right of the code").isTrue();
+        // STAFF still reads, beside the code.
+        assertThat(text(pdf)).contains("STAFF");
+        // Without a link, no code.
+        assertThat(qr(IdCardPdf.write(IdCardTemplate.CLASSIC, SCHOOL, List.of(IdCardPdf.Card.staff("Ravi Kumar",
+                "Teacher", java.util.Map.of(), null))))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a student's card never has a QR code")
+    void studentNoQr() throws IOException {
+        assertThat(qr(IdCardPdf.write(SCHOOL, List.of(new IdCardPdf.Card("Asha Rao", "Grade 5 – A", "12", "B+",
+                png(Color.ORANGE)))))).isEmpty();
+    }
+
+    @Test
     @DisplayName("a student's card has no STAFF strip and no staff details")
     void studentCardIsNotStaff() throws IOException {
         String text = text(IdCardPdf.write(SCHOOL, List.of(new IdCardPdf.Card("Asha Rao", "Grade 5 – A", "12", "B+", null))));
@@ -240,6 +265,21 @@ class IdCardPdfTest {
         String text = text(IdCardPdf.write(design, SCHOOL, List.of(IdCardPdf.Card.staff("Ravi Kumar", "Teacher", details, null))));
         assertThat(text).contains("JOINED", "EMP ID").doesNotContain("DEPT / SUBJECT", "Mathematics", "VALID TILL");
         assertThat(text.indexOf("JOINED")).isLessThan(text.indexOf("EMP ID"));
+    }
+
+    /** The QR code on the first page, read as a phone would, at 200 dpi; empty when there is none. */
+    static java.util.Optional<String> qr(byte[] pdf) throws IOException {
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            BufferedImage page = new PDFRenderer(document).renderImageWithDPI(0, 200);
+            int[] pixels = page.getRGB(0, 0, page.getWidth(), page.getHeight(), null, 0, page.getWidth());
+            var bitmap = new com.google.zxing.BinaryBitmap(new com.google.zxing.common.HybridBinarizer(
+                    new com.google.zxing.RGBLuminanceSource(page.getWidth(), page.getHeight(), pixels)));
+            return java.util.Optional.of(new com.google.zxing.qrcode.QRCodeReader().decode(bitmap,
+                    java.util.Map.of(com.google.zxing.DecodeHintType.TRY_HARDER, true)).getText());
+        } catch (com.google.zxing.NotFoundException | com.google.zxing.ChecksumException
+                 | com.google.zxing.FormatException e) {
+            return java.util.Optional.empty();
+        }
     }
 
     private static boolean near(int rgb, Color expected) {

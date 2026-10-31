@@ -1,6 +1,6 @@
 import type { ScanResult } from '@/api/types'
 
-/** What our cards carry before the token; anything else is not one of our cards. */
+/** What the old printed check-in cards carry before the code. */
 export const CARD_PREFIX = 'SMSTAFF1:'
 
 /** How long the same card is ignored after a scan: long enough to lower it. */
@@ -9,8 +9,14 @@ export const REPEAT_COOLDOWN_MS = 4000
 /** How long the result stays on screen before the camera view is clear again. */
 export const FLASH_MS = 900
 
+/**
+ * One of our staff cards: the new ID card's link to the verify page (printed
+ * in capitals), or an old printed check-in card. Anything else -- a parcel
+ * label, a payment QR -- is turned away on the phone.
+ */
 export function isOurCard(text: string): boolean {
-  return /^SMSTAFF1:[0-9a-f]{32}$/.test(text.trim())
+  const t = text.trim()
+  return /^SMSTAFF1:[0-9a-f]{32}$/.test(t) || /^https?:\/\/[^/\s]+(\/[^\s]*)?\/v\/[0-9a-f]{32}\/?$/i.test(t)
 }
 
 /**

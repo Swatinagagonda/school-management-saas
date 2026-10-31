@@ -11,5 +11,9 @@ public enum ScanOutcome {
     /** The card belongs to someone who no longer works here, or is not active. */
     NOT_ACTIVE,
     /** The phone is not at school (network or location check). */
-    BLOCKED
+    BLOCKED,
+    /** The office switched this card off. */
+    CARD_SWITCHED_OFF,
+    /** An old printed check-in card, after the school stopped accepting them. */
+    OLD_CARD
 }

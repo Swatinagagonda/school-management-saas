@@ -75,7 +75,7 @@ const LeaveRequestsPage = page(() => import('@/features/leave/LeaveRequestsPage'
 const SalarySlipPrintPage = page(() => import('@/features/payroll/print/SalarySlipPrintPage'), 'SalarySlipPrintPage')
 const LoanReceiptPrintPage = page(() => import('@/features/payroll/print/LoanReceiptPrintPage'), 'LoanReceiptPrintPage')
 const ScanAttendancePage = page(() => import('@/features/staffAttendance/ScanAttendancePage'), 'ScanAttendancePage')
-const StaffCardsPrintPage = page(() => import('@/features/staff/print/StaffCardsPrintPage'), 'StaffCardsPrintPage')
+const VerifyStaffCardPage = page(() => import('@/features/staff/VerifyStaffCardPage'), 'VerifyStaffCardPage')
 const DailyCollectionsPage = page(() => import('@/features/finance/DailyCollectionsPage'), 'DailyCollectionsPage')
 const ReceiptPrintPage = page(() => import('@/features/finance/print/ReceiptPrintPage'), 'ReceiptPrintPage')
 const VoucherPrintPage = page(() => import('@/features/finance/print/VoucherPrintPage'), 'VoucherPrintPage')
@@ -214,8 +214,6 @@ export const router = createBrowserRouter([
       { path: 'voucher/:id', element: <VoucherPrintPage /> },
       { path: 'vouchers', element: <VoucherPrintPage /> },
       { path: 'daily', element: <DailySheetPrintPage /> },
-      { path: 'staff-card/:id', element: <StaffCardsPrintPage /> },
-      { path: 'staff-cards', element: <StaffCardsPrintPage /> },
       { path: 'salary-slip/:id', element: <SalarySlipPrintPage /> },
       { path: 'salary-slips/:period', element: <SalarySlipPrintPage /> },
       { path: 'loan-receipt/:id', element: <LoanReceiptPrintPage /> },
@@ -268,6 +266,9 @@ export const router = createBrowserRouter([
       { path: 'staff/attendance', element: <StaffAttendancePage /> },
       { path: 'staff/:id', element: <StaffDetailPage /> },
       { path: 'staff/:id/edit', element: <StaffFormPage /> },
+      // Where a staff ID card's QR code leads (printed in capitals: routes ignore case).
+      { path: 'v', element: <VerifyStaffCardPage /> },
+      { path: 'v/:code', element: <VerifyStaffCardPage /> },
 
       // Academics: classes and their sections, the subject catalogue, each
       // class's curriculum, and the register for one section.

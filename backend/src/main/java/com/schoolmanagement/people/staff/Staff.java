@@ -134,6 +134,17 @@ public class Staff extends TenantAware {
     @Column(name = "checkin_token", nullable = false, length = 64)
     private String checkinToken = CheckinToken.generate();
 
+    /** When the office switched this person's card off; null while it works (V42). */
+    @Column(name = "card_switched_off_at")
+    private Instant cardSwitchedOffAt;
+
+    @Column(name = "card_switched_off_reason", length = 200)
+    private String cardSwitchedOffReason;
+
+    /** The user who switched it off. */
+    @Column(name = "card_switched_off_by")
+    private Long cardSwitchedOffBy;
+
     protected Staff() {
         // Required by JPA.
     }
@@ -270,9 +281,39 @@ public class Staff extends TenantAware {
         this.city = city;
     }
 
-    /** A new card: the old card's QR code stops working at once. */
+    /** A new card: the old card's QR code stops working at once, and the new one is switched on. */
     public void reissueCheckinToken() {
         this.checkinToken = CheckinToken.generate();
+        switchCardOn();
+    }
+
+    /** The card stops working -- verify page and check-in -- until switched on again; the code is kept. */
+    public void switchCardOff(String reason, Long by, Instant at) {
+        this.cardSwitchedOffAt = at;
+        this.cardSwitchedOffReason = reason;
+        this.cardSwitchedOffBy = by;
+    }
+
+    public void switchCardOn() {
+        this.cardSwitchedOffAt = null;
+        this.cardSwitchedOffReason = null;
+        this.cardSwitchedOffBy = null;
+    }
+
+    public boolean isCardOn() {
+        return cardSwitchedOffAt == null;
+    }
+
+    public Instant getCardSwitchedOffAt() {
+        return cardSwitchedOffAt;
+    }
+
+    public String getCardSwitchedOffReason() {
+        return cardSwitchedOffReason;
+    }
+
+    public Long getCardSwitchedOffBy() {
+        return cardSwitchedOffBy;
     }
 
     public String getCheckinToken() {

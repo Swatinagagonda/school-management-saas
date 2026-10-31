@@ -15,6 +15,7 @@ public record CheckinSettingsResponse(
         int radiusMeters,
         boolean requireNetwork,
         String allowedNetworks,
-        String yourAddress
+        String yourAddress,
+        boolean newCardsOnly
 ) {
 }

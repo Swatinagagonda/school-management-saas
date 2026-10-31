@@ -43,7 +43,7 @@ async function isPdf(download: Download) {
   expect(bytes.length).toBeGreaterThan(5_000)
 }
 
-/** The colour a few pixels in from the bottom left of a card picture: the STAFF strip on a staff card. */
+/** The colour a few pixels in from the bottom right of a card picture: the STAFF strip on a staff card (its QR code is bottom left). */
 async function stripColour(page: Page, alt: string): Promise<number[]> {
   return page.getByRole('img', { name: alt }).evaluate((img: HTMLImageElement) => {
     const canvas = document.createElement('canvas')
@@ -51,7 +51,7 @@ async function stripColour(page: Page, alt: string): Promise<number[]> {
     canvas.height = img.naturalHeight
     const g = canvas.getContext('2d')!
     g.drawImage(img, 0, 0)
-    return Array.from(g.getImageData(20, img.naturalHeight - 12, 1, 1).data.slice(0, 3))
+    return Array.from(g.getImageData(img.naturalWidth - 20, img.naturalHeight - 12, 1, 1).data.slice(0, 3))
   })
 }
 

@@ -125,6 +125,8 @@ class IdCardTest {
         assertThat(IdCardPdfTest.pageCount(pdf)).isEqualTo(1);
         // The session reads upwards: the PDF reader returns it in pieces, so it is looked for whole.
         assertThat(IdCardPdfTest.text(pdf).replace(System.lineSeparator(), "")).contains("Current");
+        // Student cards carry no code (owner, 2026-10-31).
+        assertThat(IdCardPdfTest.qr(pdf)).isEmpty();
         assertThat(IdCardPdfTest.text(pdf)).contains("CARDS ", "12 MG Road, Mysuru", "Ph: 0821 245 6789",
                 "IDENTITY CARD", "Asha Rao", "CLASS & SEC", "Grade 5 – A", "ROLL NO", "7", "BLOOD GROUP", "B+",
                 "VALID TILL", day(sessionEnd), "Principal");

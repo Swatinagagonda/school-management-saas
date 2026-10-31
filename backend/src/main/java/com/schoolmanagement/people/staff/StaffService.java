@@ -62,6 +62,7 @@ public class StaffService {
     private final PasswordResetService passwordResetService;
     private final FileStorage fileStorage;
     private final StoredFiles storedFiles;
+    private final StaffCardLinks cardLinks;
 
     public StaffService(StaffRepository staffRepository,
                         CampusRepository campusRepository,
@@ -72,7 +73,9 @@ public class StaffService {
                         StaffMapper mapper,
                         PasswordResetService passwordResetService,
                         FileStorage fileStorage,
-                        StoredFiles storedFiles) {
+                        StoredFiles storedFiles,
+                        StaffCardLinks cardLinks) {
+        this.cardLinks = cardLinks;
         this.passwordResetService = passwordResetService;
         this.fileStorage = fileStorage;
         this.storedFiles = storedFiles;
@@ -344,7 +347,7 @@ public class StaffService {
     private CheckinCard toCard(Staff staff) {
         return new CheckinCard(staff.getUuid(), staff.getEmployeeNumber(), staff.fullName(),
                 staff.getDesignation(), staff.getDepartment(), mapper.photoPath(staff),
-                CheckinToken.qrPayload(staff.getCheckinToken()));
+                cardLinks.forCard(staff));
     }
 
     // =====================================================================

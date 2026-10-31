@@ -25,7 +25,7 @@ import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { TemporaryPasswordDialog } from '@/features/auth/TemporaryPasswordDialog'
-import { CheckinCardPanel } from './CheckinCardPanel'
+import { StaffCardPanel } from './StaffCardPanel'
 import { StaffIdCardButton } from '@/features/students/IdCards'
 
 const STATUS_TONES: Record<StaffStatus, BadgeTone> = {
@@ -265,7 +265,7 @@ export function StaffDetailPage() {
             hint="It is shown when their ID card is scanned."
           />
 
-          {can('staff:update') && <CheckinCardPanel staffId={data.id} firstName={data.firstName} />}
+          {can('staff:update') && <StaffCardPanel staffId={data.id} firstName={data.firstName} />}
 
           <Card>
             <CardHeader title="System access" icon={<KeyRound className="size-[18px]" aria-hidden="true" />} />

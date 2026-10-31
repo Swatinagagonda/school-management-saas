@@ -103,13 +103,20 @@ public class StaffCheckinService {
             return empty(ScanOutcome.BLOCKED, today, site.reason());
         }
 
-        Staff staff = CheckinToken.fromScan(request.code())
-                .flatMap(staffRepository::findByCheckinToken)
+        CheckinToken.Scanned scanned = CheckinToken.read(request.code()).orElse(null);
+        if (scanned != null && scanned.oldCard() && settings.isNewCardsOnly()) {
+            return empty(ScanOutcome.OLD_CARD, today, "This is an old card. Please use your new ID card.");
+        }
+        Staff staff = scanned == null ? null : staffRepository.findByCheckinToken(scanned.token())
                 .filter(found -> !found.isDeleted())
                 .orElse(null);
         if (staff == null) {
             return empty(ScanOutcome.UNKNOWN_CARD, today,
                     "This card is not recognised. It may belong to another school or have been replaced.");
+        }
+        if (!staff.isCardOn()) {
+            return result(ScanOutcome.CARD_SWITCHED_OFF, staff, null, null, today,
+                    "This card has been switched off by the office. Please see the office.");
         }
         if (staff.getStatus() != StaffStatus.ACTIVE) {
             return result(ScanOutcome.NOT_ACTIVE, staff, null, null, today,
@@ -268,6 +275,9 @@ public class StaffCheckinService {
         settings.setRadiusMeters(request.radiusMeters());
         settings.setRequireNetwork(request.requireNetwork());
         settings.setAllowedNetworks(networks.isEmpty() ? null : networks);
+        if (request.newCardsOnly() != null) {
+            settings.setNewCardsOnly(request.newCardsOnly());
+        }
         return toResponse(settingsRepository.save(settings), clientAddress);
     }
 
@@ -278,6 +288,6 @@ public class StaffCheckinService {
     private static CheckinSettingsResponse toResponse(StaffCheckinSettings s, String clientAddress) {
         return new CheckinSettingsResponse(s.getLateAfter(), s.isRequireLocation(), s.getLatitude(),
                 s.getLongitude(), s.getRadiusMeters(), s.isRequireNetwork(), s.getAllowedNetworks(),
-                clientAddress);
+                clientAddress, s.isNewCardsOnly());
     }
 }

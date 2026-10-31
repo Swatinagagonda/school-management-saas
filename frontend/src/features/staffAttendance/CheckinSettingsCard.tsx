@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Crosshair, ShieldCheck, Wifi } from 'lucide-react'
+import { Crosshair, IdCard, ShieldCheck, Wifi } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError } from '@/api/client'
 import { fetchCheckinSettings, updateCheckinSettings } from '@/api/endpoints/staffAttendance'
@@ -21,6 +21,7 @@ interface Form {
   latitude: string
   longitude: string
   radiusMeters: string
+  newCardsOnly: boolean
 }
 
 function toForm(s: CheckinSettings): Form {
@@ -32,6 +33,7 @@ function toForm(s: CheckinSettings): Form {
     latitude: s.latitude == null ? '' : String(s.latitude),
     longitude: s.longitude == null ? '' : String(s.longitude),
     radiusMeters: String(s.radiusMeters),
+    newCardsOnly: s.newCardsOnly,
   }
 }
 
@@ -61,6 +63,7 @@ export function CheckinSettingsCard() {
         latitude: f.latitude.trim() ? Number(f.latitude) : null,
         longitude: f.longitude.trim() ? Number(f.longitude) : null,
         radiusMeters: Number(f.radiusMeters),
+        newCardsOnly: f.newCardsOnly,
       }),
     onSuccess: (saved) => {
       queryClient.setQueryData(['staff-attendance', 'settings'], saved)
@@ -197,6 +200,21 @@ export function CheckinSettingsCard() {
           </Button>
           <p className="text-xs text-ink-500">
             Stand at school when you press it. The phone asks once for permission to share its location.
+          </p>
+        </fieldset>
+
+        <fieldset className="space-y-2 rounded-lg border border-ink-200 p-4">
+          <legend className="px-1 text-sm font-medium text-ink-800">
+            <IdCard className="mr-1 inline size-4" aria-hidden="true" /> Old check-in cards
+          </legend>
+          <label className="flex items-start gap-2.5 text-sm text-ink-700">
+            <input type="checkbox" className="mt-0.5 size-4 rounded border-ink-300 text-brand-600"
+              checked={f.newCardsOnly} onChange={(e) => set({ newCardsOnly: e.target.checked })} />
+            <span>Accept only the new staff ID cards</span>
+          </label>
+          <p className="text-xs text-ink-500">
+            Turn this on once everyone has their new ID card. The old printed check-in cards then stop working, and
+            anyone who scans one is asked to use the new card.
           </p>
         </fieldset>
 

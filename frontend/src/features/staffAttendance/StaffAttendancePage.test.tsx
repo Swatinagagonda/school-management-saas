@@ -94,7 +94,7 @@ describe('CheckinSettingsCard', () => {
       </QueryClientProvider>,
     )
   }
-  const settings = { lateAfter: '09:15:00', requireLocation: false, radiusMeters: 200, requireNetwork: true, allowedNetworks: '' }
+  const settings = { lateAfter: '09:15:00', requireLocation: false, radiusMeters: 200, requireNetwork: true, allowedNetworks: '', newCardsOnly: false }
 
   beforeEach(() => {
     vi.resetAllMocks()
@@ -105,6 +105,20 @@ describe('CheckinSettingsCard', () => {
     renderCard()
 
     expect(await screen.findByRole('button', { name: 'Add this connection (103.21.4.7)' })).toBeInTheDocument()
+  }, 20_000)
+
+  it('accept only the new ID cards: off until the admin turns it on, then saved', async () => {
+    const user = userEvent.setup()
+    mocked.fetchCheckinSettings.mockResolvedValue({ ...settings, requireNetwork: false })
+    mocked.updateCheckinSettings.mockResolvedValue({ ...settings, requireNetwork: false, newCardsOnly: true })
+    renderCard()
+
+    const box = await screen.findByRole('checkbox', { name: 'Accept only the new staff ID cards' })
+    expect(box).not.toBeChecked()
+    expect(screen.getByText(/The old printed check-in cards then stop working/)).toBeInTheDocument()
+    await user.click(box)
+    await user.click(screen.getByRole('button', { name: 'Save check-in settings' }))
+    await waitFor(() => expect(mocked.updateCheckinSettings).toHaveBeenCalledWith(expect.objectContaining({ newCardsOnly: true })))
   }, 20_000)
 
   it('does not offer a private address, and says why', async () => {
