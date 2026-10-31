@@ -32,9 +32,12 @@ export function OfflineBanner() {
   if (!offline) return null
 
   return (
+    // Dark writing on the amber: white on it was too faint to read (contrast under 4.5). Fixed colours,
+    // so the dark theme does not turn the writing light on the same amber.
     <div
       role="status"
-      className="flex items-center justify-center gap-2 bg-warning-500 px-4 py-2 text-center text-sm font-medium text-white"
+      data-fixed-colors
+      className="flex items-center justify-center gap-2 bg-warning-500 px-4 py-2 text-center text-sm font-medium text-ink-950"
     >
       <WifiOff className="size-4 shrink-0" aria-hidden="true" />
       <span>

@@ -3473,6 +3473,18 @@ centred). No barcode option.
   Valid; switch off with a reason, Not valid, no check-in; on again; old cards stopped; a new card; the code
   never on the page; accessibility in light and dark).
 
+### Staff ID cards, Step 3: dropped (2026-10-31)
+
+The owner dropped the optional back side: staff cards keep front-side information only, and student cards
+stay exactly as they are. Nothing was built for it.
+
+### The offline banner reads clearly (2026-10-31)
+
+A full browser run that happened to lose the network showed the "You are offline" banner on nine pages, and
+each failed the contrast check: white writing on amber. The writing is now dark (`text-ink-950`) and the
+banner keeps its colours in the dark theme (`data-fixed-colors`). Tests: `OfflineBanner.test.tsx` (2);
+browser `offline-banner.spec.ts` (the browser taken offline, the check in light and dark, back online).
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
