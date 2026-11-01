@@ -57,9 +57,21 @@ export function Menu({ label, trigger, items, header, align = 'right', triggerCl
   const focusables = () =>
     Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]') ?? [])
 
+  // Opening moves focus to the first item, once it can take focus: a floating menu stays hidden until it
+  // has been placed, and a hidden item cannot be focused (owner, 2026-11-01: Enter left focus on the trigger).
+  const focusedOnOpen = useRef(false)
+  useEffect(() => {
+    if (!open) {
+      focusedOnOpen.current = false
+      return
+    }
+    if (focusedOnOpen.current || (floating && !position)) return
+    focusedOnOpen.current = true
+    focusables()[0]?.focus()
+  }, [open, floating, position])
+
   useEffect(() => {
     if (!open) return
-    focusables()[0]?.focus()
 
     function onPointerDown(event: PointerEvent) {
       const target = event.target as Node

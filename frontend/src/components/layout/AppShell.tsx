@@ -188,7 +188,7 @@ export function AppShell() {
                     <span className="block max-w-40 truncate text-sm font-medium leading-5 text-ink-900">
                       {user?.fullName}
                     </span>
-                    <span className="block max-w-40 truncate text-xs leading-4 text-ink-500">{roleLabel(user?.roles)}</span>
+                    <span className="block max-w-40 truncate text-xs leading-4 text-ink-600">{roleLabel(user?.roles)}</span>
                   </span>
                   <ChevronDown className="hidden size-4 text-ink-400 md:block" aria-hidden="true" />
                 </>
