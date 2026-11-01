@@ -1,0 +1,28 @@
+/** Each system role's permissions, as the database seeds them (read 2026-10-31), and a custom scan-only role. */
+export const ROLE_PERMISSIONS: Record<string, string[]> = {
+  SCHOOL_ADMIN: ['academics:manage', 'academics:read', 'attendance:mark', 'attendance:read', 'dashboard:admin',
+    'dashboard:finance', 'dashboard:teacher', 'enquiry:manage', 'enquiry:read', 'exam:manage', 'expense:manage',
+    'fee:collect', 'fee:generate', 'fee:manage', 'fee:reverse', 'fee:waive', 'id_card:bulk', 'invoice:read',
+    'invoice:void', 'leave:approve', 'leave:request', 'loan:approve', 'marks:correct', 'marks:enter', 'marks:publish',
+    'messaging:manage', 'notice:manage', 'notice:read', 'payment_gateway:manage', 'payroll:manage', 'payroll:read',
+    'portal:manage', 'report:academic', 'report:financial', 'result:read', 'role:manage', 'school:configure',
+    'school:read', 'staff:create', 'staff:delete', 'staff:read', 'staff:update', 'staff_attendance:mark',
+    'staff_attendance:read', 'staff_card:verify', 'student:create', 'student:delete', 'student:read',
+    'student:update', 'timetable:manage', 'timetable:read', 'user:manage', 'user:read'],
+  PRINCIPAL: ['academics:read', 'attendance:read', 'dashboard:principal', 'enquiry:read', 'id_card:bulk',
+    'invoice:read', 'leave:approve', 'leave:request', 'loan:approve', 'marks:correct', 'notice:read', 'payroll:read',
+    'report:academic', 'report:financial', 'result:read', 'staff:read', 'staff_attendance:read', 'staff_card:verify',
+    'student:read', 'timetable:read'],
+  OFFICE_CLERK: ['academics:read', 'dashboard:clerk', 'enquiry:manage', 'enquiry:read', 'id_card:bulk',
+    'leave:request', 'notice:manage', 'notice:read', 'staff_card:verify', 'student:create', 'student:read',
+    'student:update'],
+  ACCOUNTANT: ['academics:read', 'dashboard:finance', 'expense:manage', 'fee:collect', 'fee:generate', 'fee:manage',
+    'fee:waive', 'invoice:read', 'leave:request', 'notice:read', 'payroll:manage', 'payroll:read', 'report:financial',
+    'staff:read', 'staff_card:verify', 'student:read'],
+  TEACHER: ['academics:read', 'attendance:mark', 'attendance:read', 'dashboard:teacher', 'leave:request',
+    'marks:enter', 'notice:read', 'report:academic', 'result:read', 'staff_card:verify', 'student:read',
+    'timetable:read'],
+  STAFF: ['academics:read', 'leave:request', 'notice:read', 'staff_card:verify', 'student:read', 'timetable:read'],
+  // A gatekeeper's custom role: scanning only.
+  GATEKEEPER: ['staff_attendance:mark'],
+}

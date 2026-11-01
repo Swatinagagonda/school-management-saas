@@ -19,6 +19,7 @@ import { locate, roleLabel, visibleTabs } from './navigation'
 import { SectionTabsContext } from './sectionTabsContext'
 import { GlobalSearch } from './GlobalSearch'
 import { HeaderCampusPicker, HeaderSessionPicker } from './HeaderScopePickers'
+import { BottomBar } from './BottomBar'
 import { NewMenu } from './NewMenu'
 import { Sidebar } from './Sidebar'
 import { TrialBadge } from './TrialBadge'
@@ -159,10 +160,11 @@ export function AppShell() {
             <MenuIcon className="size-5" aria-hidden="true" />
           </button>
 
-          {/* Phones: the product mark, since the rail is hidden. */}
-          <Link to="/" className="flex min-w-0 items-center gap-2.5 lg:hidden" aria-label="Dashboard">
+          {/* Phones and tablets: the school's mark, since the rail is hidden. Not its name: the bar had no
+              room for it below a laptop and cut it to a letter or nothing, and the search box slid over
+              the mark (Step E). The Menu drawer, and a laptop's sidebar, carry the full name. */}
+          <Link to="/" className="flex shrink-0 items-center lg:hidden" aria-label="Dashboard" title={user?.schoolName ?? BRAND_NAME}>
             <SchoolMark size="sm" />
-            <span className="truncate text-sm font-semibold text-ink-900">{user?.schoolName ?? BRAND_NAME}</span>
           </Link>
 
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
@@ -212,7 +214,8 @@ export function AppShell() {
           </div>
         </header>
 
-        <main id="main-content" className="min-w-0 flex-1">
+        {/* On a phone, room at the bottom so the tab bar never covers the end of a page. */}
+        <main id="main-content" className="min-w-0 flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:pb-0">
           {/* One boundary pair for every routed page. Keyed on the path so a
               failure on one screen does not persist onto the next, and placed
               inside the shell so the navigation survives to carry the user
@@ -226,6 +229,8 @@ export function AppShell() {
           </ErrorBoundary>
         </main>
       </div>
+      {/* Phones: Home, the reader's three everyday pages, and Menu. */}
+      <BottomBar menuOpen={drawerOpen} onOpenMenu={() => setDrawerOpen(true)} />
       {switching && <SwitchAccountDialog onClose={() => setSwitching(false)} />}
     </div>
     </CampusScopeProvider>

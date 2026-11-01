@@ -3587,6 +3587,23 @@ Layout only: no card, figure, chart, link or permission removed; no backend chan
 - Page length on a laptop (sample school): admin 3200 → 1304 px, principal 3200 → 1289, accountant 2384 → 1352,
   clerk 1496 → 1002, teacher 1854 → 1777 (its registers stay open).
 
+### Easier to use, Step E: the office on a phone (2026-11-01)
+
+Layout only: nothing removed, no permission or address changed.
+
+- **A bottom bar on phones** (under 640 px; the portal's bar is the model): Home, three everyday pages, and
+  Menu (opens the full menu, as the ☰ button still does). Agreed per role: admin Students · Attendance ·
+  Fees; principal and teacher Students · Attendance · Notices; accountant Fees · Students · Notices; clerk
+  Students · Enquiries · Notices. Chosen from the reader's own menu (`bottomTabs`), so a custom role only
+  gets pages it already has (a scan-only gatekeeper: Home and Menu). The page you are on is lit; Home
+  carries the leave count waiting on the reader. Pages leave room at the bottom (and for a phone's home bar).
+- **Top bar below a laptop:** the school's mark only (the name was cut to a letter or nothing, and the
+  search box slid over the mark); the full name is in the Menu drawer and a laptop's sidebar. The tablet
+  search box is a little narrower (160 px, from 192) so the bar fits. The trial badge says "5 days" on a
+  phone ("5 days left" from tablet width).
+- Found, not changed: the Grading scale page is 74-202 px too wide at 640-1024 px, as before Step E.
+- Wording: a list of plainer words was offered to the owner; none changed without approval.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

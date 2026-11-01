@@ -95,8 +95,11 @@ test('light or dark in one click beside the bell; Match device stays in the acco
   for (const width of [640, 768, 1024, 1280, 1366]) {
     await page.setViewportSize({ width, height: 800 })
     await expect(button, `${width}px`).toBeVisible()
-    const account = (await page.getByRole('button', { name: 'Account' }).boundingBox())!
-    expect(account.x + account.width, `${width}px`).toBeLessThanOrEqual(width)
+    // Polled: crossing the laptop width, the sidebar's room slides away over 200 ms, and a reading
+    // taken mid-slide had the whole bar 35 px to the right.
+    const account = page.getByRole('button', { name: 'Account' })
+    await expect.poll(async () => { const b = (await account.boundingBox())!; return b.x + b.width }, { message: `${width}px` })
+      .toBeLessThanOrEqual(width)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}px`).toBeLessThanOrEqual(0)
   }
   // On a phone the bar is full: the button is in the menu drawer instead.

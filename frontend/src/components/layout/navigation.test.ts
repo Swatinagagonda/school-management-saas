@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { NAV_GROUPS, visibleGroups, type NavPage } from './navigation'
+import { ROLE_PERMISSIONS } from '@/test/rolePermissions'
 
 /**
  * Step A, a shorter menu (owner, 2026-10-31): screens were grouped as tabs
@@ -53,33 +54,7 @@ const BEFORE: ({ label: string; to: string } & Rule)[] = [
 ]
 
 /** The system roles' permissions, as the database grants them (V3 to V42). */
-const ROLES: Record<string, string[]> = {
-  SCHOOL_ADMIN: ['academics:manage', 'academics:read', 'attendance:mark', 'attendance:read', 'dashboard:admin',
-    'dashboard:finance', 'dashboard:teacher', 'enquiry:manage', 'enquiry:read', 'exam:manage', 'expense:manage',
-    'fee:collect', 'fee:generate', 'fee:manage', 'fee:reverse', 'fee:waive', 'id_card:bulk', 'invoice:read',
-    'invoice:void', 'leave:approve', 'leave:request', 'loan:approve', 'marks:correct', 'marks:enter', 'marks:publish',
-    'messaging:manage', 'notice:manage', 'notice:read', 'payment_gateway:manage', 'payroll:manage', 'payroll:read',
-    'portal:manage', 'report:academic', 'report:financial', 'result:read', 'role:manage', 'school:configure',
-    'school:read', 'staff:create', 'staff:delete', 'staff:read', 'staff:update', 'staff_attendance:mark',
-    'staff_attendance:read', 'staff_card:verify', 'student:create', 'student:delete', 'student:read',
-    'student:update', 'timetable:manage', 'timetable:read', 'user:manage', 'user:read'],
-  PRINCIPAL: ['academics:read', 'attendance:read', 'dashboard:principal', 'enquiry:read', 'id_card:bulk',
-    'invoice:read', 'leave:approve', 'leave:request', 'loan:approve', 'marks:correct', 'notice:read', 'payroll:read',
-    'report:academic', 'report:financial', 'result:read', 'staff:read', 'staff_attendance:read', 'staff_card:verify',
-    'student:read', 'timetable:read'],
-  OFFICE_CLERK: ['academics:read', 'dashboard:clerk', 'enquiry:manage', 'enquiry:read', 'id_card:bulk',
-    'leave:request', 'notice:manage', 'notice:read', 'staff_card:verify', 'student:create', 'student:read',
-    'student:update'],
-  ACCOUNTANT: ['academics:read', 'dashboard:finance', 'expense:manage', 'fee:collect', 'fee:generate', 'fee:manage',
-    'fee:waive', 'invoice:read', 'leave:request', 'notice:read', 'payroll:manage', 'payroll:read', 'report:financial',
-    'staff:read', 'staff_card:verify', 'student:read'],
-  TEACHER: ['academics:read', 'attendance:mark', 'attendance:read', 'dashboard:teacher', 'leave:request',
-    'marks:enter', 'notice:read', 'report:academic', 'result:read', 'staff_card:verify', 'student:read',
-    'timetable:read'],
-  STAFF: ['academics:read', 'leave:request', 'notice:read', 'staff_card:verify', 'student:read', 'timetable:read'],
-  // A gatekeeper's custom role: scanning only.
-  GATEKEEPER: ['staff_attendance:mark'],
-}
+const ROLES = ROLE_PERMISSIONS
 
 function sees(rule: Rule, can: (p: string) => boolean, staffMember: boolean) {
   return (!rule.staffMemberOnly || staffMember) &&
