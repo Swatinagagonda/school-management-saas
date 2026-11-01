@@ -20,6 +20,7 @@ import { Modal } from '@/components/ui/Modal'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { PrintLink } from '@/features/finance/print/PrintLink'
 import { useSaved } from '@/lib/useSaved'
 import { TimetableGrid } from './TimetableGrid'
 
@@ -200,8 +201,12 @@ export function TimetablePage() {
         title="Timetable"
         description="One section's week. Add a lesson with the button, or click any empty box with a +."
         action={
-          canManage ? (
+          sectionId || canManage ? (
             <>
+              {/* The chosen section's week on paper, for whoever can see it here. */}
+              {sectionId && <PrintLink to={`/print/timetable?sectionId=${sectionId}`} label="Print" />}
+              {canManage && (
+              <>
               <Link
                 to="/timetable/periods"
                 className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-ink-200 bg-white px-4 py-2 text-sm font-medium text-ink-800 shadow-xs transition-colors hover:bg-ink-50"
@@ -212,6 +217,8 @@ export function TimetablePage() {
               <Button onClick={() => openEditor(null, '')} leftIcon={<Plus className="size-4" aria-hidden="true" />}>
                 Add lesson
               </Button>
+              </>
+              )}
             </>
           ) : undefined
         }

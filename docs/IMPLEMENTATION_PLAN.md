@@ -3633,6 +3633,20 @@ On a teacher's timetable each lesson leads with the class (the question a teache
 smaller line under it, and the room is its number with a small door icon ("Room" is read out to screen readers,
 not shown in every box). A section's timetable, and the portal's, are unchanged.
 
+### Printing a timetable (2026-11-01)
+
+A **Print** button on the Section timetable (once a section is chosen) and on the Teacher timetable (once a
+teacher is chosen), for whoever can see that timetable; no other page. It opens `/print/timetable?sectionId=`
+or `?staffId=` in a new tab, printed with the browser's own print window (no "print all sections").
+
+One A4 landscape sheet with a 12 mm `@page` margin on all four sides (`PrintShell` takes an optional margin;
+other printouts keep 10 mm). Centred header: logo and school name (20 pt), "Class Timetable" or "Teacher
+Timetable" (14 pt), the class or teacher (16 pt), then "Class teacher: … · Session …" (11 pt, dark grey; the
+class teacher only when one is set). Days across, equal width, on a light grey row; periods down with times;
+breaks as full-width shaded rows. Each box: subject then teacher (a teacher's sheet: class then subject), and
+the room only when the lesson has one. The rows share the page height; with 10 or more periods the text steps
+down from 11 pt to 9 pt so it stays on one page. "Printed on 01 Nov 2026" at the bottom right. No backend change.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
