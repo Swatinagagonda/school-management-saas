@@ -2,10 +2,12 @@ package com.schoolmanagement.leave;
 
 import com.schoolmanagement.academics.AcademicStructureService;
 import com.schoolmanagement.academics.dto.SectionRequest;
+import com.schoolmanagement.attendance.AttendanceCalendarService;
 import com.schoolmanagement.attendance.AttendanceRecordRepository;
 import com.schoolmanagement.attendance.AttendanceService;
 import com.schoolmanagement.attendance.AttendanceStatus;
 import com.schoolmanagement.attendance.dto.AttendanceRosterEntry;
+import com.schoolmanagement.attendance.dto.AttendanceSettingsRequest;
 import com.schoolmanagement.attendance.dto.MarkAttendanceRequest;
 import com.schoolmanagement.attendance.dto.StudentAttendanceEntry;
 import com.schoolmanagement.common.error.BusinessRuleException;
@@ -41,16 +43,17 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Student leave: a parent asks in the portal, the class teacher decides, and
@@ -285,8 +288,10 @@ class StudentLeaveTest {
         @Test
         @DisplayName("on approved leave today: the principal decides, until they are back")
         void classTeacherOnLeave() {
-            // Her leave needs today to be a school day.
-            assumeTrue(today.getDayOfWeek() != DayOfWeek.SUNDAY, "today is a Sunday");
+            // Her leave needs today to be a school day, so this test's own school works every day and the
+            // test runs whichever day the suite does (it used to skip itself on Sundays).
+            fixture.as(school, () -> context.getBean(AttendanceCalendarService.class).updateSettings(
+                    new AttendanceSettingsRequest(EnumSet.allOf(DayOfWeek.class), new BigDecimal("75.00"), false, false)));
             // Sana's own sick leave for today, approved by the principal.
             LeaveDetail hers = as(sana, () -> staffLeave.ask(new AskLeaveRequest(
                     LeaveType.SICK, today, today, false, "Fever")));
