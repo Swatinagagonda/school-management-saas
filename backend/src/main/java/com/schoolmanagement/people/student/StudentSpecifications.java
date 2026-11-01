@@ -112,6 +112,22 @@ public final class StudentSpecifications {
     }
 
     /**
+     * Students in no section this session (owner, 2026-11-01): the ones a section's "Add a student who isn't in
+     * any class" can place. Read only; admission's "Not yet - place later" leaves students here.
+     */
+    public static Specification<Student> notPlaced() {
+        return (root, query, cb) -> {
+            Subquery<Long> placed = query.subquery(Long.class);
+            Root<Enrollment> enrollment = placed.from(Enrollment.class);
+            placed.select(enrollment.get("id")).where(
+                    cb.equal(enrollment.get("student"), root),
+                    cb.equal(enrollment.get("status"), EnrollmentStatus.ENROLLED),
+                    cb.isTrue(enrollment.get("session").get("current")));
+            return cb.not(cb.exists(placed));
+        };
+    }
+
+    /**
      * Orders by the class and section each student is in this session, in
      * the school's class order, then by name.
      *

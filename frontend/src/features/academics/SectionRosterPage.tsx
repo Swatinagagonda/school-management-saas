@@ -41,8 +41,10 @@ export function SectionRosterPage() {
   const canPlace = can('student:update')
 
   const [error, setError] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
   const [studentToEnrol, setStudentToEnrol] = useState('')
-  const [rollNumber, setRollNumber] = useState('')
+  /** Null until changed: the box then shows the next free roll number. */
+  const [rollNumber, setRollNumber] = useState<string | null>(null)
   const [transferring, setTransferring] = useState<EnrollmentResponse | null>(null)
   const [transferTarget, setTransferTarget] = useState('')
   const [promoting, setPromoting] = useState(false)
@@ -58,20 +60,22 @@ export function SectionRosterPage() {
 
   const section = sectionsQuery.data?.find((entry) => entry.id === sectionId)
 
-  // Students who could be placed here. The full list is fetched once and the
-  // already-enrolled are filtered out client-side, which is honest about the
-  // fact that it is a convenience: the server still refuses a double
-  // enrolment if this list is stale.
+  // Students who could be placed here: only those in no section this session
+  // (owner, 2026-11-01). Students in another class move with Transfer, and
+  // admission's "Not yet - place later" leaves students on this list. Fetched
+  // once the box is opened; the server still refuses a double enrolment.
   const studentsQuery = useQuery({
     queryKey: ['students', 'for-enrolment'],
-    queryFn: () => fetchStudents({ status: 'ACTIVE', page: 0, size: 100, sort: 'lastName,asc' }),
-    enabled: canPlace,
+    queryFn: () => fetchStudents({ status: 'ACTIVE', unplaced: true, page: 0, size: 100, sort: 'lastName,asc' }),
+    enabled: canPlace && adding,
   })
 
-  const enrolledIds = useMemo(
-    () => new Set(rosterQuery.data?.map((entry) => entry.studentId) ?? []),
-    [rosterQuery.data],
-  )
+  // The next free roll number: one more than the highest number in the section.
+  const nextRoll = useMemo(() => {
+    const numbers = (rosterQuery.data ?? []).map((entry) => Number(entry.rollNumber)).filter((n) => Number.isInteger(n) && n > 0)
+    return String((numbers.length ? Math.max(...numbers) : 0) + 1)
+  }, [rosterQuery.data])
+  const rollShown = rollNumber ?? nextRoll
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['academics'] })
@@ -83,12 +87,12 @@ export function SectionRosterPage() {
       enrolStudent({
         studentId: studentToEnrol,
         sectionId,
-        rollNumber: rollNumber || undefined,
+        rollNumber: rollShown || undefined,
       }),
     onSuccess: () => {
       invalidate()
       setStudentToEnrol('')
-      setRollNumber('')
+      setRollNumber(null)
     },
   })
 
@@ -188,9 +192,32 @@ export function SectionRosterPage() {
         </div>
       )}
 
-      {canPlace && (
+      {canPlace && !adding && (
+        // Folded (owner, 2026-11-01): most students are placed while being admitted, so this is
+        // for the few admitted with "Not yet - place later".
+        <p className="mb-4">
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-brand-700 hover:text-brand-800 hover:underline"
+          >
+            <UserPlus className="size-4" aria-hidden="true" />
+            Add a student who isn't in any class
+          </button>
+        </p>
+      )}
+
+      {canPlace && adding && (
         <Card className="mb-6">
-          <CardHeader title="Enrol a student" />
+          <CardHeader
+            title="Add a student who isn't in any class"
+            description="Only students in no class this session. To move someone from another class, use Transfer there."
+            action={
+              <Button variant="ghost" size="sm" onClick={() => setAdding(false)}>
+                Close
+              </Button>
+            }
+          />
           <CardBody>
             {isFull && (
               <p className="mb-3 rounded-md bg-warning-50 px-3 py-2 text-sm text-warning-700">
@@ -209,15 +236,22 @@ export function SectionRosterPage() {
                   value={studentToEnrol}
                   onChange={(e) => setStudentToEnrol(e.target.value)}
                 >
-                  <option value="">Choose a student</option>
-                  {studentsQuery.data?.content
-                    .filter((student) => !enrolledIds.has(student.id))
-                    .map((student) => (
-                      <option key={student.id} value={student.id}>
-                        {student.fullName} ({student.admissionNumber})
-                      </option>
-                    ))}
+                  <option value="">
+                    {studentsQuery.data && studentsQuery.data.content.length === 0
+                      ? 'Every student is in a class this session'
+                      : 'Choose a student'}
+                  </option>
+                  {studentsQuery.data?.content.map((student) => (
+                    <option key={student.id} value={student.id}>
+                      {student.fullName} ({student.admissionNumber})
+                    </option>
+                  ))}
                 </select>
+                {studentsQuery.data && studentsQuery.data.totalElements > studentsQuery.data.content.length && (
+                  <p className="text-xs text-ink-500">
+                    Showing the first {studentsQuery.data.content.length} of {studentsQuery.data.totalElements}, by surname.
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -227,10 +261,15 @@ export function SectionRosterPage() {
                 <input
                   id="rollNumber"
                   className={fieldStyles}
-                  value={rollNumber}
+                  value={rollShown}
                   onChange={(e) => setRollNumber(e.target.value)}
                   placeholder="Optional"
                 />
+                {rollNumber === null && (
+                  <p className="text-xs text-ink-500" data-testid="roll-note">
+                    The next free number in this section. Change it if you like.
+                  </p>
+                )}
               </div>
             </div>
 

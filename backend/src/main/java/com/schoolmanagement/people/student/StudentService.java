@@ -130,7 +130,22 @@ public class StudentService {
                                                  ClassScope scope,
                                                  Pageable pageable,
                                                  org.springframework.data.domain.Sort.Direction byClass) {
+        return searchIn(search, status, gender, scope, pageable, byClass, false);
+    }
+
+    /** As above; with {@code unplaced}, only students in no section this session. */
+    @Transactional(readOnly = true)
+    public PageResponse<StudentSummary> searchIn(String search,
+                                                 StudentStatus status,
+                                                 Gender gender,
+                                                 ClassScope scope,
+                                                 Pageable pageable,
+                                                 org.springframework.data.domain.Sort.Direction byClass,
+                                                 boolean unplaced) {
         var spec = StudentSpecifications.filter(search, status, gender, scope);
+        if (unplaced) {
+            spec = spec.and(StudentSpecifications.notPlaced());
+        }
         if (byClass != null) {
             spec = spec.and(StudentSpecifications.orderedByClass(byClass));
             pageable = org.springframework.data.domain.PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
