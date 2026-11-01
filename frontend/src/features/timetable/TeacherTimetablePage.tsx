@@ -7,6 +7,7 @@ import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { Card, CardBody } from '@/components/ui/Card'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
+import { PrintLink } from '@/features/finance/print/PrintLink'
 import { TimetableGrid } from './TimetableGrid'
 
 /**
@@ -36,6 +37,7 @@ export function TeacherTimetablePage() {
       <PageHeader
         title="Teacher timetable"
         description="Where a teacher is, hour by hour, across every class they teach."
+        action={staffId ? <PrintLink to={`/print/timetable?staffId=${staffId}`} label="Print" /> : undefined}
       />
 
       <Card className="mb-6">

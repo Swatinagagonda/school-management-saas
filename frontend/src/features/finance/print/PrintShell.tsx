@@ -10,6 +10,8 @@ interface PrintShellProps {
   title: string
   /** 'portrait' for receipts and sheets, 'landscape' for three-copy vouchers. */
   orientation?: 'portrait' | 'landscape'
+  /** The paper's margin on all four sides, in mm; 10 unless a printout needs more (the timetable: 12). */
+  marginMm?: number
   isLoading: boolean
   error: unknown
   children?: ReactNode
@@ -21,12 +23,12 @@ interface PrintShellProps {
  *
  * Lives outside the app shell, so the printout carries no menu or header.
  */
-export function PrintShell({ title, orientation = 'portrait', isLoading, error, children }: PrintShellProps) {
+export function PrintShell({ title, orientation = 'portrait', marginMm = 10, isLoading, error, children }: PrintShellProps) {
   const navigate = useNavigate()
 
   return (
     <div className="min-h-dvh bg-ink-100 print:bg-white">
-      <style>{`@page { size: A4 ${orientation}; margin: 10mm; }
+      <style>{`@page { size: A4 ${orientation}; margin: ${marginMm}mm; }
         @media print { html, body { background: #fff !important; } }`}</style>
 
       <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-ink-200 bg-white px-4 py-2.5 print:hidden">
