@@ -3663,6 +3663,14 @@ without a paper is filled in, with a line saying so ("Next subject filled in: Hi
 above"). When every subject of the class has a paper, a line says so. Same buttons and permissions; the server
 still checks each paper.
 
+### Academics step 4b: a paper takes its subject's stored marks (2026-11-01)
+
+When a subject is chosen in Add paper (by the reader, or as the next subject after adding), its maximum and
+passing marks from the class's subject settings (Classes > Subjects) fill the boxes, still editable, and a line
+says so ("Marks filled in from English's settings: 100, pass at 33" / "Next subject filled in: Hindi, with its
+marks …"). A subject with no stored marks, or settings that cannot be read, leaves the boxes as they were. This
+replaces step 4's "marks are kept" after adding: the next subject brings its own.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

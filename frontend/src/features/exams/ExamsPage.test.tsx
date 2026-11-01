@@ -160,3 +160,55 @@ describe('Adding papers to an exam', () => {
     await vi.waitFor(() => expect(subjectChoices()).toEqual(['Subject', 'English', 'Hindi', 'Sanskrit']))
   })
 })
+
+describe("Adding papers: the subject's stored marks", () => {
+  beforeEach(() => {
+    // Grade 5's settings: English out of 80, pass at 28; Hindi out of 100, pass at 33; Mathematics has none.
+    vi.mocked(academics.fetchCurriculum).mockResolvedValue([
+      { subjectId: 'en', subjectName: 'English', maxMarks: 80, passingMarks: 28 },
+      { subjectId: 'hi', subjectName: 'Hindi', maxMarks: 100, passingMarks: 33 },
+      { subjectId: 'ma', subjectName: 'Mathematics', maxMarks: 0, passingMarks: 0 },
+    ] as never)
+  })
+
+  it('choosing a subject fills in its maximum and passing marks, says so, and they stay editable', async () => {
+    await openPapers()
+    await vi.waitFor(() => expect(subjectChoices()).toContain('English'))
+    await userEvent.selectOptions(screen.getByLabelText('Subject', { exact: true }), 'en')
+    expect(screen.getByLabelText('Maximum marks')).toHaveValue('80')
+    expect(screen.getByLabelText('Passing marks')).toHaveValue('28')
+    expect(screen.getByTestId('paper-note')).toHaveTextContent("Marks filled in from English's settings: 80, pass at 28.")
+    // Editable: typing over them is kept, and the note goes.
+    await userEvent.clear(screen.getByLabelText('Maximum marks'))
+    await userEvent.type(screen.getByLabelText('Maximum marks'), '50')
+    expect(screen.getByLabelText('Maximum marks')).toHaveValue('50')
+    expect(screen.queryByTestId('paper-note')).not.toBeInTheDocument()
+  })
+
+  it('after adding, the next subject comes with its own marks', async () => {
+    vi.mocked(exams.addExamSchedule).mockResolvedValue({} as never)
+    await openPapers()
+    await vi.waitFor(() => expect(subjectChoices()).toContain('English'))
+    await userEvent.selectOptions(screen.getByLabelText('Subject', { exact: true }), 'en')
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+    expect(exams.addExamSchedule).toHaveBeenCalledWith('x1', expect.objectContaining({ subjectId: 'en', maxMarks: '80', passingMarks: '28' }))
+    await vi.waitFor(() => expect(screen.getByLabelText('Subject', { exact: true })).toHaveValue('hi'))
+    expect(screen.getByLabelText('Maximum marks')).toHaveValue('100')
+    expect(screen.getByLabelText('Passing marks')).toHaveValue('33')
+    expect(screen.getByTestId('paper-note')).toHaveTextContent('Next subject filled in: Hindi, with its marks (100, pass at 33).')
+  })
+
+  it('a subject with no stored marks leaves the boxes as they were', async () => {
+    vi.mocked(exams.fetchExamSchedules).mockResolvedValue([] as never)
+    vi.mocked(exams.fetchExams).mockResolvedValue([EXAM] as never)
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Papers' }))
+    await screen.findAllByRole('option', { name: 'Grade 5' })
+    await userEvent.selectOptions(screen.getByLabelText('Class', { exact: true }), 'c5')
+    await vi.waitFor(() => expect(subjectChoices()).toContain('Mathematics'))
+    await userEvent.selectOptions(screen.getByLabelText('Subject', { exact: true }), 'ma')
+    expect(screen.getByLabelText('Maximum marks')).toHaveValue('100')
+    expect(screen.getByLabelText('Passing marks')).toHaveValue('40')
+    expect(screen.queryByTestId('paper-note')).not.toBeInTheDocument()
+  })
+})
