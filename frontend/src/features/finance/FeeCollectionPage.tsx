@@ -1,23 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, Receipt, Search, Wallet } from 'lucide-react'
+import { AlertCircle, ChevronDown, Receipt, Search, Wallet } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import { fetchStudents } from '@/api/endpoints/students'
 import {
+  fetchBillingCheck,
   fetchStudentInvoices,
   fetchStudentPayments,
   recordPayment,
 } from '@/api/endpoints/finance'
-import type { InvoiceStatus, PaymentMethod, PaymentResponse } from '@/api/types'
+import type { InvoiceStatus, InvoiceSummary, PaymentMethod, PaymentResponse, StudentSummary } from '@/api/types'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
+import { useAuth } from '@/features/auth/AuthProvider'
 import { useDebounced } from '@/hooks/useDebounced'
-import { localToday, showDate, showMonth } from '@/lib/dates'
-import { compareMoney, formatMoney, isPositive } from './money'
+import { localToday, monthName, showDate, showMonth } from '@/lib/dates'
+import { compareMoney, formatMoney, formatMoneyShort, isPositive } from './money'
 import { PrintLink } from './print/PrintLink'
 
 const STATUS_TONES: Record<InvoiceStatus, BadgeTone> = {
@@ -37,6 +40,26 @@ const METHODS: { value: PaymentMethod; label: string }[] = [
   { value: 'ONLINE', label: 'Online / UPI' },
 ]
 
+const RELATIONSHIP: Record<string, string> = { FATHER: 'Father', MOTHER: 'Mother' }
+
+/**
+ * "Grade 5 A · Father: Ramesh Rao": enough to tell two students of the same name apart (owner, 2026-11-02).
+ */
+function whoLine(student: StudentSummary): string {
+  const place = [student.className, student.sectionName].filter(Boolean).join(' ')
+  const parent = student.primaryGuardianName
+    ? `${RELATIONSHIP[student.primaryGuardianRelationship ?? ''] ?? 'Guardian'}: ${student.primaryGuardianName}`
+    : ''
+  return [place || 'Not in a class', parent].filter(Boolean).join(' · ')
+}
+
+/** "Paid ₹2,500", or what is still due of the bill: "₹1,000 due of ₹2,500". */
+function billAmount(invoice: InvoiceSummary): string {
+  return isPositive(invoice.balanceAmount)
+    ? `${formatMoneyShort(invoice.balanceAmount)} due of ${formatMoneyShort(invoice.netAmount)}`
+    : `Paid ${formatMoneyShort(invoice.netAmount)}`
+}
+
 /** Methods the server refuses without a reference number. */
 const NEEDS_REFERENCE: PaymentMethod[] = ['CHEQUE', 'BANK_TRANSFER', 'ONLINE']
 
@@ -51,12 +74,19 @@ const NEEDS_REFERENCE: PaymentMethod[] = ['CHEQUE', 'BANK_TRANSFER', 'ONLINE']
  */
 export function FeeCollectionPage() {
   const queryClient = useQueryClient()
+  const { can } = useAuth()
 
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounced(search, 300)
-  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null)
+  // The search list closes once a student is picked; typing opens it again.
+  const [listOpen, setListOpen] = useState(true)
+  // The picked student is kept, so their name and class stay when the search changes.
+  const [picked, setPicked] = useState<StudentSummary | null>(null)
+  const selectedStudentId = picked?.id ?? null
+  const [showPaid, setShowPaid] = useState(false)
 
-  const [amount, setAmount] = useState('')
+  // Null until typed in: the box then shows the full balance (owner, 2026-11-02), still editable.
+  const [amount, setAmount] = useState<string | null>(null)
   const [method, setMethod] = useState<PaymentMethod>('CASH')
   const [reference, setReference] = useState('')
   // Today by default; an earlier day when a payment is entered late (a
@@ -72,6 +102,15 @@ export function FeeCollectionPage() {
     enabled: debouncedSearch.length >= 2,
   })
 
+  // "October fee bills are not made yet", for those who make them, and only for a month in which the fee
+  // setup has fees due (quarterly and termly schools have months with nothing due).
+  const billingQuery = useQuery({
+    queryKey: ['finance', 'billing-check'],
+    queryFn: fetchBillingCheck,
+    enabled: can('fee:generate'),
+  })
+  const unbilled = (billingQuery.data ?? []).filter((month) => month.feesDue && !month.billsMade)
+
   const invoicesQuery = useQuery({
     queryKey: ['finance', 'invoices', 'student', selectedStudentId],
     queryFn: () => fetchStudentInvoices(selectedStudentId!),
@@ -86,6 +125,9 @@ export function FeeCollectionPage() {
 
   const invoices = invoicesQuery.data ?? []
   const outstanding = invoices.filter((i) => isPositive(i.balanceAmount) && i.status !== 'VOID')
+  // Unpaid first, oldest first; paid and void bills folded below.
+  const unpaid = [...outstanding].sort((a, b) => a.billingPeriod.localeCompare(b.billingPeriod))
+  const settled = invoices.filter((i) => !outstanding.includes(i))
 
   // Summed by the server on every invoice row; adding them here is display
   // only, and uses the string comparator rather than parseFloat.
@@ -95,10 +137,13 @@ export function FeeCollectionPage() {
   }, 0n)
 
   const totalDueString = `${totalDue / 100n}.${String(totalDue % 100n).padStart(2, '0')}`
+  const amountShown = amount ?? (outstanding.length > 0 ? totalDueString : '')
 
-  function selectStudent(id: string, due: string) {
-    setSelectedStudentId(id)
-    setAmount(due)
+  function selectStudent(student: StudentSummary) {
+    setPicked(student)
+    setListOpen(false)
+    setShowPaid(false)
+    setAmount(null)
     setError(null)
     setReceipt(null)
   }
@@ -107,7 +152,7 @@ export function FeeCollectionPage() {
     mutationFn: () =>
       recordPayment({
         studentId: selectedStudentId!,
-        amount,
+        amount: amountShown,
         method,
         referenceNumber: reference || undefined,
         paymentDate: paymentDate || undefined,
@@ -118,7 +163,7 @@ export function FeeCollectionPage() {
     onSuccess: (payment) => {
       void queryClient.invalidateQueries({ queryKey: ['finance'] })
       setReceipt(payment)
-      setAmount('')
+      setAmount(null)
       setReference('')
       setPaymentDate(localToday())
     },
@@ -134,14 +179,27 @@ export function FeeCollectionPage() {
   }
 
 
-  const selected = studentsQuery.data?.content.find((s) => s.id === selectedStudentId)
-
   return (
     <PageContainer>
       <PageHeader
         title="Fee collection"
         description="Find a family, see what is owed, take payment."
       />
+
+      {unbilled.length > 0 && (
+        <div
+          data-testid="bills-not-made"
+          className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-warning-200 bg-warning-50 px-3 py-2.5 text-sm text-warning-800"
+        >
+          <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+          <span className="flex-1">
+            {unbilled.map((month) => monthName(month.period)).join(' and ')} fee bills are not made yet.
+          </span>
+          <Link to="/fees/invoices" className="font-medium text-warning-900 underline underline-offset-2 hover:no-underline">
+            Make them in Fee bills
+          </Link>
+        </div>
+      )}
 
       <Card className="mb-6">
         <CardBody>
@@ -159,12 +217,15 @@ export function FeeCollectionPage() {
                 className={`${fieldStyles} pl-9`}
                 placeholder="Name or admission number"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value)
+                  setListOpen(true)
+                }}
               />
             </div>
           </div>
 
-          {debouncedSearch.length >= 2 && studentsQuery.data && (
+          {listOpen && debouncedSearch.length >= 2 && studentsQuery.data && (
             <ul className="mt-3 divide-y divide-ink-200 rounded-md border border-ink-200">
               {studentsQuery.data.content.length === 0 && (
                 <li className="px-3 py-3 text-sm text-ink-500">No students matched.</li>
@@ -173,13 +234,16 @@ export function FeeCollectionPage() {
                 <li key={student.id}>
                   <button
                     type="button"
-                    onClick={() => selectStudent(student.id, '')}
-                    className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-sm hover:bg-ink-50 ${
+                    onClick={() => selectStudent(student)}
+                    className={`flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm hover:bg-ink-50 ${
                       student.id === selectedStudentId ? 'bg-brand-50' : ''
                     }`}
                   >
-                    <span className="font-medium text-ink-900">{student.fullName}</span>
-                    <span className="text-xs text-ink-500">{student.admissionNumber}</span>
+                    <span className="min-w-0">
+                      <span className="block font-medium text-ink-900">{student.fullName}</span>
+                      <span className="block text-xs text-ink-500">{whoLine(student)}</span>
+                    </span>
+                    <span className="shrink-0 text-xs text-ink-500">{student.admissionNumber}</span>
                   </button>
                 </li>
               ))}
@@ -226,12 +290,11 @@ export function FeeCollectionPage() {
           <div className="lg:col-span-3">
             <Card>
               <CardHeader
-                title={selected ? selected.fullName : 'Outstanding fee bills'}
-                description={
-                  outstanding.length > 0
-                    ? `${outstanding.length} unpaid · ${formatMoney(totalDueString)} due`
-                    : undefined
-                }
+                title={picked ? picked.fullName : 'Outstanding fee bills'}
+                description={[
+                  picked && `${whoLine(picked)} · ${picked.admissionNumber}`,
+                  outstanding.length > 0 && `${outstanding.length} unpaid · ${formatMoney(totalDueString)} due`,
+                ].filter(Boolean).join(' · ')}
               />
               <CardBody className="p-0">
                 {invoicesQuery.isPending && <TableSkeleton rows={3} columns={4} />}
@@ -255,9 +318,9 @@ export function FeeCollectionPage() {
                   />
                 )}
 
-                {invoices.length > 0 && (
+                {unpaid.length > 0 && (
                   <ul className="divide-y divide-ink-200">
-                    {invoices.map((invoice) => (
+                    {unpaid.map((invoice) => (
                       <li
                         key={invoice.id}
                         className="flex flex-wrap items-center gap-3 px-5 py-3"
@@ -277,17 +340,51 @@ export function FeeCollectionPage() {
                             {invoice.fineWaived ? ' · late fee waived' : ''}
                           </p>
                         </div>
-                        <div className="text-right">
-                          <p className="text-sm font-medium text-ink-900">
-                            {formatMoney(invoice.balanceAmount)}
-                          </p>
-                          <p className="text-xs text-ink-500">
-                            of {formatMoney(invoice.netAmount)}
-                          </p>
-                        </div>
+                        <p className="text-right text-sm font-medium text-ink-900">{billAmount(invoice)}</p>
                       </li>
                     ))}
                   </ul>
+                )}
+
+                {settled.length > 0 && (
+                  <div className="border-t border-ink-200">
+                    <button
+                      type="button"
+                      onClick={() => setShowPaid((open) => !open)}
+                      aria-expanded={showPaid}
+                      className="flex w-full items-center gap-2 px-5 py-3 text-left text-sm font-medium text-brand-700 hover:bg-ink-50"
+                    >
+                      <ChevronDown className={`size-4 transition-transform ${showPaid ? 'rotate-180' : ''}`} aria-hidden="true" />
+                      {showPaid ? 'Hide' : 'Show'} {settled.length} paid {settled.length === 1 ? 'bill' : 'bills'}
+                    </button>
+                    {showPaid && (
+                      <ul className="divide-y divide-ink-200 border-t border-ink-200">
+                        {settled.map((invoice) => (
+                      <li
+                        key={invoice.id}
+                        className="flex flex-wrap items-center gap-3 px-5 py-3"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-medium text-ink-900">
+                              {invoice.invoiceNumber}
+                            </p>
+                            <Badge tone={STATUS_TONES[invoice.status]}>
+                              {invoice.status.replace('_', ' ').toLowerCase()}
+                            </Badge>
+                          </div>
+                          <p className="mt-0.5 text-xs text-ink-500">
+                            {showMonth(invoice.billingPeriod)} · due {showDate(invoice.dueDate)}
+                            {isPositive(invoice.fineAmount) ? ` · late fee ${formatMoney(invoice.fineAmount)}` : ''}
+                            {invoice.fineWaived ? ' · late fee waived' : ''}
+                          </p>
+                        </div>
+                        <p className="text-right text-sm font-medium text-ink-900">{billAmount(invoice)}</p>
+                      </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 )}
               </CardBody>
             </Card>
@@ -342,7 +439,7 @@ export function FeeCollectionPage() {
                     className={fieldStyles}
                     inputMode="decimal"
                     placeholder="0.00"
-                    value={amount}
+                    value={amountShown}
                     onChange={(e) => setAmount(e.target.value)}
                   />
                   {outstanding.length > 0 && (
@@ -418,7 +515,7 @@ export function FeeCollectionPage() {
                   className="w-full"
                   onClick={() => void onSubmit()}
                   isLoading={submit.isPending}
-                  disabled={!amount || outstanding.length === 0}
+                  disabled={!amountShown || outstanding.length === 0}
                 >
                   Record payment
                 </Button>

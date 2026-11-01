@@ -31,5 +31,7 @@ describe('dates as people read them', () => {
   it('shows a billing month by name', () => {
     expect(showMonth('2026-10')).toBe('Oct 2026')
     expect(showMonth('Term 1')).toBe('Term 1')
+    // The same three letters for every month: "Sep", never the browser's "Sept".
+    expect(showMonth('2026-09')).toBe('Sep 2026')
   })
 })

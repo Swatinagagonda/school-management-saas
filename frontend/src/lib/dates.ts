@@ -44,13 +44,18 @@ export function showDateTime(value: string | null | undefined): string {
   return `${showDate(value)}, ${time.replace(/\s?(AM|PM)$/i, (m) => ' ' + m.trim().toLowerCase())}`
 }
 
+/**
+ * The same three letters for every month (owner, 2026-11-02): the browser's Indian English writes "Sept",
+ * which sat oddly beside "Oct" and "Nov".
+ */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
 /** A billing month: "2026-10" is "Oct 2026". */
 export function showMonth(value: string | null | undefined): string {
   if (!value) return ''
   const match = /^(\d{4})-(\d{2})$/.exec(value)
   if (!match) return value
-  const date = new Date(Number(match[1]), Number(match[2]) - 1, 1)
-  return date.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
+  return `${MONTHS[Number(match[2]) - 1]} ${match[1]}`
 }
 
 /** "16 Oct 2026": for headings and lists where a friendlier date reads better. */
@@ -58,5 +63,11 @@ export function showDay(value: string | null | undefined): string {
   if (!value) return ''
   const date = parse(value)
   if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`
+}
+
+/** "October": a month's full name, from "2026-10". */
+export function monthName(value: string): string {
+  const month = Number(value.slice(5, 7))
+  return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][month - 1] ?? value
 }

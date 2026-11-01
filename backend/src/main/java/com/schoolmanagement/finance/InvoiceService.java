@@ -7,6 +7,7 @@ import com.schoolmanagement.common.error.BusinessRuleException;
 import com.schoolmanagement.common.event.SystemEvents;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
 import com.schoolmanagement.common.numbering.NumberSequenceService;
+import com.schoolmanagement.finance.dto.BillingMonth;
 import com.schoolmanagement.finance.dto.GenerateInvoicesRequest;
 import com.schoolmanagement.finance.dto.GenerateInvoicesResponse;
 import com.schoolmanagement.finance.dto.InvoiceItemResponse;
@@ -101,6 +102,55 @@ public class InvoiceService {
         this.lateFees = lateFees;
         this.clock = clock;
         this.events = events;
+    }
+
+    // =====================================================================
+    // Have this month's and last month's bills been made? (read only)
+    // =====================================================================
+
+    /**
+     * Last month and this month, each with whether the fee setup has anything due then and whether any fee
+     * bills exist (owner, 2026-11-02). "Due" is decided exactly as making the bills decides it: an active
+     * structure's automatically billed item whose frequency falls in that month of the school year, so a
+     * quarterly or termly school is not warned about its off months. Months outside the school year are left
+     * out; no current school year, nothing.
+     */
+    @Transactional(readOnly = true)
+    public List<BillingMonth> billingCheck() {
+        AcademicSession session = currentSessionOrNull();
+        if (session == null) {
+            return List.of();
+        }
+        List<FeeStructure> structures = structureRepository.findBySession(session.getId()).stream()
+                .filter(FeeStructure::isActive)
+                .toList();
+        List<FeeStructureItem> items = structures.isEmpty() ? List.of()
+                : structureRepository.findItemsForStructures(structures.stream().map(FeeStructure::getId).toList());
+
+        YearMonth thisMonth = YearMonth.from(clock.today());
+        YearMonth first = YearMonth.from(session.getStartDate());
+        YearMonth last = YearMonth.from(session.getEndDate());
+        List<BillingMonth> months = new ArrayList<>();
+        for (YearMonth month : List.of(thisMonth.minusMonths(1), thisMonth)) {
+            if (month.isBefore(first) || month.isAfter(last)) {
+                continue;
+            }
+            int monthIndex = monthIndexWithinSession(session, month);
+            boolean due = items.stream()
+                    .anyMatch(item -> item.getFeeHead().getHeadType().isAutomaticallyBilled()
+                            && item.getFrequency().billableInMonth(monthIndex));
+            months.add(new BillingMonth(month.toString(), due,
+                    invoiceRepository.existsBySessionIdAndBillingPeriod(session.getId(), month.toString())));
+        }
+        return months;
+    }
+
+    private AcademicSession currentSessionOrNull() {
+        try {
+            return academics.requireCurrentSession();
+        } catch (BusinessRuleException noSession) {
+            return null;
+        }
     }
 
     // =====================================================================

@@ -1,5 +1,6 @@
 import { apiClient } from '../client'
 import type {
+  BillingMonth,
   CollectionSummary,
   ConcessionRequest,
   DailyCollectionSheet,
@@ -122,6 +123,12 @@ function scopeParams(scope: ScopeFilter = {}): Record<string, string> {
   if (scope.classId) params.classId = scope.classId
   if (scope.sectionId) params.sectionId = scope.sectionId
   return params
+}
+
+/** Last month and this month: fees due in the fee setup, and whether bills were made. */
+export async function fetchBillingCheck(): Promise<BillingMonth[]> {
+  const { data } = await apiClient.get<BillingMonth[]>('/fees/invoices/billing-check')
+  return data
 }
 
 export async function fetchInvoices(

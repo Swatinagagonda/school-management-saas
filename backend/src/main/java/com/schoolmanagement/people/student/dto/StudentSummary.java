@@ -26,6 +26,8 @@ public record StudentSummary(
         String campusName,
         String primaryGuardianName,
         String primaryGuardianPhone,
+        /** FATHER, MOTHER, ...: how the main guardian is related, so lists can say "Father: …". */
+        String primaryGuardianRelationship,
         /** Current-session class and section; null when not enrolled. */
         String className,
         String sectionName,

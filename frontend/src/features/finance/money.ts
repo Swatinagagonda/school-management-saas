@@ -66,6 +66,11 @@ export function formatMoney(amount: string | null | undefined, currency: string 
   return `${negative ? '-' : ''}${symbolFor(currency)}${grouped}.${fraction.padEnd(2, '0').slice(0, 2)}`
 }
 
+/** "₹2,500" for a whole amount, "₹2,500.50" otherwise: for short lines such as "Paid ₹2,500". */
+export function formatMoneyShort(amount: string | null | undefined, currency: string = currentCurrency): string {
+  return formatMoney(amount, currency).replace(/\.00$/, '')
+}
+
 /**
  * Compares two amount strings without going through a float.
  *
