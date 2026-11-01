@@ -3654,6 +3654,15 @@ changes it, and says so under the box ("Follows the start date until you change 
 but a start moved past it takes it along, and the date picker offers no end before the start. Same fields,
 types, buttons and permissions as before.
 
+### Academics step 4: adding papers to an exam (2026-11-01)
+
+The Subject list holds only the chosen class's own subjects (Classes > Subjects) that have no paper yet in this
+exam; if those cannot be read, every subject as before, less those with a paper. A new paper's date starts at
+the exam's first day. After a paper is added, the class, date, marks, times and room stay and the next subject
+without a paper is filled in, with a line saying so ("Next subject filled in: Hindi … change any of them
+above"). When every subject of the class has a paper, a line says so. Same buttons and permissions; the server
+still checks each paper.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
