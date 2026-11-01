@@ -336,7 +336,7 @@ export function SectionRosterPage() {
       )}
 
       <Card>
-        <CardHeader title="Register" />
+        <CardHeader title="Class list" />
         <CardBody className="p-0">
           {rosterQuery.isPending && <TableSkeleton rows={5} columns={3} />}
 
@@ -355,7 +355,7 @@ export function SectionRosterPage() {
             <EmptyState
               icon={<Users className="size-6" aria-hidden="true" />}
               title="Nobody in this section yet"
-              description="Enrol students to build the register."
+              description="Enrol students to build the class list."
             />
           )}
 

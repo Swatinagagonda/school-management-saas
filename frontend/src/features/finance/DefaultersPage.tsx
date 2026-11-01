@@ -112,7 +112,7 @@ export function DefaultersPage() {
       truncated: false,
       request: {
         fileName: `defaulters-${asOf}`,
-        title: `Defaulters as of ${asOf}`,
+        title: `Fees overdue as of ${asOf}`,
         subtitle: [campus, data && `${data.studentCount} families · ${formatMoney(data.totalOutstanding)} owed`]
           .filter(Boolean).join(' · '),
         columns: exportColumns(COLUMNS),
@@ -124,7 +124,7 @@ export function DefaultersPage() {
   return (
     <PageContainer width="wide">
       <PageHeader
-        title="Defaulters"
+        title="Fees overdue"
         description="Overdue balances, aged so the office knows which call to make first."
         action={<ExportMenu build={buildExport} disabled={!data || data.rows.length === 0} />}
       />
@@ -168,7 +168,7 @@ export function DefaultersPage() {
               columns={COLUMNS}
               page={pageOf(data.rows, page, pageSize)}
               rowKey={(r) => r.studentId}
-              caption="Defaulters"
+              caption="Fees overdue"
               noun="families"
               onPageChange={setPage}
               pageSize={pageSize}

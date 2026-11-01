@@ -67,14 +67,14 @@ test('the theme menu beside the bell: keyboard, remembered, readable in light an
   await expect(page).not.toHaveURL(/\/login/)
 
   await page.goto('/fees/invoices')
-  await expect(page.getByRole('heading', { level: 1, name: 'Invoices' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Fee bills' })).toBeVisible()
   await page.waitForLoadState('networkidle')
 
   // The bar: no three-way theme button (the light-or-dark one beside the bell came back on
   // 2026-10-31, a menu since 2026-11-01; see theme-menu.spec.ts) and no "where am I" text; the title and the tabs say it.
   const bar = page.locator('header').first()
   await expect(bar.getByTestId('theme-toggle')).toHaveCount(0)
-  await expect(bar.getByText('Invoices', { exact: true })).toHaveCount(0)
+  await expect(bar.getByText('Fee bills', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('navigation', { name: 'Fee records sections' })).toBeVisible()
   // On a laptop the line above the title is left out: the tabs and the lit menu link show where you are.
   await expect(page.getByText('Fees · Fee records')).toBeHidden()
@@ -128,7 +128,7 @@ test('the theme menu beside the bell: keyboard, remembered, readable in light an
   // A phone, where the menu is hidden: the line above the title says where you are; nothing scrolls sideways.
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/fees/invoices')
-  await expect(page.getByRole('heading', { level: 1, name: 'Invoices' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Fee bills' })).toBeVisible()
   await expect(page.getByText('Fees · Fee records')).toBeVisible()
   expect(await contrast(page.getByText('Fees · Fee records')), 'dark phone place').toBeGreaterThanOrEqual(4.5)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)

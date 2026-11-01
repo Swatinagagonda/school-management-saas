@@ -236,7 +236,7 @@ export function ClassesPage() {
     <PageContainer width="wide">
       <PageHeader
         title="Classes & sections"
-        description="The structure attendance, fees and results are organised around."
+        description="Your classes and their sections."
         action={
           canManage ? (
             <Button
@@ -419,7 +419,7 @@ export function ClassesPage() {
 
                   <div className="flex flex-wrap gap-2">
                     <Link to={`/academics/classes/${schoolClass.id}/curriculum`} className={LINK_BUTTON}>
-                      Curriculum
+                      Subjects & teachers
                     </Link>
                     {canManage && (
                       <>
@@ -483,7 +483,7 @@ export function ClassesPage() {
 
                           <div className="flex gap-2">
                             <Link to={`/academics/sections/${section.id}`} className={LINK_BUTTON}>
-                              Roster
+                              Class list
                             </Link>
                             {canManage && (
                               <>

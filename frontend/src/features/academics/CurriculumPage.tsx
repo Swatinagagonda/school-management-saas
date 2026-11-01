@@ -136,7 +136,7 @@ export function CurriculumPage() {
       <BackLink to="/academics/classes">Classes</BackLink>
 
       <PageHeader
-        title={schoolClass ? `${schoolClass.name} curriculum` : 'Curriculum'}
+        title={schoolClass ? `${schoolClass.name} subjects & teachers` : 'Subjects & teachers'}
         description="Subjects studied this session, their mark schemes and who teaches them."
       />
 
@@ -291,7 +291,7 @@ export function CurriculumPage() {
         <Card>
           <CardHeader
             title="Teachers"
-            description="An assignment decides whose register and marks this teacher may touch."
+            description="A teacher can take attendance and enter marks only for what they're assigned here."
           />
           <CardBody>
             <div className="grid gap-4 sm:grid-cols-3">

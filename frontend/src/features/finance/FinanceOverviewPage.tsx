@@ -113,7 +113,7 @@ export function FinanceOverviewPage() {
   return (
     <PageContainer width="wide">
       <PageHeader
-        title="Finance"
+        title="Income & expenses"
         description="Collections and expenses over a period."
         action={
           canManageExpenses ? (

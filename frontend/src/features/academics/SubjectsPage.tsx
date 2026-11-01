@@ -144,7 +144,7 @@ export function SubjectsPage() {
     <PageContainer>
       <PageHeader
         title="Subjects"
-        description="The catalogue. Assign subjects to a class on its curriculum screen."
+        description="Every subject your school teaches. Add them to a class from its Subjects & teachers page."
         action={
           canManage ? (
             <Button onClick={openCreate} leftIcon={<Plus className="size-4" aria-hidden="true" />}>

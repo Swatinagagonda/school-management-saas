@@ -50,16 +50,16 @@ describe('Sidebar', () => {
     const nav = renderSidebar('/')
     expect(nav.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
     expect(nav.queryByRole('link', { name: 'Teachers & staff' })).not.toBeInTheDocument()
-    expect(nav.queryByRole('link', { name: 'Finance overview' })).not.toBeInTheDocument()
+    expect(nav.queryByRole('link', { name: 'Income & expenses' })).not.toBeInTheDocument()
   })
 })
 
 describe('navigation helpers', () => {
   it('locates the longest matching entry', () => {
-    expect(locate('/attendance/register')?.item.label).toBe('Register')
+    expect(locate('/attendance/register')?.item.label).toBe('Monthly register')
     expect(locate('/attendance/register')?.parent.label).toBe('Attendance')
     expect(locate('/attendance/mark')?.item.label).toBe('Attendance')
-    expect(locate('/fees/invoices/abc')).toMatchObject({ group: 'Fees', item: { label: 'Invoices' }, parent: { label: 'Fee records' } })
+    expect(locate('/fees/invoices/abc')).toMatchObject({ group: 'Fees', item: { label: 'Fee bills' }, parent: { label: 'Fee records' } })
     expect(locate('/nowhere')).toBeNull()
   })
 
