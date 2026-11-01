@@ -425,7 +425,7 @@ public class InvoiceService {
     @Transactional(readOnly = true)
     public InvoiceResponse get(UUID id) {
         Invoice invoice = invoiceRepository.findByUuidWithItems(id)
-                .orElseThrow(() -> ResourceNotFoundException.of("Invoice", id));
+                .orElseThrow(() -> ResourceNotFoundException.of("Fee bill", id));
         return toResponse(invoice);
     }
 
@@ -454,10 +454,10 @@ public class InvoiceService {
     @Transactional
     public InvoiceResponse voidInvoice(UUID id, VoidInvoiceRequest request) {
         Invoice invoice = invoiceRepository.findByUuidWithItems(id)
-                .orElseThrow(() -> ResourceNotFoundException.of("Invoice", id));
+                .orElseThrow(() -> ResourceNotFoundException.of("Fee bill", id));
 
         if (invoice.isVoided()) {
-            throw new BusinessRuleException("This invoice is already void");
+            throw new BusinessRuleException("This fee bill is already void");
         }
         if (invoice.getPaidAmount().signum() != 0) {
             throw new BusinessRuleException(

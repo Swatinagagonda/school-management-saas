@@ -39,7 +39,7 @@ public class PortalPayService {
         Student child = access.child(childId).getStudent();
         Invoice invoice = invoices.findByUuid(invoiceId)
                 .filter(i -> i.getStudent().getId().equals(child.getId()))
-                .orElseThrow(() -> new ResourceNotFoundException("No such invoice for this child"));
+                .orElseThrow(() -> new ResourceNotFoundException("No such fee bill for this child"));
         if (!payLinks.available()) {
             throw new BusinessRuleException("The school does not take payments online now.");
         }

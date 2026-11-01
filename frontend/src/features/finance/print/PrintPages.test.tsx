@@ -117,7 +117,7 @@ describe('printouts', () => {
     })
     renderAt('/print/vouchers?period=2026-10&classId=c5&sectionId=s5a', '/print/vouchers', <VoucherPrintPage />)
 
-    expect(await screen.findByText('No unpaid invoices for October 2026 in this selection.')).toBeInTheDocument()
+    expect(await screen.findByText('No unpaid fee bills for October 2026 in this selection.')).toBeInTheDocument()
     expect(api.fetchVouchers).toHaveBeenCalledWith('2026-10', { campusId: undefined, classId: 'c5', sectionId: 's5a' })
   })
 

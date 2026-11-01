@@ -137,7 +137,7 @@ export function ParentAlertsSettingsPage() {
           </Card>
 
           <Card>
-            <CardHeader title="Fee reminders" description="Never for a paid invoice." />
+            <CardHeader title="Fee reminders" description="Never for a paid fee bill." />
             <CardBody className="grid gap-4 sm:grid-cols-3">
               <NumberField
                 id={`${id}-before`}

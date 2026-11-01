@@ -110,7 +110,7 @@ export function SessionsPage() {
     const confirmed = await confirm({
       title: `Make ${session.name} the current session?`,
       description:
-        'New attendance, invoices and exams will be recorded against it. ' +
+        'New attendance, fee bills and exams will be recorded against it. ' +
         'Existing records keep the session they were created in.',
       confirmLabel: 'Switch session',
     })

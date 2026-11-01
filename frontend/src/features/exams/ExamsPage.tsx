@@ -609,8 +609,8 @@ export function ExamsPage() {
 
                     {schedulesQuery.data && schedulesQuery.data.length === 0 && (
                       <p className="text-sm text-ink-500">
-                        No papers yet. Add one above; the subject must be in that class's
-                        curriculum.
+                        No papers yet. Add one above; the subject must be one of that class's
+                        subjects.
                       </p>
                     )}
 

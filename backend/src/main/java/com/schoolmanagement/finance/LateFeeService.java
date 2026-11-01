@@ -177,16 +177,16 @@ public class LateFeeService {
     @Transactional
     public InvoiceResponse waive(UUID invoiceId, WaiveFineRequest request) {
         Invoice invoice = invoiceRepository.findByUuidWithItems(invoiceId)
-                .orElseThrow(() -> ResourceNotFoundException.of("Invoice", invoiceId));
+                .orElseThrow(() -> ResourceNotFoundException.of("Fee bill", invoiceId));
 
         if (invoice.isVoided()) {
-            throw new BusinessRuleException("This invoice is void");
+            throw new BusinessRuleException("This fee bill is void");
         }
         if (invoice.isFineWaived()) {
-            throw new BusinessRuleException("The late fee on this invoice is already waived");
+            throw new BusinessRuleException("The late fee on this fee bill is already waived");
         }
         if (invoice.getFineAmount().signum() == 0) {
-            throw new BusinessRuleException("This invoice has no late fee to waive");
+            throw new BusinessRuleException("This fee bill has no late fee to waive");
         }
         BigDecimal principal = invoice.getGrossAmount().subtract(invoice.getDiscountAmount());
         if (invoice.getPaidAmount().compareTo(principal) > 0) {

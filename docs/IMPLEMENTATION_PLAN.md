@@ -3772,6 +3772,14 @@ timetable; the Fees overdue, Fee bills and Income & expenses pages' own titles f
 were, by choice: Academic sessions, Manage notices, Scan attendance, the Period timings text, "Select a
 section/teacher". Page addresses are unchanged.
 
+### Wording: "fee bill" and no "curriculum" (2026-11-02)
+
+Everywhere people read it (pages, prints, the parent portal, the home and sign-in pages, server error
+messages, the parents' notice when bills are made, and reports), "invoice" is now "fee bill" ("Bill no." in
+columns; the export file is `fee-bills-<date>.xlsx`). "Curriculum" is gone from what people read: "Add
+to this class", "not used by any class", "one of that class's subjects". Code, database, page addresses, report ids,
+logs and the developer API notes keep their names.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

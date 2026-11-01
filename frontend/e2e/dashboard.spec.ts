@@ -86,7 +86,7 @@ test('the dashboard shows money, people and registers, and follows what happens 
   const grade5 = row(page, /^Grade 5 A/)
   await expect(grade5).toContainText('Not taken')
   await expect(grade5).toContainText('₹10,000.00')
-  await expect(page.getByText('2 unpaid invoices', { exact: true })).toBeVisible()
+  await expect(page.getByText('2 unpaid fee bills', { exact: true })).toBeVisible()
   await expect(row(page, /^Collected/)).toContainText('₹0.00')
 
   // ------------------------------------------------- meanwhile, elsewhere
@@ -118,7 +118,7 @@ test('the dashboard shows money, people and registers, and follows what happens 
   await expect(collected.getByRole('cell').first()).toHaveText('₹3,000.00')
   await expect(row(page, /^Spent/).getByRole('cell').first()).toHaveText('₹1,200.00')
   await expect(page.getByText('₹1,800.00')).toBeVisible()
-  await expect(page.getByText('2 unpaid invoices', { exact: true })).toBeVisible()
+  await expect(page.getByText('2 unpaid fee bills', { exact: true })).toBeVisible()
 
   const totals = page.getByRole('rowheader', { name: 'Total' }).locator('xpath=..')
   await expect(totals).toContainText('₹10,000.00')

@@ -162,7 +162,7 @@ export function FeeStructuresSection({ onNeedHeads }: { onNeedHeads: () => void 
   async function onDeactivate(structure: FeeStructureResponse) {
     const ok = await confirm({
       title: `Stop billing ${structure.className} with “${structure.name}”?`,
-      description: 'New invoices will not use it. Invoices already generated are not changed.',
+      description: 'New fee bills will not use it. Fee bills already made are not changed.',
       confirmLabel: 'Stop using it',
       tone: 'danger',
     })
@@ -182,7 +182,7 @@ export function FeeStructuresSection({ onNeedHeads }: { onNeedHeads: () => void 
       <CardHeader
         title="Class fees"
         icon={<Layers className="size-[18px]" aria-hidden="true" />}
-        description="What each class pays in the current session. Invoices are generated from these."
+        description="What each class pays in the current session. Fee bills are made from these."
         action={
           canManage && !noHeads ? (
             <Button size="sm" onClick={() => open('new')} leftIcon={<Plus className="size-4" aria-hidden="true" />}>
@@ -203,7 +203,7 @@ export function FeeStructuresSection({ onNeedHeads }: { onNeedHeads: () => void 
             description={
               noHeads
                 ? 'First add fee heads such as tuition and admission, then set what each class pays.'
-                : 'Set what each class pays. Until then, generating invoices bills nobody.'
+                : 'Set what each class pays. Until then, making fee bills charges nobody.'
             }
             icon={<Layers className="size-6" aria-hidden="true" />}
             action={

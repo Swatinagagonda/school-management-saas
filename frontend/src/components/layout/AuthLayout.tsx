@@ -26,7 +26,7 @@ const PANELS = {
     note: 'Staff, parents and students each see only what is theirs.',
     features: [
       { icon: CalendarCheck2, text: 'Attendance, timetables and exam results in one place' },
-      { icon: ReceiptText, text: 'Fee invoices, receipts and defaulter tracking' },
+      { icon: ReceiptText, text: 'Fee bills, receipts and defaulter tracking' },
       { icon: UsersRound, text: 'A Parent Portal and Student Portal for every family' },
       { icon: ShieldCheck, text: "Each school's data kept strictly separate" },
     ],
@@ -37,7 +37,7 @@ const PANELS = {
     features: [
       { icon: CalendarCheck2, text: 'Attendance day by day, and the month at a glance' },
       { icon: GraduationCap, text: 'Exam results and report cards as soon as they are released' },
-      { icon: Wallet, text: 'Fee invoices, receipts and online payment' },
+      { icon: Wallet, text: 'Fee bills, receipts and online payment' },
       { icon: BellRing, text: 'Notices and messages from the school' },
     ],
   },

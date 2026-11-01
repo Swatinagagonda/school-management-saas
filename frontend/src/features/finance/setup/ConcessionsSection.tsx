@@ -135,7 +135,7 @@ export function ConcessionsSection() {
   async function onRevoke(concession: ConcessionResponse) {
     const ok = await confirm({
       title: 'Remove this concession?',
-      description: `${describe(concession)}. Invoices generated from now on charge the full amount; earlier invoices are not changed.`,
+      description: `${describe(concession)}. Fee bills made from now on charge the full amount; earlier fee bills are not changed.`,
       confirmLabel: 'Remove',
       tone: 'danger',
     })
@@ -155,7 +155,7 @@ export function ConcessionsSection() {
       <CardHeader
         title="Concessions"
         icon={<BadgePercent className="size-[18px]" aria-hidden="true" />}
-        description="Discounts for one student, applied when their invoices are generated."
+        description="Discounts for one student, applied when their fee bills are made."
       />
       <CardBody className="space-y-4">
         {student === null ? (

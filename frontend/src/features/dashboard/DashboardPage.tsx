@@ -349,7 +349,7 @@ export function DashboardPage() {
                   label="Dues"
                   value={formatMoney(money.data.outstanding)}
                   tone="warning"
-                  note={`${money.data.unpaidInvoices} unpaid ${money.data.unpaidInvoices === 1 ? 'invoice' : 'invoices'}`}
+                  note={`${money.data.unpaidInvoices} unpaid ${money.data.unpaidInvoices === 1 ? 'fee bill' : 'fee bills'}`}
                 />
                 <Figure label={`Billed in ${monthName}`} value={formatMoney(finance.data.billed)} />
               </dl>
@@ -420,7 +420,7 @@ export function DashboardPage() {
             description="The latest receipts issued"
             action={
               <Link to="/fees/invoices" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800">
-                Invoices
+                Fee bills
                 <ArrowRight className="size-3.5" aria-hidden="true" />
               </Link>
             }
@@ -914,7 +914,7 @@ function attentionItems({ loansToApprove, unpaidInvoices, outstanding, setupTask
       // The amount leads, not the count: a principal acts on money owed, and
       // the finance panel below already states the invoice count.
       label: outstanding ? `${formatMoney(outstanding)} still owed` : 'Fees still owed',
-      detail: `Across ${unpaidInvoices} unpaid ${unpaidInvoices === 1 ? 'invoice' : 'invoices'}`,
+      detail: `Across ${unpaidInvoices} unpaid ${unpaidInvoices === 1 ? 'fee bill' : 'fee bills'}`,
       to: '/fees/defaulters',
       tone: 'danger',
       icon: Receipt,

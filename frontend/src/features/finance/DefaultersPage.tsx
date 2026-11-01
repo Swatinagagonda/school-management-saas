@@ -46,7 +46,7 @@ const COLUMNS: DataColumn<DefaulterRow>[] = [
         <p className="mt-0.5 text-xs text-ink-500">
           {row.admissionNumber}
           {row.className ? ` · ${row.className}` : ''}
-          {row.overdueInvoices > 1 ? ` · ${row.overdueInvoices} invoices` : ''}
+          {row.overdueInvoices > 1 ? ` · ${row.overdueInvoices} fee bills` : ''}
         </p>
         {row.guardianPhone && (
           <a
@@ -63,7 +63,7 @@ const COLUMNS: DataColumn<DefaulterRow>[] = [
   { key: 'admission', header: 'Admission no.', exportOnly: true, value: (r) => r.admissionNumber },
   { key: 'class', header: 'Class', exportOnly: true, value: (r) => r.className },
   { key: 'phone', header: 'Guardian phone', exportOnly: true, value: (r) => r.guardianPhone },
-  { key: 'invoices', header: 'Overdue invoices', exportOnly: true, kind: 'number', value: (r) => r.overdueInvoices },
+  { key: 'invoices', header: 'Overdue fee bills', exportOnly: true, kind: 'number', value: (r) => r.overdueInvoices },
   { key: 'b0', header: '0–30 days', kind: 'money', value: (r) => r.current0To30, cell: (r) => bucket(r.current0To30, 'text-ink-600') },
   { key: 'b31', header: '31–60', kind: 'money', value: (r) => r.days31To60, cell: (r) => bucket(r.days31To60, 'text-warning-700') },
   { key: 'b61', header: '61–90', kind: 'money', value: (r) => r.days61To90, cell: (r) => bucket(r.days61To90, 'text-warning-700') },
@@ -159,7 +159,7 @@ export function DefaultersPage() {
             <EmptyState
               icon={<CheckCircle2 className="size-6" aria-hidden="true" />}
               title="Nobody is overdue"
-              description="Every issued invoice in this view is either paid or not yet due."
+              description="Every issued fee bill in this view is either paid or not yet due."
             />
           )}
 
@@ -183,7 +183,7 @@ export function DefaultersPage() {
                       <p className="mt-0.5 text-xs text-ink-500">
                         {row.admissionNumber}
                         {row.className ? ` · ${row.className}` : ''}
-                        {row.overdueInvoices > 1 ? ` · ${row.overdueInvoices} invoices` : ''}
+                        {row.overdueInvoices > 1 ? ` · ${row.overdueInvoices} fee bills` : ''}
                       </p>
                     </div>
                     <p className="shrink-0 text-right font-semibold text-ink-900">{formatMoney(row.totalOutstanding)}</p>

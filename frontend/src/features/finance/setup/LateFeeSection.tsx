@@ -82,7 +82,7 @@ export function LateFeeSection() {
       void queryClient.invalidateQueries({ queryKey: ['finance'] })
       setForm(null)
       button.markSaved()
-      toast.success('Fee settings saved. Late invoices have been updated.')
+      toast.success('Fee settings saved. Late fee bills have been updated.')
     },
     onError: (err) => setError(err instanceof ApiError ? err.message : 'Could not save the fee settings.'),
   })
@@ -124,7 +124,7 @@ export function LateFeeSection() {
         <CardHeader
           title="Late fee"
           icon={<TimerReset className="size-[18px]" aria-hidden="true" />}
-          description="Added to unpaid invoices after the due date. A concession can exempt a student."
+          description="Added to unpaid fee bills after the due date. A concession can exempt a student."
         />
         <CardBody className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -142,7 +142,7 @@ export function LateFeeSection() {
                 <Input label="Grace days" inputMode="numeric" hint="Days after the due date before it starts"
                   disabled={!canEdit} value={current.lateFeeGraceDays} onChange={(e) => set('lateFeeGraceDays')(e.target.value)} />
                 {mode === 'PER_DAY' && (
-                  <Input label="Maximum per invoice" inputMode="decimal" hint="Leave blank for no limit"
+                  <Input label="Maximum per fee bill" inputMode="decimal" hint="Leave blank for no limit"
                     disabled={!canEdit} value={current.lateFeeMax} onChange={(e) => set('lateFeeMax')(e.target.value)} />
                 )}
               </>

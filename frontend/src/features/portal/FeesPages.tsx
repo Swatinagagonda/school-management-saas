@@ -36,7 +36,7 @@ export function InvoicesPage() {
       isEmpty={(invoices) => invoices.length === 0}
       empty={
         <EmptyState
-          title="No invoices yet"
+          title="No fee bills yet"
           description="Bills the school issues appear here."
           icon={<Receipt className="size-6" aria-hidden="true" />}
         />

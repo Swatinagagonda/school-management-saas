@@ -226,7 +226,7 @@ export function FeeCollectionPage() {
           <div className="lg:col-span-3">
             <Card>
               <CardHeader
-                title={selected ? selected.fullName : 'Outstanding invoices'}
+                title={selected ? selected.fullName : 'Outstanding fee bills'}
                 description={
                   outstanding.length > 0
                     ? `${outstanding.length} unpaid · ${formatMoney(totalDueString)} due`
@@ -250,7 +250,7 @@ export function FeeCollectionPage() {
                 {invoicesQuery.data && invoices.length === 0 && (
                   <EmptyState
                     icon={<Receipt className="size-6" aria-hidden="true" />}
-                    title="No invoices"
+                    title="No fee bills"
                     description="This student has not been billed yet."
                   />
                 )}
@@ -411,7 +411,7 @@ export function FeeCollectionPage() {
                 )}
 
                 <p className="text-xs text-ink-500">
-                  Payment is applied to the oldest unpaid invoice first.
+                  Payment is applied to the oldest unpaid fee bill first.
                 </p>
 
                 <Button

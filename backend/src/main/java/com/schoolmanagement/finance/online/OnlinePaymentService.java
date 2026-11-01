@@ -247,10 +247,10 @@ public class OnlinePaymentService {
                     rupees(attempt.getAmountPaise()));
         }
         if (!invoice.getStatus().acceptsPayment() || invoice.getBalanceAmount().signum() <= 0) {
-            return "The invoice was already paid, or closed, when this payment arrived";
+            return "The fee bill was already paid, or closed, when this payment arrived";
         }
         if (Paise.of(invoice.getBalanceAmount()) != reported.amountPaise()) {
-            return "The invoice now owes %s, not the %s paid".formatted(
+            return "The fee bill now owes %s, not the %s paid".formatted(
                     "Rs " + Money.format(invoice.getBalanceAmount()), rupees(reported.amountPaise()));
         }
         return null;
@@ -261,7 +261,7 @@ public class OnlinePaymentService {
     }
 
     private void tellAdmins(OnlinePayment online, Invoice invoice) {
-        String whose = invoice == null ? "an unknown invoice"
+        String whose = invoice == null ? "an unknown fee bill"
                 : "%s, %s".formatted(invoice.getStudent().fullName(), invoice.getInvoiceNumber());
         dispatcher.dispatch(audiences.schoolAdmins(), new NotificationDispatcher.Message(
                 NotificationType.SYSTEM,

@@ -123,8 +123,8 @@ public class SystemEventListener {
                 audiences.guardiansOf(event.studentIds()),
                 new NotificationDispatcher.Message(
                         NotificationType.INVOICE_GENERATED,
-                        "Fee invoice for %s".formatted(event.periodLabel()),
-                        "A fee invoice for %s is now available. "
+                        "Fee bill for %s".formatted(event.periodLabel()),
+                        "A fee bill for %s is now available. "
                                 .formatted(event.periodLabel())
                                 + "You can view the amount due and payment details in the portal.",
                         "InvoiceRun", null,

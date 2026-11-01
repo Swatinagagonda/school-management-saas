@@ -46,7 +46,7 @@ export function VoucherPrintPage() {
     >
       {sheet && sheet.vouchers.length === 0 && (
         <p className="py-16 text-center text-sm text-ink-600">
-          No unpaid invoices for {monthLabel(period)} in this selection.
+          No unpaid fee bills for {monthLabel(period)} in this selection.
         </p>
       )}
       {sheet?.vouchers.map((voucher) => (

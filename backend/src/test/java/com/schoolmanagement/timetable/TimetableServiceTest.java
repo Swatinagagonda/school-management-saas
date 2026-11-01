@@ -295,7 +295,7 @@ class TimetableServiceTest {
             // guard teacher assignment and exam scheduling use.
             assertThatThrownBy(() -> schedule(sectionA, MONDAY, first, art, null))
                     .isInstanceOf(BusinessRuleException.class)
-                    .hasMessageContaining("not part of Grade 5's curriculum");
+                    .hasMessageContaining("not one of Grade 5's subjects");
         }
 
         @Test

@@ -76,7 +76,7 @@ function ReceiptCopy({ data, copy }: { data: ReceiptPrint; copy: string }) {
       <table className="mt-3 w-full border-collapse text-left">
         <thead>
           <tr className="border-y border-[#111]">
-            <th className="py-1 font-semibold">Invoice</th>
+            <th className="py-1 font-semibold">Fee bill</th>
             <th className="py-1 text-right font-semibold">Amount applied</th>
             <th className="py-1 text-right font-semibold">Still due on it</th>
           </tr>

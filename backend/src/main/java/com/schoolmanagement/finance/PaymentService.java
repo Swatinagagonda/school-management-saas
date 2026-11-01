@@ -180,7 +180,7 @@ public class PaymentService {
 
         if (outstanding.isEmpty()) {
             throw new BusinessRuleException(
-                    "%s has no outstanding invoices to pay against."
+                    "%s has no outstanding fee bills to pay against."
                             .formatted(student.fullName()));
         }
 
@@ -225,29 +225,29 @@ public class PaymentService {
         for (PaymentAllocationRequest line : requested) {
             if (!seen.add(line.invoiceId())) {
                 throw new BusinessRuleException(
-                        "The same invoice appears twice in this payment");
+                        "The same fee bill appears twice in this payment");
             }
 
             Invoice invoice = invoiceRepository.findByUuid(line.invoiceId())
-                    .orElseThrow(() -> ResourceNotFoundException.of("Invoice", line.invoiceId()));
+                    .orElseThrow(() -> ResourceNotFoundException.of("Fee bill", line.invoiceId()));
 
             // A payment for one student must not touch another's invoice, even
             // within the same school -- that would silently move money between
             // families.
             if (!invoice.getStudent().getId().equals(student.getId())) {
                 throw new BusinessRuleException(
-                        "Invoice %s does not belong to %s"
+                        "Fee bill %s does not belong to %s"
                                 .formatted(invoice.getInvoiceNumber(), student.fullName()));
             }
             if (!invoice.getStatus().acceptsPayment()) {
                 throw new BusinessRuleException(
-                        "Invoice %s is %s and cannot take a payment"
+                        "Fee bill %s is %s and cannot take a payment"
                                 .formatted(invoice.getInvoiceNumber(),
                                         invoice.getStatus().name().toLowerCase()));
             }
             if (line.amount().compareTo(invoice.getBalanceAmount()) > 0) {
                 throw new BusinessRuleException(
-                        "Invoice %s has a balance of %s; %s was allocated to it"
+                        "Fee bill %s has a balance of %s; %s was allocated to it"
                                 .formatted(invoice.getInvoiceNumber(),
                                         Money.format(invoice.getBalanceAmount()),
                                         Money.format(line.amount())));

@@ -218,7 +218,7 @@ export function CurriculumPage() {
                   void run(() => addSubject.mutateAsync(), 'Could not add this subject.')
                 }
               >
-                Add to curriculum
+                Add to this class
               </Button>
             </div>
           </CardBody>

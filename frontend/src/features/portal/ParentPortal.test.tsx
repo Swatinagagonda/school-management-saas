@@ -331,7 +331,7 @@ describe('Fees (portal:fees)', () => {
   it('shows an empty state before any invoice is issued', async () => {
     api.fetchChildInvoices.mockResolvedValue([])
     renderPortal(`/portal/children/${CHILD}/invoices`)
-    expect(await screen.findByText('No invoices yet')).toBeInTheDocument()
+    expect(await screen.findByText('No fee bills yet')).toBeInTheDocument()
   })
 
   it('hides the fee tabs and sends a parent without portal:fees away from fee pages', async () => {
