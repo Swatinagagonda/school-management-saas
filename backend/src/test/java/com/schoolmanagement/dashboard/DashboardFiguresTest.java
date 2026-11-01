@@ -5,8 +5,10 @@ import com.schoolmanagement.academics.dto.ClassRequest;
 import com.schoolmanagement.academics.dto.ClassResponse;
 import com.schoolmanagement.academics.dto.SectionRequest;
 import com.schoolmanagement.academics.dto.SectionResponse;
+import com.schoolmanagement.attendance.AttendanceCalendarService;
 import com.schoolmanagement.attendance.AttendanceService;
 import com.schoolmanagement.attendance.AttendanceStatus;
+import com.schoolmanagement.attendance.dto.AttendanceSettingsRequest;
 import com.schoolmanagement.attendance.dto.MarkAttendanceRequest;
 import com.schoolmanagement.attendance.dto.StudentAttendanceEntry;
 import com.schoolmanagement.common.error.BusinessRuleException;
@@ -62,8 +64,10 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -98,6 +102,7 @@ class DashboardFiguresTest {
     @Autowired private ExpenseService expenses;
     @Autowired private PortalAccountService portalAccounts;
     @Autowired private SchoolClock clock;
+    @Autowired private AttendanceCalendarService calendar;
     @Autowired private SchoolRepository schoolRepository;
     @Autowired private PlanRepository planRepository;
     @Autowired private AcademicSessionRepository sessionRepository;
@@ -120,6 +125,10 @@ class DashboardFiguresTest {
 
         LocalDate start = today.minusMonths(6).withDayOfMonth(1);
         as(() -> sessionRepository.save(new AcademicSession("Current", start, start.plusYears(1).minusDays(1), true)));
+        // Every day a working day, so today's register can be taken whichever day the suite runs
+        // (it failed on a Sunday: "SUNDAY is not a working day for this school").
+        as(() -> calendar.updateSettings(new AttendanceSettingsRequest(
+                EnumSet.allOf(DayOfWeek.class), new BigDecimal("75.00"), false, false)));
         ClassResponse five = as(() -> academics.createClass(new ClassRequest("Grade 5", 5, null)));
         ClassResponse six = as(() -> academics.createClass(new ClassRequest("Grade 6", 6, null)));
         fiveA = as(() -> academics.createSection(five.id(), new SectionRequest("A", 40, null)));

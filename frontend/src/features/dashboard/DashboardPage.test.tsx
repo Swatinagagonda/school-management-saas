@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as dashboardApi from '@/api/endpoints/dashboard'
 import * as enquiriesApi from '@/api/endpoints/enquiries'
@@ -115,8 +116,14 @@ function renderDashboard() {
   )
 }
 
+/** Opens "School figures", where the long figures fold (Step D), as a person would. */
+async function openFigures() {
+  await userEvent.click(await screen.findByRole('button', { name: /School figures/ }))
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
   vi.mocked(dashboardApi).fetchClassBoard.mockResolvedValue(board)
   vi.mocked(dashboardApi).fetchClassFees.mockResolvedValue(fees)
   vi.mocked(dashboardApi).fetchMoneyFigures.mockResolvedValue(money)
@@ -223,7 +230,8 @@ describe('Dashboard', () => {
     expect(attention).not.toHaveTextContent(/no register today/i)
     expect(attention).not.toHaveTextContent(/staff not marked/i)
 
-    // Money: today, month and year; net and dues.
+    // Money: today, month and year; net and dues. Under School figures for an administrator.
+    await openFigures()
     const collected = await screen.findByRole('row', { name: /^Collected/ })
     expect(within(collected).getAllByText('₹3,000.00')).toHaveLength(2)
     expect(within(collected).getByText('₹41,000.00')).toBeInTheDocument()
@@ -272,6 +280,9 @@ describe('Dashboard', () => {
 
     renderDashboard()
 
+    // Money leads for an accountant, open; class by class is under School figures.
+    expect(await screen.findByRole('row', { name: /^Collected/ })).toBeInTheDocument()
+    await openFigures()
     const row = await screen.findByRole('row', { name: /^Grade 5 A/ })
     expect(within(row).getByText('₹3,000.00')).toBeInTheDocument()
     expect(screen.queryByRole('columnheader', { name: 'Present' })).not.toBeInTheDocument()
@@ -298,6 +309,60 @@ describe('Dashboard', () => {
 
     renderDashboard()
 
+    await openFigures()
     expect(await screen.findAllByText('Nothing recorded in these twelve months yet.')).toHaveLength(2)
+  })
+
+  it('folds the long figures under "School figures", says what is inside, and remembers it open', async () => {
+    auth.permissions = [
+      'dashboard:admin', 'student:read', 'staff:read', 'attendance:read', 'report:financial', 'invoice:read', 'notice:read',
+    ]
+    renderDashboard()
+    const toggle = await screen.findByRole('button', { name: /School figures/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveTextContent('Class by class, income and expenses, twelve months, recent payments, school and plan')
+    expect(screen.queryByRole('heading', { name: 'Class by class' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Twelve months' })).not.toBeInTheDocument()
+
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    for (const name of ['Class by class', 'Income and expenses', 'Twelve months', 'Recent payments']) {
+      expect(await screen.findByRole('heading', { name }), name).toBeInTheDocument()
+    }
+    expect(localStorage.getItem('dashboard.figuresOpen')).toBe('1')
+  })
+
+  it('every card a role saw before is still on its dashboard, open or under School figures', async () => {
+    const roles: Record<string, [permissions: string[], cards: string[]]> = {
+      admin: [['dashboard:admin', 'student:read', 'staff:read', 'attendance:read', 'attendance:mark', 'report:financial',
+        'invoice:read', 'notice:read', 'staff_attendance:read', 'staff_attendance:mark', 'fee:collect'],
+        ['Students today', 'Staff today', 'Quick links', 'Needs your attention', 'Notice board', 'Class by class',
+          'Income and expenses', 'Twelve months', 'Recent payments']],
+      accountant: [['student:read', 'staff:read', 'report:financial', 'invoice:read', 'notice:read', 'fee:collect'],
+        ['Quick links', 'Needs your attention', 'Notice board', 'Class by class', 'Income and expenses', 'Twelve months', 'Recent payments']],
+      teacher: [['student:read', 'attendance:read', 'attendance:mark', 'notice:read'],
+        ['Students today', 'Needs your attention', 'Notice board', 'Class by class']],
+    }
+    for (const [role, [permissions, cards]] of Object.entries(roles)) {
+      auth.permissions = permissions
+      localStorage.clear()
+      const { unmount } = render(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <ToastProvider><MemoryRouter><DashboardPage /></MemoryRouter></ToastProvider>
+        </QueryClientProvider>,
+      )
+      await screen.findByRole('heading', { name: 'Needs your attention' })
+      const figures = screen.queryByRole('button', { name: /School figures/ })
+      if (figures) await userEvent.click(figures)
+      for (const name of cards) expect(await screen.findByRole('heading', { name }), `${role}: ${name}`).toBeInTheDocument()
+      unmount()
+    }
+  })
+
+  it("a teacher's Class by class stays open, and with nothing else to fold there is no School figures", async () => {
+    auth.permissions = ['student:read', 'attendance:read', 'attendance:mark', 'notice:read']
+    renderDashboard()
+    expect(await screen.findByRole('row', { name: /^Grade 5 A/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /School figures/ })).not.toBeInTheDocument()
   })
 })

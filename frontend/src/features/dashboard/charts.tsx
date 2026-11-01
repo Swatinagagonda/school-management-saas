@@ -147,7 +147,10 @@ export function MonthBars({
           </div>
         </div>
       )}
-      <table className="sr-only">
+      {/* For screen readers. In an sr-only box, not sr-only itself: a table ignores the 1px width and
+          stretched the page 17px past a 360px phone. */}
+      <div className="sr-only">
+      <table>
         <caption>{title}</caption>
         <thead>
           <tr>
@@ -170,6 +173,7 @@ export function MonthBars({
           ))}
         </tbody>
       </table>
+      </div>
     </figure>
   )
 }

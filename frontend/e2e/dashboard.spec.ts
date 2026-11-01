@@ -79,6 +79,10 @@ test('the dashboard shows money, people and registers, and follows what happens 
   await expect(page.getByText('0 with a login')).toBeVisible()
   await expect(page.getByText('0/2')).toBeVisible()
 
+  // Class by class and the money figures are under School figures (Step D); opened once, it stays open
+  // on this device, through the visits and the reload below.
+  await page.getByRole('button', { name: /School figures/ }).click()
+
   const grade5 = row(page, /^Grade 5 A/)
   await expect(grade5).toContainText('Not taken')
   await expect(grade5).toContainText('₹10,000.00')

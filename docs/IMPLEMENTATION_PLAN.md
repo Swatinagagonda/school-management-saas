@@ -3565,6 +3565,28 @@ Layout only: every role reaches exactly the same pages (measured in the running 
   the page shares one choice (`useTheme` tells the others), so the button and the account menu always
   agree. The public pages keep their three-way button.
 
+### Easier to use, Step D: a short dashboard per role (2026-10-31)
+
+Layout only: no card, figure, chart, link or permission removed; no backend change.
+
+- **Today first, in balanced columns.** The top row: the attendance rings beside Quick links. Under it,
+  the rest (Leave requests, students' leave, Enquiries, Needs your attention, setup progress, the notice
+  board) flows into two columns the browser balances by real height (CSS columns, a card never split), so
+  no gap opens on either side whatever the cards hold (owner, 2026-11-01: a fixed left/right split moved
+  the gap from right to left on his school's data). One or two cards stack at full width instead (a
+  teacher's); the columns start at three cards that actually show. One column on a phone, in that order.
+- **The accountant's money leads:** with no registers, Quick links, Income and expenses and Recent payments open the flow.
+- **A teacher's Class by class stays open** below: it is their registers.
+- **"School figures", folded by default** and remembered on the device (`dashboard.figuresOpen`): whatever of
+  Class by class, Income and expenses, Twelve months, Recent payments and School & plan / Setup complete the
+  reader had and is not already shown above. Its line says what is inside.
+- The figures row sizes to the reader's figures (no empty slot for the accountant's four); Needs your
+  attention puts each item's detail under it instead of cutting it off.
+- **360 px phone:** the charts' screen-reader tables sit in an sr-only box (a table ignored the 1px width and
+  pushed the page 17px wide). All 36 menu pages now fit at 360.
+- Page length on a laptop (sample school): admin 3200 → 1304 px, principal 3200 → 1289, accountant 2384 → 1352,
+  clerk 1496 → 1002, teacher 1854 → 1777 (its registers stay open).
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
