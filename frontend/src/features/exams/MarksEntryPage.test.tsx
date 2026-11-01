@@ -12,7 +12,7 @@ import { MarksEntryPage } from './MarksEntryPage'
 vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 'u1' }, can: () => true }) }))
 vi.mock('@/api/endpoints/academics', () => ({ fetchSections: vi.fn() }))
 vi.mock('@/api/endpoints/exams', () => ({
-  fetchExams: vi.fn(), fetchExamSchedules: vi.fn(), fetchMarksSheet: vi.fn(), saveMarks: vi.fn(),
+  fetchExams: vi.fn(), fetchExamSchedules: vi.fn(), fetchMarksSheet: vi.fn(), saveMarks: vi.fn(), fetchMyPapers: vi.fn(),
 }))
 
 const exam = (id: string, name: string, published = false) => ({ id, name, published }) as never

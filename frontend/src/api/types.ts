@@ -1418,6 +1418,22 @@ export interface ExamScheduleRequest {
   room?: string
 }
 
+/** One of the signed-in teacher's own papers still taking marks (GET /results/my-papers). */
+export interface PaperToMark {
+  examId: string
+  examName: string
+  scheduleId: string
+  subjectName: string
+  className: string
+  sectionId: string
+  sectionName: string
+  examDate: string
+  /** Students with a mark or marked absent. */
+  entered: number
+  /** Students enrolled in the section. */
+  total: number
+}
+
 export interface MarksSheetRow {
   studentId: string
   admissionNumber: string
