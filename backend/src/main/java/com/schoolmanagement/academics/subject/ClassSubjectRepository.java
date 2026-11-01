@@ -20,4 +20,7 @@ public interface ClassSubjectRepository extends JpaRepository<ClassSubject, Long
             Long classId, Long subjectId, Long sessionId);
 
     long countBySubjectId(Long subjectId);
+
+    /** Classes studying a subject in one school year: the Subjects page's "studied by N classes". */
+    long countBySubjectIdAndSessionId(Long subjectId, Long sessionId);
 }

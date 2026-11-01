@@ -3780,6 +3780,13 @@ columns; the export file is `fee-bills-<date>.xlsx`). "Curriculum" is gone from 
 to this class", "not used by any class", "one of that class's subjects". Code, database, page addresses, report ids,
 logs and the developer API notes keep their names.
 
+### Subjects page: "studied by N classes" counts this school year (2026-11-02)
+
+It counted a subject's class entries across every school year, so a 10-class school whose next year already
+had Class 2 set up showed "studied by 11 classes". It now counts the current school year only
+(`ClassSubjectRepository.countBySubjectIdAndSessionId`). Deleting a subject still checks every year. One test
+in `AcademicsServiceTest`.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
