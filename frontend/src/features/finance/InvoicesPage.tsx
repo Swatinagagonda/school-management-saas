@@ -3,7 +3,7 @@ import { AlertCircle, FileText, Play } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError } from '@/api/client'
 import { fetchClasses } from '@/api/endpoints/academics'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { fetchInvoices, generateInvoices } from '@/api/endpoints/finance'
 import type { GenerateInvoicesResponse, InvoiceStatus, InvoiceSummary } from '@/api/types'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
@@ -137,7 +137,11 @@ export function InvoicesPage() {
   const [sectionId, setSectionId] = useState('')
   const [voucherPeriod, setVoucherPeriod] = useState(currentPeriod())
   const [pageSize, setPageSize] = usePageSize('invoices')
-  const [classFilter, setClassFilter] = useState<ClassFilter>(NO_CLASS_FILTER)
+  // A class and section named in the link (the class list's "Fees") start the filter; changeable and clearable.
+  const [params] = useSearchParams()
+  const [classFilter, setClassFilter] = useState<ClassFilter>(() =>
+    params.get('classId') ? { classId: params.get('classId')!, sectionId: params.get('sectionId') ?? '' } : NO_CLASS_FILTER,
+  )
   const [statusFilter, setStatusFilter] = useState<InvoiceStatus | ''>('')
   const { campusId, campuses } = useCampusScope()
   const [error, setError] = useState<string | null>(null)

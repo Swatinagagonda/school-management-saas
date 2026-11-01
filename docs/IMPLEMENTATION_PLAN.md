@@ -3824,6 +3824,15 @@ nothing too wide (before: "4 Release results" on a second row below 700px, and N
   "2 of 9 students". On a phone Transfer and Withdraw move to their own line so names show in full. Nothing new
   is saved; Transfer, Withdraw and Promote are unchanged.
 
+### Classes clean-up step 6: quick links on the class list (2026-11-02)
+
+Under a class list's title: Attendance (today's attendance for the section), Timetable (the section's week)
+and Fees (Fee bills filtered to the class and section), each shown only to people who can already open that
+page. The timetable now starts on a section named in the link (`?sectionId=`), and Fee bills' list filter on a
+class and section named in it (`?classId=&sectionId=`); both stay changeable, and the "Make this month's fee
+bills" form is not filled in from the link. Clicks from the class list: attendance 3 → 1, timetable 4 → 1, the
+section's fee bills 6 → 1.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
