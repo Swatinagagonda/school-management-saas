@@ -2,10 +2,12 @@ import { useQuery } from '@tanstack/react-query'
 import {
   ArrowRight,
   Banknote,
+  BarChart3,
   CalendarCheck2,
   CalendarDays,
   CalendarRange,
   CheckCircle2,
+  ChevronDown,
   CloudSun,
   ClipboardCheck,
   GraduationCap,
@@ -23,7 +25,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { Fragment, useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import {
@@ -173,12 +175,395 @@ export function DashboardPage() {
     .filter(Boolean)
     .join(' \u00b7 ') || 'Your school at a glance'
 
+  // How many figures this reader gets in the row under the greeting.
+  const kpiCount = [canStudents && !students.isError, canStudents && !students.isError, canStaff && !staff.isError,
+    canAttendance && !board.isError, canFinance && !finance.isError].filter(Boolean).length
+
   const attention = attentionItems({
     loansToApprove: canApproveLoans ? (loans.data?.length ?? 0) : 0,
     unpaidInvoices: canFinance ? (money.data?.unpaidInvoices ?? 0) : 0,
     outstanding: canFinance ? money.data?.outstanding : undefined,
     setupTasks,
   })
+
+  // ------------------------------------------------------------ the cards
+  // Each card once, here; the layout below places them for the reader's role
+  // (Step D, 2026-10-31). Nothing is dropped: a card either shows near the
+  // top, or under "School figures", for exactly the roles that saw it before.
+  const studentsToday = canAttendance && (
+      <Card className="min-w-0">
+        <CardHeader
+          icon={<CalendarCheck2 className="size-[18px]" aria-hidden="true" />}
+          title="Students today"
+        />
+        {board.isPending ? (
+          <PanelSkeleton rows={2} />
+        ) : board.isError ? (
+          <ErrorState message={errorMessage(board.error)} onRetry={() => void board.refetch()} />
+        ) : totals == null || totals.strength === 0 ? (
+          <EmptyState
+            icon={<CalendarCheck2 className="size-6" aria-hidden="true" />}
+            title="No students in a section"
+            description="The register appears here once children are enrolled."
+          />
+        ) : (
+          <CardBody className="py-2.5">
+            <StudentRing totals={totals} />
+            {/* Under the ring, not beside the title: CardHeader lets a
+                wide action squeeze the heading, and "Students today"
+                was being truncated to "Students to...". */}
+            <CardAction
+              to={can('attendance:mark') ? '/attendance/mark' : '/attendance'}
+              icon={<ClipboardCheck className="size-3.5" aria-hidden="true" />}
+              label={can('attendance:mark') ? 'Take attendance' : 'Open registers'}
+            />
+          </CardBody>
+        )}
+      </Card>
+  )
+  const staffTodayCard = canStaffAttendance && (
+      <Card className="min-w-0">
+        <CardHeader
+          icon={<UserCheck className="size-[18px]" aria-hidden="true" />}
+          title="Staff today"
+        />
+        {staffToday.isPending ? (
+          <PanelSkeleton rows={2} />
+        ) : staffToday.isError ? (
+          <ErrorState message={errorMessage(staffToday.error)} onRetry={() => void staffToday.refetch()} />
+        ) : staffToday.data.staff.length === 0 ? (
+          <EmptyState
+            icon={<UserCheck className="size-6" aria-hidden="true" />}
+            title="No staff yet"
+            description="Staff attendance appears here once staff are added."
+          />
+        ) : (
+          <CardBody className="py-2.5">
+            <StaffRing day={staffToday.data} />
+            {/* A principal holds staff_attendance:read and not
+                :mark, so they get the register to look at rather
+                than a button that would refuse them. */}
+            <CardAction
+              to="/staff/attendance"
+              icon={<UserCheck className="size-3.5" aria-hidden="true" />}
+              label={can('staff_attendance:mark') ? 'Mark staff attendance' : 'Open staff register'}
+            />
+          </CardBody>
+        )}
+      </Card>
+  )
+  const quickLinksCard = quickLinks.length > 0 && (
+      <Card className="min-w-0">
+        <CardHeader icon={<Sparkles className="size-[18px]" aria-hidden="true" />} title="Quick links" />
+        {/* Three across, so six tiles are two rows rather than four. */}
+        <CardBody className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 lg:grid-cols-3">
+          {quickLinks.map((shortcut) => (
+            <Link
+              key={shortcut.to}
+              to={shortcut.to}
+              className="flex flex-col items-center gap-1 rounded-lg border border-ink-200/80 px-1 py-2 text-center transition-colors hover:border-brand-200 hover:bg-brand-50"
+            >
+              <span className="flex size-7 items-center justify-center rounded-md bg-brand-50 text-brand-700">
+                <shortcut.icon className="size-3.5" aria-hidden="true" />
+              </span>
+              <span className="text-[10px] font-medium leading-tight text-ink-700">{shortcut.label}</span>
+            </Link>
+          ))}
+        </CardBody>
+      </Card>
+  )
+  const classByClass = (canAttendance || canFinance) && (
+        <Card>
+          <CardHeader
+            icon={<LayoutList className="size-[18px]" aria-hidden="true" />}
+            title="Class by class"
+            description={[canAttendance && "Today's register", canFinance && `${monthName} fees`].filter(Boolean).join(' and ')}
+            action={
+              canAttendance ? (
+                <Link to="/attendance" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800">
+                  Registers
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </Link>
+              ) : undefined
+            }
+          />
+          {(canAttendance && board.isPending) || (canFinance && classFees.isPending) ? (
+            <PanelSkeleton rows={3} />
+          ) : board.isError || classFees.isError ? (
+            <ErrorState
+              message={errorMessage(board.error ?? classFees.error)}
+              onRetry={() => {
+                if (board.isError) void board.refetch()
+                if (classFees.isError) void classFees.refetch()
+              }}
+            />
+          ) : (board.data?.rows.length ?? classFees.data?.rows.length ?? 0) === 0 ? (
+            <EmptyState
+              icon={<LayoutList className="size-6" aria-hidden="true" />}
+              title="No sections yet"
+              description="Classes appear here once sections are set up for the current session."
+            />
+          ) : (
+            <ClassTable board={board.data} fees={classFees.data} />
+          )}
+        </Card>
+  )
+  const incomeAndExpenses = canFinance && (
+        <Card>
+          <CardHeader
+            icon={<Banknote className="size-[18px]" aria-hidden="true" />}
+            title="Income and expenses"
+            description={money.data ? `Today, ${monthName} and the year from 1 April` : 'Fees collected and money spent'}
+            action={
+              <Link to="/finance" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800">
+                Overview
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            }
+          />
+          {finance.isPending || money.isPending ? (
+            <PanelSkeleton rows={2} />
+          ) : finance.isError || money.isError ? (
+            <ErrorState
+              message={errorMessage(finance.error ?? money.error)}
+              onRetry={() => {
+                if (finance.isError) void finance.refetch()
+                if (money.isError) void money.refetch()
+              }}
+            />
+          ) : (
+            <CardBody>
+              <MoneyTable money={money.data} />
+              <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <Figure
+                  label={`Net in ${monthName}`}
+                  value={formatMoney(money.data.netThisMonth)}
+                  tone={money.data.netThisMonth.startsWith('-') ? 'warning' : 'success'}
+                  note="Collected minus spent"
+                />
+                <Figure
+                  label="Dues"
+                  value={formatMoney(money.data.outstanding)}
+                  tone="warning"
+                  note={`${money.data.unpaidInvoices} unpaid ${money.data.unpaidInvoices === 1 ? 'invoice' : 'invoices'}`}
+                />
+                <Figure label={`Billed in ${monthName}`} value={formatMoney(finance.data.billed)} />
+              </dl>
+              {Object.keys(finance.data.collectedByMethod).length > 0 && (
+                <div className="mt-5 border-t border-ink-100 pt-4">
+                  <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-500">Collected by method</p>
+                  <ul className="space-y-2.5">
+                    {Object.entries(finance.data.collectedByMethod)
+                      .sort(([, a], [, b]) => compareMoney(b, a))
+                      .map(([method, value]) => (
+                        <li key={method} className="grid grid-cols-[7rem_1fr_auto] items-center gap-3 text-sm">
+                          <span className="truncate text-ink-600">{humanize(method)}</span>
+                          <Progress
+                            value={amount(value)}
+                            max={amount(finance.data.collected)}
+                            label={`${humanize(method)} share of collections`}
+                            size="sm"
+                          />
+                          <span className="text-right font-medium text-ink-900 tabular">{formatMoney(value)}</span>
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              )}
+            </CardBody>
+          )}
+        </Card>
+  )
+  const twelveMonths = canFinance && money.data && (
+        <Card>
+          <CardHeader
+            icon={<TrendingUp className="size-[18px]" aria-hidden="true" />}
+            title="Twelve months"
+            description="Fees collected against money spent, and each month's fees paid and unpaid"
+          />
+          <CardBody className="grid gap-8 lg:grid-cols-2">
+            <div className="min-w-0">
+              <p className="mb-2 text-sm font-medium text-ink-900">Income and expenses</p>
+              <MonthBars
+                title="Income and expenses by month"
+                groups={money.data.months.map((m) => ({ month: m.month, values: { income: m.income, expenses: m.expenses } }))}
+                series={[
+                  { key: 'income', label: 'Collected', fill: 'fill-success-500', swatch: 'bg-success-500' },
+                  { key: 'expenses', label: 'Spent', fill: 'fill-danger-500', swatch: 'bg-danger-500' },
+                ]}
+              />
+            </div>
+            <div className="min-w-0">
+              <p className="mb-2 text-sm font-medium text-ink-900">Fees paid and unpaid</p>
+              <MonthBars
+                title="Each month's fees, paid and unpaid"
+                stacked
+                groups={money.data.months.map((m) => ({ month: m.month, values: { paid: m.paid, unpaid: m.unpaid } }))}
+                series={[
+                  { key: 'paid', label: 'Paid', fill: 'fill-brand-500', swatch: 'bg-brand-500' },
+                  { key: 'unpaid', label: 'Unpaid', fill: 'fill-warning-500', swatch: 'bg-warning-500' },
+                ]}
+              />
+            </div>
+          </CardBody>
+        </Card>
+  )
+  const recentPayments = canPayments && (
+        <Card>
+          <CardHeader
+            icon={<Receipt className="size-[18px]" aria-hidden="true" />}
+            title="Recent payments"
+            description="The latest receipts issued"
+            action={
+              <Link to="/fees/invoices" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800">
+                Invoices
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            }
+          />
+          {payments.isPending ? (
+            <PanelSkeleton rows={3} />
+          ) : payments.isError ? (
+            <ErrorState message={errorMessage(payments.error)} onRetry={() => void payments.refetch()} />
+          ) : payments.data.content.length === 0 ? (
+            <EmptyState
+              icon={<Receipt className="size-6" aria-hidden="true" />}
+              title="No payments yet"
+              description="Receipts appear here as fees are collected."
+            />
+          ) : (
+            <ul className="divide-y divide-ink-100">
+              {payments.data.content.map((payment) => (
+                <li key={payment.id} className="flex items-center gap-3 px-5 py-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-success-50 text-success-600 ring-1 ring-success-100">
+                    <Receipt className="size-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-ink-900">{payment.studentName}</p>
+                    <p className="truncate text-xs text-ink-500">
+                      {payment.receiptNumber} · {humanize(payment.method)} ·{' '}
+                      {new Date(payment.paymentDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                    </p>
+                  </div>
+                  <span
+                    className={cn(
+                      'text-sm font-semibold tabular',
+                      payment.reversal ? 'text-danger-600' : 'text-ink-900',
+                    )}
+                  >
+                    {formatMoney(payment.amount)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+  )
+  const noticeBoard = canNotices && (
+        <Card>
+          <CardHeader
+            icon={<Megaphone className="size-[18px]" aria-hidden="true" />}
+            title="Notice board"
+            action={
+              <Link to="/notices" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800">
+                All
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            }
+          />
+          {notices.isPending ? (
+            <PanelSkeleton rows={3} />
+          ) : notices.isError ? (
+            <ErrorState message={errorMessage(notices.error)} onRetry={() => void notices.refetch()} />
+          ) : notices.data.length === 0 ? (
+            <EmptyState
+              icon={<Megaphone className="size-6" aria-hidden="true" />}
+              title="Nothing on the board"
+              description="Published notices for staff appear here."
+            />
+          ) : (
+            <ul className="divide-y divide-ink-100">
+              {notices.data.slice(0, 4).map((notice) => (
+                <li key={notice.id} className="px-5 py-3.5">
+                  <div className="flex items-start gap-2">
+                    {notice.pinned && <Pin className="mt-0.5 size-3.5 shrink-0 text-brand-600" aria-label="Pinned" />}
+                    <p className="min-w-0 flex-1 text-sm font-medium text-ink-900">{notice.title}</p>
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-xs leading-5 text-ink-500">{notice.content}</p>
+                  <p className="mt-1.5 text-xs text-ink-500">
+                    {notice.audienceLabel}
+                    {notice.publishedAt &&
+                      ` · ${new Date(notice.publishedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+  )
+
+  // Money is the accountant's day: with no registers to show, their money cards
+  // lead. A teacher's day is their registers: Class by class stays open.
+  const moneyFirst = (canFinance || canPayments) && !canAttendance && !canStaffAttendance
+  const registersOpen = canAttendance && !canFinance
+  const rings = (studentsToday || staffTodayCard) && (
+    <div className={cn('grid gap-3', studentsToday && staffTodayCard && 'sm:grid-cols-2')}>
+      {studentsToday}
+      {staffTodayCard}
+    </div>
+  )
+  const setupCard = isAdmin && admin.isPending ? (
+    <Card>
+      <PanelSkeleton rows={3} />
+    </Card>
+  ) : isAdmin && admin.data && setupIncomplete ? <SetupProgress tasks={setupTasks} /> : null
+  // Under the top row, the rest flows into two columns that the browser balances by their real
+  // height, whatever is in them (owner, 2026-11-01: a fixed left and right split left a gap on
+  // one side or the other as the cards' contents changed). One column on a phone, in this order.
+  const flow = [
+    // With no rings beside it at the top, Quick links leads the flow.
+    !rings && quickLinksCard && <Fragment key="links">{quickLinksCard}</Fragment>,
+    // The accountant's day.
+    moneyFirst && incomeAndExpenses && <Fragment key="income">{incomeAndExpenses}</Fragment>,
+    moneyFirst && recentPayments && <Fragment key="payments">{recentPayments}</Fragment>,
+    // Waiting on the reader, so above what merely needs attention.
+    can('leave:approve') && <LeaveRequestsCard key="leave" />,
+    // A class teacher's own class; or, for the principal, what came to them while a class teacher is away.
+    (can('attendance:mark') || can('leave:approve')) && <StudentLeaveCard key="student-leave" />,
+    // Families asking about a place: booked visits first.
+    can('enquiry:read') && <EnquiriesCard key="enquiries" />,
+    <Attention key="attention" items={attention} />,
+    setupCard && <Fragment key="setup">{setupCard}</Fragment>,
+    noticeBoard && <Fragment key="notices">{noticeBoard}</Fragment>,
+  ].filter(Boolean)
+  // The long figures, folded under "School figures" unless already shown above.
+  const figures = [
+    !registersOpen && classByClass && <Fragment key="classes">{classByClass}</Fragment>,
+    !moneyFirst && incomeAndExpenses && <Fragment key="income">{incomeAndExpenses}</Fragment>,
+    twelveMonths && <Fragment key="twelve">{twelveMonths}</Fragment>,
+    !moneyFirst && recentPayments && <Fragment key="payments">{recentPayments}</Fragment>,
+    isAdmin && admin.data && <SchoolPlan key="plan" data={admin.data} />,
+    isAdmin && admin.data && !setupIncomplete && (
+      <Card key="setup-done">
+        <CardBody className="flex items-center gap-3">
+          <span className="flex size-9 items-center justify-center rounded-full bg-success-50 text-success-600 ring-1 ring-success-100">
+            <CheckCircle2 className="size-5" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-sm font-semibold text-ink-900">Setup complete</p>
+            <p className="text-xs text-ink-500">Every available setup step is done.</p>
+          </div>
+        </CardBody>
+      </Card>
+    ),
+  ].filter(Boolean)
+  const figureNames = [
+    !registersOpen && (canAttendance || canFinance) && 'class by class',
+    !moneyFirst && canFinance && 'income and expenses',
+    canFinance && 'twelve months',
+    !moneyFirst && canPayments && 'recent payments',
+    isAdmin && 'school and plan',
+  ].filter(Boolean) as string[]
 
   return (
     <PageContainer width="wide">
@@ -231,9 +616,9 @@ export function DashboardPage() {
       )}
 
       {/* ------------------------------------------------------------ KPIs */}
-      {/* Five across on a laptop, two across on a phone, and never a second
-          row on either: a figure that wraps out of sight is not a KPI. */}
-      <div className="mb-2.5 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      {/* One row on a laptop, as many across as this reader has figures (no
+          empty slot at the end), two across on a phone. */}
+      <div className={cn('mb-2.5 grid grid-cols-2 gap-3', KPI_COLUMNS[kpiCount] ?? 'lg:grid-cols-5')}>
         {canStudents && !students.isError && (
           <MiniStat
             label="Students"
@@ -298,371 +683,30 @@ export function DashboardPage() {
         )}
       </div>
 
-      {/* ------------------------------------------- rings, attention, links */}
-      {/* items-start: without it the Quick links card stretches to match the
-          taller left column, which is the opposite of compact. */}
-      <div className="mb-4 grid items-start gap-3 lg:grid-cols-3">
-        <div className="min-w-0 space-y-3 lg:col-span-2">
-          <div className="grid gap-3 sm:grid-cols-2">
-            {canAttendance && (
-              <Card className="min-w-0">
-                <CardHeader
-                  icon={<CalendarCheck2 className="size-[18px]" aria-hidden="true" />}
-                  title="Students today"
-                />
-                {board.isPending ? (
-                  <PanelSkeleton rows={2} />
-                ) : board.isError ? (
-                  <ErrorState message={errorMessage(board.error)} onRetry={() => void board.refetch()} />
-                ) : totals == null || totals.strength === 0 ? (
-                  <EmptyState
-                    icon={<CalendarCheck2 className="size-6" aria-hidden="true" />}
-                    title="No students in a section"
-                    description="The register appears here once children are enrolled."
-                  />
-                ) : (
-                  <CardBody className="py-2.5">
-                    <StudentRing totals={totals} />
-                    {/* Under the ring, not beside the title: CardHeader lets a
-                        wide action squeeze the heading, and "Students today"
-                        was being truncated to "Students to...". */}
-                    <CardAction
-                      to={can('attendance:mark') ? '/attendance/mark' : '/attendance'}
-                      icon={<ClipboardCheck className="size-3.5" aria-hidden="true" />}
-                      label={can('attendance:mark') ? 'Take attendance' : 'Open registers'}
-                    />
-                  </CardBody>
-                )}
-              </Card>
-            )}
-            {canStaffAttendance && (
-              <Card className="min-w-0">
-                <CardHeader
-                  icon={<UserCheck className="size-[18px]" aria-hidden="true" />}
-                  title="Staff today"
-                />
-                {staffToday.isPending ? (
-                  <PanelSkeleton rows={2} />
-                ) : staffToday.isError ? (
-                  <ErrorState message={errorMessage(staffToday.error)} onRetry={() => void staffToday.refetch()} />
-                ) : staffToday.data.staff.length === 0 ? (
-                  <EmptyState
-                    icon={<UserCheck className="size-6" aria-hidden="true" />}
-                    title="No staff yet"
-                    description="Staff attendance appears here once staff are added."
-                  />
-                ) : (
-                  <CardBody className="py-2.5">
-                    <StaffRing day={staffToday.data} />
-                    {/* A principal holds staff_attendance:read and not
-                        :mark, so they get the register to look at rather
-                        than a button that would refuse them. */}
-                    <CardAction
-                      to="/staff/attendance"
-                      icon={<UserCheck className="size-3.5" aria-hidden="true" />}
-                      label={can('staff_attendance:mark') ? 'Mark staff attendance' : 'Open staff register'}
-                    />
-                  </CardBody>
-                )}
-              </Card>
-            )}
-          </div>
-
-          {/* Waiting on the reader, so above what merely needs attention. */}
-          {can('leave:approve') && <LeaveRequestsCard />}
-          {/* A class teacher's own class; or, for the principal, what came to them while a class teacher is away. */}
-          {(can('attendance:mark') || can('leave:approve')) && <StudentLeaveCard />}
-          {/* Families asking about a place: booked visits first. */}
-          {can('enquiry:read') && <EnquiriesCard />}
-
-          <Attention items={attention} />
+      {/* ---------------------------------------------- today, and to do */}
+      {/* The top row: today's attendance rings beside Quick links, about the same height. */}
+      {rings && (
+        <div className="mb-3 grid items-start gap-3 lg:grid-cols-3">
+          <div className="min-w-0 lg:col-span-2">{rings}</div>
+          {quickLinksCard}
         </div>
-
-        {quickLinks.length > 0 && (
-          <Card className="min-w-0">
-            <CardHeader icon={<Sparkles className="size-[18px]" aria-hidden="true" />} title="Quick links" />
-            {/* Three across, so six tiles are two rows rather than four. */}
-            <CardBody className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 lg:grid-cols-3">
-              {quickLinks.map((shortcut) => (
-                <Link
-                  key={shortcut.to}
-                  to={shortcut.to}
-                  className="flex flex-col items-center gap-1 rounded-lg border border-ink-200/80 px-1 py-2 text-center transition-colors hover:border-brand-200 hover:bg-brand-50"
-                >
-                  <span className="flex size-7 items-center justify-center rounded-md bg-brand-50 text-brand-700">
-                    <shortcut.icon className="size-3.5" aria-hidden="true" />
-                  </span>
-                  <span className="text-[10px] font-medium leading-tight text-ink-700">{shortcut.label}</span>
-                </Link>
-              ))}
-            </CardBody>
-          </Card>
-        )}
-      </div>
-
-      {/* ------------------------------------------------ class by class */}
-      {(canAttendance || canFinance) && (
-        <Card className="mt-6">
-          <CardHeader
-            icon={<LayoutList className="size-[18px]" aria-hidden="true" />}
-            title="Class by class"
-            description={[canAttendance && "Today's register", canFinance && `${monthName} fees`].filter(Boolean).join(' and ')}
-            action={
-              canAttendance ? (
-                <Link to="/attendance" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800">
-                  Registers
-                  <ArrowRight className="size-3.5" aria-hidden="true" />
-                </Link>
-              ) : undefined
-            }
-          />
-          {(canAttendance && board.isPending) || (canFinance && classFees.isPending) ? (
-            <PanelSkeleton rows={3} />
-          ) : board.isError || classFees.isError ? (
-            <ErrorState
-              message={errorMessage(board.error ?? classFees.error)}
-              onRetry={() => {
-                if (board.isError) void board.refetch()
-                if (classFees.isError) void classFees.refetch()
-              }}
-            />
-          ) : (board.data?.rows.length ?? classFees.data?.rows.length ?? 0) === 0 ? (
-            <EmptyState
-              icon={<LayoutList className="size-6" aria-hidden="true" />}
-              title="No sections yet"
-              description="Classes appear here once sections are set up for the current session."
-            />
-          ) : (
-            <ClassTable board={board.data} fees={classFees.data} />
-          )}
-        </Card>
       )}
-
-      {/* ---------------------------------------------------------- panels */}
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <div className="min-w-0 space-y-6 lg:col-span-2">
-          {canFinance && (
-            <Card>
-              <CardHeader
-                icon={<Banknote className="size-[18px]" aria-hidden="true" />}
-                title="Income and expenses"
-                description={money.data ? `Today, ${monthName} and the year from 1 April` : 'Fees collected and money spent'}
-                action={
-                  <Link to="/finance" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800">
-                    Overview
-                    <ArrowRight className="size-3.5" aria-hidden="true" />
-                  </Link>
-                }
-              />
-              {finance.isPending || money.isPending ? (
-                <PanelSkeleton rows={2} />
-              ) : finance.isError || money.isError ? (
-                <ErrorState
-                  message={errorMessage(finance.error ?? money.error)}
-                  onRetry={() => {
-                    if (finance.isError) void finance.refetch()
-                    if (money.isError) void money.refetch()
-                  }}
-                />
-              ) : (
-                <CardBody>
-                  <MoneyTable money={money.data} />
-                  <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <Figure
-                      label={`Net in ${monthName}`}
-                      value={formatMoney(money.data.netThisMonth)}
-                      tone={money.data.netThisMonth.startsWith('-') ? 'warning' : 'success'}
-                      note="Collected minus spent"
-                    />
-                    <Figure
-                      label="Dues"
-                      value={formatMoney(money.data.outstanding)}
-                      tone="warning"
-                      note={`${money.data.unpaidInvoices} unpaid ${money.data.unpaidInvoices === 1 ? 'invoice' : 'invoices'}`}
-                    />
-                    <Figure label={`Billed in ${monthName}`} value={formatMoney(finance.data.billed)} />
-                  </dl>
-                  {Object.keys(finance.data.collectedByMethod).length > 0 && (
-                    <div className="mt-5 border-t border-ink-100 pt-4">
-                      <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-500">Collected by method</p>
-                      <ul className="space-y-2.5">
-                        {Object.entries(finance.data.collectedByMethod)
-                          .sort(([, a], [, b]) => compareMoney(b, a))
-                          .map(([method, value]) => (
-                            <li key={method} className="grid grid-cols-[7rem_1fr_auto] items-center gap-3 text-sm">
-                              <span className="truncate text-ink-600">{humanize(method)}</span>
-                              <Progress
-                                value={amount(value)}
-                                max={amount(finance.data.collected)}
-                                label={`${humanize(method)} share of collections`}
-                                size="sm"
-                              />
-                              <span className="text-right font-medium text-ink-900 tabular">{formatMoney(value)}</span>
-                            </li>
-                          ))}
-                      </ul>
-                    </div>
-                  )}
-                </CardBody>
-              )}
-            </Card>
-          )}
-
-          {canFinance && money.data && (
-            <Card>
-              <CardHeader
-                icon={<TrendingUp className="size-[18px]" aria-hidden="true" />}
-                title="Twelve months"
-                description="Fees collected against money spent, and each month's fees paid and unpaid"
-              />
-              <CardBody className="grid gap-8 lg:grid-cols-2">
-                <div className="min-w-0">
-                  <p className="mb-2 text-sm font-medium text-ink-900">Income and expenses</p>
-                  <MonthBars
-                    title="Income and expenses by month"
-                    groups={money.data.months.map((m) => ({ month: m.month, values: { income: m.income, expenses: m.expenses } }))}
-                    series={[
-                      { key: 'income', label: 'Collected', fill: 'fill-success-500', swatch: 'bg-success-500' },
-                      { key: 'expenses', label: 'Spent', fill: 'fill-danger-500', swatch: 'bg-danger-500' },
-                    ]}
-                  />
-                </div>
-                <div className="min-w-0">
-                  <p className="mb-2 text-sm font-medium text-ink-900">Fees paid and unpaid</p>
-                  <MonthBars
-                    title="Each month's fees, paid and unpaid"
-                    stacked
-                    groups={money.data.months.map((m) => ({ month: m.month, values: { paid: m.paid, unpaid: m.unpaid } }))}
-                    series={[
-                      { key: 'paid', label: 'Paid', fill: 'fill-brand-500', swatch: 'bg-brand-500' },
-                      { key: 'unpaid', label: 'Unpaid', fill: 'fill-warning-500', swatch: 'bg-warning-500' },
-                    ]}
-                  />
-                </div>
-              </CardBody>
-            </Card>
-          )}
-
-          {canPayments && (
-            <Card>
-              <CardHeader
-                icon={<Receipt className="size-[18px]" aria-hidden="true" />}
-                title="Recent payments"
-                description="The latest receipts issued"
-                action={
-                  <Link to="/fees/invoices" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800">
-                    Invoices
-                    <ArrowRight className="size-3.5" aria-hidden="true" />
-                  </Link>
-                }
-              />
-              {payments.isPending ? (
-                <PanelSkeleton rows={3} />
-              ) : payments.isError ? (
-                <ErrorState message={errorMessage(payments.error)} onRetry={() => void payments.refetch()} />
-              ) : payments.data.content.length === 0 ? (
-                <EmptyState
-                  icon={<Receipt className="size-6" aria-hidden="true" />}
-                  title="No payments yet"
-                  description="Receipts appear here as fees are collected."
-                />
-              ) : (
-                <ul className="divide-y divide-ink-100">
-                  {payments.data.content.map((payment) => (
-                    <li key={payment.id} className="flex items-center gap-3 px-5 py-3">
-                      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-success-50 text-success-600 ring-1 ring-success-100">
-                        <Receipt className="size-4" aria-hidden="true" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-ink-900">{payment.studentName}</p>
-                        <p className="truncate text-xs text-ink-500">
-                          {payment.receiptNumber} · {humanize(payment.method)} ·{' '}
-                          {new Date(payment.paymentDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
-                        </p>
-                      </div>
-                      <span
-                        className={cn(
-                          'text-sm font-semibold tabular',
-                          payment.reversal ? 'text-danger-600' : 'text-ink-900',
-                        )}
-                      >
-                        {formatMoney(payment.amount)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-          )}
-        </div>
-
-        <div className="min-w-0 space-y-6">
-          {isAdmin && admin.isPending && (
-            <Card>
-              <PanelSkeleton rows={3} />
-            </Card>
-          )}
-          {isAdmin && admin.data && setupIncomplete && <SetupProgress tasks={setupTasks} />}
-
-          {canNotices && (
-            <Card>
-              <CardHeader
-                icon={<Megaphone className="size-[18px]" aria-hidden="true" />}
-                title="Notice board"
-                action={
-                  <Link to="/notices" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800">
-                    All
-                    <ArrowRight className="size-3.5" aria-hidden="true" />
-                  </Link>
-                }
-              />
-              {notices.isPending ? (
-                <PanelSkeleton rows={3} />
-              ) : notices.isError ? (
-                <ErrorState message={errorMessage(notices.error)} onRetry={() => void notices.refetch()} />
-              ) : notices.data.length === 0 ? (
-                <EmptyState
-                  icon={<Megaphone className="size-6" aria-hidden="true" />}
-                  title="Nothing on the board"
-                  description="Published notices for staff appear here."
-                />
-              ) : (
-                <ul className="divide-y divide-ink-100">
-                  {notices.data.slice(0, 4).map((notice) => (
-                    <li key={notice.id} className="px-5 py-3.5">
-                      <div className="flex items-start gap-2">
-                        {notice.pinned && <Pin className="mt-0.5 size-3.5 shrink-0 text-brand-600" aria-label="Pinned" />}
-                        <p className="min-w-0 flex-1 text-sm font-medium text-ink-900">{notice.title}</p>
-                      </div>
-                      <p className="mt-1 line-clamp-2 text-xs leading-5 text-ink-500">{notice.content}</p>
-                      <p className="mt-1.5 text-xs text-ink-500">
-                        {notice.audienceLabel}
-                        {notice.publishedAt &&
-                          ` · ${new Date(notice.publishedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-          )}
-
-          {isAdmin && admin.data && <SchoolPlan data={admin.data} />}
-          {isAdmin && admin.data && !setupIncomplete && (
-            <Card>
-              <CardBody className="flex items-center gap-3">
-                <span className="flex size-9 items-center justify-center rounded-full bg-success-50 text-success-600 ring-1 ring-success-100">
-                  <CheckCircle2 className="size-5" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="text-sm font-semibold text-ink-900">Setup complete</p>
-                  <p className="text-xs text-ink-500">Every available setup step is done.</p>
-                </div>
-              </CardBody>
-            </Card>
-          )}
-        </div>
+      {/* The rest in two balanced columns from a laptop up (CSS columns); a card is never split. One
+          or two cards cannot balance (a teacher's), so they stack at full width instead: the columns
+          start at three cards that actually show (a leave card with nothing waiting draws nothing). */}
+      <div data-dashboard-flow className="mb-4 gap-3 lg:[&:has(>:not(:empty)~:not(:empty)~:not(:empty))]:columns-2">
+        {flow.map((card, index) => (
+          <div key={index} className="mb-3 min-w-0 break-inside-avoid [&:empty]:hidden">
+            {card}
+          </div>
+        ))}
       </div>
+
+      {/* A teacher's registers, class by class, open: it is their day. */}
+      {registersOpen && classByClass && <div className="mt-6">{classByClass}</div>}
+
+      {/* --------------------------------------------- the long figures */}
+      {figures.length > 0 && <SchoolFigures names={figureNames}>{figures}</SchoolFigures>}
 
       {!isAdmin && !canStudents && !canStaff && !canAttendance && !canFinance && !canNotices && !canStaffAttendance && (
         <Card className="mt-6">
@@ -678,6 +722,66 @@ export function DashboardPage() {
 }
 
 /* -------------------------------------------------------------------------- */
+
+/** The figures row's columns on a laptop, by how many figures there are. Full class names, so Tailwind keeps them. */
+const KPI_COLUMNS: Record<number, string> = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5' }
+
+const FIGURES_OPEN_KEY = 'dashboard.figuresOpen'
+
+function readFiguresOpen(): boolean {
+  try {
+    return localStorage.getItem(FIGURES_OPEN_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The long figures (class by class, money, the year), folded by default so the
+ * dashboard is one short screen (Step D, 2026-10-31). One click opens them;
+ * the choice is remembered on this device.
+ */
+function SchoolFigures({ names, children }: { names: string[]; children: ReactNode }) {
+  const [open, setOpen] = useState(readFiguresOpen)
+  const id = useId()
+  function toggle() {
+    setOpen((value) => {
+      try {
+        localStorage.setItem(FIGURES_OPEN_KEY, value ? '0' : '1')
+      } catch {
+        // Not remembered; it still opens for this visit.
+      }
+      return !value
+    })
+  }
+  const list = names.join(', ')
+  return (
+    <section className="mt-6" aria-label="School figures">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={open}
+        aria-controls={id}
+        className="flex w-full items-center gap-3 rounded-xl border border-ink-200/80 bg-white px-5 py-3.5 text-left shadow-xs transition-colors hover:bg-ink-50"
+      >
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+          <BarChart3 className="size-[18px]" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-ink-900">School figures</span>
+          <span className="block truncate text-xs text-ink-500">{list.charAt(0).toUpperCase() + list.slice(1)}</span>
+        </span>
+        <span className="text-sm font-medium text-brand-700">{open ? 'Hide' : 'Show'}</span>
+        <ChevronDown className={cn('size-4 text-ink-500 transition-transform', open && 'rotate-180')} aria-hidden="true" />
+      </button>
+      {open && (
+        <div id={id} className="mt-3 space-y-6">
+          {children}
+        </div>
+      )}
+    </section>
+  )
+}
 
 /** The one action a ring card offers, full width under the chart. */
 function CardAction({ to, icon, label }: { to: string; icon: ReactNode; label: string }) {
@@ -857,9 +961,11 @@ function Attention({ items }: { items: AttentionItem[] }) {
                 <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-md', ATTENTION_TONES[item.tone])}>
                   <item.icon className="size-3.5" aria-hidden="true" />
                 </span>
-                <span className="min-w-0 flex-1 sm:truncate">
-                  <span className="block text-sm font-medium leading-tight text-ink-900 sm:inline">{item.label}</span>
-                  <span className="block text-xs leading-tight text-ink-500 sm:ml-2 sm:inline">{item.detail}</span>
+                {/* The figure, and under it what it is: on two lines, so neither is cut off in the narrow
+                    right-hand column (Step D). */}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium leading-tight text-ink-900">{item.label}</span>
+                  <span className="block text-xs leading-tight text-ink-500">{item.detail}</span>
                 </span>
                 <ArrowRight className="size-4 shrink-0 text-ink-300" aria-hidden="true" />
               </Link>
