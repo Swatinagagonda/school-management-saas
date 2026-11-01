@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { fetchReceiptPrint } from '@/api/endpoints/finance'
 import type { ReceiptPrint } from '@/api/types'
+import { sectionLabel } from '@/lib/sectionLabel'
 import { formatMoney } from '../money'
 import { methodLabel, printDate } from './format'
 import { LetterheadBlock, Paper, PrintShell } from './PrintShell'
@@ -48,7 +49,7 @@ export function ReceiptPrintPage() {
 
 function ReceiptCopy({ data, copy }: { data: ReceiptPrint; copy: string }) {
   const { payment, school } = data
-  const place = [data.className, data.sectionName && `Section ${data.sectionName}`].filter(Boolean).join(', ')
+  const place = [data.className, data.sectionName && sectionLabel(data.sectionName)].filter(Boolean).join(', ')
 
   return (
     <section className="break-inside-avoid px-6 py-5 text-[12px] leading-snug" aria-label={copy}>

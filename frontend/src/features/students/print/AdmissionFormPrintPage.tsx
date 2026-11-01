@@ -5,6 +5,7 @@ import type { AdmissionFormPrint, Gender, Relationship } from '@/api/types'
 import { PersonPhoto } from '@/components/ui/PersonPhoto'
 import { LetterheadBlock, Paper, PrintShell } from '@/features/finance/print/PrintShell'
 import { printDate } from '@/features/finance/print/format'
+import { sectionLabel } from '@/lib/sectionLabel'
 
 const GENDER: Record<Gender, string> = { FEMALE: 'Female', MALE: 'Male', OTHER: 'Other' }
 
@@ -43,7 +44,7 @@ export function AdmissionFormPrintPage() {
 function AdmissionForm({ data }: { data: AdmissionFormPrint }) {
   const { student, letterhead } = data
   const placement = data.className
-    ? [data.className, data.sectionName && `Section ${data.sectionName}`].filter(Boolean).join(', ')
+    ? [data.className, data.sectionName && sectionLabel(data.sectionName)].filter(Boolean).join(', ')
     : 'Not yet placed'
 
   return (

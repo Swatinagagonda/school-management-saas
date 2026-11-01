@@ -3812,6 +3812,18 @@ nothing too wide (before: "4 Release results" on a second row below 700px, and N
 - **StepGuide:** Next step can be a button (a step on the same page) and can read just "Next step"; on a phone a
   long current step name ends in "…" (full name as a tooltip) so the line still fits.
 
+### Classes clean-up step 3: tidy-up (2026-11-02)
+
+- **"Section Section B":** a section a school named "Section B" is no longer shown with "Section" twice, on
+  Classes and on the receipt, fee voucher and admission form prints (`lib/sectionLabel.ts`). Names are kept as
+  entered.
+- **Classes page:** each class and section row's Edit and Delete are in a "⋯" menu; Subjects & teachers, Add
+  section and Class list stay as buttons (47 → 35 buttons and links on the sample school's page).
+- **Class list:** each row starts with its roll number, in roll order as numbers (2 before 10; the server sorted
+  them as text), students without one last by name. A search box finds by name or an exact roll number, with
+  "2 of 9 students". On a phone Transfer and Withdraw move to their own line so names show in full. Nothing new
+  is saved; Transfer, Withdraw and Promote are unchanged.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

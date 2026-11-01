@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, GraduationCap, Layers, Plus, Users } from 'lucide-react'
+import { AlertCircle, GraduationCap, Layers, MoreHorizontal, Plus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
@@ -27,6 +27,8 @@ import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { Menu } from '@/components/ui/Menu'
+import { sectionLabel } from '@/lib/sectionLabel'
 import { useSaved } from '@/lib/useSaved'
 import { ClassSetupGuide } from './ClassSetupGuide'
 
@@ -58,6 +60,11 @@ const sectionSchema = z.object({
 
 type ClassValues = z.infer<typeof classSchema>
 type SectionValues = z.infer<typeof sectionSchema>
+
+/** The "⋯" button holding a row's Edit and Delete, as on the lists. */
+const MORE_TRIGGER =
+  'inline-flex size-9 items-center justify-center rounded-lg border border-ink-200 bg-white text-ink-500 shadow-xs ' +
+  'transition-colors hover:bg-ink-50 hover:text-ink-900 aria-expanded:bg-ink-50'
 
 /** A link that looks like a small secondary button: one control, one Tab stop (not a button inside a link). */
 const LINK_BUTTON =
@@ -433,20 +440,17 @@ export function ClassesPage() {
                         >
                           Add section
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => openClassForm(schoolClass)}
-                        >
-                          Edit
-                        </Button>
-                        <Button
-                          variant="dangerGhost"
-                          size="sm"
-                          onClick={() => void onDeleteClass(schoolClass)}
-                        >
-                          Delete
-                        </Button>
+                        <Menu
+                          label={`More for ${schoolClass.name}`}
+                          floating
+                          triggerTitle="More"
+                          trigger={<MoreHorizontal className="size-4" aria-hidden="true" />}
+                          triggerClassName={MORE_TRIGGER}
+                          items={[
+                            { kind: 'button', label: 'Edit class', onSelect: () => openClassForm(schoolClass) },
+                            { kind: 'button', label: 'Delete class', tone: 'danger', onSelect: () => void onDeleteClass(schoolClass) },
+                          ]}
+                        />
                       </>
                     )}
                   </div>
@@ -469,7 +473,7 @@ export function ClassesPage() {
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2">
                               <p className="text-sm font-medium text-ink-900">
-                                Section {section.name}
+                                {sectionLabel(section.name)}
                               </p>
                               {full && <Badge tone="warning">Full</Badge>}
                             </div>
@@ -489,22 +493,17 @@ export function ClassesPage() {
                               Class list
                             </Link>
                             {canManage && (
-                              <>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => openSectionForm(schoolClass, section)}
-                                >
-                                  Edit
-                                </Button>
-                                <Button
-                                  variant="dangerGhost"
-                                  size="sm"
-                                  onClick={() => void onDeleteSection(section)}
-                                >
-                                  Delete
-                                </Button>
-                              </>
+                              <Menu
+                                label={`More for ${schoolClass.name} ${sectionLabel(section.name)}`}
+                                floating
+                                triggerTitle="More"
+                                trigger={<MoreHorizontal className="size-4" aria-hidden="true" />}
+                                triggerClassName={MORE_TRIGGER}
+                                items={[
+                                  { kind: 'button', label: 'Edit section', onSelect: () => openSectionForm(schoolClass, section) },
+                                  { kind: 'button', label: 'Delete section', tone: 'danger', onSelect: () => void onDeleteSection(section) },
+                                ]}
+                              />
                             )}
                           </div>
                         </li>

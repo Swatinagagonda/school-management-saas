@@ -87,3 +87,32 @@ describe('ClassesPage', () => {
     expect(await screen.findByLabelText(/^Capacity/)).toHaveValue(null)
   })
 })
+
+describe('ClassesPage tidy-up', () => {
+  beforeEach(() => {
+    vi.mocked(academicsApi.fetchClasses).mockResolvedValue([{
+      ...CLASS_5,
+      sections: [{ ...CLASS_5.sections[0]!, id: 's-b', name: 'Section B', displayName: 'Class 5 - Section B' }],
+    } as SchoolClassResponse])
+    vi.mocked(staffApi.fetchTeachers).mockResolvedValue([])
+    vi.mocked(academicsApi.fetchClassSetup).mockResolvedValue({
+      classes: 1, classesWithoutSections: 0, sectionsWithoutClassTeacher: 1, firstClassMissingSections: 'c5',
+      classesWithoutSubjects: 1, classesWithSubjectsUntaught: 0, firstClassMissingTeachers: 'c5', studentsNotInAClass: 0, firstSection: 's-b',
+    })
+  })
+
+  it('shows a section named "Section B" once, not "Section Section B", and keeps Edit and Delete in its ⋯ menu', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <ToastProvider><ConfirmProvider><MemoryRouter><ClassesPage /></MemoryRouter></ConfirmProvider></ToastProvider>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText('Section B')).toBeInTheDocument()
+    expect(screen.queryByText('Section Section B')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'More for Class 5 Section B' }))
+    expect(screen.getByRole('menuitem', { name: 'Edit section' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Delete section' })).toBeInTheDocument()
+  })
+})

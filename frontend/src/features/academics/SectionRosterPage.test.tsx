@@ -60,6 +60,36 @@ beforeEach(() => {
   vi.mocked(academicsApi.enrolStudent).mockResolvedValue({} as never)
 })
 
+describe('The class list: roll numbers first, and a search box', () => {
+  it('lists by roll number as numbers (2 before 10), students without one last, each row starting with the roll', async () => {
+    vi.mocked(academicsApi.fetchRoster).mockResolvedValue([
+      placed('x', 'Zara Ali', null), placed('t', 'Tara Das', '10'), placed('a', 'Asha Rao', '2'), placed('m', 'Meena Iyer', null),
+    ])
+    renderPage()
+    const rows = await screen.findAllByRole('listitem')
+    expect(rows.map((row) => row.textContent?.slice(0, 12))).toEqual([
+      expect.stringMatching(/^2Asha Rao/), expect.stringMatching(/^10Tara Das/), expect.stringMatching(/^–Meena Iyer/), expect.stringMatching(/^–Zara Ali/),
+    ])
+    expect(within(rows[0]!).getByLabelText('Roll 2')).toBeInTheDocument()
+  })
+
+  it('finds by name, or by a roll number exactly', async () => {
+    vi.mocked(academicsApi.fetchRoster).mockResolvedValue([placed('a', 'Asha Rao', '1'), placed('b', 'Bilal Khan', '7'), placed('c', 'Kavya Singh', '17')])
+    const user = userEvent.setup()
+    renderPage()
+    const box = await screen.findByRole('searchbox', { name: 'Find a student by name or roll number' })
+    await user.type(box, '7')
+    expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual([expect.stringContaining('Bilal Khan')])
+    expect(screen.getByText('1 of 3 students')).toBeInTheDocument()
+    await user.clear(box)
+    await user.type(box, 'kav')
+    expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual([expect.stringContaining('Kavya Singh')])
+    await user.clear(box)
+    await user.type(box, 'nobody')
+    expect(screen.getByText('No student matches “nobody”.')).toBeInTheDocument()
+  })
+})
+
 describe('Adding a student who is in no class (a section\'s class list)', () => {
   it('starts folded under a small link, and asks for nothing until opened', async () => {
     renderPage()
