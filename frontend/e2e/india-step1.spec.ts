@@ -220,7 +220,7 @@ test('a new school sets up fees, admits siblings and collects its first payment'
     await page.goto('/fees/invoices')
     await page.locator('#period').fill('2026-09')
     await page.getByRole('button', { name: 'Generate' }).click()
-    await expect(page.getByText(/2 invoice\(s\) generated for Sept 2026/)).toBeVisible()
+    await expect(page.getByText(/2 fee bill\(s\) made for Sep 2026/)).toBeVisible()
     await expect(page.getByText('₹2,50,000.00').first()).toBeVisible()
   })
 
