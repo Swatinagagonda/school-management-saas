@@ -3796,6 +3796,22 @@ takes its own row. `ExamSteps` uses it unchanged. Measured: one line at 360–13
 nothing too wide (before: "4 Release results" on a second row below 700px, and Next step below the steps at
 1024–1150px).
 
+### Classes clean-up step 2: the class set-up guide (2026-11-02)
+
+- **Server, read only:** `GET /api/v1/academics/setup-status` (`academics:read`): classes, classes without
+  sections, sections without a class teacher, classes without subjects, classes with a subject untaught in a
+  section, and active students in no class, for the current school year, with where each Next step goes
+  (`ClassSetupService`, `ClassSetupController`; one test in `AcademicsServiceTest`). No permission or data
+  change. The timetable is left out, as the owner chose.
+- **Classes page:** four steps (Add classes, Sections and class teachers, Subjects & teachers, Students in
+  classes), each ticked by itself; the first open step says what is missing ("8 sections have no class
+  teacher") and has Next step: the Add class form, the first class missing a section or class teacher, that
+  class's Subjects & teachers page, or a class list with "Add a student who isn't in any class" open (`?add=1`).
+  All done, it folds to "Class setup complete ✓", which opens again (remembered on this device). Shown to
+  people who can take a step (`academics:manage` or `student:update`); a step they cannot take is greyed.
+- **StepGuide:** Next step can be a button (a step on the same page) and can read just "Next step"; on a phone a
+  long current step name ends in "…" (full name as a tooltip) so the line still fits.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

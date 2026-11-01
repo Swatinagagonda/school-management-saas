@@ -533,6 +533,19 @@ export interface SectionRequest {
   classTeacherId?: string | null
 }
 
+/** How far class set-up has got this school year; each `first…` is where that step's Next step goes. */
+export interface ClassSetupStatus {
+  classes: number
+  classesWithoutSections: number
+  sectionsWithoutClassTeacher: number
+  firstClassMissingSections?: string | null
+  classesWithoutSubjects: number
+  classesWithSubjectsUntaught: number
+  firstClassMissingTeachers?: string | null
+  studentsNotInAClass: number
+  firstSection?: string | null
+}
+
 export interface SubjectResponse {
   id: string
   name: string
