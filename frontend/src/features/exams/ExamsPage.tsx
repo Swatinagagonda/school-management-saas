@@ -28,6 +28,7 @@ import { cn } from '@/lib/cn'
 import { localToday, showDate } from '@/lib/dates'
 import { ExamSteps } from './ExamSteps'
 import { MarksheetSettingsCard } from './MarksheetSettingsCard'
+import { useConfirmPublish } from './publishCheck'
 
 const STATUS_TONES: Record<ExamStatus, BadgeTone> = {
   DRAFT: 'neutral',
@@ -52,6 +53,7 @@ function today(): string {
  */
 export function ExamsPage() {
   const confirm = useConfirm()
+  const confirmPublish = useConfirmPublish()
   const toast = useToast()
   const queryClient = useQueryClient()
   const { can } = useAuth()
@@ -226,14 +228,7 @@ export function ExamsPage() {
   }
 
   async function onPublish(exam: ExamResponse) {
-    const confirmed = await confirm({
-      title: `Publish ${exam.name}?`,
-      description:
-        'Results become visible to families and marks become read-only. ' +
-        'This cannot be undone.',
-      confirmLabel: 'Publish results',
-    })
-    if (!confirmed) return
+    if (!(await confirmPublish(exam))) return
 
     await run(
       () => publish.mutateAsync(exam.id),

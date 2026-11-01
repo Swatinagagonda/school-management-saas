@@ -3714,6 +3714,21 @@ no permission changed; office clerks still have no exam permissions.
 - Clicks, measured: create an exam and reach its Add paper form, 3 before, 2 after; from a paper's marks to that
   section's results, 5 before, 1 after.
 
+### Exams step 8: publish from Results, with a check first (2026-11-01)
+
+- **Server, read only:** each paper in `GET /api/v1/exams/{id}/schedules` now carries `studentsMissing`:
+  students enrolled in the paper's class with neither a mark nor an absent entry (a student marked absent is not
+  missing). New `ExamResultRepository.countDoneForSchedule`; one test in `ExamServiceTest`. No permission or
+  data change.
+- **Results:** arriving with nothing chosen opens the last exam and section while signed in (or the only exam),
+  with "Your last choice: …. Change it above." A Publish button on a draft for those with `marks:publish`; the
+  Publish button on Exams stays.
+- **Before Publish, on both pages:** one confirm listing each paper with students missing ("Hindi (Grade 5): 3
+  students missing.") or "All papers have marks.", and that parents and students will see the results once
+  published. Publishing is still allowed with marks missing, once confirmed. `publishCheck.ts`.
+- Clicks, measured: Results tab to the section's results, 5 before, 1 after; results checked to published, 3
+  before, 2 after.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

@@ -45,6 +45,17 @@ public interface ExamResultRepository extends JpaRepository<ExamResult, Long> {
     /** How many marks have been entered for a paper, for progress display. */
     long countByExamScheduleId(Long scheduleId);
 
+    /**
+     * Students enrolled in the paper's class who have a mark or are marked absent: the "done" side of the check
+     * before publishing. A row for a student no longer enrolled is not counted.
+     */
+    @Query("SELECT COUNT(r) FROM ExamResult r WHERE r.examSchedule.id = :scheduleId "
+            + "AND (r.absent = true OR r.marksObtained IS NOT NULL) "
+            + "AND EXISTS (SELECT 1 FROM Enrollment e WHERE e.student = r.student "
+            + "AND e.schoolClass = r.examSchedule.schoolClass AND e.session = r.examSchedule.exam.session "
+            + "AND e.status = com.schoolmanagement.people.enrollment.EnrollmentStatus.ENROLLED)")
+    long countDoneForSchedule(@Param("scheduleId") Long scheduleId);
+
     @Query("SELECT COUNT(r) FROM ExamResult r WHERE r.examSchedule.exam.id = :examId")
     long countForExam(@Param("examId") Long examId);
 }

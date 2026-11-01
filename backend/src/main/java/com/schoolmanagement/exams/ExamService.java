@@ -335,7 +335,18 @@ public class ExamService {
                 schedule.getMaxMarks().toPlainString(),
                 schedule.getPassingMarks().toPlainString(),
                 schedule.getRoom(),
-                resultRepository.countByExamScheduleId(schedule.getId()));
+                resultRepository.countByExamScheduleId(schedule.getId()),
+                studentsMissing(schedule));
+    }
+
+    /**
+     * Students enrolled in the paper's class with neither a mark nor an absent entry (owner, 2026-11-01: a
+     * student marked absent is not missing). Read only; shown in the check before publishing.
+     */
+    private long studentsMissing(ExamSchedule schedule) {
+        long enrolled = enrollmentRepository.countEnrolledInClass(
+                schedule.getSchoolClass().getId(), schedule.getExam().getSession().getId());
+        return Math.max(0, enrolled - resultRepository.countDoneForSchedule(schedule.getId()));
     }
 
 }

@@ -1405,6 +1405,8 @@ export interface ExamScheduleResponse {
   passingMarks: string
   room: string | null
   marksEntered: number
+  /** Enrolled students with neither a mark nor an absent entry. */
+  studentsMissing: number
 }
 
 export interface ExamScheduleRequest {

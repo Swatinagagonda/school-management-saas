@@ -1,23 +1,26 @@
-import { useQuery } from '@tanstack/react-query'
-import { Award, Layers, Trophy } from 'lucide-react'
-import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Award, Layers, Send, Trophy } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import { fetchSections } from '@/api/endpoints/academics'
-import { fetchClassResults, fetchCorrections, fetchExams } from '@/api/endpoints/exams'
+import { fetchClassResults, fetchCorrections, fetchExams, publishExam } from '@/api/endpoints/exams'
 import type { MarkCorrectionEntry, StudentResultResponse } from '@/api/types'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { useToast } from '@/components/ui/ToastProvider'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { PrintLink } from '@/features/finance/print/PrintLink'
+import { readExamChoice, rememberExamChoice } from '@/lib/examChoice'
 import { ExamSteps } from './ExamSteps'
 import { CombinedResultDialog } from './CombinedResultDialog'
 import { CorrectionHistoryDialog, CorrectMarkDialog } from './CorrectMarkDialog'
 import { byPosition, INCOMPLETE_NOTE, OUTCOME_LABELS, OUTCOME_TONES } from './outcome'
+import { useConfirmPublish } from './publishCheck'
 
 /**
  * Ranked results for one section.
@@ -44,8 +47,60 @@ export function ResultsPage() {
     enabled: Boolean(examId && sectionId),
   })
 
-  const { can } = useAuth()
+  const { user, can } = useAuth()
   const canCorrect = can('marks:correct')
+  const canPublish = can('marks:publish')
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const confirmPublish = useConfirmPublish()
+  const publish = useMutation({
+    mutationFn: publishExam,
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['exams'] }),
+  })
+
+  // Arriving with nothing chosen (owner, 2026-11-01): the reader's last exam and section while signed in, or
+  // else the only exam there is. Shown below the pickers, and changed there like any choice.
+  const [openedEmpty] = useState(() => !params.get('examId'))
+  const [lastChoice] = useState(() => readExamChoice(user?.id))
+  const [chose, setChose] = useState(false)
+  const exams = examsQuery.data
+  const started = useRef(false)
+  useEffect(() => {
+    if (started.current || !exams) return
+    started.current = true
+    if (examId) return
+    const last = lastChoice.examId && exams.some((e) => e.id === lastChoice.examId) ? lastChoice : null
+    const pick = last?.examId ?? (exams.length === 1 ? exams[0]!.id : null)
+    if (!pick) return
+    setParams((current) => {
+      const next = new URLSearchParams(current)
+      next.set('examId', pick)
+      if (last?.sectionId && !next.get('sectionId')) next.set('sectionId', last.sectionId)
+      return next
+    })
+  }, [exams, examId, lastChoice, setParams])
+  const exam = exams?.find((e) => e.id === examId)
+  const section = sectionsQuery.data?.find((s) => s.id === sectionId)
+  const chosenFor =
+    !chose && openedEmpty && exam
+      ? lastChoice.examId === exam.id
+        ? `Your last choice: ${exam.name}${section && lastChoice.sectionId === section.id ? ` · ${section.displayName}` : ''}.`
+        : exams?.length === 1 ? `Filled in for you: ${exam.name}, the only exam.` : null
+      : null
+
+  useEffect(() => {
+    if (examId || sectionId) rememberExamChoice(user?.id, { ...(examId ? { examId } : {}), ...(sectionId ? { sectionId } : {}) })
+  }, [examId, sectionId, user?.id])
+
+  async function onPublish() {
+    if (!exam || !(await confirmPublish(exam))) return
+    try {
+      await publish.mutateAsync(exam.id)
+      toast.success(`${exam.name} published.`)
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Could not publish this exam.')
+    }
+  }
   const [correcting, setCorrecting] = useState<StudentResultResponse | null>(null)
   const [history, setHistory] = useState<StudentResultResponse | null>(null)
   const [combining, setCombining] = useState(false)
@@ -88,6 +143,7 @@ export function ResultsPage() {
   }
 
   function setParam(key: string, value: string) {
+    setChose(true)
     const next = new URLSearchParams(params)
     next.set(key, value)
     setParams(next)
@@ -148,6 +204,11 @@ export function ResultsPage() {
               </select>
             </div>
           </div>
+          {chosenFor && (
+            <p className="mt-3 text-xs text-ink-600" data-testid="chosen-for-you">
+              {chosenFor} Change it above.
+            </p>
+          )}
         </CardBody>
       </Card>
 
@@ -219,7 +280,15 @@ export function ResultsPage() {
                     <PrintLink to={`/print/tabulation/${examId}?sectionId=${sectionId}`} label="Tabulation sheet" />
                   </>
                 ) : (
-                  <Badge tone="warning">Draft — not visible to families · prints once published</Badge>
+                  <>
+                    <Badge tone="warning">Draft — not visible to families · prints once published</Badge>
+                    {canPublish && exam && (
+                      <Button size="sm" onClick={() => void onPublish()} disabled={publish.isPending}>
+                        <Send className="size-4" aria-hidden="true" />
+                        Publish
+                      </Button>
+                    )}
+                  </>
                 )}
                 <Button variant="secondary" size="sm" onClick={() => setCombining(true)}>
                   <Layers className="size-4" aria-hidden="true" />
