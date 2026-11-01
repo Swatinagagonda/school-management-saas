@@ -3787,6 +3787,15 @@ had Class 2 set up showed "studied by 11 classes". It now counts the current sch
 (`ClassSubjectRepository.countBySubjectIdAndSessionId`). Deleting a subject still checks every year. One test
 in `AcademicsServiceTest`.
 
+### Classes clean-up step 1: the Exams guide on one line (2026-11-02)
+
+The step guide is now a shared piece, `components/ui/StepGuide.tsx`, sized by the room it has: all step
+names from about 900px of room; below that a finished step shows only its tick; below about 480px only the
+current step keeps its name (names stay as a tooltip and for screen readers); on a phone the Next step button
+takes its own row. `ExamSteps` uses it unchanged. Measured: one line at 360–1366px for admin and teacher,
+nothing too wide (before: "4 Release results" on a second row below 700px, and Next step below the steps at
+1024–1150px).
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
