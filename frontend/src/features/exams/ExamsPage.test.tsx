@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -212,3 +212,26 @@ describe("Adding papers: the subject's stored marks", () => {
     expect(screen.queryByTestId('paper-note')).not.toBeInTheDocument()
   })
 })
+
+describe('After creating an exam', () => {
+  it('the new exam opens straight on its Add paper form, ready for the class', async () => {
+    vi.mocked(exams.createExam).mockResolvedValue(EXAM as never)
+    vi.mocked(exams.fetchExamSchedules).mockResolvedValue([] as never)
+    await openForm()
+    vi.mocked(exams.fetchExams).mockResolvedValue([EXAM] as never)
+    await userEvent.type(screen.getByLabelText('Name', { exact: true }), 'Half Yearly')
+    await userEvent.click(screen.getByRole('button', { name: 'Create exam' }))
+    expect(await screen.findByRole('button', { name: 'Hide papers' })).toBeInTheDocument()
+    const classBox = await screen.findByLabelText('Class', { exact: true })
+    await vi.waitFor(() => expect(classBox).toHaveFocus())
+    expect(screen.getByLabelText('Exam date')).toHaveValue('2026-12-07')
+  })
+
+  it('shows the four steps; "Next step: Enter marks" once an exam has papers', async () => {
+    await openPapers()
+    const steps = within(screen.getByRole('navigation', { name: 'Exam steps' }))
+    expect(steps.getByText('Schedule papers').closest('[aria-current="step"]')).not.toBeNull()
+    expect(screen.getByRole('link', { name: /Next step: Enter marks/ })).toHaveAttribute('href', '/exams/marks?examId=x1')
+  })
+})
+

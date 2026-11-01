@@ -131,4 +131,10 @@ describe('Entering marks with the fewest clicks', () => {
     expect(where).toContain('sectionId=a5')
     expect(screen.getByTestId('chosen-for-you')).toHaveTextContent('Your last choice: Unit Test 1')
   })
+
+  it('"Next step: Release results" opens Results with the exam and section already chosen', async () => {
+    renderAt('?examId=x1&scheduleId=en&sectionId=a5')
+    await screen.findByTestId('entered-count')
+    expect(screen.getByRole('link', { name: /Next step: Release results/ })).toHaveAttribute('href', '/exams/results?examId=x1&sectionId=a5')
+  })
 })

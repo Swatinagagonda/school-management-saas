@@ -21,6 +21,7 @@ import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { cn } from '@/lib/cn'
 import { readExamChoice, rememberExamChoice } from '@/lib/examChoice'
+import { ExamSteps } from './ExamSteps'
 import { PapersToMarkCard } from './PapersToMark'
 import { usePapersToMark } from './papersToMarkQuery'
 import { useSaved } from '@/lib/useSaved'
@@ -58,7 +59,7 @@ export function MarksEntryPage() {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
-  const { user } = useAuth()
+  const { user, can } = useAuth()
   // A teacher's own papers, one click each (owner, 2026-11-01). Only someone with a staff record has any.
   const myPapers = usePapersToMark(user?.staffMember === true)
   // What the page had to go on when it opened: no exam in the address, and the reader's last choice.
@@ -266,6 +267,14 @@ export function MarksEntryPage() {
       <PageHeader
         title="Enter marks"
         description="One paper at a time. Re-saving updates the grid; it never duplicates."
+      />
+
+      {/* Onwards to the results, with the exam and section already chosen. */}
+      <ExamSteps
+        current={3}
+        next={examId && can('result:read')
+          ? { label: 'Release results', to: `/exams/results?examId=${examId}${sectionId ? `&sectionId=${sectionId}` : ''}` }
+          : undefined}
       />
 
       {myPapers.data && myPapers.data.length > 0 && (
