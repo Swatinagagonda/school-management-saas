@@ -82,8 +82,9 @@ describe('ClassesPage', () => {
   it('opens the edit form with an empty capacity box, not the word "undefined"', async () => {
     renderPage()
     await screen.findByText('Section A')
-    const edits = screen.getAllByRole('button', { name: /^Edit/ })
-    await userEvent.click(edits[edits.length - 1]!)
+    // Edit is in the section's "⋯" menu since 2026-11-02.
+    await userEvent.click(screen.getByRole('button', { name: 'More for Class 5 Section A' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit section' }))
     expect(await screen.findByLabelText(/^Capacity/)).toHaveValue(null)
   })
 })
