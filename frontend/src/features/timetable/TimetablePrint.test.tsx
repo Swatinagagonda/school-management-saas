@@ -72,7 +72,12 @@ describe('Printing a timetable', () => {
     expect(first).toHaveTextContent('08:30–09:15')
     // Subject in bold, then the teacher and the room.
     expect(within(first).getByText('Mathematics')).toHaveClass('font-bold')
-    expect(first).toHaveTextContent(/Mathematics\s*Deepa Menon\s*·\s*Room 5A/)
+    expect(first).toHaveTextContent(/Mathematics\s*Deepa Menon\s*Room 5A/)
+    // The room on its own line, with no dot in front of it.
+    const room = within(first).getAllByTestId('print-room')[0]!
+    expect(room).toHaveClass('flex')
+    expect(room.textContent).toBe('Room 5A')
+    expect(first.textContent).not.toContain('·')
     // A break: one full-width row with its name and times.
     const breakRow = within(table).getByRole('row', { name: /Short break/ })
     expect(within(breakRow).getByRole('rowheader')).toHaveAttribute('colspan', '3')
@@ -90,7 +95,9 @@ describe('Printing a timetable', () => {
     expect(screen.getByTestId('print-details')).toHaveTextContent(/^Session 2026-2027$/)
     const first = within(table).getByRole('row', { name: /Period 1/ })
     expect(within(first).getByText('Grade 5 - A')).toHaveClass('font-bold')
-    expect(first).toHaveTextContent(/Grade 5 - A\s*Mathematics\s*·\s*Room 5A/)
+    expect(first).toHaveTextContent(/Grade 5 - A\s*Mathematics\s*Room 5A/)
+    expect(within(first).getAllByTestId('print-room')[0]!.textContent).toBe('Room 5A')
+    expect(first.textContent).not.toContain('·')
     expect(timetable.fetchTeacherTimetable).toHaveBeenCalledWith('t1')
   })
 
