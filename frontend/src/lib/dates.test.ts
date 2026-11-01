@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { localMonth, localToday, showDate, showDateTime, showMonth } from './dates'
+import { dayMonth, localMonth, localToday, showDate, showDateTime, showMonth } from './dates'
 
 describe('localToday', () => {
   it('uses the local calendar day, not the UTC one', () => {
@@ -33,5 +33,11 @@ describe('dates as people read them', () => {
     expect(showMonth('Term 1')).toBe('Term 1')
     // The same three letters for every month: "Sep", never the browser's "Sept".
     expect(showMonth('2026-09')).toBe('Sep 2026')
+  })
+
+  it('writes short dates for rows with the same month names', () => {
+    expect(dayMonth(new Date(2026, 8, 7))).toBe('7 Sep')
+    expect(dayMonth(new Date(2026, 8, 7), { weekday: true })).toBe('Mon, 7 Sep')
+    expect(dayMonth(new Date(2026, 8, 7), { year: true })).toBe('7 Sep 2026')
   })
 })

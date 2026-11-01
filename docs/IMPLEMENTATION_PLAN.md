@@ -3851,6 +3851,14 @@ section's fee bills 6 → 1.
 - While taking pictures a script saved two real ₹500 receipts in the sample school (it faked the wrong
   address); they were reversed through the app (RCP-2026-000252, 000253).
 
+### "Sep" on the dashboard, leave pages, parent portal and timetable print (2026-11-02)
+
+The dashboard's dates (recent payments, notices, today, the year's start) and the leave labels ("3–5 Nov",
+"Mon, 9 Nov") use the shared `dayMonth` in `lib/dates.ts`, so they write "Sep" like the rest of the app. The
+look is otherwise unchanged (the weekday keeps its comma). The chart labels already cut to three letters. The parent
+portal's dates ("6 Sep 2026") and the printed timetable's "Printed on 01 Sep 2026" follow too. Fee prints keep
+full month names ("September 2026").
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

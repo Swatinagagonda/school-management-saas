@@ -66,6 +66,14 @@ export function showDay(value: string | null | undefined): string {
   return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`
 }
 
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+/** "3 Nov", "Mon, 3 Nov", "3 Nov 2026": short dates for rows, with the same month names as everywhere else. */
+export function dayMonth(date: Date, options: { weekday?: boolean; year?: boolean } = {}): string {
+  const text = `${date.getDate()} ${MONTHS[date.getMonth()]}${options.year ? ` ${date.getFullYear()}` : ''}`
+  return options.weekday ? `${WEEKDAYS[date.getDay()]}, ${text}` : text
+}
+
 /** "October": a month's full name, from "2026-10". */
 export function monthName(value: string): string {
   const month = Number(value.slice(5, 7))

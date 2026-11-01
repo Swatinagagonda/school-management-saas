@@ -1,5 +1,6 @@
 import type { BadgeTone } from '@/components/ui/Badge'
 import type { InvoiceStatus, PaymentStatus, StudentStatus } from '@/api/types'
+import { dayMonth } from '@/lib/dates'
 
 /** "2026-04-06" or an ISO instant -> "6 Apr 2026". Empty for nothing. */
 export function formatDate(value: string | null | undefined): string {
@@ -7,7 +8,8 @@ export function formatDate(value: string | null | undefined): string {
   // A bare date is parsed as local midnight, not UTC, so it never shows as
   // the previous day west of Greenwich.
   const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value)
-  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+  // The same month names as the office ("Sep", never "Sept").
+  return Number.isNaN(date.getTime()) ? value : dayMonth(date, { year: true })
 }
 
 /** "PARTIALLY_PAID" -> "Partially paid". For enum values shown as text. */

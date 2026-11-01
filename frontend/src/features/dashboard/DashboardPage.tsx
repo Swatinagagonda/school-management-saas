@@ -59,7 +59,7 @@ import { compareMoney, formatMoney } from '@/features/finance/money'
 import { cn } from '@/lib/cn'
 import { MonthBars, Ring } from './charts'
 import { ClassTable } from './ClassTable'
-import { showDate } from '@/lib/dates'
+import { dayMonth, showDate } from '@/lib/dates'
 
 /** Today in the browser's own calendar, as the API's yyyy-MM-dd. */
 function localDate(date = new Date()): string {
@@ -446,7 +446,7 @@ export function DashboardPage() {
                     <p className="truncate text-sm font-medium text-ink-900">{payment.studentName}</p>
                     <p className="truncate text-xs text-ink-500">
                       {payment.receiptNumber} · {humanize(payment.method)} ·{' '}
-                      {new Date(payment.paymentDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                      {dayMonth(new Date(payment.paymentDate))}
                     </p>
                   </div>
                   <span
@@ -497,7 +497,7 @@ export function DashboardPage() {
                   <p className="mt-1.5 text-xs text-ink-500">
                     {notice.audienceLabel}
                     {notice.publishedAt &&
-                      ` · ${new Date(notice.publishedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`}
+                      ` · ${dayMonth(new Date(notice.publishedAt))}`}
                   </p>
                 </li>
               ))}
@@ -603,7 +603,7 @@ export function DashboardPage() {
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-black/20 px-2.5 py-1 text-xs font-medium ring-1 ring-white/30 backdrop-blur-sm">
               <CalendarDays className="size-3.5" aria-hidden="true" />
-              {new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
+              {dayMonth(new Date(), { weekday: true, year: true })}
             </span>
             {admin.data?.currentSession && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-black/20 px-2.5 py-1 text-xs font-medium ring-1 ring-white/30 backdrop-blur-sm">
@@ -1015,7 +1015,7 @@ function Figure({ label, value, tone, note }: { label: string; value: string; to
 
 /** Income and expenses for today, this month and this financial year. */
 function MoneyTable({ money }: { money: MoneyFigures }) {
-  const yearFrom = new Date(money.yearStart).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+  const yearFrom = dayMonth(new Date(money.yearStart), { year: true })
   const rows = [
     { label: 'Collected', period: money.income, tone: 'text-success-700' },
     { label: 'Spent', period: money.expenses, tone: 'text-ink-900' },
