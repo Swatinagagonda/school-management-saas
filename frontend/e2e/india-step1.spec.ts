@@ -163,6 +163,8 @@ test('a new school sets up fees, admits siblings and collects its first payment'
     await page.goto('/academics/classes')
     await page.getByRole('link', { name: 'Roster' }).click()
     await expect(page.getByText('Asha Rao').first()).toBeVisible()
+    // Folded since 2026-11-01; it lists only students in no class, which Diya is.
+    await page.getByRole('button', { name: "Add a student who isn't in any class" }).click()
     for (const name of ['Diya Rao']) {
       const option = page.locator('#student option', { hasText: name })
       await page.locator('#student').selectOption(await option.getAttribute('value') ?? '')
