@@ -3647,6 +3647,13 @@ breaks as full-width shaded rows. Each box: subject then teacher (a teacher's sh
 the room only when the lesson has one. The rows share the page height; with 10 or more periods the text steps
 down from 11 pt to 9 pt so it stays on one page. "Printed on 01 Nov 2026" at the bottom right. No backend change.
 
+### Academics step 3: New exam (2026-11-01)
+
+The name box hints "e.g. Unit Test 1, Half Yearly". The end date follows the start date until the reader
+changes it, and says so under the box ("Follows the start date until you change it"); once changed it stays,
+but a start moved past it takes it along, and the date picker offers no end before the start. Same fields,
+types, buttons and permissions as before.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
