@@ -128,6 +128,15 @@ class StudentSortingTest {
     }
 
     @Test
+    @DisplayName("only students in no section this session, for a section's \"Add a student who isn't in any class\"")
+    void unplacedOnly() {
+        PageResponse<StudentSummary> page = as(() ->
+                controller.list(null, null, null, null, null, null, true, 0, 20, "name,asc").getBody());
+        assertThat(page.content()).extracting(StudentSummary::firstName).containsExactly("Bina");
+        assertThat(page.totalElements()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("a field that is not on the list falls back to the default, safely")
     void unknownField() {
         assertThat(names("passwordHash,asc")).hasSize(4);
@@ -150,7 +159,7 @@ class StudentSortingTest {
     }
 
     private PageResponse<StudentSummary> list(UUID classId, String sort, int page, int size) {
-        return as(() -> controller.list(null, null, null, null, classId, null, page, size, sort).getBody());
+        return as(() -> controller.list(null, null, null, null, classId, null, false, page, size, sort).getBody());
     }
 
     private void admit(String first, LocalDate born, SectionResponse section) {

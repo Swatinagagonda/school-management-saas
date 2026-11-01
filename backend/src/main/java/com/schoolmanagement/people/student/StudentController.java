@@ -85,6 +85,7 @@ public class StudentController {
             @RequestParam(required = false) UUID campusId,
             @RequestParam(required = false) UUID classId,
             @RequestParam(required = false) UUID sectionId,
+            @RequestParam(defaultValue = "false") boolean unplaced,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "lastName,asc") String sort) {
@@ -94,7 +95,7 @@ public class StudentController {
                 : parts.length > 1 && parts[1].trim().equalsIgnoreCase("desc") ? Sort.Direction.DESC
                 : Sort.Direction.ASC;
         return ResponseEntity.ok(studentService.searchIn(search, status, gender,
-                new ClassScope(campusId, classId, sectionId), pageable(page, size, sort), byClass));
+                new ClassScope(campusId, classId, sectionId), pageable(page, size, sort), byClass, unplaced));
     }
 
     /**

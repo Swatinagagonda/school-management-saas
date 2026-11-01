@@ -363,6 +363,8 @@ export interface StudentFilters {
   /** Current enrolment, as the filter bar chooses it. */
   classId?: string
   sectionId?: string
+  /** Only students in no section this session. */
+  unplaced?: boolean
   page?: number
   size?: number
   sort?: string

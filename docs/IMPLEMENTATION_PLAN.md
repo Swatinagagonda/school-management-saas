@@ -3744,6 +3744,15 @@ no permission changed; office clerks still have no exam permissions.
 - The role line under your name ("School admin") is one shade darker: 4.34:1 on the hover background was
   under the 4.5:1 minimum (`AppShell.tsx`). Both found by `theme-menu` and `calmer-screen`, which now pass.
 
+### Academics check step 2: adding a student who is in no class (2026-11-01)
+
+- **Server, read only:** the student list takes `unplaced=true`: only students in no section this session
+  (`StudentSpecifications.notPlaced`). One test in `StudentSortingTest`. No permission or data change.
+- **A section's class list:** the Enrol box is folded under "Add a student who isn't in any class". Opened, it
+  lists only students in no class (it used to list everyone, including students in other classes, whom the
+  server then refused; 63 of them in the sample Grade 5 - A), and fills in the next free roll number, shown as
+  filled in and still editable. Transfer, Withdraw, Promote and the admission form are unchanged.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
