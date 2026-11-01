@@ -14,6 +14,7 @@ import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { PrintLink } from '@/features/finance/print/PrintLink'
+import { ExamSteps } from './ExamSteps'
 import { CombinedResultDialog } from './CombinedResultDialog'
 import { CorrectionHistoryDialog, CorrectMarkDialog } from './CorrectMarkDialog'
 import { byPosition, INCOMPLETE_NOTE, OUTCOME_LABELS, OUTCOME_TONES } from './outcome'
@@ -102,6 +103,8 @@ export function ResultsPage() {
         title="Results"
         description="Totals, grades and positions, computed from the marks entered."
       />
+
+      <ExamSteps current={4} />
 
       <Card className="mb-6">
         <CardBody>

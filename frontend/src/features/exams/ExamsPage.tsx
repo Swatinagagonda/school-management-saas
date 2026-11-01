@@ -26,6 +26,7 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { PrintLink } from '@/features/finance/print/PrintLink'
 import { cn } from '@/lib/cn'
 import { localToday, showDate } from '@/lib/dates'
+import { ExamSteps } from './ExamSteps'
 import { MarksheetSettingsCard } from './MarksheetSettingsCard'
 
 const STATUS_TONES: Record<ExamStatus, BadgeTone> = {
@@ -153,11 +154,18 @@ export function ExamsPage() {
 
   const saveExam = useMutation({
     mutationFn: () => createExam({ name, examType, startDate, endDate }),
-    onSuccess: () => {
+    onSuccess: (created) => {
       invalidate()
       setShowExamForm(false)
       setName('')
       setEndChanged(false)
+      // Straight on to its papers (owner, 2026-11-01): the new exam opens on its Add paper form.
+      togglePapers(created)
+      window.setTimeout(() => {
+        const firstBox = document.querySelector<HTMLSelectElement>('select[aria-label="Class"]')
+        firstBox?.scrollIntoView?.({ block: 'center' })
+        firstBox?.focus()
+      }, 50)
     },
   })
 
@@ -250,6 +258,14 @@ export function ExamsPage() {
             </Button>
           ) : undefined
         }
+      />
+
+      {/* Where this exam stands: creating it, then its papers; onwards to marks once it has papers. */}
+      <ExamSteps
+        current={showExamForm || (examsQuery.data?.length ?? 0) === 0 ? 1 : 2}
+        next={expanded && (schedulesQuery.data?.length ?? 0) > 0 && can('marks:enter')
+          ? { label: 'Enter marks', to: `/exams/marks?examId=${expanded}` }
+          : undefined}
       />
 
       {error && (

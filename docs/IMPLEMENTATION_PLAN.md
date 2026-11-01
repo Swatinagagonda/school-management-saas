@@ -3702,6 +3702,18 @@ no permission changed; office clerks still have no exam permissions.
   into marks entry, and "All"; not shown when nothing is left to mark.
 - Clicks, measured, a teacher opening their next paper: 5 before (7 before step 5), 1 after.
 
+### Exams step 7: the four-step guide (2026-11-01)
+
+- **Guide:** `ExamSteps` under the title on Exams, Enter marks and Results: Create exam, Schedule papers, Enter
+  marks, Release results, with the current step marked and earlier steps ticked. A step the reader's role cannot
+  take (a teacher's Create exam and Schedule papers) is shown greyed with no link; nothing is hidden or newly
+  allowed.
+- **Next step:** on Exams, "Enter marks" for the open exam once it has papers; on Enter marks, "Release results"
+  carrying the chosen exam and section.
+- **Create exam** now opens the new exam straight on its Add paper form, with Class focused.
+- Clicks, measured: create an exam and reach its Add paper form, 3 before, 2 after; from a paper's marks to that
+  section's results, 5 before, 1 after.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
