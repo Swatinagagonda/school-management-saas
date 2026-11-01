@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, BookOpen, UserCheck } from 'lucide-react'
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -67,12 +67,18 @@ export function CurriculumPage() {
     enabled: canManage,
   })
 
-  // Assignments are per section, so the picker needs whichever section is
-  // selected rather than the whole class at once.
-  const assignmentsQuery = useQuery({
-    queryKey: ['academics', 'assignments', assignSectionId],
-    queryFn: () => fetchSectionAssignments(assignSectionId),
-    enabled: Boolean(assignSectionId),
+  // A class with one section has it chosen for you, shown and changeable (owner, 2026-11-01).
+  const sections = schoolClass?.sections ?? []
+  const onlySection = sections.length === 1 ? sections[0]!.id : ''
+  const sectionChosen = assignSectionId || onlySection
+
+  // Every section's teachers at once, so who teaches what is visible without choosing a section.
+  const assignmentQueries = useQueries({
+    queries: sections.map((section) => ({
+      queryKey: ['academics', 'assignments', section.id],
+      queryFn: () => fetchSectionAssignments(section.id),
+      enabled: canManage,
+    })),
   })
 
   const invalidate = () => {
@@ -103,7 +109,7 @@ export function CurriculumPage() {
     mutationFn: () =>
       assignTeacher({
         staffId: assignStaffId,
-        sectionId: assignSectionId,
+        sectionId: sectionChosen,
         subjectId: assignSubjectId,
       }),
     onSuccess: () => {
@@ -296,7 +302,7 @@ export function CurriculumPage() {
                 <select
                   id="section"
                   className={fieldStyles}
-                  value={assignSectionId}
+                  value={sectionChosen}
                   onChange={(e) => setAssignSectionId(e.target.value)}
                 >
                   <option value="">Choose a section</option>
@@ -306,6 +312,11 @@ export function CurriculumPage() {
                     </option>
                   ))}
                 </select>
+                {!assignSectionId && onlySection && schoolClass && (
+                  <p className="text-xs text-ink-500" data-testid="section-chosen">
+                    {schoolClass.name} has one section, so it is chosen for you.
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -351,7 +362,7 @@ export function CurriculumPage() {
 
             <div className="mt-4 flex justify-end">
               <Button
-                disabled={!assignSectionId || !assignSubjectId || !assignStaffId}
+                disabled={!sectionChosen || !assignSubjectId || !assignStaffId}
                 isLoading={assign.isPending}
                 leftIcon={<UserCheck className="size-4" aria-hidden="true" />}
                 onClick={() => void run(() => assign.mutateAsync(), 'Could not assign this teacher.')}
@@ -360,40 +371,44 @@ export function CurriculumPage() {
               </Button>
             </div>
 
-            {assignSectionId && (
+            {sections.length > 0 && (
               <div className="mt-5 border-t border-ink-200 pt-4">
                 <p className="mb-2 text-sm font-medium text-ink-900">Current assignments</p>
-
-                {assignmentsQuery.data && assignmentsQuery.data.length === 0 && (
-                  <p className="text-sm text-ink-500">
-                    Nobody is assigned to this section yet.
-                  </p>
-                )}
-
-                <ul className="divide-y divide-ink-200">
-                  {assignmentsQuery.data?.map((assignment) => (
-                    <li key={assignment.id} className="flex items-center gap-3 py-2.5">
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm text-ink-900">
-                          {assignment.subjectName} — {assignment.teacherName}
-                        </p>
-                        <p className="text-xs text-ink-500">{assignment.employeeNumber}</p>
-                      </div>
-                      <Button
-                        variant="dangerGhost"
-                        size="sm"
-                        onClick={() =>
-                          void run(
-                            () => unassign.mutateAsync(assignment.id),
-                            'Could not remove this assignment.',
-                          )
-                        }
-                      >
-                        Remove
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
+                {sections.map((section, index) => {
+                  const assignments = assignmentQueries[index]?.data
+                  return (
+                    <div key={section.id} className="mt-3 first:mt-0" data-testid="section-assignments">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">{section.displayName}</p>
+                      {assignments && assignments.length === 0 && (
+                        <p className="py-2 text-sm text-ink-500">Nobody is assigned to this section yet.</p>
+                      )}
+                      <ul className="divide-y divide-ink-200">
+                        {assignments?.map((assignment) => (
+                          <li key={assignment.id} className="flex items-center gap-3 py-2.5">
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm text-ink-900">
+                                {assignment.subjectName} — {assignment.teacherName}
+                              </p>
+                              <p className="text-xs text-ink-500">{assignment.employeeNumber}</p>
+                            </div>
+                            <Button
+                              variant="dangerGhost"
+                              size="sm"
+                              onClick={() =>
+                                void run(
+                                  () => unassign.mutateAsync(assignment.id),
+                                  'Could not remove this assignment.',
+                                )
+                              }
+                            >
+                              Remove
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )
+                })}
               </div>
             )}
           </CardBody>

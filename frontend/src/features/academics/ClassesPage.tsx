@@ -58,6 +58,11 @@ const sectionSchema = z.object({
 type ClassValues = z.infer<typeof classSchema>
 type SectionValues = z.infer<typeof sectionSchema>
 
+/** A link that looks like a small secondary button: one control, one Tab stop (not a button inside a link). */
+const LINK_BUTTON =
+  'inline-flex min-h-9 items-center justify-center whitespace-nowrap rounded-lg border border-ink-200 bg-white px-3 py-1.5 ' +
+  'text-sm font-medium text-ink-800 shadow-xs transition-colors hover:border-ink-300 hover:bg-ink-50 active:bg-ink-100'
+
 /**
  * The academic structure of the school: classes and the sections inside them.
  *
@@ -413,10 +418,8 @@ export function ClassesPage() {
                   </div>
 
                   <div className="flex flex-wrap gap-2">
-                    <Link to={`/academics/classes/${schoolClass.id}/curriculum`}>
-                      <Button variant="secondary" size="sm">
-                        Curriculum
-                      </Button>
+                    <Link to={`/academics/classes/${schoolClass.id}/curriculum`} className={LINK_BUTTON}>
+                      Curriculum
                     </Link>
                     {canManage && (
                       <>
@@ -479,10 +482,8 @@ export function ClassesPage() {
                           </div>
 
                           <div className="flex gap-2">
-                            <Link to={`/academics/sections/${section.id}`}>
-                              <Button variant="secondary" size="sm">
-                                Roster
-                              </Button>
+                            <Link to={`/academics/sections/${section.id}`} className={LINK_BUTTON}>
+                              Roster
                             </Link>
                             {canManage && (
                               <>
