@@ -104,7 +104,7 @@ export function FeeHeadsSection() {
   async function onArchive(head: FeeHeadResponse) {
     const ok = await confirm({
       title: `Archive ${head.name}?`,
-      description: 'It stops appearing in new fee structures. Invoices that already charged it keep showing it.',
+      description: 'It stops appearing in new fee structures. Fee bills that already charged it keep showing it.',
       confirmLabel: 'Archive',
       tone: 'danger',
     })
@@ -223,7 +223,7 @@ export function FeeHeadsSection() {
               label="Code"
               required
               maxLength={20}
-              hint="Short, shown on invoices. Letters and digits."
+              hint="Short, shown on fee bills. Letters and digits."
               value={form.code}
               onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
             />

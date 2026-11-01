@@ -315,7 +315,7 @@ public class AcademicStructureService {
 
         if (classSubjectRepository.countBySubjectId(subject.getId()) > 0) {
             throw new BusinessRuleException(
-                    "This subject is part of a class curriculum and cannot be deleted. "
+                    "This subject is used by a class and cannot be deleted. "
                             + "Remove it from those classes first.");
         }
         if (assignmentRepository.countBySubjectId(subject.getId()) > 0) {
@@ -379,7 +379,7 @@ public class AcademicStructureService {
                         schoolClass.getId(), subject.getId(), session.getId())
                 .ifPresent(existing -> {
                     throw new BusinessRuleException(
-                            "%s is already part of this class's curriculum".formatted(subject.getName()));
+                            "%s is already one of this class's subjects".formatted(subject.getName()));
                 });
 
         ClassSubject entry = new ClassSubject(schoolClass, subject, session);
@@ -402,7 +402,7 @@ public class AcademicStructureService {
                 .findBySchoolClassIdAndSubjectIdAndSessionId(
                         schoolClass.getId(), subject.getId(), session.getId())
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "That subject is not part of this class's curriculum"));
+                        "That subject is not one of this class's subjects"));
 
         classSubjectRepository.delete(entry);
     }
@@ -443,7 +443,7 @@ public class AcademicStructureService {
                 .findBySchoolClassIdAndSubjectIdAndSessionId(
                         schoolClass.getId(), subject.getId(), session.getId())
                 .orElseThrow(() -> new BusinessRuleException(
-                        "%s is not part of %s's curriculum. Add it to the class first."
+                        "%s is not one of %s's subjects. Add it to the class first."
                                 .formatted(subject.getName(), schoolClass.getName())));
     }
 

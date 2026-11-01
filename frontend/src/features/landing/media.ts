@@ -87,7 +87,7 @@ export const KEY_SHOTS: (Shot & { key: string; title: string })[] = [
     key: 'receipt',
     title: 'A printed fee receipt',
     src: '/home/screens/receipt.webp',
-    alt: 'A fee receipt ready to print, with a parent copy and a school copy: the school’s name and address, receipt number, date, student, class, the invoice paid, the amount in figures and in words, how it was paid and who received it.',
+    alt: 'A fee receipt ready to print, with a parent copy and a school copy: the school’s name and address, receipt number, date, student, class, the fee bill paid, the amount in figures and in words, how it was paid and who received it.',
     caption: 'A parent copy and a school copy, with the amount in words.',
     width: 900,
     height: 900,

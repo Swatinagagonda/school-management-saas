@@ -33,7 +33,7 @@ class DefaultersReport implements Report {
             ReportColumn.text("Student"),
             ReportColumn.text("Class"),
             ReportColumn.text("Guardian Phone"),
-            ReportColumn.number("Invoices"),
+            ReportColumn.number("Fee bills"),
             ReportColumn.money("Total Due"),
             ReportColumn.money("0-30 Days"),
             ReportColumn.money("31-60 Days"),

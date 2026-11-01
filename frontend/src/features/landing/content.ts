@@ -83,7 +83,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
     icon: IndianRupee,
     tint: 'bg-brand-700',
     features: [
-      { title: 'Fee structures and invoices', blurb: 'Fee heads per class, monthly or one-time, with invoices made in one click.', status: 'now' },
+      { title: 'Fee structures and fee bills', blurb: 'Fee heads per class, monthly or one-time, with fee bills made in one click.', status: 'now' },
       { title: 'Fee counter and receipts', blurb: 'Find a family, take cash, cheque, transfer or card, and print the receipt.', status: 'now' },
       { title: 'Concessions and late fees', blurb: 'Concessions per student, late fees added on their own, and fines waived with a reason.', status: 'now' },
       { title: 'Defaulters and day-end cash', blurb: 'Who still owes, and what the counter took today, by method.', status: 'now' },

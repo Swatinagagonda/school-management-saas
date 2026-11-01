@@ -28,7 +28,7 @@ import static com.schoolmanagement.reports.ReportCells.dash;
 class PaidInvoicesReport implements Report {
 
     private static final List<ReportColumn> COLUMNS = List.of(
-            ReportColumn.text("Invoice No"),
+            ReportColumn.text("Bill no."),
             ReportColumn.text("Month"),
             ReportColumn.text("Student"),
             ReportColumn.text("Admission No"),
@@ -46,15 +46,15 @@ class PaidInvoicesReport implements Report {
     public ReportDefinition definition() {
         return new ReportDefinition(
                 "paid-invoices",
-                "Paid invoices",
-                "Invoices paid in full over a period, and the day each was settled.",
+                "Paid fee bills",
+                "Fee bills paid in full over a period, and the day each was settled.",
                 ReportDefinition.Category.FINANCIAL,
                 "report:financial",
                 List.of(
                         ReportParameterSpec.required("from", "Paid from", ReportParameterSpec.Kind.DATE, null),
                         ReportParameterSpec.required("to", "Paid to", ReportParameterSpec.Kind.DATE, null),
                         ReportParameterSpec.optional("classId", "Class", ReportParameterSpec.Kind.CLASS,
-                                "The class the invoice was raised for.")));
+                                "The class the fee bill was raised for.")));
     }
 
     @Override
@@ -82,7 +82,7 @@ class PaidInvoicesReport implements Report {
 
         BigDecimal total = rows.stream().map(Invoice::getNetAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
         sink.summary(List.of(
-                new SummaryItem("Invoices", String.valueOf(rows.size())),
+                new SummaryItem("Fee bills", String.valueOf(rows.size())),
                 new SummaryItem("Total", Money.format(total))));
 
         for (Invoice i : rows) {

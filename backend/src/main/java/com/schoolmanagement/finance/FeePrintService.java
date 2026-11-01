@@ -104,9 +104,9 @@ public class FeePrintService {
     @Transactional(readOnly = true)
     public VoucherSheet voucher(UUID invoiceId) {
         Invoice invoice = invoiceRepository.findByUuidWithItems(invoiceId)
-                .orElseThrow(() -> ResourceNotFoundException.of("Invoice", invoiceId));
+                .orElseThrow(() -> ResourceNotFoundException.of("Fee bill", invoiceId));
         if (invoice.isVoided()) {
-            throw new BusinessRuleException("A void invoice cannot be printed as a voucher");
+            throw new BusinessRuleException("A void fee bill cannot be printed as a voucher");
         }
         return sheet(List.of(invoice));
     }

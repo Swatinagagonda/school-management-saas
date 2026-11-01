@@ -30,7 +30,7 @@ class DiscountReport implements Report {
     static final String NOT_RECORDED = "Not recorded";
 
     private static final List<ReportColumn> COLUMNS = List.of(
-            ReportColumn.text("Invoice No"),
+            ReportColumn.text("Bill no."),
             ReportColumn.text("Month"),
             ReportColumn.text("Student"),
             ReportColumn.text("Admission No"),
@@ -50,7 +50,7 @@ class DiscountReport implements Report {
         return new ReportDefinition(
                 "discounts",
                 "Discounts",
-                "Concessions and waived late fees on invoices issued over a period.",
+                "Concessions and waived late fees on fee bills issued over a period.",
                 ReportDefinition.Category.FINANCIAL,
                 "report:financial",
                 List.of(
@@ -91,7 +91,7 @@ class DiscountReport implements Report {
         }
 
         List<SummaryItem> summary = new ArrayList<>(List.of(
-                new SummaryItem("Invoices", String.valueOf(rows.size())),
+                new SummaryItem("Fee bills", String.valueOf(rows.size())),
                 new SummaryItem("Concessions", Money.format(concessions)),
                 new SummaryItem("Late fees waived", Money.format(waived))));
         if (unrecorded > 0) {

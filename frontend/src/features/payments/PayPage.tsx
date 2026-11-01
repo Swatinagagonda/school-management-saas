@@ -92,7 +92,7 @@ export function PayPage() {
         <dd className="text-right font-medium text-ink-900">{page.studentName}</dd>
         <dt className="text-ink-500">Fee</dt>
         <dd className="text-right text-ink-900">{showMonth(page.billingPeriod)}</dd>
-        <dt className="text-ink-500">Invoice</dt>
+        <dt className="text-ink-500">Fee bill</dt>
         <dd className="text-right font-mono text-xs text-ink-700">{page.invoiceNumber}</dd>
       </dl>
 

@@ -8,7 +8,7 @@ import java.util.UUID;
 
 /** One slice of a payment, against one invoice. */
 public record PaymentAllocationRequest(
-        @NotNull(message = "Invoice is required") UUID invoiceId,
+        @NotNull(message = "Fee bill is required") UUID invoiceId,
 
         @NotNull(message = "Amount is required")
         @DecimalMin(value = "0.01", message = "An allocation must be greater than zero")

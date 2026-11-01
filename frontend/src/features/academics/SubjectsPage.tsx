@@ -222,7 +222,7 @@ export function SubjectsPage() {
             <EmptyState
               icon={<BookOpen className="size-6" aria-hidden="true" />}
               title="No subjects yet"
-              description="Add the subjects your school teaches, then build each class's curriculum."
+              description="Add the subjects your school teaches, then add them to each class."
               action={canManage ? <Button onClick={openCreate}>Add subject</Button> : undefined}
             />
           )}
@@ -241,7 +241,7 @@ export function SubjectsPage() {
                     <p className="mt-0.5 text-xs text-ink-500">
                       {subject.code} ·{' '}
                       {subject.classCount === 0
-                        ? 'not in any curriculum'
+                        ? 'not used by any class'
                         : `studied by ${subject.classCount} class${subject.classCount === 1 ? '' : 'es'}`}
                     </p>
                   </div>

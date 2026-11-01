@@ -171,7 +171,7 @@ export function InvoicesPage() {
     return {
       truncated,
       request: {
-        fileName: `invoices-${today()}`,
+        fileName: `fee-bills-${today()}`,
         title: 'Fee bills',
         subtitle: [campus, statusFilter && statusLabel(statusFilter), `${rows.length} fee bills`]
           .filter(Boolean).join(' · '),
