@@ -177,7 +177,7 @@ export function GlobalSearch() {
                 : "Search students by name, admission number or parent's phone"
           }
           placeholder={`Search ${what}`}
-          className="h-10 w-full rounded-lg border border-ink-200 bg-white pl-9 pr-9 text-sm [&::-webkit-search-cancel-button]:hidden text-ink-900 placeholder:text-ink-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 sm:w-48 2xl:w-64"
+          className="h-10 w-full rounded-lg border border-ink-200 bg-white pl-9 pr-9 text-sm [&::-webkit-search-cancel-button]:hidden text-ink-900 placeholder:text-ink-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 sm:w-36 md:w-40 lg:w-48 2xl:w-64"
           value={text}
           onChange={(e) => {
             setText(e.target.value)

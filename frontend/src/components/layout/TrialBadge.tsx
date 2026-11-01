@@ -59,6 +59,8 @@ export function TrialBadge() {
         : 'border-warning-200/70 bg-warning-50/70 text-warning-700 hover:bg-warning-100'
 
   const headline = days === 0 ? 'Trial ends today' : `${days} day${days === 1 ? '' : 's'} left`
+  // Shorter on a phone or a small tablet, where the top bar is full (Step E).
+  const short = days === 0 ? 'Ends today' : `${days} day${days === 1 ? '' : 's'}`
 
   return (
     <div ref={rootRef} className="relative">
@@ -73,7 +75,8 @@ export function TrialBadge() {
         )}
       >
         <Clock3 className="size-3.5" aria-hidden="true" />
-        <span className="whitespace-nowrap">{headline}</span>
+        <span className="whitespace-nowrap md:hidden">{short}</span>
+        <span className="hidden whitespace-nowrap md:inline">{headline}</span>
       </button>
 
       {open && (
