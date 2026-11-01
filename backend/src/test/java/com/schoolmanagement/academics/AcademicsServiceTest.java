@@ -335,6 +335,39 @@ class AcademicsServiceTest {
         }
 
         @Test
+        @DisplayName("\"studied by N classes\" counts the current school year only, not next year's set-up too")
+        void classCountIsThisYearOnly() {
+            ClassResponse five = grade("Grade 5", 5);
+            ClassResponse six = grade("Grade 6", 6);
+            SubjectResponse maths = subject("Mathematics", "MATH");
+            as(() -> structure.addSubjectToClass(five.id(), new ClassSubjectRequest(maths.id(), 100, 40, false)));
+            as(() -> structure.addSubjectToClass(six.id(), new ClassSubjectRequest(maths.id(), 100, 40, false)));
+
+            // Next year made current for a moment, Grade 5 given Maths there, then this year current again.
+            AcademicSession thisYear = as(() -> sessionRepository.findByCurrentTrue().orElseThrow());
+            AcademicSession nextYear = as(() -> {
+                AcademicSession current = sessionRepository.findById(thisYear.getId()).orElseThrow();
+                current.setCurrent(false);
+                sessionRepository.saveAndFlush(current);
+                return sessionRepository.saveAndFlush(new AcademicSession(
+                        "2027-2028", LocalDate.of(2027, 4, 1), LocalDate.of(2028, 3, 31), true));
+            });
+            as(() -> structure.addSubjectToClass(five.id(), new ClassSubjectRequest(maths.id(), 100, 40, false)));
+            as(() -> {
+                AcademicSession next = sessionRepository.findById(nextYear.getId()).orElseThrow();
+                next.setCurrent(false);
+                sessionRepository.saveAndFlush(next);
+                AcademicSession current = sessionRepository.findById(thisYear.getId()).orElseThrow();
+                current.setCurrent(true);
+                return sessionRepository.saveAndFlush(current);
+            });
+
+            assertThat(as(() -> structure.listSubjects()))
+                    .filteredOn(s -> s.code().equals("MATH")).singleElement()
+                    .extracting(SubjectResponse::classCount).isEqualTo(2L);
+        }
+
+        @Test
         @DisplayName("passing marks cannot exceed maximum marks")
         void rejectsImpossibleMarkScheme() {
             ClassResponse five = grade("Grade 5", 5);

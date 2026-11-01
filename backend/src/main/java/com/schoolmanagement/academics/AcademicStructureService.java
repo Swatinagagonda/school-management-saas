@@ -265,12 +265,20 @@ public class AcademicStructureService {
 
     @Transactional(readOnly = true)
     public List<SubjectResponse> listSubjects() {
+        AcademicSession current = sessionRepository.findByCurrentTrue().orElse(null);
         return subjectRepository.findAllByDeletedAtIsNullOrderByNameAsc().stream()
                 .map(subject -> new SubjectResponse(
                         subject.getUuid(), subject.getName(), subject.getCode(),
-                        subject.getSubjectType(),
-                        classSubjectRepository.countBySubjectId(subject.getId())))
+                        subject.getSubjectType(), classCount(subject, current)))
                 .toList();
+    }
+
+    /**
+     * Classes studying the subject in the current school year only (owner, 2026-11-02): counting every year
+     * showed "studied by 11 classes" in a 10-class school whose next year already had one class set up.
+     */
+    private long classCount(Subject subject, AcademicSession current) {
+        return current == null ? 0 : classSubjectRepository.countBySubjectIdAndSessionId(subject.getId(), current.getId());
     }
 
     @Transactional
@@ -306,7 +314,7 @@ public class AcademicStructureService {
 
         Subject saved = subjectRepository.save(subject);
         return new SubjectResponse(saved.getUuid(), saved.getName(), saved.getCode(),
-                saved.getSubjectType(), classSubjectRepository.countBySubjectId(saved.getId()));
+                saved.getSubjectType(), classCount(saved, sessionRepository.findByCurrentTrue().orElse(null)));
     }
 
     @Transactional
