@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { fetchVoucher, fetchVouchers } from '@/api/endpoints/finance'
 import type { Voucher, VoucherSheet } from '@/api/types'
+import { sectionLabel } from '@/lib/sectionLabel'
 import { compareMoney, formatMoney, isPositive } from '../money'
 import { dayBefore, describeLateFee, monthLabel, printDate } from './format'
 import { LetterheadBlock, Paper, PrintShell } from './PrintShell'
@@ -69,7 +70,7 @@ function VoucherCopy({ sheet, voucher, copy }: { sheet: VoucherSheet; voucher: V
   const bank = sheet.bank
   const hasBank = Boolean(bank.bankName || bank.accountNumber || bank.ifsc || bank.upiId)
   const rule = describeLateFee(sheet.lateFee)
-  const place = [invoice.className, voucher.sectionName && `Section ${voucher.sectionName}`].filter(Boolean).join(', ')
+  const place = [invoice.className, voucher.sectionName && sectionLabel(voucher.sectionName)].filter(Boolean).join(', ')
 
   return (
     <section className="break-inside-avoid px-4 py-4 text-[11px] leading-snug" aria-label={copy}>

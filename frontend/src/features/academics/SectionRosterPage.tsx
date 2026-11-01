@@ -13,7 +13,7 @@ import {
 } from '@/api/endpoints/academics'
 import { fetchStudents } from '@/api/endpoints/students'
 import type { EnrollmentResponse } from '@/api/types'
-import { Badge } from '@/components/ui/Badge'
+
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { BackLink, PageContainer, PageHeader } from '@/components/layout/PageHeader'
@@ -23,7 +23,17 @@ import { useToast } from '@/components/ui/ToastProvider'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { PromoteDialog } from './PromoteDialog'
+import { cn } from '@/lib/cn'
 import { showDate } from '@/lib/dates'
+
+/** Roll numbers as numbers where they are numbers (2 before 10), then as text; none last, by name. */
+function byRoll(a: EnrollmentResponse, b: EnrollmentResponse): number {
+  if (a.rollNumber == null || b.rollNumber == null) {
+    if (a.rollNumber !== b.rollNumber) return a.rollNumber == null ? 1 : -1
+    return a.studentName.localeCompare(b.studentName)
+  }
+  return a.rollNumber.localeCompare(b.rollNumber, undefined, { numeric: true }) || a.studentName.localeCompare(b.studentName)
+}
 
 /**
  * The register for one section: who is in it, and the actions on that list.
@@ -47,6 +57,7 @@ export function SectionRosterPage() {
   const [studentToEnrol, setStudentToEnrol] = useState('')
   /** Null until changed: the box then shows the next free roll number. */
   const [rollNumber, setRollNumber] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
   const [transferring, setTransferring] = useState<EnrollmentResponse | null>(null)
   const [transferTarget, setTransferTarget] = useState('')
   const [promoting, setPromoting] = useState(false)
@@ -78,6 +89,14 @@ export function SectionRosterPage() {
     return String((numbers.length ? Math.max(...numbers) : 0) + 1)
   }, [rosterQuery.data])
   const rollShown = rollNumber ?? nextRoll
+
+  // Roll number order, as numbers (2 before 10); students without one last, by name (owner, 2026-11-02).
+  const ordered = useMemo(() => [...(rosterQuery.data ?? [])].sort(byRoll), [rosterQuery.data])
+  // The search box: a name, or a roll number exactly ("7" is roll 7, not 17).
+  const query = search.trim().toLowerCase()
+  const shown = query
+    ? ordered.filter((entry) => entry.studentName.toLowerCase().includes(query) || entry.rollNumber?.toLowerCase() === query)
+    : ordered
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['academics'] })
@@ -338,7 +357,22 @@ export function SectionRosterPage() {
       )}
 
       <Card>
-        <CardHeader title="Class list" />
+        <CardHeader
+          title="Class list"
+          description={query && rosterQuery.data ? `${shown.length} of ${rosterQuery.data.length} students` : undefined}
+          action={
+            rosterQuery.data && rosterQuery.data.length > 0 ? (
+              <input
+                type="search"
+                aria-label="Find a student by name or roll number"
+                placeholder="Name or roll number"
+                className={cn(fieldStyles, 'w-48 sm:w-56')}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            ) : undefined
+          }
+        />
         <CardBody className="p-0">
           {rosterQuery.isPending && <TableSkeleton rows={5} columns={3} />}
 
@@ -361,11 +395,24 @@ export function SectionRosterPage() {
             />
           )}
 
-          {rosterQuery.data && rosterQuery.data.length > 0 && (
+          {rosterQuery.data && rosterQuery.data.length > 0 && shown.length === 0 && (
+            <p className="px-5 py-6 text-sm text-ink-500">No student matches “{search.trim()}”.</p>
+          )}
+
+          {shown.length > 0 && (
             <ul className="divide-y divide-ink-200">
-              {rosterQuery.data.map((entry) => (
+              {shown.map((entry) => (
                 <li key={entry.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
-                  <div className="min-w-0 flex-1">
+                  {/* The roll number first: the order a register is read in. */}
+                  <span
+                    className="w-9 shrink-0 text-right text-sm font-semibold tabular-nums text-ink-700"
+                    aria-label={entry.rollNumber ? `Roll ${entry.rollNumber}` : 'No roll number'}
+                    title={entry.rollNumber ? `Roll ${entry.rollNumber}` : 'No roll number'}
+                  >
+                    {entry.rollNumber ?? '–'}
+                  </span>
+                  {/* Room for the name: on a phone, Transfer and Withdraw move to their own line instead. */}
+                  <div className="min-w-[11rem] flex-1">
                     <div className="flex items-center gap-2">
                       <Link
                         to={`/students/${entry.studentId}`}
@@ -373,7 +420,6 @@ export function SectionRosterPage() {
                       >
                         {entry.studentName}
                       </Link>
-                      {entry.rollNumber && <Badge tone="neutral">Roll {entry.rollNumber}</Badge>}
                     </div>
                     <p className="mt-0.5 text-xs text-ink-500">
                       {entry.admissionNumber} · enrolled {showDate(entry.enrolledOn)}
@@ -381,7 +427,7 @@ export function SectionRosterPage() {
                   </div>
 
                   {canPlace && (
-                    <div className="flex gap-2">
+                    <div className="ml-auto flex gap-2">
                       <Button
                         variant="secondary"
                         size="sm"
