@@ -3671,6 +3671,22 @@ says so ("Marks filled in from English's settings: 100, pass at 33" / "Next subj
 marks …"). A subject with no stored marks, or settings that cannot be read, leaves the boxes as they were. This
 replaces step 4's "marks are kept" after adding: the next subject brings its own.
 
+### Exams with the fewest clicks, step 5: entering marks (2026-11-01)
+
+Owner-approved plan, steps 5 to 8 (marks entry; papers to mark for a teacher, also on the dashboard; the
+four-step guide and opening a new exam on its Add paper form; results and a checked Publish). No feature removed,
+no permission changed; office clerks still have no exam permissions.
+
+- "12 of 40 students entered" with a bar at the top of the grid, counting as marks are typed.
+- Only the paper's own class's sections are offered; a class with one section has it chosen. The only exam
+  still open is chosen. The last exam and section come back while the reader stays signed in (per user, this
+  browser tab; forgotten on sign-out: `lib/examChoice.ts`). A link still wins. Each automatic choice is said
+  in a line ("Filled in for you: … the only exam still open", "Your last choice: …", "Grade 5 - A is the only
+  section of Grade 5") with the dropdown above to change it.
+- Enter in a marks box moves to the next student. "Save and next paper (Hindi)" saves and opens the class's
+  next paper for the same section.
+- Clicks, measured, 3 papers for one section: 14 before; 8 after (6 when coming back to a remembered choice).
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

@@ -13,6 +13,7 @@ import { tokenStore } from '@/api/tokenStore'
 import type { AuthenticatedUser, LoginResponse } from '@/api/types'
 import { rememberAccount } from './recentAccounts'
 import { setMoneyCurrency } from '@/features/finance/money'
+import { forgetExamChoices } from '@/lib/examChoice'
 
 interface AuthContextValue {
   user: AuthenticatedUser | null
@@ -119,6 +120,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // way, so the user is never stuck in a half-signed-out state.
     } finally {
       tokenStore.clear()
+      // The exam pages' remembered exam and section last only while signed in.
+      forgetExamChoices()
       setUser(null)
     }
   }, [])

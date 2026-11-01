@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, CheckCheck, ClipboardList, Lock } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import { fetchSections } from '@/api/endpoints/academics'
@@ -14,10 +14,13 @@ import type { MarkEntry } from '@/api/types'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
+import { Progress } from '@/components/ui/Progress'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
+import { useAuth } from '@/features/auth/AuthProvider'
 import { cn } from '@/lib/cn'
+import { readExamChoice, rememberExamChoice } from '@/lib/examChoice'
 import { useSaved } from '@/lib/useSaved'
 
 /** One row's local edit state. Marks stay strings; the server parses them. */
@@ -31,10 +34,16 @@ interface Draft {
 /**
  * Entering marks for one paper.
  *
- * Built for a teacher working down a pile of scripts: tab moves to the next
- * student, a mark over the maximum is flagged before submitting, and absent is
- * a checkbox rather than a magic value typed into the marks box. Nothing is
+ * Built for a teacher working down a pile of scripts: Tab or Enter moves to the
+ * next student, a mark over the maximum is flagged before submitting, and absent
+ * is a checkbox rather than a magic value typed into the marks box. Nothing is
  * saved until they say so.
+ *
+ * Fewest clicks (owner, 2026-11-01): only the paper's own class's sections are
+ * offered (one is chosen for you); the only open exam is chosen for you; the last
+ * exam and section come back while you stay signed in; "Save and next paper"
+ * opens the class's next paper for the same section. Each automatic choice is
+ * said in a line, with the dropdown above to change it.
  */
 export function MarksEntryPage() {
   const queryClient = useQueryClient()
@@ -47,6 +56,13 @@ export function MarksEntryPage() {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
+  const { user } = useAuth()
+  // What the page had to go on when it opened: no exam in the address, and the reader's last choice.
+  const [openedEmpty] = useState(() => !params.get('examId'))
+  const [lastChoice] = useState(() => readExamChoice(user?.id))
+  // The reader has chosen the exam or the section themselves: no "chosen for you" line for it any more.
+  const [choseExam, setChoseExam] = useState(false)
+  const [choseSection, setChoseSection] = useState(false)
 
   const examsQuery = useQuery({ queryKey: ['exams'], queryFn: fetchExams })
 
@@ -83,6 +99,64 @@ export function MarksEntryPage() {
     setSaved(null)
   }, [sheetQuery.data])
 
+  const exams = examsQuery.data
+  const exam = exams?.find((e) => e.id === examId)
+  const papers = schedulesQuery.data
+  const paper = papers?.find((p) => p.id === scheduleId)
+  // Only the paper's own class's sections: a section of another class has no marks sheet for this paper.
+  const sections = (sectionsQuery.data ?? []).filter((s) => !paper || s.classId === paper.classId)
+  const section = sections.find((s) => s.id === sectionId)
+  // The same class's next paper in this exam, for "Save and next paper".
+  const classPapers = paper ? (papers ?? []).filter((p) => p.classId === paper.classId) : []
+  const nextPaper = paper ? classPapers[classPapers.indexOf(paper) + 1] : undefined
+
+  // Arriving with nothing chosen: the reader's last exam and section, or else the only exam still open.
+  const remembered = lastChoice.examId && exams?.some((e) => e.id === lastChoice.examId) ? lastChoice : null
+  const openExams = exams?.filter((e) => !e.published) ?? []
+  const started = useRef(false)
+  useEffect(() => {
+    if (started.current || !exams) return
+    started.current = true
+    if (examId) return
+    const last = lastChoice.examId && exams.some((e) => e.id === lastChoice.examId) ? lastChoice : null
+    const open = exams.filter((e) => !e.published)
+    const pick = last?.examId ?? (open.length === 1 ? open[0]!.id : null)
+    if (!pick) return
+    setParams((current) => {
+      const next = new URLSearchParams(current)
+      next.set('examId', pick)
+      if (last?.sectionId) next.set('sectionId', last.sectionId)
+      return next
+    })
+  }, [exams, examId, lastChoice, setParams])
+  const examChosenFor =
+    !choseExam && openedEmpty && exam
+      ? remembered?.examId === exam.id ? 'remembered' : openExams.length === 1 && openExams[0]!.id === exam.id ? 'only-open' : null
+      : null
+
+  // A paper chosen: a section from another class goes, and a class with one section has it chosen.
+  const paperClassId = paper?.classId
+  const ownSections = paperClassId && sectionsQuery.data ? sectionsQuery.data.filter((s) => s.classId === paperClassId) : null
+  useEffect(() => {
+    if (!paperClassId || !sectionsQuery.data) return
+    const own = sectionsQuery.data.filter((s) => s.classId === paperClassId)
+    if (sectionId && own.some((s) => s.id === sectionId)) return
+    // Nothing to change: no section chosen and more than one to choose from.
+    if (!sectionId && own.length !== 1) return
+    setParams((current) => {
+      const next = new URLSearchParams(current)
+      if (own.length === 1) next.set('sectionId', own[0]!.id)
+      else next.delete('sectionId')
+      return next
+    })
+  }, [paperClassId, sectionsQuery.data, sectionId, setParams])
+  const sectionChosenFor = !choseSection && ownSections?.length === 1 && section?.id === ownSections[0]!.id
+
+  // Remembered while signed in.
+  useEffect(() => {
+    if (examId || sectionId) rememberExamChoice(user?.id, { ...(examId ? { examId } : {}), ...(sectionId ? { sectionId } : {}) })
+  }, [examId, sectionId, user?.id])
+
   const sheet = sheetQuery.data
   const students = useMemo(() => sheet?.students ?? [], [sheet])
   const maxMarks = sheet ? Number(sheet.maxMarks) : 0
@@ -113,6 +187,8 @@ export function MarksEntryPage() {
   }).length
 
   const button = useSaved()
+  // After saving: "Save and next paper" moves on to this paper.
+  const [thenOpen, setThenOpen] = useState<string | null>(null)
   const submit = useMutation({
     mutationFn: () =>
       saveMarks(sectionId, {
@@ -139,17 +215,21 @@ export function MarksEntryPage() {
       void queryClient.invalidateQueries({ queryKey: ['exams'] })
       button.markSaved()
       setSaved(
-        `Saved: ${result.passed} passed, ${result.failed} failed, ${result.absent} absent. ` +
+        `Saved${sheet ? ` ${sheet.subjectName}` : ''}: ${result.passed} passed, ${result.failed} failed, ${result.absent} absent. ` +
           `Highest ${result.highest}, average ${result.average}.`,
       )
+      if (thenOpen) setParam('scheduleId', thenOpen)
+      setThenOpen(null)
     },
   })
 
-  async function onSubmit() {
+  async function onSubmit(openNext?: string) {
     setError(null)
+    setThenOpen(openNext ?? null)
     try {
       await submit.mutateAsync()
     } catch (err) {
+      setThenOpen(null)
       setError(err instanceof ApiError ? err.message : 'Could not save these marks.')
     }
   }
@@ -159,6 +239,21 @@ export function MarksEntryPage() {
     next.set(key, value)
     if (key === 'examId') next.delete('scheduleId')
     setParams(next)
+  }
+
+  /** The reader chose for themselves: no "chosen for you" line for that box any more. */
+  function choose(key: 'examId' | 'scheduleId' | 'sectionId', value: string) {
+    setParam(key, value)
+    if (key === 'examId') setChoseExam(true)
+    if (key === 'sectionId') setChoseSection(true)
+  }
+
+  /** Enter in a marks box moves to the next student's, as Tab does. */
+  function nextOnEnter(event: KeyboardEvent<HTMLInputElement>, index: number) {
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    const boxes = Array.from(document.querySelectorAll<HTMLInputElement>('[data-mark-index]'))
+    boxes.slice(index + 1).find((box) => !box.disabled)?.focus()
   }
 
 
@@ -180,7 +275,7 @@ export function MarksEntryPage() {
                 id="exam"
                 className={fieldStyles}
                 value={examId}
-                onChange={(e) => setParam('examId', e.target.value)}
+                onChange={(e) => choose('examId', e.target.value)}
               >
                 <option value="">Choose an exam</option>
                 {examsQuery.data?.map((exam) => (
@@ -200,7 +295,7 @@ export function MarksEntryPage() {
                 id="paper"
                 className={fieldStyles}
                 value={scheduleId}
-                onChange={(e) => setParam('scheduleId', e.target.value)}
+                onChange={(e) => choose('scheduleId', e.target.value)}
                 disabled={!examId}
               >
                 <option value="">Choose a paper</option>
@@ -220,10 +315,10 @@ export function MarksEntryPage() {
                 id="section"
                 className={fieldStyles}
                 value={sectionId}
-                onChange={(e) => setParam('sectionId', e.target.value)}
+                onChange={(e) => choose('sectionId', e.target.value)}
               >
                 <option value="">Choose a section</option>
-                {sectionsQuery.data?.map((section) => (
+                {sections.map((section) => (
                   <option key={section.id} value={section.id}>
                     {section.displayName}
                   </option>
@@ -231,6 +326,16 @@ export function MarksEntryPage() {
               </select>
             </div>
           </div>
+          {(examChosenFor || sectionChosenFor) && (
+            <p className="mt-3 text-xs text-ink-600" data-testid="chosen-for-you">
+              {[
+                examChosenFor === 'remembered' && exam ? `Your last choice: ${exam.name}${section ? ` · ${section.displayName}` : ''}.` : null,
+                examChosenFor === 'only-open' && exam ? `Filled in for you: ${exam.name}, the only exam still open.` : null,
+                sectionChosenFor && section && paper ? `${section.displayName} is the only section of ${paper.className}.` : null,
+              ].filter(Boolean).join(' ')}{' '}
+              Change it above.
+            </p>
+          )}
         </CardBody>
       </Card>
 
@@ -309,6 +414,15 @@ export function MarksEntryPage() {
       )}
 
       {sheet && sheet.students.length > 0 && (
+        <div className="mb-3" data-testid="entered-count">
+          <p className="mb-1.5 text-sm font-medium text-ink-800">
+            {enteredCount} of {students.length} students entered
+          </p>
+          <Progress value={enteredCount} max={students.length} label={`${enteredCount} of ${students.length} students entered`} size="sm" />
+        </div>
+      )}
+
+      {sheet && sheet.students.length > 0 && (
         <Card>
           <CardHeader
             title={`${sheet.subjectName} — ${sheet.className} ${sheet.sectionName}`}
@@ -316,7 +430,7 @@ export function MarksEntryPage() {
           />
           <CardBody className="p-0">
             <ul className="divide-y divide-ink-200">
-              {students.map((row) => {
+              {students.map((row, index) => {
                 const draft = drafts[row.studentId]
                 const problem = invalidReason(draft)
 
@@ -351,6 +465,9 @@ export function MarksEntryPage() {
                     <div className="w-28">
                       <input
                         aria-label={`Marks for ${row.studentName}`}
+                        data-mark-index={index}
+                        onKeyDown={(event) => nextOnEnter(event, index)}
+                        enterKeyHint="next"
                         className={cn(
                           'w-full rounded-md border px-3 py-2 text-right text-sm',
                           problem
@@ -398,14 +515,27 @@ export function MarksEntryPage() {
               ? `${invalidCount} mark(s) are outside 0–${sheet.maxMarks}.`
               : 'Blank rows are left untouched — tick absent to record an absence.'}
           </p>
-          <Button
-            onClick={() => void onSubmit()}
-            isLoading={submit.isPending}
-            disabled={!sheet.editable || invalidCount > 0 || enteredCount === 0}
-            saved={button.saved}
-          >
-            Save marks
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant={nextPaper ? 'secondary' : 'primary'}
+              onClick={() => void onSubmit()}
+              isLoading={submit.isPending && !thenOpen}
+              disabled={!sheet.editable || invalidCount > 0 || enteredCount === 0}
+              saved={button.saved}
+            >
+              Save marks
+            </Button>
+            {/* The class's next paper, same section: one click instead of choosing it again. */}
+            {nextPaper && (
+              <Button
+                onClick={() => void onSubmit(nextPaper.id)}
+                isLoading={submit.isPending && Boolean(thenOpen)}
+                disabled={!sheet.editable || invalidCount > 0 || enteredCount === 0}
+              >
+                Save and next paper ({nextPaper.subjectName})
+              </Button>
+            )}
+          </div>
         </div>
       )}
     </PageContainer>
