@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, ArrowUpRight, UserPlus, Users } from 'lucide-react'
+import { AlertCircle, ArrowUpRight, CalendarRange, ClipboardCheck, FileText, UserPlus, Users } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
@@ -72,6 +72,15 @@ export function SectionRosterPage() {
   const sectionsQuery = useQuery({ queryKey: ['academics', 'sections'], queryFn: fetchSections })
 
   const section = sectionsQuery.data?.find((entry) => entry.id === sectionId)
+
+  // This section's other pages, one click each (owner, 2026-11-02); only the ones the reader can already open.
+  const quickLinks = section
+    ? [
+        can('attendance:read') && { label: 'Attendance', to: `/attendance/mark?sectionId=${section.id}`, icon: ClipboardCheck },
+        can('timetable:read') && { label: 'Timetable', to: `/timetable?sectionId=${section.id}`, icon: CalendarRange },
+        can('invoice:read') && { label: 'Fees', to: `/fees/invoices?classId=${section.classId}&sectionId=${section.id}`, icon: FileText },
+      ].filter((link) => link !== false)
+    : []
 
   // Students who could be placed here: only those in no section this session
   // (owner, 2026-11-01). Students in another class move with Transfer, and
@@ -193,6 +202,21 @@ export function SectionRosterPage() {
           ) : undefined
         }
       />
+
+      {quickLinks.length > 0 && (
+        <nav aria-label={`${section?.displayName} pages`} className="-mt-2 mb-5 flex flex-wrap gap-2">
+          {quickLinks.map(({ label, to, icon: Icon }) => (
+            <Link
+              key={label}
+              to={to}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3 text-sm font-medium text-ink-800 shadow-xs hover:border-ink-300 hover:bg-ink-50"
+            >
+              <Icon className="size-4 text-ink-500" aria-hidden="true" />
+              {label}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       {section && rosterQuery.data && (
         <PromoteDialog

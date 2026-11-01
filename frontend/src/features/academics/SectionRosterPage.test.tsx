@@ -60,6 +60,16 @@ beforeEach(() => {
   vi.mocked(academicsApi.enrolStudent).mockResolvedValue({} as never)
 })
 
+describe('The class list\'s quick links', () => {
+  it('opens this section\'s attendance, timetable and fee bills in one click', async () => {
+    renderPage()
+    const links = within(await screen.findByRole('navigation', { name: 'Grade 5 - A pages' }))
+    expect(links.getByRole('link', { name: 'Attendance' })).toHaveAttribute('href', '/attendance/mark?sectionId=s-a')
+    expect(links.getByRole('link', { name: 'Timetable' })).toHaveAttribute('href', '/timetable?sectionId=s-a')
+    expect(links.getByRole('link', { name: 'Fees' })).toHaveAttribute('href', '/fees/invoices?classId=c5&sectionId=s-a')
+  })
+})
+
 describe('The class list: roll numbers first, and a search box', () => {
   it('lists by roll number as numbers (2 before 10), students without one last, each row starting with the roll', async () => {
     vi.mocked(academicsApi.fetchRoster).mockResolvedValue([

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarRange, Clock, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import { fetchCurriculum, fetchSectionAssignments, fetchSections } from '@/api/endpoints/academics'
 import { fetchTeachers } from '@/api/endpoints/staff'
@@ -55,7 +55,9 @@ export function TimetablePage() {
   const { can } = useAuth()
   const canManage = can('timetable:manage')
 
-  const [sectionId, setSectionId] = useState('')
+  // A section named in the link (the class list's "Timetable") is chosen to start with; changeable as ever.
+  const [params] = useSearchParams()
+  const [sectionId, setSectionId] = useState(() => params.get('sectionId') ?? '')
   const [editing, setEditing] = useState<Editing | null>(null)
   const [error, setError] = useState<string | null>(null)
 

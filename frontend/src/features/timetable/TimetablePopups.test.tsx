@@ -202,3 +202,17 @@ describe('Period timings', () => {
     expect(timetable.createPeriodSlot).toHaveBeenCalled()
   })
 })
+
+describe('Opened from a class list ("Timetable")', () => {
+  it('starts on the section named in the link, still changeable', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/timetable?sectionId=s1']}><TimetablePage /></MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await screen.findByRole('option', { name: 'Grade 5 - A' })
+    expect(screen.getByLabelText('Section')).toHaveValue('s1')
+    expect(timetable.fetchSectionTimetable).toHaveBeenCalledWith('s1')
+  })
+})
