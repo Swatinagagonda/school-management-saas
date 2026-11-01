@@ -65,6 +65,14 @@ describe('ClassesPage', () => {
     expect(screen.queryByText(/undefined/)).not.toBeInTheDocument()
   })
 
+  it('opens a section and its subjects with single links, not buttons inside links', async () => {
+    renderPage()
+    const roster = await screen.findByRole('link', { name: 'Roster' })
+    expect(roster).toHaveAttribute('href', '/academics/sections/s-a')
+    expect(roster.querySelector('button')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Curriculum' }).querySelector('button')).toBeNull()
+  })
+
   it('opens the edit form with an empty capacity box, not the word "undefined"', async () => {
     renderPage()
     await screen.findByText('Section A')

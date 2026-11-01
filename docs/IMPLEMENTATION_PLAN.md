@@ -3753,6 +3753,15 @@ no permission changed; office clerks still have no exam permissions.
   server then refused; 63 of them in the sample Grade 5 - A), and fills in the next free roll number, shown as
   filled in and still editable. Transfer, Withdraw, Promote and the admission form are unchanged.
 
+### Academics check step 3: the Teachers box and the Classes links (2026-11-01)
+
+- **Teachers box** (a class's subjects page): a class with one section has it chosen, with "Grade 5 has one
+  section, so it is chosen for you." and still changeable. Current assignments show every section's teachers,
+  grouped by section, without choosing one first. Clicks: assigning in a one-section class 7 → 5; seeing who
+  teaches 2 → 0.
+- **Classes page:** Roster and Curriculum are single links styled as the small buttons (each was a button
+  inside a link: two keyboard stops). 24 → 12 keyboard stops on the sample school's page.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
