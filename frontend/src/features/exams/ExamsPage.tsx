@@ -65,6 +65,15 @@ export function ExamsPage() {
   const [examType, setExamType] = useState<ExamType>('MIDTERM')
   const [startDate, setStartDate] = useState(today())
   const [endDate, setEndDate] = useState(today())
+  // The end date follows the start date until the reader changes it themselves (owner, 2026-11-01): most
+  // exams are entered start first, and an end left at today sat before the start.
+  const [endChanged, setEndChanged] = useState(false)
+
+  function chooseStart(value: string) {
+    setStartDate(value)
+    // Following the start; or, once changed, never left before it.
+    if (!endChanged || (value && endDate && endDate < value)) setEndDate(value)
+  }
 
   const [paperClassId, setPaperClassId] = useState('')
   const [paperSubjectId, setPaperSubjectId] = useState('')
@@ -101,6 +110,7 @@ export function ExamsPage() {
       invalidate()
       setShowExamForm(false)
       setName('')
+      setEndChanged(false)
     },
   })
 
@@ -201,7 +211,7 @@ export function ExamsPage() {
                 <input
                   id="name"
                   className={fieldStyles}
-                  placeholder="Mid-Term 2026"
+                  placeholder="e.g. Unit Test 1, Half Yearly"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                 />
@@ -232,7 +242,7 @@ export function ExamsPage() {
                   type="date"
                   className={fieldStyles}
                   value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
+                  onChange={(e) => chooseStart(e.target.value)}
                 />
               </div>
               <div className="space-y-1.5">
@@ -244,8 +254,18 @@ export function ExamsPage() {
                   type="date"
                   className={fieldStyles}
                   value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
+                  min={startDate || undefined}
+                  aria-describedby={endChanged ? undefined : 'end-hint'}
+                  onChange={(e) => {
+                    setEndDate(e.target.value)
+                    setEndChanged(true)
+                  }}
                 />
+                {!endChanged && (
+                  <p id="end-hint" className="text-xs text-ink-500">
+                    Follows the start date until you change it.
+                  </p>
+                )}
               </div>
             </div>
             <div className="flex justify-end gap-3">
