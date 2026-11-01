@@ -85,6 +85,8 @@ export function ExamsPage() {
   const [paperRoom, setPaperRoom] = useState('')
   // The subject was picked for the reader after a paper was added (the next one without a paper); said so.
   const [subjectPicked, setSubjectPicked] = useState(false)
+  // The marks were filled in from the subject's own settings (Classes > Subjects); said so.
+  const [marksFilled, setMarksFilled] = useState(false)
   const [admitClassId, setAdmitClassId] = useState('')
 
   const examsQuery = useQuery({ queryKey: ['exams'], queryFn: fetchExams })
@@ -124,6 +126,27 @@ export function ExamsPage() {
     return all.filter((sub) => !scheduled.has(sub.id))
   }
   const subjectOptions = paperClassId ? openSubjects() : []
+
+  /** The class's stored maximum and passing marks for a subject, when it has them. */
+  function storedMarks(subjectId: string) {
+    const item = curriculumQuery.isSuccess ? curriculumQuery.data.find((c) => c.subjectId === subjectId) : undefined
+    return item && item.maxMarks > 0 ? { max: String(item.maxMarks), pass: String(item.passingMarks) } : null
+  }
+
+  /**
+   * A subject chosen, by the reader or for them: its stored marks fill the boxes, still editable (owner,
+   * 2026-11-01). Without stored marks the boxes keep what they hold.
+   */
+  function chooseSubject(subjectId: string, picked: boolean) {
+    setPaperSubjectId(subjectId)
+    setSubjectPicked(picked && Boolean(subjectId))
+    const marks = subjectId ? storedMarks(subjectId) : null
+    if (marks) {
+      setPaperMax(marks.max)
+      setPaperPass(marks.pass)
+    }
+    setMarksFilled(Boolean(marks))
+  }
   const paperClassName = classesQuery.data?.find((c) => c.id === paperClassId)?.name
 
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['exams'] })
@@ -152,10 +175,10 @@ export function ExamsPage() {
       }),
     onSuccess: () => {
       invalidate()
-      // Class, marks, times and room stay as they were; the next subject without a paper is picked.
+      // Class, date, times and room stay as they were; the next subject without a paper is picked, with its
+      // own stored marks.
       const next = openSubjects([paperSubjectId])[0]
-      setPaperSubjectId(next?.id ?? '')
-      setSubjectPicked(Boolean(next))
+      chooseSubject(next?.id ?? '', true)
     },
   })
 
@@ -169,6 +192,7 @@ export function ExamsPage() {
     setPaperDate(exam.startDate)
     setPaperSubjectId('')
     setSubjectPicked(false)
+    setMarksFilled(false)
   }
 
   const removePaper = useMutation({ mutationFn: deleteExamSchedule, onSuccess: invalidate })
@@ -444,6 +468,7 @@ export function ExamsPage() {
                             setPaperClassId(e.target.value)
                             setPaperSubjectId('')
                             setSubjectPicked(false)
+                            setMarksFilled(false)
                           }}
                         >
                           <option value="">Class</option>
@@ -458,10 +483,7 @@ export function ExamsPage() {
                           className={fieldStyles}
                           value={paperSubjectId}
                           disabled={!paperClassId}
-                          onChange={(e) => {
-                            setPaperSubjectId(e.target.value)
-                            setSubjectPicked(false)
-                          }}
+                          onChange={(e) => chooseSubject(e.target.value, false)}
                         >
                           <option value="">Subject</option>
                           {subjectOptions.map((s) => (
@@ -483,7 +505,10 @@ export function ExamsPage() {
                           inputMode="decimal"
                           placeholder="Max"
                           value={paperMax}
-                          onChange={(e) => setPaperMax(e.target.value)}
+                          onChange={(e) => {
+                            setPaperMax(e.target.value)
+                            setMarksFilled(false)
+                          }}
                         />
                         <div className="flex gap-2">
                           <input
@@ -492,7 +517,10 @@ export function ExamsPage() {
                             inputMode="decimal"
                             placeholder="Pass"
                             value={paperPass}
-                            onChange={(e) => setPaperPass(e.target.value)}
+                            onChange={(e) => {
+                              setPaperPass(e.target.value)
+                              setMarksFilled(false)
+                            }}
                           />
                           <Button
                             size="sm"
@@ -535,11 +563,13 @@ export function ExamsPage() {
                       </div>
                     )}
 
-                    {canManage && !exam.published && paperClassId && (subjectPicked || subjectOptions.length === 0) && (
+                    {canManage && !exam.published && paperClassId && (subjectPicked || marksFilled || subjectOptions.length === 0) && (
                       <p className="-mt-1 mb-4 text-xs text-ink-600" data-testid="paper-note">
                         {subjectOptions.length === 0
                           ? `Every subject of ${paperClassName ?? 'this class'} has a paper in this exam.`
-                          : `Next subject filled in: ${subjectOptions.find((o) => o.id === paperSubjectId)?.name}. Class, date, marks and times are kept. Change any of them above.`}
+                          : subjectPicked
+                            ? `Next subject filled in: ${subjectOptions.find((o) => o.id === paperSubjectId)?.name}${marksFilled ? `, with its marks (${paperMax}, pass at ${paperPass})` : ''}. Class, date and times are kept. Change any of them above.`
+                            : `Marks filled in from ${subjectOptions.find((o) => o.id === paperSubjectId)?.name}'s settings: ${paperMax}, pass at ${paperPass}. Change them above.`}
                       </p>
                     )}
 
