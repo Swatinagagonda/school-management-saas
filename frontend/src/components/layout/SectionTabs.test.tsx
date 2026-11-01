@@ -24,23 +24,23 @@ describe('The tabs above a screen', () => {
     const row = screen.getByRole('navigation', { name: 'Fee records sections' })
     const links = within(row).getAllByRole('link')
     expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
-      ['Invoices', '/fees/invoices'], ['Receipts', '/fees/receipts'],
-      ['Daily collection', '/fees/daily'], ['Defaulters', '/fees/defaulters'],
+      ['Fee bills', '/fees/invoices'], ['Receipts', '/fees/receipts'],
+      ['Daily collection', '/fees/daily'], ['Fees overdue', '/fees/defaulters'],
     ])
     expect(within(row).getByRole('link', { name: 'Receipts' })).toHaveAttribute('aria-current', 'page')
-    expect(within(row).getByRole('link', { name: 'Invoices' })).not.toHaveAttribute('aria-current')
+    expect(within(row).getByRole('link', { name: 'Fee bills' })).not.toHaveAttribute('aria-current')
     expect(screen.getByText('The page')).toBeInTheDocument()
   })
 
   it('leaves out a tab the caller may not open', () => {
     renderAt('/fees/invoices', ['invoice:read'])
-    expect(screen.queryByRole('link', { name: 'Defaulters' })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Invoices' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.queryByRole('link', { name: 'Fees overdue' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Fee bills' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('a record under a tab keeps that tab marked', () => {
     renderAt('/fees/invoices/abc', ['invoice:read'])
-    expect(screen.getByRole('link', { name: 'Invoices' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Fee bills' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('no row at all for a screen on its own, or when only one tab is left', () => {

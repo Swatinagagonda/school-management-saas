@@ -161,7 +161,7 @@ test('a new school sets up fees, admits siblings and collects its first payment'
 
   await test.step('enrol Diya from the roster (Asha was placed on admission)', async () => {
     await page.goto('/academics/classes')
-    await page.getByRole('link', { name: 'Roster' }).click()
+    await page.getByRole('link', { name: 'Class list' }).click()
     await expect(page.getByText('Asha Rao').first()).toBeVisible()
     // Folded since 2026-11-01; it lists only students in no class, which Diya is.
     await page.getByRole('button', { name: "Add a student who isn't in any class" }).click()
@@ -205,7 +205,7 @@ test('a new school sets up fees, admits siblings and collects its first payment'
     await page.locator('form').getByLabel(/^Name/).fill('A')
     await page.locator('form').getByRole('button', { name: 'Add section' }).click()
 
-    await page.getByRole('link', { name: 'Roster' }).first().click()
+    await page.getByRole('link', { name: 'Class list' }).first().click()
     await page.getByRole('button', { name: 'Promote to next session' }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByLabel('Into session')).toHaveValue(/.+/)

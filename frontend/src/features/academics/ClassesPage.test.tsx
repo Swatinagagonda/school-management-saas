@@ -67,10 +67,10 @@ describe('ClassesPage', () => {
 
   it('opens a section and its subjects with single links, not buttons inside links', async () => {
     renderPage()
-    const roster = await screen.findByRole('link', { name: 'Roster' })
+    const roster = await screen.findByRole('link', { name: 'Class list' })
     expect(roster).toHaveAttribute('href', '/academics/sections/s-a')
     expect(roster.querySelector('button')).toBeNull()
-    expect(screen.getByRole('link', { name: 'Curriculum' }).querySelector('button')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Subjects & teachers' }).querySelector('button')).toBeNull()
   })
 
   it('opens the edit form with an empty capacity box, not the word "undefined"', async () => {

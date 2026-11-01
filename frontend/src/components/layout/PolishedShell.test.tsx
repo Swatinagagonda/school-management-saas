@@ -149,7 +149,7 @@ describe('The sidebar: plain Home buttons, dropdown groups, single buttons', () 
     expect(nav.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument()
 
     view.unmount()
-    // Finance overview is a tab of Reports: Reports is lit there.
+    // Income & expenses is a tab of Reports: Reports is lit there.
     const onOverview = renderSidebar('/finance').nav
     expect(onOverview.getByRole('link', { name: 'Reports' })).toHaveAttribute('aria-current', 'page')
   })
