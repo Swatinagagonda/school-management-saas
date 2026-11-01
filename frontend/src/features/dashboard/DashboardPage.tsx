@@ -51,6 +51,8 @@ import { SchoolMark } from '@/components/layout/SchoolMark'
 import { LeaveRequestsCard } from '@/features/leave/LeaveRequestsCard'
 import { StudentLeaveCard } from '@/features/leave/StudentLeaveCard'
 import { EnquiriesCard } from '@/features/enquiries/EnquiriesCard'
+import { MarksToEnterCard } from '@/features/exams/PapersToMark'
+import { usePapersToMark } from '@/features/exams/papersToMarkQuery'
 import { QUICK_LINK_LIMIT, visibleShortcuts } from '@/components/layout/shortcuts'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { compareMoney, formatMoney } from '@/features/finance/money'
@@ -153,6 +155,8 @@ export function DashboardPage() {
 
   const setupTasks = admin.data?.setupTasks.filter((task) => task.available) ?? []
   const setupIncomplete = setupTasks.some((task) => !task.done)
+
+  const myPapers = usePapersToMark(can('marks:enter') && user?.staffMember === true)
 
   const shortcuts = visibleShortcuts(can)
   // At most six, in the order declared: whoever holds the everyday jobs
@@ -530,6 +534,8 @@ export function DashboardPage() {
     can('leave:approve') && <LeaveRequestsCard key="leave" />,
     // A class teacher's own class; or, for the principal, what came to them while a class teacher is away.
     (can('attendance:mark') || can('leave:approve')) && <StudentLeaveCard key="student-leave" />,
+    // A teacher's papers still missing marks, each opening straight into marks entry (owner, 2026-11-01).
+    myPapers.data && myPapers.data.some((p) => p.entered < p.total) && <MarksToEnterCard key="marks" papers={myPapers.data} />,
     // Families asking about a place: booked visits first.
     can('enquiry:read') && <EnquiriesCard key="enquiries" />,
     <Attention key="attention" items={attention} />,

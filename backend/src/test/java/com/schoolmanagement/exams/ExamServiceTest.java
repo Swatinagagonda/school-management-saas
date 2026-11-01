@@ -87,6 +87,7 @@ class ExamServiceTest {
 
     @Autowired private ExamService exams;
     @Autowired private MarksService marks;
+    @Autowired private PapersToMarkService papersToMark;
     @Autowired private ResultService results;
     @Autowired private GradingService grading;
     @Autowired private AcademicStructureService academics;
@@ -917,6 +918,57 @@ class ExamServiceTest {
             // Attendance would allow this; marks deliberately do not.
             assertThatThrownBy(() -> as(() -> marks.marksSheet(mathsPaper.id(), section.id())))
                     .isInstanceOf(MarksAuthorizer.MarksAccessDeniedException.class);
+        }
+
+        @Test
+        @DisplayName("papers to mark: a teacher sees only their own papers, with how many students have a mark")
+        void papersToMarkListsOnlyTheirOwn() {
+            StudentDetail ayesha = enrolledStudent("Ayesha");
+            enrolledStudent("Bilal");
+            Long teacherUserId = hireTeacher("Sana");
+            UUID sana = staffIdOf("Sana");
+            as(() -> assignments.assign(new TeacherAssignmentRequest(sana, section.id(), maths.id())));
+            signInAsExisting(teacherUserId);
+
+            // Maths only: Science is not hers.
+            List<com.schoolmanagement.exams.dto.PaperToMark> before = as(() -> papersToMark.mine());
+            assertThat(before).extracting(com.schoolmanagement.exams.dto.PaperToMark::scheduleId)
+                    .containsExactly(mathsPaper.id());
+            assertThat(before.getFirst().sectionId()).isEqualTo(section.id());
+            assertThat(before.getFirst().entered()).isZero();
+            assertThat(before.getFirst().total()).isEqualTo(2);
+
+            as(() -> marks.save(new SaveMarksRequest(mathsPaper.id(), List.of(mark(ayesha, "75.00"))), section.id()));
+            assertThat(as(() -> papersToMark.mine()).getFirst().entered()).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("papers to mark: none for a login with no teaching assignment, such as an administrator")
+        void papersToMarkIsEmptyWithoutAssignments() {
+            enrolledStudent("Ayesha");
+            // Still signed in as the school admin, who has no staff record.
+            assertThat(as(() -> papersToMark.mine())).isEmpty();
+
+            Long teacherUserId = hireTeacher("Hina");
+            signInAsExisting(teacherUserId);
+            assertThat(as(() -> papersToMark.mine())).isEmpty();
+        }
+
+        @Test
+        @DisplayName("papers to mark: a published exam takes no more marks, so its papers are not listed")
+        void papersToMarkLeavesOutPublishedExams() {
+            StudentDetail ayesha = enrolledStudent("Ayesha");
+            Long teacherUserId = hireTeacher("Sana");
+            UUID sana = staffIdOf("Sana");
+            as(() -> assignments.assign(new TeacherAssignmentRequest(sana, section.id(), maths.id())));
+            ExamResponse unitTest = exam("Unit Test");
+            ExamScheduleResponse unitMaths = paper(unitTest, maths, "50.00");
+            as(() -> marks.save(new SaveMarksRequest(unitMaths.id(), List.of(mark(ayesha, "40.00"))), section.id()));
+            as(() -> exams.publish(unitTest.id()));
+
+            signInAsExisting(teacherUserId);
+            assertThat(as(() -> papersToMark.mine())).extracting(com.schoolmanagement.exams.dto.PaperToMark::scheduleId)
+                    .containsExactly(mathsPaper.id());
         }
 
         @Test

@@ -21,6 +21,8 @@ import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { cn } from '@/lib/cn'
 import { readExamChoice, rememberExamChoice } from '@/lib/examChoice'
+import { PapersToMarkCard } from './PapersToMark'
+import { usePapersToMark } from './papersToMarkQuery'
 import { useSaved } from '@/lib/useSaved'
 
 /** One row's local edit state. Marks stay strings; the server parses them. */
@@ -57,6 +59,8 @@ export function MarksEntryPage() {
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
   const { user } = useAuth()
+  // A teacher's own papers, one click each (owner, 2026-11-01). Only someone with a staff record has any.
+  const myPapers = usePapersToMark(user?.staffMember === true)
   // What the page had to go on when it opened: no exam in the address, and the reader's last choice.
   const [openedEmpty] = useState(() => !params.get('examId'))
   const [lastChoice] = useState(() => readExamChoice(user?.id))
@@ -263,6 +267,10 @@ export function MarksEntryPage() {
         title="Enter marks"
         description="One paper at a time. Re-saving updates the grid; it never duplicates."
       />
+
+      {myPapers.data && myPapers.data.length > 0 && (
+        <PapersToMarkCard papers={myPapers.data} currentScheduleId={scheduleId} currentSectionId={sectionId} />
+      )}
 
       <Card className="mb-6">
         <CardBody>

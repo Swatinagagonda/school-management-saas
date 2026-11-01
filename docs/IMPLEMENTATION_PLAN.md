@@ -3687,6 +3687,21 @@ no permission changed; office clerks still have no exam permissions.
   next paper for the same section.
 - Clicks, measured, 3 papers for one section: 14 before; 8 after (6 when coming back to a remembered choice).
 
+### Exams step 6: a teacher's papers to mark (2026-11-01)
+
+- **Server, read only:** `GET /api/v1/results/my-papers` (`marks:enter`, as for the marks grid) lists the
+  signed-in teacher's own papers in exams still taking marks: one row per paper and assigned section, with
+  "entered of total" (a mark or marked absent, out of those enrolled). It is exactly the (section, subject)
+  pairs the caller is assigned this session, the same rule `MarksAuthorizer` already applies, so nothing new is
+  visible. A login with no staff record or no assignments (an administrator, a principal) gets an empty list.
+  `PapersToMarkService`, `PapersToMarkController`; tests in `ExamServiceTest` (own papers only, with counts;
+  empty without assignments; published exams left out). No permission or data change.
+- **Enter marks:** a "Papers to mark" card at the top, unfinished first, each opening with exam, paper and
+  section chosen; the paper being entered is marked; six shown, the rest one click away.
+- **Teacher's dashboard:** a "Marks to enter" card with the unfinished papers (up to five), each opening straight
+  into marks entry, and "All"; not shown when nothing is left to mark.
+- Clicks, measured, a teacher opening their next paper: 5 before (7 before step 5), 1 after.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

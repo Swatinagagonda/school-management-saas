@@ -13,6 +13,7 @@ import type {
   MarkCorrectionOutcome,
   MarkCorrectionRequest,
   MarksSheetResponse,
+  PaperToMark,
   SaveMarksRequest,
   SaveMarksResponse,
   StudentResultResponse,
@@ -169,5 +170,11 @@ export async function fetchStudentResult(
   const { data } = await apiClient.get<StudentResultResponse>(
     `/results/exams/${examId}/students/${studentId}`,
   )
+  return data
+}
+
+/** The signed-in teacher's own papers still taking marks, with how many students have a mark. */
+export async function fetchMyPapers(): Promise<PaperToMark[]> {
+  const { data } = await apiClient.get<PaperToMark[]>('/results/my-papers')
   return data
 }
