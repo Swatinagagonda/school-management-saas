@@ -176,17 +176,18 @@ function PrintGrid({ grid }: { grid: TimetableGridResponse }) {
                       <>
                         {/* A section's sheet: the subject, then the teacher. A teacher's: the class, then the subject. */}
                         <span className="block font-bold">{teacher ? entry.sectionName : entry.subjectName}</span>
-                        <span className="flex flex-wrap items-center gap-x-1" style={{ fontSize: '0.9em', color: '#222' }}>
-                          {second && <span>{second}</span>}
-                          {entry.room && (
-                            <span className="inline-flex items-center gap-0.5">
-                              {second && <span aria-hidden="true">·</span>}
-                              <DoorOpen className="shrink-0" style={{ width: '0.9em', height: '0.9em' }} aria-hidden="true" />
-                              <span className="sr-only">Room </span>
-                              {entry.room}
-                            </span>
-                          )}
-                        </span>
+                        {second && (
+                          <span className="block" style={{ fontSize: '0.9em', color: '#222' }}>{second}</span>
+                        )}
+                        {/* The room on its own line, only when the lesson has one; no dot in front, so a long
+                            name ("Science Lab") never wraps into a line starting with "·" (owner, 2026-11-01). */}
+                        {entry.room && (
+                          <span className="flex items-center gap-0.5" style={{ fontSize: '0.85em', color: '#222' }} data-testid="print-room">
+                            <DoorOpen className="shrink-0" style={{ width: '0.9em', height: '0.9em' }} aria-hidden="true" />
+                            <span className="sr-only">Room </span>
+                            {entry.room}
+                          </span>
+                        )}
                       </>
                     )}
                   </td>
