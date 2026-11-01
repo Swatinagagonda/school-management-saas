@@ -1,5 +1,6 @@
 import type { LeaveStatus, LeaveSummary, LeaveType } from '@/api/types'
 import type { BadgeTone } from '@/components/ui/Badge'
+import { dayMonth } from '@/lib/dates'
 
 export const LEAVE_TYPE_LABELS: Record<LeaveType, string> = {
   SICK: 'Sick',
@@ -26,18 +27,18 @@ export const LEAVE_STATUS_TONES: Record<LeaveStatus, BadgeTone> = {
   CANCELLED: 'neutral',
 }
 
-function day(value: string, options: Intl.DateTimeFormatOptions): string {
+function day(value: string, options: { weekday?: boolean } = {}): string {
   const [y = 0, m = 1, d = 1] = value.split('-').map(Number)
-  return new Date(y, m - 1, d).toLocaleDateString('en-IN', options)
+  return dayMonth(new Date(y, m - 1, d), options)
 }
 
 /** "3 Nov", "3–5 Nov", "30 Nov – 2 Dec": short, for rows. */
 export function leaveDates(from: string, to: string): string {
-  if (from === to) return day(from, { day: 'numeric', month: 'short' })
+  if (from === to) return day(from)
   if (from.slice(0, 7) === to.slice(0, 7)) {
-    return `${Number(from.slice(8))}–${day(to, { day: 'numeric', month: 'short' })}`
+    return `${Number(from.slice(8))}–${day(to)}`
   }
-  return `${day(from, { day: 'numeric', month: 'short' })} – ${day(to, { day: 'numeric', month: 'short' })}`
+  return `${day(from)} – ${day(to)}`
 }
 
 /** "1 day", "3 days", "Half day". */
@@ -55,12 +56,12 @@ export function leaveLine(row: Pick<LeaveSummary, 'fromDate' | 'toDate' | 'days'
 export function clashLine(row: Pick<LeaveSummary, 'clash'>): string | null {
   const clash = row.clash
   if (!clash || clash.others < 1) return null
-  const when = day(clash.date, { weekday: 'short', day: 'numeric', month: 'short' })
+  const when = day(clash.date, { weekday: true })
   if (clash.group) {
     return `${clash.others} ${clash.others === 1 ? 'other' : 'others'} in ${clash.group} on leave ${when}`
   }
   const who = clash.teaching
     ? clash.others === 1 ? 'other teacher' : 'other teachers'
     : clash.others === 1 ? 'other member of staff' : 'other staff'
-  return `${clash.others} ${who} on leave ${day(clash.date, { weekday: 'short', day: 'numeric', month: 'short' })}`
+  return `${clash.others} ${who} on leave ${when}`
 }

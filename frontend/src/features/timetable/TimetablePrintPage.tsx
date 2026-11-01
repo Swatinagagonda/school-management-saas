@@ -8,7 +8,7 @@ import { fetchSectionTimetable, fetchTeacherTimetable } from '@/api/endpoints/ti
 import type { TimetableGridResponse } from '@/api/types'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { Paper, PrintShell } from '@/features/finance/print/PrintShell'
-import { localToday } from '@/lib/dates'
+import { localToday, showMonth } from '@/lib/dates'
 
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
@@ -27,10 +27,9 @@ const DAY_ROW_MM = 8
 const FOOTER_MM = 7
 const BREAK_ROW_MM = 6.5
 
-/** "01 Nov 2026" */
+/** "01 Nov 2026", with the same month names as everywhere else ("Sep", never "Sept"). */
 function printedOn(isoDate: string) {
-  const [y, m, d] = isoDate.split('-').map(Number)
-  return new Date(y!, m! - 1, d!).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+  return `${isoDate.slice(8, 10)} ${showMonth(isoDate.slice(0, 7))}`
 }
 
 /**
