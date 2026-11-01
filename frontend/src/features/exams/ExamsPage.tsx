@@ -3,7 +3,7 @@ import { AlertCircle, FileCheck2, Plus, Send } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '@/api/client'
-import { fetchClasses, fetchSubjects } from '@/api/endpoints/academics'
+import { fetchClasses, fetchCurriculum, fetchSubjects } from '@/api/endpoints/academics'
 import {
   addExamSchedule,
   createExam,
@@ -83,6 +83,8 @@ export function ExamsPage() {
   const [paperStart, setPaperStart] = useState('')
   const [paperEnd, setPaperEnd] = useState('')
   const [paperRoom, setPaperRoom] = useState('')
+  // The subject was picked for the reader after a paper was added (the next one without a paper); said so.
+  const [subjectPicked, setSubjectPicked] = useState(false)
   const [admitClassId, setAdmitClassId] = useState('')
 
   const examsQuery = useQuery({ queryKey: ['exams'], queryFn: fetchExams })
@@ -101,6 +103,28 @@ export function ExamsPage() {
     queryFn: () => fetchExamSchedules(expanded!),
     enabled: Boolean(expanded),
   })
+  // The chosen class's own subjects (Classes > Subjects), so a paper is offered only for what the class studies.
+  const curriculumQuery = useQuery({
+    queryKey: ['academics', 'curriculum', paperClassId],
+    queryFn: () => fetchCurriculum(paperClassId),
+    enabled: canManage && Boolean(paperClassId),
+  })
+  /**
+   * The subjects a new paper may be for: the class's own, less those already in this exam for that class
+   * (owner, 2026-11-01). If the class's subjects cannot be read, every subject, as before, less the same.
+   */
+  function openSubjects(scheduledAlso: string[] = []) {
+    const scheduled = new Set([
+      ...(schedulesQuery.data ?? []).filter((p) => p.classId === paperClassId).map((p) => p.subjectId),
+      ...scheduledAlso,
+    ])
+    const all = curriculumQuery.isSuccess
+      ? curriculumQuery.data.map((c) => ({ id: c.subjectId, name: c.subjectName }))
+      : (subjectsQuery.data ?? []).map((sub) => ({ id: sub.id, name: sub.name }))
+    return all.filter((sub) => !scheduled.has(sub.id))
+  }
+  const subjectOptions = paperClassId ? openSubjects() : []
+  const paperClassName = classesQuery.data?.find((c) => c.id === paperClassId)?.name
 
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['exams'] })
 
@@ -128,9 +152,24 @@ export function ExamsPage() {
       }),
     onSuccess: () => {
       invalidate()
-      setPaperSubjectId('')
+      // Class, marks, times and room stay as they were; the next subject without a paper is picked.
+      const next = openSubjects([paperSubjectId])[0]
+      setPaperSubjectId(next?.id ?? '')
+      setSubjectPicked(Boolean(next))
     },
   })
+
+  /** Opens an exam's papers; a new paper's date starts at the exam's first day. */
+  function togglePapers(exam: ExamResponse) {
+    if (expanded === exam.id) {
+      setExpanded(null)
+      return
+    }
+    setExpanded(exam.id)
+    setPaperDate(exam.startDate)
+    setPaperSubjectId('')
+    setSubjectPicked(false)
+  }
 
   const removePaper = useMutation({ mutationFn: deleteExamSchedule, onSuccess: invalidate })
   const publish = useMutation({ mutationFn: publishExam, onSuccess: invalidate })
@@ -348,7 +387,7 @@ export function ExamsPage() {
                     <Button
                       variant="secondary"
                       size="sm"
-                      onClick={() => setExpanded(expanded === exam.id ? null : exam.id)}
+                      onClick={() => togglePapers(exam)}
                     >
                       {expanded === exam.id ? 'Hide papers' : 'Papers'}
                     </Button>
@@ -401,7 +440,11 @@ export function ExamsPage() {
                           aria-label="Class"
                           className={fieldStyles}
                           value={paperClassId}
-                          onChange={(e) => setPaperClassId(e.target.value)}
+                          onChange={(e) => {
+                            setPaperClassId(e.target.value)
+                            setPaperSubjectId('')
+                            setSubjectPicked(false)
+                          }}
                         >
                           <option value="">Class</option>
                           {classesQuery.data?.map((c) => (
@@ -414,10 +457,14 @@ export function ExamsPage() {
                           aria-label="Subject"
                           className={fieldStyles}
                           value={paperSubjectId}
-                          onChange={(e) => setPaperSubjectId(e.target.value)}
+                          disabled={!paperClassId}
+                          onChange={(e) => {
+                            setPaperSubjectId(e.target.value)
+                            setSubjectPicked(false)
+                          }}
                         >
                           <option value="">Subject</option>
-                          {subjectsQuery.data?.map((s) => (
+                          {subjectOptions.map((s) => (
                             <option key={s.id} value={s.id}>
                               {s.name}
                             </option>
@@ -486,6 +533,14 @@ export function ExamsPage() {
                           onChange={(e) => setPaperRoom(e.target.value)}
                         />
                       </div>
+                    )}
+
+                    {canManage && !exam.published && paperClassId && (subjectPicked || subjectOptions.length === 0) && (
+                      <p className="-mt-1 mb-4 text-xs text-ink-600" data-testid="paper-note">
+                        {subjectOptions.length === 0
+                          ? `Every subject of ${paperClassName ?? 'this class'} has a paper in this exam.`
+                          : `Next subject filled in: ${subjectOptions.find((o) => o.id === paperSubjectId)?.name}. Class, date, marks and times are kept. Change any of them above.`}
+                      </p>
                     )}
 
                     {canManage && exam.paperCount > 0 && (
