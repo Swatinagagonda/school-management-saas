@@ -28,6 +28,7 @@ import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useSaved } from '@/lib/useSaved'
+import { ClassSetupGuide } from './ClassSetupGuide'
 
 // Numeric inputs are kept as strings and converted on submit, as the staff
 // and student forms do. Zod's coerce widens the form's INPUT type to unknown,
@@ -249,6 +250,8 @@ export function ClassesPage() {
         }
       />
 
+      <ClassSetupGuide onAddClass={() => openClassForm(null)} />
+
       {formError && (
         <div
           role="alert"
@@ -400,7 +403,7 @@ export function ClassesPage() {
       {data && data.length > 0 && (
         <div className="space-y-4">
           {data.map((schoolClass) => (
-            <Card key={schoolClass.id}>
+            <Card key={schoolClass.id} id={`class-${schoolClass.id}`} className="scroll-mt-24">
               <CardBody>
                 <div className="flex flex-wrap items-center gap-3 border-b border-ink-200 pb-3">
                   <div className="min-w-0 flex-1">

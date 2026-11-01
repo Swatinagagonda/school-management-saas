@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, ArrowUpRight, UserPlus, Users } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import {
   changeEnrollmentStatus,
@@ -41,7 +41,9 @@ export function SectionRosterPage() {
   const canPlace = can('student:update')
 
   const [error, setError] = useState<string | null>(null)
-  const [adding, setAdding] = useState(false)
+  // Opened straight away when the Classes set-up guide's "Next step" brings you here (?add=1).
+  const [params] = useSearchParams()
+  const [adding, setAdding] = useState(() => params.get('add') === '1')
   const [studentToEnrol, setStudentToEnrol] = useState('')
   /** Null until changed: the box then shows the next free roll number. */
   const [rollNumber, setRollNumber] = useState<string | null>(null)

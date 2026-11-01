@@ -19,6 +19,7 @@ vi.mock('@/features/auth/AuthProvider', () => ({
 vi.mock('@/api/endpoints/academics', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/endpoints/academics')>()),
   fetchClasses: vi.fn(),
+  fetchClassSetup: vi.fn(),
 }))
 vi.mock('@/api/endpoints/staff', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/endpoints/staff')>()),
@@ -41,6 +42,10 @@ const CLASS_5 = {
 describe('ClassesPage', () => {
   beforeEach(() => {
     vi.mocked(academicsApi.fetchClasses).mockResolvedValue([CLASS_5])
+    vi.mocked(academicsApi.fetchClassSetup).mockResolvedValue({
+      classes: 1, classesWithoutSections: 0, sectionsWithoutClassTeacher: 1, firstClassMissingSections: 'c5',
+      classesWithoutSubjects: 1, classesWithSubjectsUntaught: 0, firstClassMissingTeachers: 'c5', studentsNotInAClass: 0, firstSection: 's-a',
+    })
     vi.mocked(staffApi.fetchTeachers).mockResolvedValue([])
   })
 
@@ -70,7 +75,8 @@ describe('ClassesPage', () => {
     const roster = await screen.findByRole('link', { name: 'Class list' })
     expect(roster).toHaveAttribute('href', '/academics/sections/s-a')
     expect(roster.querySelector('button')).toBeNull()
-    expect(screen.getByRole('link', { name: 'Subjects & teachers' }).querySelector('button')).toBeNull()
+    const subjects = screen.getAllByRole('link', { name: 'Subjects & teachers' }).find((link) => link.getAttribute('href')?.endsWith('/curriculum'))
+    expect(subjects?.querySelector('button')).toBeNull()
   })
 
   it('opens the edit form with an empty capacity box, not the word "undefined"', async () => {

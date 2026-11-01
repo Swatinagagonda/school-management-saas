@@ -20,18 +20,21 @@ export interface GuideStep {
  * 900px of room a finished step shows only its tick, and below about 480px only the current step keeps its
  * name; the names stay in a tooltip and for screen readers. On a phone the button takes its own row.
  */
-export function StepGuide({ label, steps, next }: { label: string; steps: GuideStep[]; next?: { label: string; to: string } }) {
+export function StepGuide({ label, steps, next }: { label: string; steps: GuideStep[]; next?: { label: string; to?: string; onClick?: () => void } }) {
+  const nextClass =
+    'inline-flex min-h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-brand-600 px-3.5 text-sm font-medium text-white shadow-xs hover:bg-brand-700 @min-[30rem]:w-auto'
   return (
     <div className="@container mb-6">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <nav aria-label={label} className="min-w-0">
-          <ol className="flex flex-nowrap items-center gap-1 text-sm">
+        <nav aria-label={label} className="min-w-0 max-w-full">
+          <ol className="flex min-w-0 flex-nowrap items-center gap-1 text-sm">
             {steps.map((step, index) => {
               const number = index + 1
               const ticked = step.done && step.allowed && !step.current
               // Names give way to room: a finished step's first, then every step but the current one.
+              // The current step's name ends in "…" only when even it cannot fit (a long name on a phone).
               const nameClass = step.current
-                ? undefined
+                ? 'truncate'
                 : step.done
                   ? 'sr-only @min-[56rem]:not-sr-only'
                   : 'sr-only @min-[30rem]:not-sr-only'
@@ -51,10 +54,10 @@ export function StepGuide({ label, steps, next }: { label: string; steps: GuideS
               )
               const pill = 'inline-flex items-center gap-1.5 rounded-full px-2 py-1'
               return (
-                <li key={step.label} className="flex shrink-0 items-center gap-1">
-                  {index > 0 && <span className="h-px w-2.5 bg-ink-200" aria-hidden="true" />}
+                <li key={step.label} className={cn('flex items-center gap-1', step.current ? 'min-w-0' : 'shrink-0')}>
+                  {index > 0 && <span className="h-px w-2.5 shrink-0 bg-ink-200" aria-hidden="true" />}
                   {step.current ? (
-                    <span aria-current="step" className={cn(pill, 'bg-brand-50 font-semibold text-brand-800')}>
+                    <span aria-current="step" title={step.label} className={cn(pill, 'min-w-0 bg-brand-50 font-semibold text-brand-800')}>
                       {body}
                     </span>
                   ) : step.allowed ? (
@@ -72,14 +75,18 @@ export function StepGuide({ label, steps, next }: { label: string; steps: GuideS
             })}
           </ol>
         </nav>
-        {next && (
-          <Link
-            to={next.to}
-            className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-brand-600 px-3.5 text-sm font-medium text-white shadow-xs hover:bg-brand-700 @min-[30rem]:w-auto"
-          >
-            Next step: {next.label}
+        {/* A link to another page, or a button when the next step is on this one. */}
+        {next?.to && (
+          <Link to={next.to} className={nextClass}>
+            {next.label ? `Next step: ${next.label}` : 'Next step'}
             <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
+        )}
+        {next && !next.to && next.onClick && (
+          <button type="button" onClick={next.onClick} className={nextClass}>
+            {next.label ? `Next step: ${next.label}` : 'Next step'}
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </button>
         )}
       </div>
     </div>

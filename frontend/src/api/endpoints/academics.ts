@@ -3,6 +3,7 @@ import type {
   PromotionRequest,
   PromotionResult,
   ClassRequest,
+  ClassSetupStatus,
   ClassSubjectRequest,
   ClassSubjectResponse,
   EnrollmentRequest,
@@ -19,6 +20,11 @@ import type {
 } from '../types'
 
 /* ------------------------------------------------------------------ classes */
+
+export async function fetchClassSetup(): Promise<ClassSetupStatus> {
+  const { data } = await apiClient.get<ClassSetupStatus>('/academics/setup-status')
+  return data
+}
 
 export async function fetchClasses(): Promise<SchoolClassResponse[]> {
   const { data } = await apiClient.get<SchoolClassResponse[]>('/academics/classes')

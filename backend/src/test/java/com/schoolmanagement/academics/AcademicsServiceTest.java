@@ -2,6 +2,7 @@ package com.schoolmanagement.academics;
 
 import com.schoolmanagement.academics.dto.ClassRequest;
 import com.schoolmanagement.academics.dto.ClassResponse;
+import com.schoolmanagement.academics.dto.ClassSetupStatus;
 import com.schoolmanagement.academics.dto.ClassSubjectRequest;
 import com.schoolmanagement.academics.dto.SectionRequest;
 import com.schoolmanagement.academics.dto.SectionResponse;
@@ -71,6 +72,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class AcademicsServiceTest {
 
     @Autowired private AcademicStructureService structure;
+    @Autowired private ClassSetupService classSetup;
     @Autowired private EnrollmentService enrollments;
     @Autowired private TeacherAssignmentService assignments;
     @Autowired private StudentService students;
@@ -754,6 +756,39 @@ class AcademicsServiceTest {
             // This is what Phase 9 will consult before letting anyone mark a
             // register, so revocation has to be immediate.
             assertThat(as(() -> assignments.forSection(sectionA.id()))).isEmpty();
+        }
+    }
+
+    @Nested
+    @DisplayName("The class set-up guide's counts")
+    class ClassSetup {
+
+        @Test
+        @DisplayName("counts what is missing this school year, and names where each Next step goes")
+        void countsWhatIsMissing() {
+            ClassResponse five = grade("Grade 5", 5);
+            grade("Grade 6", 6);
+            SectionResponse a = section(five, "A", 40);
+            section(five, "B", 40);
+            SubjectResponse maths = subject("Mathematics", "MATH");
+            as(() -> structure.addSubjectToClass(five.id(), new ClassSubjectRequest(maths.id(), 100, 40, false)));
+            // Maths is taught in 5 A only; 5 B has no maths teacher.
+            StaffDetail sana = teacher("Sana", StaffType.TEACHING);
+            as(() -> assignments.assign(new TeacherAssignmentRequest(sana.id(), a.id(), maths.id())));
+            enrol(student("Placed"), a, "1");
+            student("Waiting");
+
+            ClassSetupStatus status = as(() -> classSetup.status());
+
+            assertThat(status.classes()).isEqualTo(2);
+            assertThat(status.classesWithoutSections()).isEqualTo(1);
+            assertThat(status.sectionsWithoutClassTeacher()).isEqualTo(2);
+            assertThat(status.firstClassMissingSections()).isEqualTo(five.id());
+            assertThat(status.classesWithoutSubjects()).isEqualTo(1);
+            assertThat(status.classesWithSubjectsUntaught()).isEqualTo(1);
+            assertThat(status.firstClassMissingTeachers()).isEqualTo(five.id());
+            assertThat(status.studentsNotInAClass()).isEqualTo(1);
+            assertThat(status.firstSection()).isEqualTo(a.id());
         }
     }
 }
