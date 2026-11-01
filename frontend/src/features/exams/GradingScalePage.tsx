@@ -245,8 +245,9 @@ export function GradingScalePage() {
                 </div>
               )}
 
-              {/* Phone: one row per grade. */}
-              <ul className="divide-y divide-ink-100 sm:hidden">
+              {/* Phones and tablets: one row per grade. The table needs a laptop's width: below 1280px
+                  it scrolled sideways and pushed Edit and Delete out of view (owner, 2026-11-01). */}
+              <ul className="divide-y divide-ink-100 xl:hidden">
                 {bands.map((band) => (
                   <li key={band.id} className="flex items-start gap-3 px-5 py-3.5">
                     <div className="min-w-0 flex-1">
@@ -265,7 +266,7 @@ export function GradingScalePage() {
                 ))}
               </ul>
 
-              <div className="hidden sm:block">
+              <div className="hidden xl:block">
                 <Table>
                   <THead>
                     <Th>Grade</Th>

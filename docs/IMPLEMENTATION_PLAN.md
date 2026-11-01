@@ -3729,6 +3729,14 @@ no permission changed; office clerks still have no exam permissions.
 - Clicks, measured: Results tab to the section's results, 5 before, 1 after; results checked to published, 3
   before, 2 after.
 
+### Academics check step 1: Grading scale on tablets (2026-11-01)
+
+- The grades table needs a laptop's width. Below 1280px it scrolled sideways inside its card, hiding Edit and
+  Remove, and its hidden "Actions" label escaped the scroll box and pushed the page 74–202px too wide (admin
+  only; a teacher has no actions column). The one-row-per-grade list, until now phones only, is used up to
+  1280px; the table from there. Same details and buttons. Measured: 0px too wide at 640, 768, 900, 1024 and
+  1280, for admin and teacher.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
