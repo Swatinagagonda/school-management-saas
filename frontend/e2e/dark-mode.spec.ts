@@ -121,15 +121,15 @@ test('the public pages and the main office screens pass the accessibility check 
   expect(paper).toBe('rgb(255, 255, 255)')
   expect(surface).not.toBe('rgb(255, 255, 255)')
 
-  // On a phone the office's top bar is full: the light-or-dark button is in the
+  // On a phone the office's top bar is full: the theme menu button is in the
   // menu drawer instead, and nothing scrolls sideways.
   await page.setViewportSize({ width: 360, height: 780 })
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
-  await expect(page.locator('header').getByTestId('theme-switch')).toBeHidden()
+  await expect(page.locator('header').getByTestId('theme-menu')).toBeHidden()
   await page.getByRole('button', { name: 'Open navigation' }).click()
-  await expect(page.getByRole('dialog').getByTestId('theme-switch')).toBeVisible()
+  await expect(page.getByRole('dialog').getByTestId('theme-menu')).toBeVisible()
 })
 
 test('on a phone in dark, the portal-style header fits: the theme button sits beside the others', async ({ page }) => {

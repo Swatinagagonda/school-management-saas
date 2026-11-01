@@ -3604,6 +3604,15 @@ Layout only: nothing removed, no permission or address changed.
 - Found, not changed: the Grading scale page is 74-202 px too wide at 640-1024 px, as before Step E.
 - Wording: a list of plainer words was offered to the owner; none changed without approval.
 
+### The theme as a menu beside the bell (2026-11-01)
+
+Owner's change of plan for the one-click button: the sun/moon button beside the bell (and the same button
+in the phone's menu drawer) opens a small menu, **Light · Dark · Match device**, the current one ticked
+(`ThemeMenu`, on the shared `Menu`: arrow keys, Enter or Space, Escape back to the button; each choice read
+out as checked or not). Match device is still the default. The account menu's Appearance section is gone.
+The choice is remembered on the device as before, and every theme control on the page follows it. The
+public pages keep their three-way round button; the one-click `flip` is gone.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

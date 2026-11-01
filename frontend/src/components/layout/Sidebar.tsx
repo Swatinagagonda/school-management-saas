@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { cn } from '@/lib/cn'
 import { useAuth } from '@/features/auth/AuthProvider'
-import { ThemeToggle } from '@/components/ui/ThemeToggle'
+import { ThemeMenu } from '@/components/ui/ThemeMenu'
 import { BRAND_NAME } from '@/features/landing/brand'
 import { locate, visibleGroups } from './navigation'
 import { groupTone } from './pageIdentity'
@@ -202,11 +202,11 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: Si
       </nav>
 
       {/* The drawer on a phone: the theme button, which the full top bar has no room for. The same
-          light-or-dark button as the bar; Match device is in the account menu. */}
+          menu as the bar's: Light, Dark, Match device. */}
       {!onToggleCollapsed && (
         <div className="flex shrink-0 items-center justify-between border-t border-white/[0.07] px-4 py-1.5 text-sm font-medium text-white/80 sm:hidden">
           <span>Theme</span>
-          <ThemeToggle tone="onDark" twoWay />
+          <ThemeMenu tone="onDark" />
         </div>
       )}
 

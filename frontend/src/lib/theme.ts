@@ -13,7 +13,7 @@ export type Theme = 'light' | 'dark'
 
 const KEY = 'efs-theme'
 const QUERY = '(prefers-color-scheme: dark)'
-/** Told to every useTheme on the page when the choice changes, so the top bar's button and the account menu agree. */
+/** Told to every useTheme on the page when the choice changes, so the top bar's menu, the drawer's and the public pages' button agree. */
 const CHANGED = 'efs-theme-changed'
 
 /** The order the button moves through. */
@@ -82,7 +82,7 @@ export function useTheme() {
     return () => media.removeEventListener('change', follow)
   }, [choice])
 
-  /** Straight to one choice (the account menu's Light / Dark / Match device). */
+  /** Straight to one choice (the office's theme menu: Light / Dark / Match device). */
   const choose = useCallback((next: ThemeChoice) => {
     store(next)
     setChoice(next)
@@ -92,11 +92,5 @@ export function useTheme() {
   /** Light, dark, match device, light... (the public pages' button). */
   const cycle = useCallback(() => choose(NEXT[choice]), [choose, choice])
 
-  /**
-   * Light or dark, the opposite of what the screen shows now (the office's
-   * top bar button). From "Match device" too: a dark device goes light.
-   */
-  const flip = useCallback(() => choose(theme === 'dark' ? 'light' : 'dark'), [choose, theme])
-
-  return { choice, theme, cycle, choose, flip }
+  return { choice, theme, cycle, choose }
 }

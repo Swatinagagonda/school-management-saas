@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ChevronDown, KeyRound, LogOut, Menu as MenuIcon, Monitor, Moon, Sun, UsersRound, X } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, KeyRound, LogOut, Menu as MenuIcon, UsersRound, X } from 'lucide-react'
 import { Suspense, useEffect, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
@@ -12,9 +12,8 @@ import { SwitchAccountDialog } from '@/features/auth/SwitchAccountDialog'
 import { BRAND_NAME } from '@/features/landing/brand'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { CampusScopeProvider } from '@/features/scope/CampusScope'
-import { ThemeToggle } from '@/components/ui/ThemeToggle'
+import { ThemeMenu } from '@/components/ui/ThemeMenu'
 import { cn } from '@/lib/cn'
-import { useTheme } from '@/lib/theme'
 import { locate, roleLabel, visibleTabs } from './navigation'
 import { SectionTabsContext } from './sectionTabsContext'
 import { GlobalSearch } from './GlobalSearch'
@@ -48,7 +47,6 @@ export function AppShell() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [switching, setSwitching] = useState(false)
   const [collapsed, setCollapsed] = useState(readCollapsed)
-  const { choice, choose } = useTheme()
   const location = useLocation()
   const here = locate(location.pathname)
   const section = here?.parent.tabs
@@ -92,12 +90,7 @@ export function AppShell() {
       ? [{ kind: 'link' as const, label: 'Open Parent Portal', to: '/portal', icon: <UsersRound className="size-4" /> }]
       : []),
     { kind: 'button', label: 'Switch account', onSelect: () => setSwitching(true), icon: <ArrowLeftRight className="size-4" /> },
-    // Was a round button in the top bar (Step B, 2026-10-31): set once and left, so it lives here.
-    { kind: 'separator' },
-    { kind: 'heading', label: 'Appearance' },
-    { kind: 'choice', label: 'Light', checked: choice === 'light', onSelect: () => choose('light'), icon: <Sun className="size-4" /> },
-    { kind: 'choice', label: 'Dark', checked: choice === 'dark', onSelect: () => choose('dark'), icon: <Moon className="size-4" /> },
-    { kind: 'choice', label: 'Match device', checked: choice === 'system', onSelect: () => choose('system'), icon: <Monitor className="size-4" /> },
+    // The theme is the sun/moon menu beside the bell (owner, 2026-11-01), not here.
     { kind: 'separator' },
     { kind: 'button', label: 'Sign out', onSelect: () => void signOut(), icon: <LogOut className="size-4" />, tone: 'danger' },
   ]
@@ -174,9 +167,10 @@ export function AppShell() {
             {/* Beside the session, where the rest of "which school, which
                 year" already lives. */}
             <TrialBadge />
-            {/* The Portal is in the account menu (Step B). Light or dark in one click (owner, 2026-10-31);
-                Match device stays in the account menu. From tablet width up: a phone's bar is full. */}
-            <span className="hidden sm:contents"><ThemeToggle twoWay /></span>
+            {/* The Portal is in the account menu (Step B). The theme: a sun/moon button opening Light,
+                Dark and Match device (owner, 2026-11-01). From tablet width up: a phone's bar is full,
+                and its menu drawer has the same button. */}
+            <span className="hidden sm:contents"><ThemeMenu /></span>
             <NotificationBell />
 
             {/* Starting a job should never require going home first. */}
