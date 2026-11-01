@@ -3613,6 +3613,20 @@ out as checked or not). Match device is still the default. The account menu's Ap
 The choice is remembered on the device as before, and every theme control on the page follows it. The
 public pages keep their three-way round button; the one-click `flip` is gone.
 
+### Academics without double work, step 1: the Add lesson dialog (2026-11-01)
+
+Owner-approved plan of seven small steps (timetable dialog; teacher timetable; new exam; adding papers; marks
+entry; a four-step exam guide; classes and teacher assignments). No feature removed, no change to who sees what.
+
+- **From a "+ Add" box** the dialog shows "Class · Day · Period (times)" as one line, with "Change day or
+  period" for the full dropdowns, and asks only Subject, Teacher and Room. The top "Add lesson" button keeps
+  every dropdown. Editing a lesson keeps them too (a lesson can still be moved).
+- **Teacher:** only the teachers assigned to that subject for that section (Classes > Subjects) are listed;
+  the server refuses anyone else, so offering them only led to a refusal on Save. With exactly one, it is filled
+  in and said so ("Filled in for you … change it above"). With none: "No teacher is assigned … yet. You can
+  save the lesson without one" and an "Assign a teacher" link for whoever may assign (the office otherwise).
+  "No teacher for now" stays a choice. If the assignments cannot be read, every teacher is offered as before.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

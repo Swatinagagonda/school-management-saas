@@ -3,7 +3,7 @@ import { CalendarRange, Clock, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '@/api/client'
-import { fetchCurriculum, fetchSections } from '@/api/endpoints/academics'
+import { fetchCurriculum, fetchSectionAssignments, fetchSections } from '@/api/endpoints/academics'
 import { fetchTeachers } from '@/api/endpoints/staff'
 import {
   createTimetableEntry,
@@ -33,6 +33,11 @@ interface Editing {
   dayOfWeek: number | null
   periodSlotId: string
   entry: TimetableEntryResponse | null
+  /**
+   * Opened from a "+ Add" box: its class, day and period are already known, so
+   * they show as one line instead of three dropdowns (owner, 2026-11-01).
+   */
+  fromBox: boolean
 }
 
 /**
@@ -56,6 +61,8 @@ export function TimetablePage() {
   const [subjectId, setSubjectId] = useState('')
   const [staffId, setStaffId] = useState('')
   const [room, setRoom] = useState('')
+  // The teacher was picked for the reader (the only one assigned to the subject); said so beside the choice.
+  const [autoPicked, setAutoPicked] = useState(false)
 
   const sectionsQuery = useQuery({ queryKey: ['academics', 'sections'], queryFn: fetchSections })
 
@@ -82,6 +89,39 @@ export function TimetablePage() {
     queryFn: fetchTeachers,
     enabled: canManage,
   })
+
+  // Who teaches what in this section (Classes > Subjects). Only those teachers are offered for a subject:
+  // the server refuses anyone else, so offering them only led to a refusal on Save.
+  const assignmentsQuery = useQuery({
+    queryKey: ['academics', 'assignments', sectionId],
+    queryFn: () => fetchSectionAssignments(sectionId),
+    enabled: canManage && Boolean(sectionId) && editing != null,
+  })
+  const assigned = (assignmentsQuery.data ?? []).filter((a) => a.subjectId === subjectId)
+  // If the assignments cannot be read, every teacher is offered as before, and the server still checks.
+  const filterTeachers = assignmentsQuery.isSuccess
+  const teacherOptions = filterTeachers
+    ? assigned.map((a) => ({ id: a.staffId, fullName: a.teacherName }))
+    : [...(teachersQuery.data ?? [])]
+  // A lesson saved earlier with a teacher no longer assigned keeps showing them, so editing never drops them silently.
+  if (staffId && !teacherOptions.some((t) => t.id === staffId)) {
+    const current = (teachersQuery.data ?? []).find((t) => t.id === staffId)
+    if (current) teacherOptions.push({ id: current.id, fullName: current.fullName })
+  }
+  const subjectName = (curriculumQuery.data ?? []).find((item) => item.subjectId === subjectId)?.subjectName
+
+  /** A subject chosen: its one assigned teacher is picked for the reader; otherwise the choice is theirs. */
+  function chooseSubject(value: string) {
+    setSubjectId(value)
+    const forSubject = (assignmentsQuery.data ?? []).filter((a) => a.subjectId === value)
+    if (forSubject.length === 1) {
+      setStaffId(forSubject[0]!.staffId)
+      setAutoPicked(true)
+    } else {
+      setStaffId('')
+      setAutoPicked(false)
+    }
+  }
 
   const invalidate = () =>
     void queryClient.invalidateQueries({ queryKey: ['timetable'] })
@@ -115,21 +155,23 @@ export function TimetablePage() {
     },
   })
 
-  function openEditor(dayOfWeek: number | null, periodSlotId: string) {
+  function openEditor(dayOfWeek: number | null, periodSlotId: string, fromBox = false) {
     setError(null)
-    setEditing({ dayOfWeek, periodSlotId, entry: null })
+    setEditing({ dayOfWeek, periodSlotId, entry: null, fromBox })
     setSubjectId('')
     setStaffId('')
     setRoom('')
+    setAutoPicked(false)
   }
 
   function openEntry(entry: TimetableEntryResponse) {
     if (!canManage) return
     setError(null)
-    setEditing({ dayOfWeek: entry.dayOfWeek, periodSlotId: entry.periodSlotId, entry })
+    setEditing({ dayOfWeek: entry.dayOfWeek, periodSlotId: entry.periodSlotId, entry, fromBox: false })
     setSubjectId(entry.subjectId)
     setStaffId(entry.staffId ?? '')
     setRoom(entry.room ?? '')
+    setAutoPicked(false)
   }
 
   function closeEditor() {
@@ -150,6 +192,7 @@ export function TimetablePage() {
 
   const grid = gridQuery.data
   const teachingSlots = (grid?.slots ?? []).filter((slot) => !slot.breakSlot)
+  const boxSlot = teachingSlots.find((slot) => slot.id === editing?.periodSlotId)
 
   return (
     <PageContainer width="wide">
@@ -263,7 +306,7 @@ export function TimetablePage() {
 
           <TimetableGrid
             grid={grid}
-            onCellClick={canManage ? openEditor : undefined}
+            onCellClick={canManage ? (day, slotId) => openEditor(day, slotId, true) : undefined}
             onEntryClick={canManage ? openEntry : undefined}
           />
         </>
@@ -275,7 +318,7 @@ export function TimetablePage() {
           onClose={closeEditor}
           size="md"
           title={editing.entry ? 'Edit lesson' : 'Add lesson'}
-          description={selected ? selected.displayName : 'Choose the class and section first.'}
+          description={editing.fromBox ? undefined : selected ? selected.displayName : 'Choose the class and section first.'}
           footer={
             <>
               {editing.entry && (
@@ -314,72 +357,93 @@ export function TimetablePage() {
                 {error}
               </div>
             )}
-            <div>
-              <label htmlFor="lesson-section" className="mb-1.5 block text-sm font-medium text-ink-700">
-                Class and section
-              </label>
-              <select
-                id="lesson-section"
-                value={sectionId}
-                disabled={editing.entry != null}
-                onChange={(event) => {
-                  setSectionId(event.target.value)
-                  setSubjectId('')
-                  setStaffId('')
-                }}
-                className={fieldStyles}
-              >
-                <option value="">Choose…</option>
-                {(sectionsQuery.data ?? []).map((section) => (
-                  <option key={section.id} value={section.id}>
-                    {section.displayName}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {editing.fromBox && selected && editing.dayOfWeek != null && boxSlot ? (
+              // From a "+ Add" box: what the box already says, in one line, with a way to change it.
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ink-200 bg-ink-50 px-3 py-2.5">
+                <p className="text-sm font-medium text-ink-900" data-testid="lesson-slot">
+                  {selected.displayName} · {DAY_NAMES[editing.dayOfWeek]} · {boxSlot.displayName}{' '}
+                  <span className="font-normal text-ink-500">
+                    ({boxSlot.startTime.slice(0, 5)} to {boxSlot.endTime.slice(0, 5)})
+                  </span>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setEditing({ ...editing, fromBox: false })}
+                  className="text-sm font-medium text-brand-700 hover:text-brand-800"
+                >
+                  Change day or period
+                </button>
+              </div>
+            ) : (
+              <>
+              <div>
+                <label htmlFor="lesson-section" className="mb-1.5 block text-sm font-medium text-ink-700">
+                  Class and section
+                </label>
+                <select
+                  id="lesson-section"
+                  value={sectionId}
+                  disabled={editing.entry != null}
+                  onChange={(event) => {
+                    setSectionId(event.target.value)
+                    setSubjectId('')
+                    setStaffId('')
+                  }}
+                  className={fieldStyles}
+                >
+                  <option value="">Choose…</option>
+                  {(sectionsQuery.data ?? []).map((section) => (
+                    <option key={section.id} value={section.id}>
+                      {section.displayName}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="lesson-day" className="mb-1.5 block text-sm font-medium text-ink-700">
-                  Day
-                </label>
-                <select
-                  id="lesson-day"
-                  value={editing.dayOfWeek ?? ''}
-                  disabled={!grid}
-                  onChange={(event) =>
-                    setEditing({ ...editing, dayOfWeek: event.target.value ? Number(event.target.value) : null })
-                  }
-                  className={fieldStyles}
-                >
-                  <option value="">Choose…</option>
-                  {(grid?.workingDays ?? []).map((day) => (
-                    <option key={day} value={day}>
-                      {DAY_NAMES[day]}
-                    </option>
-                  ))}
-                </select>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="lesson-day" className="mb-1.5 block text-sm font-medium text-ink-700">
+                    Day
+                  </label>
+                  <select
+                    id="lesson-day"
+                    value={editing.dayOfWeek ?? ''}
+                    disabled={!grid}
+                    onChange={(event) =>
+                      setEditing({ ...editing, dayOfWeek: event.target.value ? Number(event.target.value) : null })
+                    }
+                    className={fieldStyles}
+                  >
+                    <option value="">Choose…</option>
+                    {(grid?.workingDays ?? []).map((day) => (
+                      <option key={day} value={day}>
+                        {DAY_NAMES[day]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="lesson-period" className="mb-1.5 block text-sm font-medium text-ink-700">
+                    Period
+                  </label>
+                  <select
+                    id="lesson-period"
+                    value={editing.periodSlotId}
+                    disabled={!grid}
+                    onChange={(event) => setEditing({ ...editing, periodSlotId: event.target.value })}
+                    className={fieldStyles}
+                  >
+                    <option value="">Choose…</option>
+                    {teachingSlots.map((slot) => (
+                      <option key={slot.id} value={slot.id}>
+                        {slot.displayName} ({slot.startTime.slice(0, 5)} to {slot.endTime.slice(0, 5)})
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
-              <div>
-                <label htmlFor="lesson-period" className="mb-1.5 block text-sm font-medium text-ink-700">
-                  Period
-                </label>
-                <select
-                  id="lesson-period"
-                  value={editing.periodSlotId}
-                  disabled={!grid}
-                  onChange={(event) => setEditing({ ...editing, periodSlotId: event.target.value })}
-                  className={fieldStyles}
-                >
-                  <option value="">Choose…</option>
-                  {teachingSlots.map((slot) => (
-                    <option key={slot.id} value={slot.id}>
-                      {slot.displayName} ({slot.startTime.slice(0, 5)} to {slot.endTime.slice(0, 5)})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+              </>
+            )}
 
             <div>
               <label htmlFor="subject" className="mb-1.5 block text-sm font-medium text-ink-700">
@@ -389,7 +453,7 @@ export function TimetablePage() {
                 id="subject"
                 value={subjectId}
                 disabled={!sectionId}
-                onChange={(event) => setSubjectId(event.target.value)}
+                onChange={(event) => chooseSubject(event.target.value)}
                 className={fieldStyles}
               >
                 <option value="">Choose…</option>
@@ -408,20 +472,38 @@ export function TimetablePage() {
               <select
                 id="teacher"
                 value={staffId}
-                onChange={(event) => setStaffId(event.target.value)}
+                onChange={(event) => {
+                  setStaffId(event.target.value)
+                  setAutoPicked(false)
+                }}
                 className={fieldStyles}
               >
-                <option value="">Not chosen yet</option>
-                {(teachersQuery.data ?? []).map((teacher) => (
+                <option value="">No teacher for now</option>
+                {teacherOptions.map((teacher) => (
                   <option key={teacher.id} value={teacher.id}>
                     {teacher.fullName}
                   </option>
                 ))}
               </select>
-              <p className="mt-1.5 text-xs text-ink-500">
-                The teacher must already be assigned this subject for this class and section. Anyone else is refused,
-                so the timetable and marks entry agree on who teaches what.
-              </p>
+              {autoPicked && staffId ? (
+                <p className="mt-1.5 text-xs text-ink-600" data-testid="teacher-auto">
+                  Filled in for you: the only teacher assigned to {subjectName}. Change it above if you need to.
+                </p>
+              ) : filterTeachers && subjectId && assigned.length === 0 ? (
+                <p className="mt-1.5 text-xs text-ink-600" data-testid="teacher-none">
+                  No teacher is assigned to {subjectName} for {selected?.displayName} yet. You can save the lesson
+                  without one.{' '}
+                  {can('academics:manage') && selected ? (
+                    <Link to={`/academics/classes/${selected.classId}/curriculum`} className="font-medium text-brand-700 hover:text-brand-800">
+                      Assign a teacher
+                    </Link>
+                  ) : (
+                    'The office can assign one.'
+                  )}
+                </p>
+              ) : (
+                <p className="mt-1.5 text-xs text-ink-500">Only teachers assigned to this subject for this class are listed.</p>
+              )}
             </div>
 
             <Input

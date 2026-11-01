@@ -13,7 +13,7 @@ import { TimetablePage } from './TimetablePage'
 vi.mock('@/features/auth/AuthProvider', () => ({
   useAuth: () => ({ can: () => true }),
 }))
-vi.mock('@/api/endpoints/academics', () => ({ fetchSections: vi.fn(), fetchCurriculum: vi.fn() }))
+vi.mock('@/api/endpoints/academics', () => ({ fetchSections: vi.fn(), fetchCurriculum: vi.fn(), fetchSectionAssignments: vi.fn() }))
 vi.mock('@/api/endpoints/staff', () => ({ fetchTeachers: vi.fn() }))
 vi.mock('@/api/endpoints/timetable', () => ({
   fetchSectionTimetable: vi.fn(),
@@ -35,6 +35,20 @@ const GRID: TimetableGridResponse = {
   slots: [slot('p1', 1), slot('br', 2, true), slot('p3', 3)], entries: [], unstaffed: 0,
 }
 
+const assignment = (staffId: string, teacherName: string, subjectId: string) => ({
+  id: `${staffId}-${subjectId}`, staffId, teacherName, employeeNumber: 'E1', sectionId: 's1', sectionName: 'Grade 5 - A',
+  subjectId, subjectName: subjectId, subjectCode: subjectId, sessionName: '2026-2027',
+})
+
+/** Opens the popup from the Monday, Period 3 box of Grade 5 - A. */
+async function openFromBox(user: ReturnType<typeof userEvent.setup>) {
+  await screen.findByRole('option', { name: 'Grade 5 - A' })
+  await user.selectOptions(screen.getByLabelText('Section'), 's1')
+  const cells = await screen.findAllByRole('button', { name: 'Add a lesson, Monday, Period 3' })
+  await user.click(cells[0]!)
+  return screen.findByRole('dialog', { name: 'Add lesson' })
+}
+
 function renderPage(node: React.ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
@@ -50,7 +64,11 @@ beforeEach(() => {
     { id: 's1', name: 'A', displayName: 'Grade 5 - A', classId: 'c5', className: 'Grade 5', occupied: 5, classTeacherId: null },
   ] as never)
   vi.mocked(academics.fetchCurriculum).mockResolvedValue([{ subjectId: 'maths', subjectName: 'Mathematics' }] as never)
-  vi.mocked(staff.fetchTeachers).mockResolvedValue([{ id: 't1', fullName: 'Priya Nair' }] as never)
+  vi.mocked(staff.fetchTeachers).mockResolvedValue([
+    { id: 't1', fullName: 'Priya Nair' }, { id: 't2', fullName: 'Ravi Kumar' }, { id: 't3', fullName: 'Meena Iyer' },
+  ] as never)
+  // Classes > Subjects: Priya teaches Mathematics in Grade 5 - A.
+  vi.mocked(academics.fetchSectionAssignments).mockResolvedValue([assignment('t1', 'Priya Nair', 'maths')] as never)
   vi.mocked(timetable.fetchSectionTimetable).mockResolvedValue(GRID)
   vi.mocked(timetable.createTimetableEntry).mockResolvedValue({} as never)
 })
@@ -81,18 +99,92 @@ describe('Adding a lesson', () => {
     })
   })
 
-  it('an empty box in the grid is a coloured "+", and opens the same popup with its day and period filled in', async () => {
+  it('an empty box opens the popup with its class, day and period as one line, asking only subject, teacher and room', async () => {
     const user = userEvent.setup()
     renderPage(<TimetablePage />)
-    await screen.findByRole('option', { name: 'Grade 5 - A' })
-    await user.selectOptions(screen.getByLabelText('Section'), 's1')
+    const popup = within(await openFromBox(user))
 
-    const cells = await screen.findAllByRole('button', { name: 'Add a lesson, Monday, Period 3' })
-    await user.click(cells[0]!)
-    const popup = await screen.findByRole('dialog', { name: 'Add lesson' })
-    expect(within(popup).getByLabelText('Class and section')).toHaveValue('s1')
-    expect(within(popup).getByLabelText('Day')).toHaveValue('1')
-    expect(within(popup).getByLabelText('Period')).toHaveValue('p3')
+    expect(popup.getByTestId('lesson-slot')).toHaveTextContent('Grade 5 - A · Monday · Period 3')
+    expect(popup.queryByLabelText('Class and section')).not.toBeInTheDocument()
+    expect(popup.queryByLabelText('Day')).not.toBeInTheDocument()
+    expect(popup.queryByLabelText('Period')).not.toBeInTheDocument()
+    expect(popup.getByLabelText('Subject')).toBeInTheDocument()
+    expect(popup.getByLabelText('Teacher')).toBeInTheDocument()
+    expect(popup.getByLabelText('Room')).toBeInTheDocument()
+
+    // "Change day or period" brings the full dropdowns back, filled in.
+    await user.click(popup.getByRole('button', { name: 'Change day or period' }))
+    expect(popup.getByLabelText('Class and section')).toHaveValue('s1')
+    expect(popup.getByLabelText('Day')).toHaveValue('1')
+    expect(popup.getByLabelText('Period')).toHaveValue('p3')
+  })
+
+  it("the only teacher assigned to the subject is filled in, said so, and can be changed; only assigned teachers are listed", async () => {
+    const user = userEvent.setup()
+    renderPage(<TimetablePage />)
+    const popup = within(await openFromBox(user))
+    await popup.findByRole('option', { name: 'Mathematics' })
+    await user.selectOptions(popup.getByLabelText('Subject'), 'maths')
+
+    const teacher = popup.getByLabelText('Teacher')
+    expect(teacher).toHaveValue('t1')
+    expect(popup.getByTestId('teacher-auto')).toHaveTextContent('Filled in for you: the only teacher assigned to Mathematics')
+    // Ravi and Meena are not assigned Mathematics here, so they are not offered.
+    expect(within(teacher).getAllByRole('option').map((o) => o.textContent)).toEqual(['No teacher for now', 'Priya Nair'])
+
+    // Changing it is one choice away, and the note goes.
+    await user.selectOptions(teacher, '')
+    expect(teacher).toHaveValue('')
+    expect(popup.queryByTestId('teacher-auto')).not.toBeInTheDocument()
+
+    await user.selectOptions(teacher, 't1')
+    await user.click(popup.getByRole('button', { name: 'Add lesson' }))
+    expect(timetable.createTimetableEntry).toHaveBeenCalledWith({
+      sectionId: 's1', dayOfWeek: 1, periodSlotId: 'p3', subjectId: 'maths', staffId: 't1', room: null,
+    })
+  })
+
+  it('two teachers assigned: both offered, neither picked for you', async () => {
+    vi.mocked(academics.fetchSectionAssignments).mockResolvedValue([
+      assignment('t1', 'Priya Nair', 'maths'), assignment('t2', 'Ravi Kumar', 'maths'),
+    ] as never)
+    const user = userEvent.setup()
+    renderPage(<TimetablePage />)
+    const popup = within(await openFromBox(user))
+    await popup.findByRole('option', { name: 'Mathematics' })
+    await user.selectOptions(popup.getByLabelText('Subject'), 'maths')
+    const teacher = popup.getByLabelText('Teacher')
+    expect(teacher).toHaveValue('')
+    expect(within(teacher).getAllByRole('option').map((o) => o.textContent)).toEqual(['No teacher for now', 'Priya Nair', 'Ravi Kumar'])
+    expect(popup.queryByTestId('teacher-auto')).not.toBeInTheDocument()
+  })
+
+  it('no teacher assigned: says so with a link to assign one, and the lesson still saves without a teacher', async () => {
+    vi.mocked(academics.fetchSectionAssignments).mockResolvedValue([])
+    const user = userEvent.setup()
+    renderPage(<TimetablePage />)
+    const popup = within(await openFromBox(user))
+    await popup.findByRole('option', { name: 'Mathematics' })
+    await user.selectOptions(popup.getByLabelText('Subject'), 'maths')
+
+    const note = popup.getByTestId('teacher-none')
+    expect(note).toHaveTextContent('No teacher is assigned to Mathematics for Grade 5 - A yet. You can save the lesson without one.')
+    expect(within(note).getByRole('link', { name: 'Assign a teacher' })).toHaveAttribute('href', '/academics/classes/c5/curriculum')
+
+    await user.click(popup.getByRole('button', { name: 'Add lesson' }))
+    expect(timetable.createTimetableEntry).toHaveBeenCalledWith({
+      sectionId: 's1', dayOfWeek: 1, periodSlotId: 'p3', subjectId: 'maths', staffId: null, room: null,
+    })
+  })
+
+  it('if the assignments cannot be read, every teacher is offered as before', async () => {
+    vi.mocked(academics.fetchSectionAssignments).mockRejectedValue(new Error('offline'))
+    const user = userEvent.setup()
+    renderPage(<TimetablePage />)
+    const popup = within(await openFromBox(user))
+    await popup.findByRole('option', { name: 'Mathematics' })
+    await user.selectOptions(popup.getByLabelText('Subject'), 'maths')
+    expect(within(popup.getByLabelText('Teacher')).getAllByRole('option')).toHaveLength(4)
   })
 })
 
