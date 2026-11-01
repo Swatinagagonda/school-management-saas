@@ -51,6 +51,9 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
     List<Long> findStudentIdsInvoicedFor(@Param("sessionId") Long sessionId,
                                          @Param("period") String period);
 
+    /** Whether any fee bills exist for a month: the Fee collection warning. */
+    boolean existsBySessionIdAndBillingPeriod(Long sessionId, String billingPeriod);
+
     @EntityGraph(attributePaths = "student")
     Page<Invoice> findAllByOrderByIssueDateDescIdDesc(Pageable pageable);
 

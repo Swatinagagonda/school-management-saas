@@ -170,6 +170,7 @@ public class StudentService {
             return mapper.toSummary(student,
                     mapper.primaryGuardianName(links),
                     mapper.primaryGuardianPhone(links),
+                    mapper.primaryGuardianRelationship(links),
                     now == null ? null : now.getSchoolClass().getName(),
                     now == null ? null : now.getSection().getName());
         });

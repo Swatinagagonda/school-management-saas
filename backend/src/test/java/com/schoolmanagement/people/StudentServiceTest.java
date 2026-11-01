@@ -372,6 +372,8 @@ class StudentServiceTest {
 
         assertThat(results.content().getFirst().primaryGuardianName()).isEqualTo("Imran Khan");
         assertThat(results.content().getFirst().primaryGuardianPhone()).isEqualTo("+923005555555");
+        // How the guardian is related, so the fee counter can say "Father: Imran Khan".
+        assertThat(results.content().getFirst().primaryGuardianRelationship()).isEqualTo("FATHER");
     }
 
     // =====================================================================

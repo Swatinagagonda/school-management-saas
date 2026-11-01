@@ -3833,6 +3833,24 @@ class and section named in it (`?classId=&sectionId=`); both stay changeable, an
 bills" form is not filled in from the link. Clicks from the class list: attendance 3 → 1, timetable 4 → 1, the
 section's fee bills 6 → 1.
 
+### Fee collection check (2026-11-02)
+
+- **Server, read only:** `GET /api/v1/fees/invoices/billing-check` (`fee:generate`): last month and this month,
+  each with whether the fee setup has fees due (the same rule as making the bills: an active structure's
+  automatically billed item whose frequency falls in that month of the school year) and whether any bills
+  exist. The student list's rows carry `primaryGuardianRelationship`. Tests in `FeeServiceTest` and
+  `StudentServiceTest`. No permission or data change.
+- **Fee collection:** "October fee bills are not made yet. Make them in Fee bills", only for a month with fees
+  due (quarterly and termly schools are not warned about off months) and only for people who make fee bills.
+  Search results and the student box say "Grade 5 A · Father: Ramesh Rao"; the list closes on a pick and the
+  box keeps the student. The Amount box starts at the full balance, editable. Unpaid bills first, oldest
+  first, as "₹1,000 due of ₹2,500"; paid ones fold under "Show N paid bills" as "Paid ₹2,500". The Print
+  receipt line after Record payment already existed.
+- **Month names:** the shared `showMonth` and `showDay` write "Sep" (the browser's Indian English wrote
+  "Sept").
+- While taking pictures a script saved two real ₹500 receipts in the sample school (it faked the wrong
+  address); they were reversed through the app (RCP-2026-000252, 000253).
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

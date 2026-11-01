@@ -32,11 +32,12 @@ public interface StudentMapper {
     @Mapping(target = "campusName", source = "student.campus.name")
     @Mapping(target = "primaryGuardianName", source = "primaryGuardianName")
     @Mapping(target = "primaryGuardianPhone", source = "primaryGuardianPhone")
+    @Mapping(target = "primaryGuardianRelationship", source = "primaryGuardianRelationship")
     @Mapping(target = "className", source = "className")
     @Mapping(target = "sectionName", source = "sectionName")
     @Mapping(target = "photoUrl", expression = "java(photoPath(student))")
     StudentSummary toSummary(Student student, String primaryGuardianName, String primaryGuardianPhone,
-                             String className, String sectionName);
+                             String primaryGuardianRelationship, String className, String sectionName);
 
     @Mapping(target = "id", source = "student.uuid")
     @Mapping(target = "fullName", expression = "java(student.fullName())")
@@ -86,6 +87,16 @@ public interface StudentMapper {
                 .filter(StudentGuardian::isPrimary)
                 .findFirst()
                 .map(link -> link.getGuardian().fullName())
+                .orElse(null);
+    }
+
+    /** How the main guardian is related (FATHER, MOTHER, ...), or null. */
+    @Named("primaryGuardianRelationship")
+    default String primaryGuardianRelationship(List<StudentGuardian> links) {
+        return links.stream()
+                .filter(StudentGuardian::isPrimary)
+                .findFirst()
+                .map(link -> link.getRelationship() == null ? null : link.getRelationship().name())
                 .orElse(null);
     }
 

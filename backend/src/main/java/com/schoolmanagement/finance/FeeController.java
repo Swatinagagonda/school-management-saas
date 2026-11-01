@@ -1,6 +1,7 @@
 package com.schoolmanagement.finance;
 
 import com.schoolmanagement.common.dto.PageResponse;
+import com.schoolmanagement.finance.dto.BillingMonth;
 import com.schoolmanagement.finance.dto.ConcessionRequest;
 import com.schoolmanagement.finance.dto.ConcessionResponse;
 import com.schoolmanagement.finance.dto.FeeHeadRequest;
@@ -192,6 +193,13 @@ public class FeeController {
     public ResponseEntity<GenerateInvoicesResponse> generate(
             @Valid @RequestBody GenerateInvoicesRequest request) {
         return ResponseEntity.ok(invoiceService.generate(request));
+    }
+
+    @GetMapping("/invoices/billing-check")
+    @PreAuthorize("hasAuthority('fee:generate')")
+    @Operation(summary = "Last month and this month: fees due in the fee setup, and whether bills were made")
+    public ResponseEntity<List<BillingMonth>> billingCheck() {
+        return ResponseEntity.ok(invoiceService.billingCheck());
     }
 
     @GetMapping("/invoices")

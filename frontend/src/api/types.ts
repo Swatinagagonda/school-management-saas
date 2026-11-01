@@ -299,6 +299,8 @@ export interface StudentSummary {
   campusName?: string
   primaryGuardianName?: string
   primaryGuardianPhone?: string
+  /** FATHER, MOTHER, GUARDIAN, ...: how the main guardian is related. */
+  primaryGuardianRelationship?: string
   /** Current-session placement, when enrolled. */
   className?: string
   sectionName?: string
@@ -899,6 +901,14 @@ export interface GenerateInvoicesRequest {
   issueDate: string
   classId?: string
   sectionId?: string
+}
+
+/** A month for the "fee bills are not made yet" warning. */
+export interface BillingMonth {
+  period: string
+  /** The fee setup has something due this month (not an off month for quarterly or termly fees). */
+  feesDue: boolean
+  billsMade: boolean
 }
 
 export interface GenerateInvoicesResponse {

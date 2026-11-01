@@ -73,6 +73,7 @@ class FeeServiceTest {
 
     @Autowired private FeeSetupService setup;
     @Autowired private InvoiceService invoices;
+    @Autowired private com.schoolmanagement.platform.school.SchoolClock clock;
     @Autowired private PaymentService payments;
     @Autowired private ExpenseService expenses;
     @Autowired private FinanceReportService reports;
@@ -334,6 +335,26 @@ class FeeServiceTest {
             assertThat(generate(MAY).generated()).isZero();
 
             assertThat(as(() -> invoices.forStudent(ayesha.id()))).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("the fee bill check: fees due by the fee setup's frequency, and whether bills exist")
+        void billingCheck() {
+            java.time.YearMonth thisMonth = java.time.YearMonth.from(clock.today());
+            java.time.YearMonth lastMonth = thisMonth.minusMonths(1);
+            // The check looks at last month and this month inside the school year, so it needs both inside it.
+            org.junit.jupiter.api.Assumptions.assumeTrue(
+                    !lastMonth.isBefore(java.time.YearMonth.from(SESSION_START))
+                            && !thisMonth.isAfter(java.time.YearMonth.of(2027, 3)),
+                    "today is outside the test's school year");
+            structure(new BigDecimal("9000.00"), FeeFrequency.QUARTERLY);
+            enrolledStudent("Ayesha");
+            generate(lastMonth.toString());
+
+            long index = java.time.temporal.ChronoUnit.MONTHS.between(java.time.YearMonth.from(SESSION_START), thisMonth);
+            assertThat(as(() -> invoices.billingCheck())).containsExactly(
+                    new com.schoolmanagement.finance.dto.BillingMonth(lastMonth.toString(), (index - 1) % 3 == 0, (index - 1) % 3 == 0),
+                    new com.schoolmanagement.finance.dto.BillingMonth(thisMonth.toString(), index % 3 == 0, false));
         }
 
         @Test
