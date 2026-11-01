@@ -419,6 +419,20 @@ class ExamServiceTest {
         }
 
         @Test
+        @DisplayName("a paper counts as missing only students with neither a mark nor an absent entry")
+        void studentsMissingLeavesOutAbsent() {
+            StudentDetail ayesha = enrolledStudent("Ayesha");
+            StudentDetail bilal = enrolledStudent("Bilal");
+            enrolledStudent("Chen");
+
+            assertThat(as(() -> exams.schedules(midTerm.id())).getFirst().studentsMissing()).isEqualTo(3);
+
+            saveMarks(mathsPaper, absent(ayesha), mark(bilal, "0.00"));
+
+            assertThat(as(() -> exams.schedules(midTerm.id())).getFirst().studentsMissing()).isEqualTo(1);
+        }
+
+        @Test
         @DisplayName("a row carrying both absent and a mark is rejected")
         void rejectsAbsentWithMarks() {
             StudentDetail ayesha = enrolledStudent("Ayesha");

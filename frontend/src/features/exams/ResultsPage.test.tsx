@@ -1,17 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as academicsApi from '@/api/endpoints/academics'
 import * as examsApi from '@/api/endpoints/exams'
 import type { ClassResultResponse, ExamResponse, StudentResultResponse } from '@/api/types'
+import { ConfirmProvider } from '@/components/ui/ConfirmProvider'
 import { ResultsPage } from './ResultsPage'
 
 const auth = vi.hoisted(() => ({ permissions: [] as string[] }))
 
 vi.mock('@/features/auth/AuthProvider', () => ({
-  useAuth: () => ({ can: (p: string) => auth.permissions.includes(p) }),
+  useAuth: () => ({ user: { id: 'u1' }, can: (p: string) => auth.permissions.includes(p) }),
 }))
 vi.mock('@/components/ui/ToastProvider', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
 vi.mock('@/api/endpoints/academics', () => ({ fetchSections: vi.fn() }))
@@ -21,6 +22,7 @@ vi.mock('@/api/endpoints/exams', () => ({
   fetchCorrections: vi.fn(),
   fetchExamSchedules: vi.fn(),
   correctMark: vi.fn(),
+  publishExam: vi.fn(),
 }))
 
 function row(id: string, name: string, over: Partial<StudentResultResponse> = {}): StudentResultResponse {
@@ -50,12 +52,14 @@ const RESULTS: ClassResultResponse = {
   results: [row('r', 'Ravi Rao'), KIRAN],
 }
 
-function renderPage() {
+function renderPage(entry = '/exams/results?examId=e1&sectionId=s1') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/exams/results?examId=e1&sectionId=s1']}>
-        <ResultsPage />
+      <MemoryRouter initialEntries={[entry]}>
+        <ConfirmProvider>
+          <ResultsPage />
+        </ConfirmProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -66,6 +70,7 @@ const desktopRow = async (name: string) =>
 
 beforeEach(() => {
   vi.resetAllMocks()
+  sessionStorage.clear()
   vi.mocked(examsApi.fetchExams).mockResolvedValue([])
   vi.mocked(academicsApi.fetchSections).mockResolvedValue([])
   vi.mocked(examsApi.fetchClassResults).mockResolvedValue(RESULTS)
@@ -73,8 +78,56 @@ beforeEach(() => {
   vi.mocked(examsApi.fetchExamSchedules).mockResolvedValue([
     { id: 'paper-maths', classId: 'c5', className: 'Grade 5', subjectId: 'maths', subjectName: 'Mathematics',
       subjectCode: 'MATH', examDate: '2026-09-01', startTime: null, endTime: null, maxMarks: '100.00',
-      passingMarks: '40.00', room: null, marksEntered: 2 },
+      passingMarks: '40.00', room: null, marksEntered: 2, studentsMissing: 0 },
   ])
+})
+
+const draftExam = (id: string, name: string): ExamResponse => ({
+  id, name, examType: 'MIDTERM', weightage: '1', startDate: '2026-09-01', endDate: '2026-09-05', status: 'SCHEDULED',
+  published: false, publishedAt: null, paperCount: 1, marksEntered: 2, marksExpected: 5,
+})
+
+describe('Results remembers the last choice and publishes with a check first', () => {
+  it('arriving with nothing chosen, opens the last exam and section, and says so', async () => {
+    auth.permissions = ['result:read']
+    sessionStorage.setItem('exam-choice:u1', JSON.stringify({ examId: 'e1', sectionId: 's1' }))
+    vi.mocked(examsApi.fetchExams).mockResolvedValue([draftExam('e0', 'Unit Test 1'), draftExam('e1', 'Half-Yearly')])
+    vi.mocked(academicsApi.fetchSections).mockResolvedValue([{ id: 's1', displayName: 'Grade 5 - A' } as never])
+    renderPage('/exams/results')
+
+    expect(await screen.findByTestId('chosen-for-you')).toHaveTextContent('Your last choice: Half-Yearly · Grade 5 - A. Change it above.')
+    expect(examsApi.fetchClassResults).toHaveBeenCalledWith('e1', 's1')
+  })
+
+  it('offers Publish on a draft only to someone who may publish', async () => {
+    auth.permissions = ['result:read']
+    vi.mocked(examsApi.fetchExams).mockResolvedValue([draftExam('e1', 'Half-Yearly')])
+    vi.mocked(examsApi.fetchClassResults).mockResolvedValue({ ...RESULTS, published: false })
+    renderPage()
+    await desktopRow('Kiran Rao')
+    expect(screen.queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument()
+  })
+
+  it('before publishing, lists the papers with students missing, says who will see the results, then publishes on confirm', async () => {
+    auth.permissions = ['result:read', 'marks:publish']
+    vi.mocked(examsApi.fetchExams).mockResolvedValue([draftExam('e1', 'Half-Yearly')])
+    vi.mocked(examsApi.fetchClassResults).mockResolvedValue({ ...RESULTS, published: false })
+    vi.mocked(examsApi.fetchExamSchedules).mockResolvedValue([
+      { id: 'paper-maths', classId: 'c5', className: 'Grade 5', subjectId: 'maths', subjectName: 'Mathematics',
+        subjectCode: 'MATH', examDate: '2026-09-01', startTime: null, endTime: null, maxMarks: '100.00',
+        passingMarks: '40.00', room: null, marksEntered: 2, studentsMissing: 3 },
+    ])
+    vi.mocked(examsApi.publishExam).mockResolvedValue({} as never)
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Publish' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Publish Half-Yearly?' })
+    expect(dialog).toHaveTextContent('Mathematics (Grade 5): 3 students missing.')
+    expect(dialog).toHaveTextContent('parents and students will see the results')
+    await user.click(within(dialog).getByRole('button', { name: 'Publish results' }))
+    await waitFor(() => expect(vi.mocked(examsApi.publishExam).mock.calls[0]?.[0]).toBe('e1'))
+  })
 })
 
 describe('ResultsPage', () => {

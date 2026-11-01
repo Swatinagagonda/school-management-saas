@@ -17,6 +17,7 @@ public record ExamScheduleResponse(
         String maxMarks,
         String passingMarks,
         String room,
-        long marksEntered
+        long marksEntered,
+        long studentsMissing
 ) {
 }
