@@ -3737,6 +3737,13 @@ no permission changed; office clerks still have no exam permissions.
   1280px; the table from there. Same details and buttons. Measured: 0px too wide at 640, 768, 900, 1024 and
   1280, for admin and teacher.
 
+### Theme menu fixes from the full browser run (2026-11-01)
+
+- Opening the sun/moon menu with Enter now moves focus to its first choice. The floating menu stays hidden
+  until placed, and the focus was tried while hidden, so it stayed on the button (`Menu.tsx`).
+- The role line under your name ("School admin") is one shade darker: 4.34:1 on the hover background was
+  under the 4.5:1 minimum (`AppShell.tsx`). Both found by `theme-menu` and `calmer-screen`, which now pass.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
