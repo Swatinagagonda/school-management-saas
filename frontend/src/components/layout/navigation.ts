@@ -133,7 +133,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'Enquiries', to: '/enquiries', icon: Inbox, permission: 'enquiry:read' },
       tabbed('Attendance', ClipboardCheck, [
         { label: 'Attendance', to: '/attendance', icon: ClipboardCheck, permission: 'attendance:read' },
-        { label: 'Register', to: '/attendance/register', icon: CalendarDays, permission: 'attendance:read' },
+        { label: 'Monthly register', to: '/attendance/register', icon: CalendarDays, permission: 'attendance:read' },
       ]),
     ],
   },
@@ -161,7 +161,7 @@ export const NAV_GROUPS: NavGroup[] = [
         { label: 'Subjects', to: '/academics/subjects', icon: BookOpen, permission: 'academics:read' },
       ]),
       tabbed('Timetable', CalendarClock, [
-        { label: 'Section timetable', to: '/timetable', icon: CalendarRange, permission: 'timetable:read' },
+        { label: 'Class timetable', to: '/timetable', icon: CalendarRange, permission: 'timetable:read' },
         { label: 'Teacher timetable', to: '/timetable/teacher', icon: UserRound, permission: 'timetable:read' },
         { label: 'Period timings', to: '/timetable/periods', icon: Clock, permission: 'timetable:manage' },
       ]),
@@ -179,10 +179,10 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Fee collection', to: '/fees', icon: Receipt, permission: 'fee:collect' },
       tabbed('Fee records', FileText, [
-        { label: 'Invoices', to: '/fees/invoices', icon: FileText, permission: 'invoice:read' },
+        { label: 'Fee bills', to: '/fees/invoices', icon: FileText, permission: 'invoice:read' },
         { label: 'Receipts', to: '/fees/receipts', icon: ReceiptText, permission: 'invoice:read' },
         { label: 'Daily collection', to: '/fees/daily', icon: CalendarCheck2, permission: 'invoice:read' },
-        { label: 'Defaulters', to: '/fees/defaulters', icon: TriangleAlert, permission: 'report:financial' },
+        { label: 'Fees overdue', to: '/fees/defaulters', icon: TriangleAlert, permission: 'report:financial' },
       ]),
       { label: 'Fee setup', to: '/fees/setup', icon: SlidersHorizontal, permission: 'invoice:read' },
     ],
@@ -192,8 +192,8 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: ChartColumn,
     items: [
       tabbed('Reports', FileBarChart, [
-        { label: 'Report hub', to: '/reports', icon: FileBarChart, anyPermission: ['report:academic', 'report:financial', 'staff_attendance:read'] },
-        { label: 'Finance overview', to: '/finance', icon: Wallet, permission: 'report:financial' },
+        { label: 'All reports', to: '/reports', icon: FileBarChart, anyPermission: ['report:academic', 'report:financial', 'staff_attendance:read'] },
+        { label: 'Income & expenses', to: '/finance', icon: Wallet, permission: 'report:financial' },
       ]),
     ],
   },

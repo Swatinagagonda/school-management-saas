@@ -50,7 +50,7 @@ const COLUMNS: DataColumn<InvoiceSummary>[] = [
     ),
   },
   { key: 'admission', header: 'Admission no.', exportOnly: true, value: (i) => i.admissionNumber },
-  { key: 'number', header: 'Invoice no.', exportOnly: true, value: (i) => i.invoiceNumber },
+  { key: 'number', header: 'Bill no.', exportOnly: true, value: (i) => i.invoiceNumber },
   { key: 'period', header: 'Period', exportOnly: true, value: (i) => i.billingPeriod },
   { key: 'due', header: 'Due', value: (i) => i.dueDate,
     cell: (i) => <span className="whitespace-nowrap">{showDate(i.dueDate)}</span> },
@@ -172,8 +172,8 @@ export function InvoicesPage() {
       truncated,
       request: {
         fileName: `invoices-${today()}`,
-        title: 'Invoices',
-        subtitle: [campus, statusFilter && statusLabel(statusFilter), `${rows.length} invoices`]
+        title: 'Fee bills',
+        subtitle: [campus, statusFilter && statusLabel(statusFilter), `${rows.length} fee bills`]
           .filter(Boolean).join(' · '),
         columns: exportColumns(COLUMNS),
         rows,
@@ -201,7 +201,7 @@ export function InvoicesPage() {
     try {
       await run.mutateAsync()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not generate invoices.')
+      setError(err instanceof ApiError ? err.message : 'Could not make the fee bills.')
     }
   }
 
@@ -211,7 +211,7 @@ export function InvoicesPage() {
   return (
     <PageContainer width="wide">
       <PageHeader
-        title="Invoices"
+        title="Fee bills"
         description="Generate a billing period and review what was issued."
       />
 
@@ -231,7 +231,7 @@ export function InvoicesPage() {
         // Tinted, with its own icon, so it is not mistaken for the filters below.
         <Card className="mb-6 border-brand-100! bg-linear-to-br from-brand-50/70 to-white">
           <CardHeader
-            title="Make this month's invoices"
+            title="Make this month's fee bills"
             icon={<Play className="size-[18px]" aria-hidden="true" />}
             description="Bills every student for the month chosen. Doing it twice is safe: nobody is billed twice."
           />
@@ -321,11 +321,11 @@ export function InvoicesPage() {
             {result && (
               <div className="mt-4 rounded-md border border-ink-200 bg-ink-50 px-4 py-3 text-sm">
                 <p className="font-medium text-ink-900">
-                  {result.generated} invoice(s) generated for {showMonth(result.billingPeriod)} ·{' '}
+                  {result.generated} fee bill(s) made for {showMonth(result.billingPeriod)} ·{' '}
                   {formatMoney(result.totalBilled)}
                 </p>
                 <p className="mt-1 text-ink-600">
-                  {result.skippedAlreadyInvoiced} already invoiced (skipped) ·{' '}
+                  {result.skippedAlreadyInvoiced} already billed (skipped) ·{' '}
                   {result.skippedNoStructure} without a fee structure
                 </p>
                 {result.warnings.length > 0 && (
@@ -386,7 +386,7 @@ export function InvoicesPage() {
       </FilterBar>
 
       <Card>
-        <CardHeader title="All invoices" />
+        <CardHeader title="All fee bills" />
         <CardBody className="p-0">
           {invoicesQuery.isPending && <TableSkeleton rows={6} columns={5} />}
 
@@ -404,7 +404,7 @@ export function InvoicesPage() {
           {invoices && invoices.content.length === 0 && !filtered && (
             <EmptyState
               icon={<FileText className="size-6" aria-hidden="true" />}
-              title="No invoices yet"
+              title="No fee bills yet"
               description="Set what each class pays in Fee setup, then generate a billing period."
               action={
                 can('invoice:read') ? (
@@ -419,7 +419,7 @@ export function InvoicesPage() {
           {invoices && invoices.content.length === 0 && filtered && (
             <EmptyState
               icon={<FileText className="size-6" aria-hidden="true" />}
-              title="No invoices match those filters"
+              title="No fee bills match those filters"
               description="Choose another class, section or status."
             />
           )}
@@ -429,8 +429,8 @@ export function InvoicesPage() {
               columns={columns}
               page={invoices}
               rowKey={(i) => i.id}
-              caption="Invoices"
-              noun="invoices"
+              caption="Fee bills"
+              noun="fee bills"
               onPageChange={setPage}
               pageSize={pageSize}
               onPageSizeChange={setPageSize}

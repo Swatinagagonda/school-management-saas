@@ -3762,6 +3762,16 @@ no permission changed; office clerks still have no exam permissions.
 - **Classes page:** Roster and Curriculum are single links styled as the small buttons (each was a button
   inside a link: two keyboard stops). 24 → 12 keyboard stops on the sample school's page.
 
+### Academics check step 4: wording (2026-11-01)
+
+Words only, as the owner chose. Menu and tabs: Defaulters → Fees overdue, Invoices → Fee bills, Report hub →
+All reports, Finance overview → Income & expenses, Register → Monthly register, Section timetable → Class
+timetable; the Fees overdue, Fee bills and Income & expenses pages' own titles follow (the Fee bills page says
+"fee bill" throughout). Classes: Roster → Class list (and that page's "Register" card), Curriculum → Subjects
+& teachers (and that page's title); new descriptions on Classes, Subjects and the Teachers box. Kept as they
+were, by choice: Academic sessions, Manage notices, Scan attendance, the Period timings text, "Select a
+section/teacher". Page addresses are unchanged.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
