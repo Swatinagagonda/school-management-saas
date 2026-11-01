@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useEffect } from 'react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as academics from '@/api/endpoints/academics'
@@ -30,7 +31,10 @@ function sheetFor(subjectName: string, entered: number) {
 
 let where = ''
 function Where() {
-  where = useLocation().search
+  const { search } = useLocation()
+  useEffect(() => {
+    where = search
+  }, [search])
   return null
 }
 function renderAt(search = '') {
