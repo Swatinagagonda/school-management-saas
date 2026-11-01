@@ -3627,6 +3627,12 @@ entry; a four-step exam guide; classes and teacher assignments). No feature remo
   save the lesson without one" and an "Assign a teacher" link for whoever may assign (the office otherwise).
   "No teacher for now" stays a choice. If the assignments cannot be read, every teacher is offered as before.
 
+### Academics step 2: the teacher timetable (2026-11-01)
+
+On a teacher's timetable each lesson leads with the class (the question a teacher asks), the subject is the
+smaller line under it, and the room is its number with a small door icon ("Room" is read out to screen readers,
+not shown in every box). A section's timetable, and the portal's, are unchanged.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

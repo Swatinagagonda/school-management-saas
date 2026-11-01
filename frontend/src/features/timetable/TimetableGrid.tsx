@@ -1,4 +1,4 @@
-import { Coffee, Plus } from 'lucide-react'
+import { Coffee, DoorOpen, Plus } from 'lucide-react'
 import type { TimetableEntryResponse, TimetableGridResponse } from '@/api/types'
 import { Badge } from '@/components/ui/Badge'
 import { cn } from '@/lib/cn'
@@ -220,23 +220,39 @@ function CellButton({
         </span>
       ) : entry ? (
         <span className={cn('block rounded-lg border-l-4 px-2.5 py-1.5', subjectColour(entry.subjectId))}>
+          {scope === 'TEACHER' ? (
+            // A teacher's own grid: which class they are in is the question, so the class leads and the
+            // subject (usually the same all week) is the smaller line; the room is its number only
+            // (owner, 2026-11-01: "Room" was repeated in every box).
+            <>
+              <span className="block text-sm font-medium text-ink-900">{entry.sectionName}</span>
+              <span className="mt-0.5 block text-xs text-ink-600">{entry.subjectName}</span>
+              {entry.room && (
+                <span className="mt-0.5 flex items-center gap-1 text-xs text-ink-500">
+                  <DoorOpen className="size-3 shrink-0" aria-hidden="true" />
+                  <span className="sr-only">Room </span>
+                  {entry.room}
+                </span>
+              )}
+            </>
+          ) : (
+          <>
           <span className="block text-sm font-medium text-ink-900">{entry.subjectName}</span>
-          {/* On a teacher's grid the class is the useful second line; on a
-              section's grid it is the teacher. Same record, different question. */}
+          {/* On a section's grid the teacher is the second line. */}
           {/* A missing teacher is the editor's to-do, not something to show a
               parent, a student or a read-only viewer. */}
-          {(scope === 'TEACHER' || entry.staffName != null || editable) && (
-            <span className="mt-0.5 block text-xs text-ink-500">
-              {scope === 'TEACHER' ? entry.sectionName : (entry.staffName ?? 'No teacher yet')}
-            </span>
+          {(entry.staffName != null || editable) && (
+            <span className="mt-0.5 block text-xs text-ink-500">{entry.staffName ?? 'No teacher yet'}</span>
           )}
-          {entry.staffName == null && scope === 'SECTION' && editable && (
+          {entry.staffName == null && editable && (
             <Badge tone="warning" className="mt-1.5">
               needs a teacher
             </Badge>
           )}
           {entry.room && (
             <span className="mt-0.5 block text-xs text-ink-500">Room {entry.room}</span>
+          )}
+          </>
           )}
         </span>
       ) : editable ? (
