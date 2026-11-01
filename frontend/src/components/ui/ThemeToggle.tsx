@@ -11,26 +11,14 @@ const ICON: Record<ThemeChoice, typeof Sun> = { light: Sun, dark: Moon, system: 
  * which mode is now on.
  *
  * `tone="onDark"` for dark bars (the portal's header): a light icon.
- *
- * `twoWay` (the office's top bar and menu drawer): light or dark only, one
- * click each way; from "Match device" the first click goes to the opposite of
- * what the screen shows. Match device is chosen in the account menu.
  */
-export function ThemeToggle({ tone = 'onLight', className = '', twoWay = false }: {
-  tone?: 'onLight' | 'onDark'
-  className?: string
-  twoWay?: boolean
-}) {
-  const { choice, theme, cycle, flip } = useTheme()
+export function ThemeToggle({ tone = 'onLight', className = '' }: { tone?: 'onLight' | 'onDark'; className?: string }) {
+  const { choice, cycle } = useTheme()
   const [note, setNote] = useState<string | null>(null)
   const timer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
-  const Icon = twoWay ? (theme === 'dark' ? Moon : Sun) : ICON[choice]
-  const next = theme === 'dark' ? 'light' : 'dark'
-  const name = twoWay
-    ? `Switch to ${next} mode`
-    : `Theme: ${LABEL[choice]}. Switch to ${LABEL[NEXT[choice]]}`
+  const Icon = ICON[choice]
   const look = tone === 'onDark'
     ? 'text-white hover:bg-white/15'
     : 'text-ink-700 hover:bg-ink-100 hover:text-ink-950'
@@ -42,19 +30,14 @@ export function ThemeToggle({ tone = 'onLight', className = '', twoWay = false }
       <button
         type="button"
         onClick={() => {
-          if (twoWay) {
-            flip()
-            setNote(`${LABEL[next]} mode`)
-          } else {
-            cycle()
-            setNote(`${LABEL[NEXT[choice]]}${NEXT[choice] === 'system' ? '' : ' mode'}`)
-          }
+          cycle()
+          setNote(`${LABEL[NEXT[choice]]}${NEXT[choice] === 'system' ? '' : ' mode'}`)
           window.clearTimeout(timer.current)
           timer.current = window.setTimeout(() => setNote(null), 1600)
         }}
-        aria-label={name}
-        title={name}
-        data-testid={twoWay ? 'theme-switch' : 'theme-toggle'}
+        aria-label={`Theme: ${LABEL[choice]}. Switch to ${LABEL[NEXT[choice]]}`}
+        title={`Theme: ${LABEL[choice]}. Switch to ${LABEL[NEXT[choice]]}`}
+        data-testid="theme-toggle"
         data-choice={choice}
         className={`inline-flex size-11 items-center justify-center rounded-full transition-colors ${look}`}
       >

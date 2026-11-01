@@ -31,10 +31,10 @@ describe('Choosing a theme straight away (the account menu)', () => {
 })
 
 describe('One choice for the whole page', () => {
-  it('a change from one place reaches the others at once (the top bar button and the account menu)', () => {
+  it('a change from one place reaches the others at once (the menu beside the bell and the one in the drawer)', () => {
     const bar = renderHook(() => useTheme())
     const menu = renderHook(() => useTheme())
-    act(() => bar.result.current.flip())
+    act(() => bar.result.current.choose('dark'))
     expect(menu.result.current.choice).toBe('dark')
     act(() => menu.result.current.choose('system'))
     expect(bar.result.current.choice).toBe('system')
