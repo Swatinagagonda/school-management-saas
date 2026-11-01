@@ -700,7 +700,7 @@ class FeeServiceTest {
                     ayesha.id(), new BigDecimal("100.00"), PaymentMethod.CASH,
                     null, null, null, List.of()))))
                     .isInstanceOf(BusinessRuleException.class)
-                    .hasMessageContaining("no outstanding invoices");
+                    .hasMessageContaining("no outstanding fee bills");
         }
     }
 

@@ -265,7 +265,7 @@ class ExamServiceTest {
 
             assertThatThrownBy(() -> paper(midTerm, art, "100.00"))
                     .isInstanceOf(BusinessRuleException.class)
-                    .hasMessageContaining("not part of");
+                    .hasMessageContaining("not one of");
         }
 
         @Test

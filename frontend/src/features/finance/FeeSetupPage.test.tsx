@@ -197,7 +197,7 @@ describe('FeeSetupPage', () => {
     const grace = screen.getByRole('textbox', { name: /^Grace days/ })
     await userEvent.clear(grace)
     await userEvent.type(grace, '5')
-    await userEvent.type(screen.getByRole('textbox', { name: /^Maximum per invoice/ }), '500')
+    await userEvent.type(screen.getByRole('textbox', { name: /^Maximum per fee bill/ }), '500')
     await userEvent.type(screen.getByRole('textbox', { name: /^IFSC/ }), 'sbin0001234')
 
     expect(screen.getByText(

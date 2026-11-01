@@ -331,7 +331,7 @@ class AcademicsServiceTest {
                 return null;
             }))
                     .isInstanceOf(BusinessRuleException.class)
-                    .hasMessageContaining("class curriculum");
+                    .hasMessageContaining("used by a class");
         }
 
         @Test
@@ -357,7 +357,7 @@ class AcademicsServiceTest {
 
             assertThatThrownBy(() -> as(() -> structure.addSubjectToClass(five.id(), request)))
                     .isInstanceOf(BusinessRuleException.class)
-                    .hasMessageContaining("already part of");
+                    .hasMessageContaining("already one of");
         }
 
         @Test
@@ -671,7 +671,7 @@ class AcademicsServiceTest {
             assertThatThrownBy(() -> as(() -> assignments.assign(
                     new TeacherAssignmentRequest(sana.id(), sectionA.id(), physics.id()))))
                     .isInstanceOf(BusinessRuleException.class)
-                    .hasMessageContaining("not part of");
+                    .hasMessageContaining("not one of");
         }
 
         @Test

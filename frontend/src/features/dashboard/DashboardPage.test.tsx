@@ -237,7 +237,7 @@ describe('Dashboard', () => {
     expect(within(collected).getByText('₹41,000.00')).toBeInTheDocument()
     expect(within(screen.getByRole('row', { name: /^Spent/ })).getByText('₹1,900.00')).toBeInTheDocument()
     expect(screen.getByText('₹1,800.00')).toBeInTheDocument()
-    expect(screen.getByText('4 unpaid invoices')).toBeInTheDocument()
+    expect(screen.getByText('4 unpaid fee bills')).toBeInTheDocument()
 
     // Class by class with fees, totalled by the server.
     const classes = screen.getByRole('row', { name: /^Grade 5 A/ })
