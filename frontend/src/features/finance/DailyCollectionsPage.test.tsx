@@ -20,21 +20,16 @@ const api = vi.mocked(financeApi)
 const DAY: DayCash = {
   date: '2026-09-29',
   allCampuses: true,
-  staffNamesShown: true,
   expenses: [
     { category: 'Utilities', description: 'Electricity', method: 'CASH', amount: '500.00', recordedBy: 'Lakshmi Iyer' },
     { category: 'Stationery', description: null, method: 'ONLINE', amount: '300.00', recordedBy: 'Lakshmi Iyer' },
   ],
   expensesTotal: '800.00',
-  repayments: [
-    { receiptNumber: 'LR-2026-000001', staffName: 'Priya Nair', loanNumber: 'LN-2026-000001', method: 'CASH', amount: '700.00', receivedBy: 'Vikram Shetty' },
-  ],
-  repaymentsTotal: '700.00',
   people: [
-    { name: 'Lakshmi Iyer', feesCash: '8000.00', loansCash: '0.00', spentCash: '500.00', toHandOver: '7500.00' },
-    { name: 'Vikram Shetty', feesCash: '-1000.00', loansCash: '700.00', spentCash: '0.00', toHandOver: '-300.00' },
+    { name: 'Lakshmi Iyer', feesCash: '8000.00', spentCash: '500.00', toHandOver: '7500.00' },
+    { name: 'Vikram Shetty', feesCash: '-1000.00', spentCash: '0.00', toHandOver: '-1000.00' },
   ],
-  totals: { name: null, feesCash: '7000.00', loansCash: '700.00', spentCash: '500.00', toHandOver: '7200.00' },
+  totals: { name: null, feesCash: '7000.00', spentCash: '500.00', toHandOver: '6500.00' },
 }
 
 function renderPage() {
@@ -96,7 +91,7 @@ describe('DailyCollectionsPage', () => {
     expect(screen.queryByText('Cash for the day, to hand over')).not.toBeInTheDocument()
   })
 
-  it("shows each person's cash for the day to hand over, the expenses and the loan repayments", async () => {
+  it("shows each person's cash for the day to hand over and the expenses", async () => {
     auth.permissions = ['invoice:read', 'report:financial']
     api.fetchDailyCollections.mockResolvedValue({
       date: localToday(), receiptCount: 1, total: '8000.00', byMethod: { CASH: '8000.00' },
@@ -111,14 +106,13 @@ describe('DailyCollectionsPage', () => {
     expect(within(table).getByRole('row', { name: /Lakshmi Iyer/ })).toHaveTextContent('₹7,500.00')
     // A reversal done today takes cash off whoever did it.
     expect(within(table).getByRole('row', { name: /Vikram Shetty/ })).toHaveTextContent('-₹1,000.00')
-    expect(within(table).getByRole('row', { name: /Total/ })).toHaveTextContent('₹7,200.00')
+    expect(within(table).getByRole('row', { name: /Total/ })).toHaveTextContent('₹6,500.00')
 
     expect(screen.getByText('Electricity', { exact: false })).toBeInTheDocument()
-    expect(screen.getByText('Priya Nair')).toBeInTheDocument()
     expect(api.fetchDayCash).toHaveBeenCalledWith(localToday(), undefined)
   })
 
-  it('shows a day with expenses but no receipts, names no staff without payroll, and notes the campus rule', async () => {
+  it('shows a day with expenses but no receipts, and notes the campus rule', async () => {
     auth.permissions = ['invoice:read', 'report:financial']
     api.fetchDailyCollections.mockResolvedValue({
       date: localToday(), receiptCount: 0, total: '0.00', byMethod: {}, collectors: [], receipts: [],
@@ -126,14 +120,10 @@ describe('DailyCollectionsPage', () => {
     api.fetchDayCash.mockResolvedValue({
       ...DAY,
       allCampuses: false,
-      staffNamesShown: false,
-      repayments: [{ ...DAY.repayments[0]!, staffName: null, loanNumber: null }],
     })
     renderPage()
 
-    expect(await screen.findByText('Staff loan')).toBeInTheDocument()
-    expect(screen.queryByText('Priya Nair')).not.toBeInTheDocument()
-    expect(screen.getByText(/Expenses with no campus are counted under All campuses only/)).toBeInTheDocument()
+    expect(await screen.findByText(/Expenses with no campus are counted under All campuses only/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Print sheet/ })).toBeInTheDocument()
   })
 })

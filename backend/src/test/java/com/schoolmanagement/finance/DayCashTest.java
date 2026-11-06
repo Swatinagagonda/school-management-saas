@@ -21,10 +21,6 @@ import com.schoolmanagement.iam.role.Role;
 import com.schoolmanagement.iam.role.RoleRepository;
 import com.schoolmanagement.iam.user.User;
 import com.schoolmanagement.iam.user.UserRepository;
-import com.schoolmanagement.payroll.LoanService;
-import com.schoolmanagement.payroll.dto.ApproveLoanRequest;
-import com.schoolmanagement.payroll.dto.CreateLoanRequest;
-import com.schoolmanagement.payroll.dto.LoanRepaymentRequest;
 import com.schoolmanagement.people.staff.StaffService;
 import com.schoolmanagement.people.staff.StaffType;
 import com.schoolmanagement.people.staff.dto.StaffDetail;
@@ -73,8 +69,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * <p>Asha (accountant) takes 1,000 cash yesterday, and today 3,000 cash and
  * 2,000 by UPI, all from Kiran on the North campus; she records a 500 cash
  * expense for North and a 300 online one with no campus. Ravi (the head)
- * records a 200 cash expense with no campus, takes a 700 cash loan repayment
- * from Priya (main campus), and today reverses yesterday's 1,000.
+ * records a 200 cash expense with no campus, and today reverses yesterday's
+ * 1,000. (Staff loan repayments went with staff loans, 2026-11-07.)
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -89,7 +85,6 @@ class DayCashTest {
     @Autowired private InvoiceService invoices;
     @Autowired private StudentService students;
     @Autowired private StaffService staffService;
-    @Autowired private LoanService loans;
     @Autowired private AcademicStructureService academics;
     @Autowired private SchoolClock clock;
     @Autowired private SchoolRepository schoolRepository;
@@ -142,14 +137,6 @@ class DayCashTest {
 
         signIn(ravi);
         spend("200.00", PaymentMethod.CASH, null);
-        StaffDetail priya = as(() -> staffService.hire(new StaffRequest(
-                "Priya", "Nair", Gender.FEMALE, "+919000000001", "Teacher", StaffType.TEACHING,
-                LocalDate.of(2020, 4, 1), LocalDate.of(1990, 5, 20), null, null, null, null,
-                "Mathematics", "MSc", 8, new BigDecimal("30000.00"), null)));
-        var loan = as(() -> loans.request(new CreateLoanRequest(priya.id(), new BigDecimal("6000"),
-                new BigDecimal("3000"), null, YearMonth.from(today).plusMonths(1).toString(), "Medical")));
-        as(() -> loans.approve(loan.id(), new ApproveLoanRequest(today.minusDays(2), PaymentMethod.CASH, null)));
-        as(() -> loans.repay(loan.id(), new LoanRepaymentRequest(new BigDecimal("700"), today, PaymentMethod.CASH, null)));
         as(() -> payments.reverse(yesterday.id(), new ReversePaymentRequest("Counterfeit note")));
     }
 
@@ -160,16 +147,16 @@ class DayCashTest {
     }
 
     @Test
-    @DisplayName("each person's cash for the day: fees, loans, spent, to hand over; non-cash not counted")
+    @DisplayName("each person's cash for the day: fees, spent, to hand over; non-cash not counted")
     void cashPerPerson() {
         DayCash day = as(() -> dayCash.forDay(null, null));
 
         assertThat(day.date()).isEqualTo(today);
         assertThat(day.allCampuses()).isTrue();
         assertThat(day.people()).containsExactly(
-                new DayCash.PersonCash("Asha Clerk", "3000.00", "0.00", "500.00", "2500.00"),
-                new DayCash.PersonCash("Ravi Head", "-1000.00", "700.00", "200.00", "-500.00"));
-        assertThat(day.totals()).isEqualTo(new DayCash.PersonCash(null, "2000.00", "700.00", "700.00", "2000.00"));
+                new DayCash.PersonCash("Asha Clerk", "3000.00", "500.00", "2500.00"),
+                new DayCash.PersonCash("Ravi Head", "-1000.00", "200.00", "-1200.00"));
+        assertThat(day.totals()).isEqualTo(new DayCash.PersonCash(null, "2000.00", "700.00", "1300.00"));
     }
 
     @Test
@@ -178,7 +165,7 @@ class DayCashTest {
         // Yesterday Asha took the 1,000; it stays on her yesterday...
         DayCash yesterday = as(() -> dayCash.forDay(today.minusDays(1), null));
         assertThat(yesterday.people()).containsExactly(
-                new DayCash.PersonCash("Asha Clerk", "1000.00", "0.00", "0.00", "1000.00"));
+                new DayCash.PersonCash("Asha Clerk", "1000.00", "0.00", "1000.00"));
 
         // ...and Ravi, who reversed it today, has it taken off his today -- not Asha's.
         DayCash now = as(() -> dayCash.forDay(today, null));
@@ -189,7 +176,7 @@ class DayCashTest {
     }
 
     @Test
-    @DisplayName("the day's expenses and loan repayments, with who recorded them")
+    @DisplayName("the day's expenses, with who recorded them")
     void linesAndTotals() {
         DayCash day = as(() -> dayCash.forDay(today, null));
 
@@ -200,14 +187,6 @@ class DayCashTest {
                         org.assertj.core.groups.Tuple.tuple("300.00", "ONLINE", "Asha Clerk"),
                         org.assertj.core.groups.Tuple.tuple("200.00", "CASH", "Ravi Head"));
         assertThat(day.expensesTotal()).isEqualTo("1000.00");
-        assertThat(day.staffNamesShown()).isTrue();
-        assertThat(day.repayments()).singleElement().satisfies(r -> {
-            assertThat(r.staffName()).isEqualTo("Priya Nair");
-            assertThat(r.amount()).isEqualTo("700.00");
-            assertThat(r.receivedBy()).isEqualTo("Ravi Head");
-            assertThat(r.receiptNumber()).startsWith("LR-");
-        });
-        assertThat(day.repaymentsTotal()).isEqualTo("700.00");
     }
 
     @Test
@@ -217,34 +196,9 @@ class DayCashTest {
 
         assertThat(day.allCampuses()).isFalse();
         assertThat(day.expenses()).extracting(DayCash.ExpenseLine::amount).containsExactly("500.00");
-        // Priya is on the main campus, so her repayment is not North's.
-        assertThat(day.repayments()).isEmpty();
         assertThat(day.people()).containsExactly(
-                new DayCash.PersonCash("Asha Clerk", "3000.00", "0.00", "500.00", "2500.00"),
-                new DayCash.PersonCash("Ravi Head", "-1000.00", "0.00", "0.00", "-1000.00"));
-    }
-
-    @Test
-    @DisplayName("without payroll permission, a repayment shows no staff name or loan")
-    void staffNamesNeedPayroll() {
-        Long bursar = as(() -> {
-            Role role = new Role(schoolId, "BURSAR", "Bursar", "Money, not pay", false);
-            role.setPermissions(new HashSet<>(permissionRepository.findAllByCodeIn(List.of("report:financial", "invoice:read"))));
-            role = roleRepository.save(role);
-            User user = new User(schoolId, "bursar+" + UUID.randomUUID().toString().substring(0, 8) + "@school.test",
-                    passwordEncoder.encode("IrrelevantPass12345"), "Bina", "Bursar");
-            user.addRole(role);
-            return userRepository.save(user).getId();
-        });
-        signIn(bursar);
-
-        DayCash day = as(() -> controller.dayCash(null, null).getBody());
-        assertThat(day.staffNamesShown()).isFalse();
-        assertThat(day.repayments()).singleElement().satisfies(r -> {
-            assertThat(r.staffName()).isNull();
-            assertThat(r.loanNumber()).isNull();
-            assertThat(r.amount()).isEqualTo("700.00");
-        });
+                new DayCash.PersonCash("Asha Clerk", "3000.00", "500.00", "2500.00"),
+                new DayCash.PersonCash("Ravi Head", "-1000.00", "0.00", "-1000.00"));
     }
 
     @Test
@@ -267,7 +221,6 @@ class DayCashTest {
         DayCash theirs = in(other, () -> dayCash.forDay(null, null));
         assertThat(theirs.people()).isEmpty();
         assertThat(theirs.expenses()).isEmpty();
-        assertThat(theirs.repayments()).isEmpty();
         assertThat(theirs.totals().toHandOver()).isEqualTo("0.00");
     }
 

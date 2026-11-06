@@ -29,11 +29,7 @@ import com.schoolmanagement.finance.dto.WaiveFineRequest;
 import com.schoolmanagement.iam.role.RoleRepository;
 import com.schoolmanagement.iam.user.User;
 import com.schoolmanagement.iam.user.UserRepository;
-import com.schoolmanagement.payroll.LoanService;
 import com.schoolmanagement.payroll.PayrollService;
-import com.schoolmanagement.payroll.dto.ApproveLoanRequest;
-import com.schoolmanagement.payroll.dto.CreateLoanRequest;
-import com.schoolmanagement.payroll.dto.LoanRepaymentRequest;
 import com.schoolmanagement.people.guardian.Relationship;
 import com.schoolmanagement.people.guardian.dto.GuardianRequest;
 import com.schoolmanagement.people.staff.StaffService;
@@ -106,7 +102,6 @@ class MoneyAndAdmissionsReportsTest {
     @Autowired private PaymentService payments;
     @Autowired private LateFeeService lateFees;
     @Autowired private ExpenseService expenses;
-    @Autowired private LoanService loans;
     @Autowired private PayrollService payroll;
     @Autowired private SchoolRepository schoolRepository;
     @Autowired private PlanRepository planRepository;
@@ -154,16 +149,11 @@ class MoneyAndAdmissionsReportsTest {
         spend("Utilities", "Electricity", "1200.00", LocalDate.of(2026, 6, 5));
         spend("Stationery", "Chalk", "300.00", LocalDate.of(2026, 7, 2));
 
-        StaffDetail priya = as(() -> staffService.hire(new StaffRequest(
+        as(() -> staffService.hire(new StaffRequest(
                 "Priya", "Nair", Gender.FEMALE, "+919000000001", "Mathematics teacher", StaffType.TEACHING,
                 LocalDate.of(2020, 4, 1), LocalDate.of(1990, 5, 20), null, null, null, null,
                 "Mathematics", "MSc", 8, new BigDecimal("30000.00"), null)));
         as(() -> payroll.generate("2026-06"));
-        var loan = as(() -> loans.request(new CreateLoanRequest(priya.id(), new BigDecimal("6000"),
-                new BigDecimal("3000"), null, "2026-09", "Medical expenses")));
-        as(() -> loans.approve(loan.id(), new ApproveLoanRequest(LocalDate.of(2026, 8, 5), PaymentMethod.CASH, null)));
-        as(() -> loans.repay(loan.id(), new LoanRepaymentRequest(new BigDecimal("1000"),
-                LocalDate.of(2026, 8, 20), PaymentMethod.CASH, null)));
     }
 
     @AfterEach
@@ -252,15 +242,15 @@ class MoneyAndAdmissionsReportsTest {
     }
 
     @Test
-    @DisplayName("accounts summary: fees, loan repayments, expenses and net, month by month")
+    @DisplayName("accounts summary: fees, expenses and net, month by month")
     void accountsSummary() {
         ReportTable table = run("accounts-summary", Map.of("fromMonth", "2026-06", "toMonth", "2026-08"));
 
         assertThat(table.rows()).containsExactly(
-                List.of("2026-06", "7000.00", "0.00", "7000.00", "1200.00", "5800.00"),
-                List.of("2026-07", "0.00", "0.00", "0.00", "300.00", "-300.00"),
-                List.of("2026-08", "0.00", "1000.00", "1000.00", "6000.00", "-5000.00"));
-        assertThat(table.summary()).contains(new SummaryItem("Net", "500.00"));
+                List.of("2026-06", "7000.00", "1200.00", "5800.00"),
+                List.of("2026-07", "0.00", "300.00", "-300.00"),
+                List.of("2026-08", "0.00", "0.00", "0.00"));
+        assertThat(table.summary()).contains(new SummaryItem("Net", "5500.00"));
 
         assertThatThrownBy(() -> run("accounts-summary", Map.of("fromMonth", "2026-08", "toMonth", "2026-06")))
                 .isInstanceOf(BusinessRuleException.class);
