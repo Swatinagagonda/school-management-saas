@@ -156,7 +156,7 @@ class DocumentsReceivedTest {
         as(() -> documents.receive(asha.id(), tc.id(), new ReceiveDocumentRequest(LocalDate.of(2026, 6, 1), true)));
         var file = as(() -> proofs.proof(asha.id()));
 
-        assertThat(file.fileName()).startsWith("documents-received-").endsWith(".pdf");
+        assertThat(file.fileName()).startsWith("Documents-Receipt-Asha-Rao-").endsWith(".pdf");
         try (var pdf = org.apache.pdfbox.Loader.loadPDF(file.pdf())) {
             String text = new org.apache.pdfbox.text.PDFTextStripper().getText(pdf);
             assertThat(text).contains("Documents received").contains("Previous school TC").contains("Original")

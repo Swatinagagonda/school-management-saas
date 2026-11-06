@@ -36,14 +36,14 @@ describe('Documents received (PDF)', () => {
     docs.fetchStudentDocuments.mockResolvedValue([row('NOT_RECEIVED')])
     renderButton()
     await waitFor(() => expect(docs.fetchStudentDocuments).toHaveBeenCalled())
-    expect(screen.queryByRole('button', { name: 'Documents received (PDF)' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Document receipt (PDF)' })).not.toBeInTheDocument()
   })
 
   it('shows once one is in, and downloads the proof', async () => {
     docs.fetchStudentDocuments.mockResolvedValue([row('RECEIVED'), row('NOT_RECEIVED')])
     const user = userEvent.setup()
     renderButton()
-    await user.click(await screen.findByRole('button', { name: 'Documents received (PDF)' }))
+    await user.click(await screen.findByRole('button', { name: 'Document receipt (PDF)' }))
     expect(pdfApi.downloadDocumentsProof).toHaveBeenCalledWith('st-1')
   })
 })

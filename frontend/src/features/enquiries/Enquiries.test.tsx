@@ -70,6 +70,7 @@ function renderAt(path: string) {
             <Route path="/enquiries" element={<EnquiriesPage />} />
             <Route path="/students/new" element={<><StudentFormPage /><Where /></>} />
             <Route path="/students/:id" element={<Where />} />
+            <Route path="/students/admit/:id/documents" element={<Where />} />
           </Routes>
         </MemoryRouter>
       </ToastProvider>
@@ -231,15 +232,13 @@ describe('Admitting from an enquiry', () => {
     // What the enquiry could not know: the section and the admission date.
     await userEvent.selectOptions(screen.getByLabelText('Section'), 'A')
     await userEvent.type(screen.getByLabelText(/Admission date/), '2026-10-20')
-    await userEvent.click(screen.getByRole('button', { name: 'Admit student' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }))
 
     await waitFor(() => expect(studentsApi.admitStudent).toHaveBeenCalledWith(expect.objectContaining({
       firstName: 'Meera', lastName: 'Iyer', dateOfBirth: '2015-06-15', gender: 'FEMALE', sectionId: 's5a',
       guardians: [expect.objectContaining({ firstName: 'Lata', lastName: 'Iyer', phone: '+91 98450 11111', relationship: 'MOTHER', primary: true })],
     }), 'e1'))
-    // The button says Saved for a moment, then the student's page opens.
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/students/st1'))
-    // The student's page is told the child was just admitted, so it offers the admission receipt.
-    expect(screen.getByTestId('where')).toHaveAttribute('data-state', '{"admitted":true}')
+    // Since 2026-11-06 the admission goes on to step 2, Documents; the receipt and the form are on Done.
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/students/admit/st1/documents'))
   })
 })
