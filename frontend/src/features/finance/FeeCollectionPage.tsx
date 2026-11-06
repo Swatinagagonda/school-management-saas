@@ -20,6 +20,7 @@ import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useDebounced } from '@/hooks/useDebounced'
 import { localToday, monthName, showDate, showMonth } from '@/lib/dates'
+import { LEFT_STATUSES, STUDENT_STATUS_LABEL } from '@/features/students/statusLabels'
 import { compareMoney, formatMoney, formatMoneyShort, isPositive } from './money'
 import { PrintLink } from './print/PrintLink'
 
@@ -46,7 +47,10 @@ const RELATIONSHIP: Record<string, string> = { FATHER: 'Father', MOTHER: 'Mother
  * "Grade 5 A · Father: Ramesh Rao": enough to tell two students of the same name apart (owner, 2026-11-02).
  */
 function whoLine(student: StudentSummary): string {
-  const place = [student.className, student.sectionName].filter(Boolean).join(' ')
+  // A former student is still found here, so their dues can be collected (owner, 2026-11-06).
+  const place = LEFT_STATUSES.includes(student.status)
+    ? `Left${student.leftOn ? ` ${showDate(student.leftOn)}` : ''} · ${STUDENT_STATUS_LABEL[student.status]}`
+    : [student.className, student.sectionName].filter(Boolean).join(' ')
   const parent = student.primaryGuardianName
     ? `${RELATIONSHIP[student.primaryGuardianRelationship ?? ''] ?? 'Guardian'}: ${student.primaryGuardianName}`
     : ''
@@ -98,7 +102,8 @@ export function FeeCollectionPage() {
   const studentsQuery = useQuery({
     queryKey: ['students', 'fee-search', debouncedSearch],
     queryFn: () =>
-      fetchStudents({ search: debouncedSearch, status: 'ACTIVE', page: 0, size: 10 }),
+      // Every student on record, former ones included (marked "Left"), so dues can still be collected.
+      fetchStudents({ search: debouncedSearch, page: 0, size: 10 }),
     enabled: debouncedSearch.length >= 2,
   })
 
@@ -240,7 +245,10 @@ export function FeeCollectionPage() {
                     }`}
                   >
                     <span className="min-w-0">
-                      <span className="block font-medium text-ink-900">{student.fullName}</span>
+                      <span className="flex items-center gap-2 font-medium text-ink-900">
+                        {student.fullName}
+                        {LEFT_STATUSES.includes(student.status) && <Badge tone="warning">Left</Badge>}
+                      </span>
                       <span className="block text-xs text-ink-500">{whoLine(student)}</span>
                     </span>
                     <span className="shrink-0 text-xs text-ink-500">{student.admissionNumber}</span>
