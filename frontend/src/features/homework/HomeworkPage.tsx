@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import {
   deleteHomework,
@@ -23,6 +24,7 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { localToday } from '@/lib/dates'
 import { HomeworkFormDialog } from './HomeworkFormDialog'
 import { HomeworkItem } from './HomeworkItem'
+import { HomeworkWeek } from './HomeworkWeek'
 import { splitByDue } from './dueDays'
 
 function message(error: unknown, fallback: string): string {
@@ -42,10 +44,18 @@ export function HomeworkPage() {
   const today = localToday()
   const canPost = can('homework:post')
 
-  const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Homework | null>(null)
   const [repeating, setRepeating] = useState<Homework | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
+  const [params, setParams] = useSearchParams()
+  // The dashboard's Post homework button opens the form here.
+  const [formOpen, setFormOpen] = useState(() => params.get('post') === '1' && canPost)
+  const [classView, setClassView] = useState<'list' | 'week'>(params.get('view') === 'week' ? 'week' : 'list')
+
+  // Then the address is tidied, so a reload does not open it again.
+  useEffect(() => {
+    if (params.get('post') === '1') setParams({}, { replace: true })
+  }, [params, setParams])
 
   const query = useQuery({ queryKey: ['homework', 'lists'], queryFn: fetchHomeworkLists })
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['homework', 'lists'] })
@@ -132,14 +142,37 @@ export function HomeworkPage() {
               />
             )}
             {lists.myClassSections.length > 0 && (
-              <HomeworkGroup
-                title={`My class: ${lists.myClassSections.join(', ')}`}
-                items={lists.myClass}
-                today={today}
-                onOpenFile={openFile}
-                actions={actions}
-                empty="No homework set for your class yet."
-              />
+              <div>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-base font-semibold text-ink-900">My class: {lists.myClassSections.join(', ')}</h2>
+                  <div role="group" aria-label="Show my class as" className="flex rounded-lg bg-ink-100 p-1 text-sm">
+                    {(['list', 'week'] as const).map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        aria-pressed={classView === v}
+                        onClick={() => setClassView(v)}
+                        className={`min-h-8 rounded-md px-3 font-medium ${classView === v ? 'bg-white text-ink-900 shadow-xs' : 'text-ink-600'}`}
+                      >
+                        {v === 'list' ? 'List' : 'Week'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {classView === 'week' ? (
+                  <HomeworkWeek items={lists.myClass} today={today} onOpenFile={openFile} />
+                ) : (
+                  <HomeworkGroup
+                    title={`My class: ${lists.myClassSections.join(', ')}`}
+                    hideTitle
+                    items={lists.myClass}
+                    today={today}
+                    onOpenFile={openFile}
+                    actions={actions}
+                    empty="No homework set for your class yet."
+                  />
+                )}
+              </div>
             )}
             {!canPost && lists.myClassSections.length === 0 && (
               <EmptyState title="No homework to show" description="Homework appears here for the classes you teach." />
@@ -174,6 +207,7 @@ export function HomeworkPage() {
 
 function HomeworkGroup({
   title,
+  hideTitle = false,
   items,
   today,
   onOpenFile,
@@ -181,6 +215,8 @@ function HomeworkGroup({
   empty,
 }: {
   title: string
+  /** The heading is drawn outside, with the List and Week buttons. */
+  hideTitle?: boolean
   items: Homework[]
   today: string
   onOpenFile: (file: HomeworkFileRef) => void
@@ -190,7 +226,7 @@ function HomeworkGroup({
   const { coming, earlier } = splitByDue(items, today)
   return (
     <section aria-label={title}>
-      <h2 className="mb-3 text-base font-semibold text-ink-900">{title}</h2>
+      {!hideTitle && <h2 className="mb-3 text-base font-semibold text-ink-900">{title}</h2>}
       {items.length === 0 ? (
         <p className="rounded-xl border border-dashed border-ink-200 p-4 text-sm text-ink-500">{empty}</p>
       ) : (

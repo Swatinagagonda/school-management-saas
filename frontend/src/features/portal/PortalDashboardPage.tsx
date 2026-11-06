@@ -23,6 +23,7 @@ import { PARENT_PERMISSION } from '@/features/auth/access'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { formatMoney, isPositive } from '@/features/finance/money'
 import { cn } from '@/lib/cn'
+import { HomeworkDueCard } from './HomeworkDueCard'
 import { PortalQuery } from './PortalQuery'
 
 /**
@@ -70,6 +71,7 @@ export function PortalDashboardPage() {
       >
         {(data) => (
           <div className="space-y-6">
+            <HomeworkDueCard student={data.viewer === 'STUDENT'} />
             {data.viewer === 'PARENT' && (
               <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500">
                 {data.children.length === 1 ? 'Your child' : `Your children (${data.children.length})`}

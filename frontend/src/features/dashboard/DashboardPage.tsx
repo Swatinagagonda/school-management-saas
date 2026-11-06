@@ -51,6 +51,7 @@ import { SchoolMark } from '@/components/layout/SchoolMark'
 import { LeaveRequestsCard } from '@/features/leave/LeaveRequestsCard'
 import { StudentLeaveCard } from '@/features/leave/StudentLeaveCard'
 import { EnquiriesCard } from '@/features/enquiries/EnquiriesCard'
+import { HomeworkDashboardCard } from '@/features/homework/HomeworkDashboardCard'
 import { MarksToEnterCard } from '@/features/exams/PapersToMark'
 import { usePapersToMark } from '@/features/exams/papersToMarkQuery'
 import { QUICK_LINK_LIMIT, visibleShortcuts } from '@/components/layout/shortcuts'
@@ -536,6 +537,8 @@ export function DashboardPage() {
     (can('attendance:mark') || can('leave:approve')) && <StudentLeaveCard key="student-leave" />,
     // A teacher's papers still missing marks, each opening straight into marks entry (owner, 2026-11-01).
     myPapers.data && myPapers.data.some((p) => p.entered < p.total) && <MarksToEnterCard key="marks" papers={myPapers.data} />,
+    // Homework posted this week, and for a class teacher today's subjects set (owner, 2026-11-06).
+    can('homework:post') && user?.staffMember === true && <HomeworkDashboardCard key="homework" />,
     // Families asking about a place: booked visits first.
     can('enquiry:read') && <EnquiriesCard key="enquiries" />,
     <Attention key="attention" items={attention} />,

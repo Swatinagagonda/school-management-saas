@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Bell,
+  BookOpenCheck,
   CalendarOff,
   CalendarX,
   CheckCheck,
@@ -32,6 +33,7 @@ const ICONS: Record<NotificationType, ReactNode> = {
   RESULT_PUBLISHED: <FileCheck2 className="size-4" aria-hidden="true" />,
   RESULT_CORRECTED: <FileCheck2 className="size-4" aria-hidden="true" />,
   LEAVE: <CalendarOff className="size-4" aria-hidden="true" />,
+  HOMEWORK: <BookOpenCheck className="size-4" aria-hidden="true" />,
   ANNOUNCEMENT: <Megaphone className="size-4" aria-hidden="true" />,
   SYSTEM: <Settings className="size-4" aria-hidden="true" />,
 }

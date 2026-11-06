@@ -48,6 +48,10 @@ public class Homework extends TenantAware {
     @Column(name = "due_on", nullable = false)
     private LocalDate dueOn;
 
+    /** When the teacher sent it to families at once as urgent; it is then left out of the evening message. */
+    @Column(name = "sent_now_at")
+    private java.time.Instant sentNowAt;
+
     protected Homework() {
     }
 
@@ -87,6 +91,14 @@ public class Homework extends TenantAware {
 
     public LocalDate getDueOn() {
         return dueOn;
+    }
+
+    public java.time.Instant getSentNowAt() {
+        return sentNowAt;
+    }
+
+    public void markSentNow(java.time.Instant at) {
+        this.sentNowAt = at;
     }
 
     public void change(String body, LocalDate dueOn) {

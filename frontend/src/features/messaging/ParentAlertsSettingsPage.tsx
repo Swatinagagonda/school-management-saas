@@ -2,8 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useId, useState } from 'react'
 import { ApiError } from '@/api/client'
+import { fetchHomeworkAlertSettings, saveHomeworkAlertSettings } from '@/api/endpoints/homework'
 import { fetchMessagingSettings, fetchMessagingSummary, updateMessagingSettings } from '@/api/endpoints/messaging'
-import type { AlertRoute, MessagingSettings } from '@/api/types'
+import type { AlertRoute, HomeworkAlertSettings, MessagingSettings } from '@/api/types'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -223,7 +224,70 @@ export function ParentAlertsSettingsPage() {
           </div>
         </form>
       )}
+      <HomeworkAlertCard />
     </PageContainer>
+  )
+}
+
+/**
+ * The evening homework message (owner, 2026-11-06): on or off, its channel, and the time. It lists the
+ * subjects with homework due on the next school day, so on a Friday it covers Monday. Saved on its own.
+ */
+function HomeworkAlertCard() {
+  const queryClient = useQueryClient()
+  const id = useId()
+  const query = useQuery({ queryKey: ['messaging', 'settings', 'homework'], queryFn: fetchHomeworkAlertSettings })
+  const [draft, setDraft] = useState<HomeworkAlertSettings | null>(null)
+  const button = useSaved()
+  const save = useMutation({
+    mutationFn: saveHomeworkAlertSettings,
+    onSuccess: (saved) => {
+      queryClient.setQueryData(['messaging', 'settings', 'homework'], saved)
+      setDraft(null)
+      button.markSaved()
+    },
+  })
+  if (!query.data) return null
+  const form = draft ?? query.data
+  const change = (next: Partial<HomeworkAlertSettings>) => setDraft({ ...form, ...next })
+
+  return (
+    <Card className="mt-6">
+      <CardHeader
+        title="Homework"
+        description="One message each evening listing the subjects with homework due on the next school day. Teachers can also send urgent homework at once."
+      />
+      <CardBody className="space-y-4">
+        <AlertRow
+          id={`${id}-homework`}
+          label="Evening homework message"
+          hint="Days off and holidays are skipped: on a Friday it covers Monday."
+          enabled={form.enabled}
+          route={form.route}
+          onEnabled={(enabled) => change({ enabled })}
+          onRoute={(route) => change({ route })}
+        />
+        <div className="w-40">
+          <label htmlFor={`${id}-homework-time`} className="mb-1.5 block text-sm font-medium text-ink-700">Send at</label>
+          <input id={`${id}-homework-time`} type="time" className={fieldStyles} value={hhmm(form.sendAt)} disabled={!form.enabled}
+            required onChange={(e) => change({ sendAt: e.target.value })} />
+        </div>
+        {save.isError && (
+          <p role="alert" className="rounded-lg border border-danger-100 bg-danger-50 px-3 py-2 text-sm text-danger-700">
+            {save.error instanceof ApiError ? save.error.message : 'The homework message could not be saved.'}
+          </p>
+        )}
+        <div className="flex justify-end gap-3">
+          <Button variant="secondary" type="button" disabled={!draft} onClick={() => setDraft(null)}>
+            Undo changes
+          </Button>
+          <Button type="button" isLoading={save.isPending} disabled={!draft} saved={button.saved}
+            onClick={() => save.mutate({ ...form, sendAt: hhmm(form.sendAt) })}>
+            Save
+          </Button>
+        </div>
+      </CardBody>
+    </Card>
   )
 }
 

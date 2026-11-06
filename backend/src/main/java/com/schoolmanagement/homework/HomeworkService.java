@@ -18,6 +18,11 @@ import com.schoolmanagement.homework.dto.HomeworkDtos.HomeworkRequest;
 import com.schoolmanagement.homework.dto.HomeworkDtos.HomeworkResponse;
 import com.schoolmanagement.homework.dto.HomeworkDtos.PostOption;
 import com.schoolmanagement.homework.dto.HomeworkDtos.SectionRef;
+import com.schoolmanagement.homework.dto.HomeworkDtos.ClassToday;
+import com.schoolmanagement.homework.dto.HomeworkDtos.SubjectToday;
+import com.schoolmanagement.homework.dto.HomeworkDtos.TeacherSummary;
+import com.schoolmanagement.timetable.TimetableEntry;
+import com.schoolmanagement.timetable.TimetableEntryRepository;
 import com.schoolmanagement.people.assignment.TeacherAssignment;
 import com.schoolmanagement.people.assignment.TeacherAssignmentRepository;
 import com.schoolmanagement.people.staff.Staff;
@@ -64,6 +69,7 @@ public class HomeworkService {
     private final TeacherAssignmentRepository assignments;
     private final AttendanceCalendarService calendar;
     private final FileStorage storage;
+    private final TimetableEntryRepository timetable;
     private final CurrentUser currentUser;
     private final SchoolClock clock;
 
@@ -71,7 +77,8 @@ public class HomeworkService {
                            HomeworkFileRepository files, AcademicStructureService academics,
                            SubjectRepository subjects, SectionRepository sections, StaffRepository staff,
                            TeacherAssignmentRepository assignments, AttendanceCalendarService calendar,
-                           FileStorage storage, CurrentUser currentUser, SchoolClock clock) {
+                           FileStorage storage, TimetableEntryRepository timetable, CurrentUser currentUser,
+                           SchoolClock clock) {
         this.homework = homework;
         this.homeworkSections = homeworkSections;
         this.files = files;
@@ -82,6 +89,7 @@ public class HomeworkService {
         this.assignments = assignments;
         this.calendar = calendar;
         this.storage = storage;
+        this.timetable = timetable;
         this.currentUser = currentUser;
         this.clock = clock;
     }
@@ -262,6 +270,42 @@ public class HomeworkService {
         return new HomeworkLists(mine, myClass.stream().map(Section::displayName).toList(), classList);
     }
 
+    /**
+     * The teacher's dashboard card: homework they posted this week (Monday on), and for each section they are
+     * class teacher of, today's subjects on its timetable and whether homework was set for each today.
+     */
+    @Transactional(readOnly = true)
+    public TeacherSummary summary() {
+        AcademicSession session = academics.requireCurrentSession();
+        Staff me = requireStaff();
+        LocalDate today = clock.today();
+        LocalDate monday = today.with(java.time.DayOfWeek.MONDAY);
+        java.time.ZoneId zone = clock.zone();
+        int thisWeek = (int) homework.findPostedBy(session.getId(), me.getId()).stream()
+                .filter(h -> h.getCreatedAt() != null && !h.getCreatedAt().atZone(zone).toLocalDate().isBefore(monday))
+                .count();
+        List<ClassToday> classes = new ArrayList<>();
+        for (Section section : classTeacherSections(me)) {
+            Set<Long> setToday = homework.findForSections(session.getId(), List.of(section.getId())).stream()
+                    .filter(h -> h.getCreatedAt() != null && h.getCreatedAt().atZone(zone).toLocalDate().equals(today))
+                    .map(h -> h.getSubject().getId())
+                    .collect(Collectors.toSet());
+            List<SubjectToday> subjectsToday = timetable.findForSection(section.getId(), session.getId()).stream()
+                    .filter(e -> e.day() == today.getDayOfWeek())
+                    .map(TimetableEntry::getSubject)
+                    .filter(distinctBy())
+                    .map(s -> new SubjectToday(s.getName(), setToday.contains(s.getId())))
+                    .toList();
+            classes.add(new ClassToday(section.displayName(), subjectsToday));
+        }
+        return new TeacherSummary(thisWeek, monday, classes);
+    }
+
+    private static java.util.function.Predicate<Subject> distinctBy() {
+        Set<Long> seen = new java.util.HashSet<>();
+        return subject -> seen.add(subject.getId());
+    }
+
     /** One section's homework this year, soonest due first, for its students and their parents. */
     @Transactional(readOnly = true)
     public List<HomeworkResponse> forSection(Section section) {
@@ -308,6 +352,17 @@ public class HomeworkService {
         if (dueOn.isBefore(clock.today())) {
             throw new BusinessRuleException("The due day cannot be in the past.");
         }
+    }
+
+    /** The caller's own homework, for the alert service's Send now. */
+    Homework requireOwn(UUID id) {
+        Homework item = find(id);
+        requirePoster(item);
+        return item;
+    }
+
+    HomeworkResponse view(Homework item) {
+        return toResponses(List.of(item)).getFirst();
     }
 
     private Staff requirePoster(Homework item) {
@@ -365,7 +420,7 @@ public class HomeworkService {
             return new HomeworkResponse(h.getUuid(), h.getSchoolClass().getUuid(), h.getSchoolClass().getName(),
                     h.getSubject().getUuid(), h.getSubject().getName(), refs, h.getBody(), h.getDueOn(),
                     h.getPostedBy().fullName(), mine,
-                    filesOf.getOrDefault(h.getId(), List.of()), h.getCreatedAt());
+                    filesOf.getOrDefault(h.getId(), List.of()), h.getCreatedAt(), h.getSentNowAt());
         }).toList();
     }
 

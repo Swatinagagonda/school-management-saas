@@ -7,6 +7,7 @@ import {
   fetchNextSchoolDay,
   postHomework,
   removeHomeworkFile,
+  sendHomeworkNow,
   updateHomework,
   uploadHomeworkFile,
 } from '@/api/endpoints/homework'
@@ -67,6 +68,7 @@ export function HomeworkFormDialog({
   const [picked, setPicked] = useState<Picked[]>([])
   const [removed, setRemoved] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [urgent, setUrgent] = useState(false)
   const [saving, setSaving] = useState(false)
   const photoInput = useRef<HTMLInputElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -84,6 +86,7 @@ export function HomeworkFormDialog({
     setPicked([])
     setRemoved([])
     setError(null)
+    setUrgent(false)
   }, [open, editing])
 
   const classes = useMemo(() => unique(options, (o) => o.classId), [options])
@@ -184,6 +187,14 @@ export function HomeworkFormDialog({
         await uploadHomeworkFile(saved.id, file.blob, file.name)
       } catch (e) {
         problems.push(`${file.name}: ${message(e, 'could not be attached.')}`)
+      }
+    }
+    // Urgent: sent once the attachments are in, so families who open it see them.
+    if (urgent && !editing) {
+      try {
+        await sendHomeworkNow(saved.id)
+      } catch (e) {
+        problems.push(`It was not sent to families now: ${message(e, 'please try again.')}`)
       }
     }
     setSaving(false)
@@ -320,6 +331,18 @@ export function HomeworkFormDialog({
           </label>
             {dueFilled && <span className="mt-1 block text-xs text-ink-500">The next school day, filled in for you. You can change it.</span>}
           </div>
+
+          {!editing && (
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-ink-200 p-3 text-sm has-[:checked]:border-warning-300 has-[:checked]:bg-warning-50">
+              <input type="checkbox" className="mt-0.5 size-4" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} />
+              <span>
+                <span className="block font-medium text-ink-800">Urgent: send to families now</span>
+                <span className="block text-xs text-ink-500">
+                  Otherwise families get it in the evening message, the day before it is due.
+                </span>
+              </span>
+            </label>
+          )}
 
           <div>
             <p className="mb-1 text-sm font-medium text-ink-800">

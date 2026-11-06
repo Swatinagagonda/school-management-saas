@@ -32,6 +32,7 @@ export function HomeworkItem({
       <p className="mt-0.5 text-sm text-ink-500">
         {showSections ? `${item.sections.map((s) => s.name).join(', ')} · ` : ''}
         {item.postedBy}
+        {showSections && item.sentNowAt && <span className="text-success-700"> · Sent to families now</span>}
       </p>
       <p className="mt-3 text-sm whitespace-pre-wrap break-words text-ink-800">{item.body}</p>
       {item.files.length > 0 && (

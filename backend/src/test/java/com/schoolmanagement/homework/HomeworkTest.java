@@ -41,6 +41,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
@@ -66,6 +67,7 @@ class HomeworkTest {
 
     @Autowired private ApplicationContext context;
     @Autowired private HomeworkService homework;
+    @Autowired private HomeworkAlertService homeworkAlerts;
     @Autowired private PortalService portal;
     @Autowired private TeacherAssignmentService assignments;
     @Autowired private AcademicStructureService academics;
@@ -290,6 +292,88 @@ class HomeworkTest {
                 .isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> as(parentOfA, () -> portal.childHomework(inB.uuid())))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    // =====================================================================
+    // Step two: the evening message, Send now, and the cards
+    // =====================================================================
+
+    @Test
+    @DisplayName("the evening message waits for its time, covers the next school day, and is sent once")
+    void eveningOnce() {
+        LocalDate today = LocalDate.now();
+        LocalDate next = as(sana, () -> homework.nextSchoolDay(today));
+        as(sana, () -> homework.post(new HomeworkRequest(List.of(school.sectionA().id(), school.sectionB().id()),
+                maths.id(), "Page 12", next)));
+
+        assertThat(fixture.as(school, () -> homeworkAlerts.sendEveningIfDue(today, LocalTime.of(17, 0)))).isZero();
+        assertThat(fixture.as(school, () -> homeworkAlerts.sendEveningIfDue(today, LocalTime.of(18, 0)))).isEqualTo(2);
+        assertThat(fixture.as(school, () -> homeworkAlerts.sendEveningIfDue(today, LocalTime.of(19, 0)))).isZero();
+        assertThat(homeworkRows()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("the next school day skips days off: Friday evening covers Monday, and Saturday does not send again")
+    void eveningSkipsDaysOff() {
+        fixture.as(school, () -> calendar.updateSettings(new AttendanceSettingsRequest(
+                EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.FRIDAY), new BigDecimal("75.00"), false, false)));
+        LocalDate friday = LocalDate.now().with(java.time.temporal.TemporalAdjusters.next(DayOfWeek.FRIDAY));
+        LocalDate monday = friday.plusDays(3);
+        as(sana, () -> homework.post(new HomeworkRequest(List.of(school.sectionA().id()), maths.id(), "Page 12", monday)));
+
+        assertThat(fixture.as(school, () -> homeworkAlerts.sendEveningIfDue(friday, LocalTime.of(18, 30)))).isEqualTo(1);
+        assertThat(fixture.as(school, () -> homeworkAlerts.sendEveningIfDue(friday.plusDays(1), LocalTime.of(18, 30)))).isZero();
+    }
+
+    @Test
+    @DisplayName("send now: only the poster, only once, and it is left out of the evening message")
+    void sendNow() {
+        LocalDate today = LocalDate.now();
+        LocalDate next = as(sana, () -> homework.nextSchoolDay(today));
+        HomeworkResponse posted = as(sana, () -> homework.post(new HomeworkRequest(
+                List.of(school.sectionA().id()), maths.id(), "Bring the project tomorrow", next)));
+
+        assertThatThrownBy(() -> as(tara, () -> homeworkAlerts.sendNow(posted.id())))
+                .isInstanceOf(AccessDeniedException.class);
+        HomeworkResponse sent = as(sana, () -> homeworkAlerts.sendNow(posted.id()));
+        assertThat(sent.sentNowAt()).isNotNull();
+        assertThat(homeworkRows()).isEqualTo(1);
+        assertThatThrownBy(() -> as(sana, () -> homeworkAlerts.sendNow(posted.id())))
+                .isInstanceOf(BusinessRuleException.class);
+
+        assertThat(fixture.as(school, () -> homeworkAlerts.sendEveningIfDue(today, LocalTime.of(18, 0)))).isZero();
+        assertThat(homeworkRows()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("the teacher card counts this week's homework")
+    void teacherSummary() {
+        as(sana, () -> homework.post(request(maths, school.sectionA().id())));
+        as(sana, () -> homework.post(request(maths, school.sectionB().id())));
+
+        assertThat(as(sana, () -> homework.summary()).postedThisWeek()).isEqualTo(2);
+        assertThat(as(tara, () -> homework.summary()).postedThisWeek()).isZero();
+    }
+
+    @Test
+    @DisplayName("the portal card shows homework due on the next school day, for the parent's own child only")
+    void dueNext() {
+        LocalDate next = as(sana, () -> homework.nextSchoolDay(LocalDate.now()));
+        as(sana, () -> homework.post(new HomeworkRequest(List.of(school.sectionA().id()), maths.id(), "Page 12\nand 13", next)));
+        as(sana, () -> homework.post(new HomeworkRequest(List.of(school.sectionB().id()), maths.id(), "Other section", next)));
+        as(sana, () -> homework.post(new HomeworkRequest(List.of(school.sectionA().id()), maths.id(), "Later", next.plusDays(14))));
+
+        var card = as(parentOfA, () -> portal.homeworkDueNext());
+        assertThat(card.dueOn()).isEqualTo(next);
+        assertThat(card.children()).singleElement().satisfies(child -> {
+            assertThat(child.childId()).isEqualTo(inA.uuid());
+            assertThat(child.items()).singleElement().satisfies(item -> assertThat(item.firstLine()).isEqualTo("Page 12"));
+        });
+    }
+
+    private int homeworkRows() {
+        return fixture.as(school, () -> ((Number) entityManager.createNativeQuery(
+                "SELECT COUNT(*) FROM message_outbox WHERE alert = 'HOMEWORK'").getSingleResult()).intValue());
     }
 
     // =====================================================================

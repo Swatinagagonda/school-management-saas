@@ -37,6 +37,12 @@ public class PortalController {
         return ResponseEntity.ok(portal.dashboard());
     }
 
+    @GetMapping("/homework/due-next")
+    @Operation(summary = "Homework due on the next school day, child by child (or the student's own)")
+    public ResponseEntity<com.schoolmanagement.homework.dto.HomeworkDtos.DueNext> homeworkDueNext() {
+        return ResponseEntity.ok(portal.homeworkDueNext());
+    }
+
     @GetMapping("/notices")
     @Operation(summary = "Current notices addressed to this reader; never drafts, never staff notices")
     public ResponseEntity<List<PortalNotice>> notices() {

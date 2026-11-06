@@ -55,6 +55,18 @@ public final class AlertTexts {
                 .formatted(exam, student, school);
     }
 
+    /** The evening message: the subjects with homework due on the next school day, not the homework itself. */
+    public static String homeworkDue(String student, java.util.List<String> subjects, LocalDate due, String school) {
+        return "Dear parent, %s has homework due on %s in %s. Please see the parent portal for details. - %s"
+                .formatted(student, due.format(DAY), String.join(", ", subjects), school);
+    }
+
+    /** One homework the teacher sent at once as urgent. */
+    public static String homeworkUrgent(String student, String subject, LocalDate due, String school) {
+        return "Dear parent, urgent homework for %s in %s, due on %s. Please see the parent portal for details. - %s"
+                .formatted(student, subject, due.format(DAY), school);
+    }
+
     /**
      * "Rs 1,25,000.00": the last three digits, then pairs, as amounts are
      * written in India. (Java's number format groups in threes only.)

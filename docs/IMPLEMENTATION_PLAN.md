@@ -3941,8 +3941,24 @@ unchanged. One test in `ExamServiceTest`.
   `homework:post` and `homework:read`, teachers only (V46 takes back what V45 first gave the admin and
   principal, and drops `homework:delete`). Uploads may now be up to 6 MB per request; other uploads keep their own 2 MB check.
   Tests: `HomeworkTest` (written, not run), `HomeworkPage.test.tsx`, `PortalHomeworkPage.test.tsx`.
-- **Step two, later on its own branch:** the evening homework notice to families, "send now", and the class
-  teacher's week view (day × subject).
+
+### Homework cards and step two (2026-11-06)
+
+- **Cards:** the teacher's dashboard shows homework posted this week and a Post homework button (opens the
+  form); a class teacher also sees today's subjects on their class's timetable, each marked set or not set
+  yet, and See the week. Parent and student home: "Homework due tomorrow" (or the day's name when the next
+  school day is not tomorrow), child by child, each opening the Homework tab; hidden when nothing is due.
+- **Evening message:** one per child at the school's time (6 pm unless changed in Settings › Parent
+  alerts, with its own on/off and channel), listing the subjects due on the **next school day** (days off
+  and holidays skipped, the due-day default's rule). Sent once per due day (`homework_sent_for`). Phone by
+  the HOMEWORK parent alert (primary guardian, quiet hours, opt-outs, test mode), and the portal inbox.
+  The text names subjects only, never the homework (fixed SMS templates).
+- **Send now:** an "Urgent: send to families now" tick on the Post form sends that homework at once (once
+  only), and it is left out of the evening message. The list marks it "Sent to families now".
+- **Week view:** My class › Week: days across, subjects down, a count per box that opens its homework;
+  previous and next week. V47: `homework.sent_now_at`, the homework settings, the HOMEWORK alert and
+  notification type. Tests: `HomeworkTest` (written, not run), `HomeworkStepTwo.test.tsx`,
+  `HomeworkDueCard.test.tsx`.
 
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
