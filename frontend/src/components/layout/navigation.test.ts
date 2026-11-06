@@ -34,6 +34,8 @@ const BEFORE: ({ label: string; to: string } & Rule)[] = [
   { label: 'Class timetable', to: '/timetable', permission: 'timetable:read' },
   { label: 'Teacher timetable', to: '/timetable/teacher', permission: 'timetable:read' },
   { label: 'Period timings', to: '/timetable/periods', permission: 'timetable:manage' },
+  // Added 2026-11-06 (owner): homework, for teachers only.
+  { label: 'Homework', to: '/homework', anyPermission: ['homework:read', 'homework:post'] },
   { label: 'Fee collection', to: '/fees', permission: 'fee:collect' },
   { label: 'Fee bills', to: '/fees/invoices', permission: 'invoice:read' },
   { label: 'Receipts', to: '/fees/receipts', permission: 'invoice:read' },
@@ -57,7 +59,7 @@ const BEFORE: ({ label: string; to: string } & Rule)[] = [
   { label: 'Online payments', to: '/settings/online-payments', permission: 'payment_gateway:manage' },
 ]
 
-/** The system roles' permissions, as the database grants them (V3 to V42). */
+/** The system roles' permissions, as the database grants them (V3 to V46). */
 const ROLES = ROLE_PERMISSIONS
 
 function sees(rule: Rule, can: (p: string) => boolean, staffMember: boolean) {
@@ -98,8 +100,8 @@ describe('The shorter menu loses nothing', () => {
     }
   }
 
-  it('is shorter: 38 menu links became 19, and the admin sees 18', () => {
-    expect(NAV_GROUPS.flatMap((g) => g.items)).toHaveLength(19)
+  it('is shorter: 38 menu links became 19, and the admin sees 18 (20 with Homework, 2026-11-06; the admin has none)', () => {
+    expect(NAV_GROUPS.flatMap((g) => g.items)).toHaveLength(20)
     const admin = (p: string) => ROLES.SCHOOL_ADMIN!.includes(p)
     expect(visibleGroups(admin, false).flatMap((g) => g.items)).toHaveLength(18)
   })

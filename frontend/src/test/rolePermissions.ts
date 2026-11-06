@@ -1,4 +1,4 @@
-/** Each system role's permissions, as the database seeds them (read 2026-10-31), and a custom scan-only role. */
+/** Each system role's permissions, as the database seeds them (read 2026-10-31; teachers' homework added by V45 and V46, 2026-11-06), and a custom scan-only role. */
 export const ROLE_PERMISSIONS: Record<string, string[]> = {
   SCHOOL_ADMIN: ['academics:manage', 'academics:read', 'attendance:mark', 'attendance:read', 'dashboard:admin',
     'dashboard:finance', 'dashboard:teacher', 'enquiry:manage', 'enquiry:read', 'exam:manage', 'expense:manage',
@@ -19,7 +19,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
   ACCOUNTANT: ['academics:read', 'dashboard:finance', 'expense:manage', 'fee:collect', 'fee:generate', 'fee:manage',
     'fee:waive', 'invoice:read', 'leave:request', 'notice:read', 'payroll:manage', 'payroll:read', 'report:financial',
     'staff:read', 'staff_card:verify', 'student:read'],
-  TEACHER: ['academics:read', 'attendance:mark', 'attendance:read', 'dashboard:teacher', 'leave:request',
+  TEACHER: ['academics:read', 'attendance:mark', 'attendance:read', 'dashboard:teacher', 'homework:post', 'homework:read', 'leave:request',
     'marks:enter', 'notice:read', 'report:academic', 'result:read', 'staff_card:verify', 'student:read',
     'timetable:read'],
   STAFF: ['academics:read', 'leave:request', 'notice:read', 'staff_card:verify', 'student:read', 'timetable:read'],
