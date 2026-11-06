@@ -5,7 +5,12 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as schoolApi from '@/api/endpoints/schoolAdmin'
 import * as staffApi from '@/api/endpoints/staff'
+import { ConfirmProvider } from '@/components/ui/ConfirmProvider'
+import { ToastProvider } from '@/components/ui/ToastProvider'
 import { StaffFormPage } from './StaffFormPage'
+
+// Adding staff is step 1 of 4 since 2026-11-07: the form asks who may take the next steps, and holds a photo.
+vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ can: () => false }) }))
 
 vi.mock('@/api/endpoints/schoolAdmin', () => ({ fetchCampuses: vi.fn() }))
 vi.mock('@/api/endpoints/staff', () => ({
@@ -13,18 +18,24 @@ vi.mock('@/api/endpoints/staff', () => ({
   fetchStaffMember: vi.fn(),
   hireStaff: vi.fn(),
   updateStaff: vi.fn(),
+  uploadStaffPhoto: vi.fn(),
 }))
 
 function renderAt(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/staff/new" element={<StaffFormPage />} />
-          <Route path="/staff/:id" element={<p>Staff page</p>} />
-        </Routes>
-      </MemoryRouter>
+      <ToastProvider>
+        <ConfirmProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <Routes>
+              <Route path="/staff/new" element={<StaffFormPage />} />
+              <Route path="/staff/:id" element={<p>Staff page</p>} />
+              <Route path="/staff/join/:id/done" element={<p>Done page</p>} />
+            </Routes>
+          </MemoryRouter>
+        </ConfirmProvider>
+      </ToastProvider>
     </QueryClientProvider>,
   )
 }
@@ -70,9 +81,10 @@ describe('StaffFormPage, blood group', () => {
     const blood = screen.getByLabelText('Blood group')
     expect(blood).toHaveAccessibleDescription('Printed on the staff ID card.')
     await user.type(blood, ' B+ ')
-    await user.click(screen.getByRole('button', { name: 'Add staff member' }))
+    await user.click(screen.getByRole('button', { name: 'Save and continue' }))
 
     expect(staffApi.hireStaff).toHaveBeenCalledWith(expect.objectContaining({ designation: 'Senior Teacher', bloodGroup: 'B+' }))
-    expect(await screen.findByText('Staff page', {}, { timeout: 5_000 })).toBeInTheDocument()
+    // With neither documents nor classes to set for this reader, it goes straight to Done.
+    expect(await screen.findByText('Done page', {}, { timeout: 5_000 })).toBeInTheDocument()
   }, 20_000)
 })
