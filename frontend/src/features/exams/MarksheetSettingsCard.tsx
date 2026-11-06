@@ -47,7 +47,7 @@ export function MarksheetSettingsCard() {
           <span>
             <span className="font-medium text-ink-900">Show each student's position on marksheets</span>
             <span className="block text-xs text-ink-500">
-              Off by default. The tabulation sheet always lists positions and the top three, for staff.
+              Off by default. The result register always lists positions and the top three, for staff.
             </span>
           </span>
         </label>

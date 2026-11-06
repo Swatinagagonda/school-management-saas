@@ -222,7 +222,8 @@ public class FeePrintService {
     public static Letterhead letterhead(School school) {
         return new Letterhead(school.getName(), school.getAddress(), school.getCity(),
                 school.getPhone(), school.getEmail(), school.getLogoUrl() != null,
-                school.getCurrency());
+                school.getCurrency(), school.getSettings().affiliationNumber(), school.getSettings().udiseCode(),
+                Boolean.TRUE.equals(school.getSettings().printWatermark()));
     }
 
     /** Words are written in rupees, so a school billing in another currency gets none. */

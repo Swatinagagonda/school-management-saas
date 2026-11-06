@@ -6,6 +6,9 @@ package com.schoolmanagement.finance.dto;
  * school's settings can still print.
  *
  * @param hasLogo whether {@code GET /settings/school/logo} has an image
+ * @param affiliationNumber the board's affiliation number, or null
+ * @param udiseCode the UDISE code, or null
+ * @param watermark a faint logo (or the name) behind the printout (owner, 2026-11-06)
  */
 public record Letterhead(
         String name,
@@ -14,6 +17,9 @@ public record Letterhead(
         String phone,
         String email,
         boolean hasLogo,
-        String currency
+        String currency,
+        String affiliationNumber,
+        String udiseCode,
+        boolean watermark
 ) {
 }

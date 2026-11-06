@@ -3960,6 +3960,24 @@ unchanged. One test in `ExamServiceTest`.
   notification type. Tests: `HomeworkTest` (written, not run), `HomeworkStepTwo.test.tsx`,
   `HomeworkDueCard.test.tsx`.
 
+### Formal printouts (2026-11-06)
+
+- **One letterhead, changed in one place** (`PrintShell`): logo, name, address, phone, email, and the
+  affiliation number and UDISE code when set (Settings › School profile › Printouts, kept in the school's
+  settings, no migration). Same font and tables on every print page and on the report and list printouts.
+- **Watermark:** the school's logo, faint and grey, behind every page (its name when there is no logo); a
+  "Watermark on printouts" switch, on by default. **Footer:** "Printed on … by …" on every sheet.
+- **Signature lines:** report card, marks sheet, tabulation, combined result (as before); the date sheet and
+  the timetable now have Principal. Receipts and vouchers keep theirs, with their numbers and content.
+- **Server PDFs** share one piece (`PdfLetterhead`): the admission receipt now has the same letterhead,
+  watermark and footer; ID cards unchanged. `GET /api/v1/print/letterhead` for pages without one.
+- **Reports:** the last report and its filters come back (this browser, per person); after Run, one row:
+  Print · PDF · Excel. PDF is a real file from the server (`GET /reports/{id}/pdf`, the screen's 1000-row
+  cap); CSV (every row) stays beside Run. Tests: `FormalPrintoutsTest` (written, not run),
+  `FormalPrintouts.test.tsx`, `ReportsRemember.test.tsx`.
+- Next: the documents proof PDF (Download proof once one document is received; missing ones "Not received
+  yet"), on the same letterhead.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

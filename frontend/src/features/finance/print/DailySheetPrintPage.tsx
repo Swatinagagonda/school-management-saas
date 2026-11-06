@@ -6,7 +6,7 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { DATED_NOTE, HAND_OVER_NOTE, HAND_OVER_TITLE } from '../dayCash'
 import { formatMoney } from '../money'
 import { methodLabel, printDate } from './format'
-import { Paper, PrintShell } from './PrintShell'
+import { LetterheadBlock, Paper, PrintShell } from './PrintShell'
 
 /**
  * The day's collection on paper. For those who may see the accounts it also
@@ -43,6 +43,10 @@ export function DailySheetPrintPage() {
     >
       {sheet && (!canCash || day) && (
         <Paper className="w-full max-w-[210mm] px-8 py-6 text-[12px] leading-snug">
+          {/* The shared letterhead (owner, 2026-11-06), as on every printout. */}
+          <div className="mb-3">
+            <LetterheadBlock compact />
+          </div>
           <header className="flex items-end justify-between border-b-2 border-[#111] pb-2">
             <h2 className="text-lg font-bold">Daily collection</h2>
             <p className="text-sm font-semibold">{printDate(sheet.date)}</p>

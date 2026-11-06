@@ -1,4 +1,6 @@
+import type { Letterhead } from '@/api/types'
 import { formatMoney } from '@/features/finance/money'
+import { numbersLine, printedLine, printTableCss, PRINT_FONT, WATERMARK_OPACITY } from '@/features/finance/print/printLook'
 
 /** What an exported column holds. Money stays an exact string until the last step. */
 export type ExportKind = 'text' | 'number' | 'money'
@@ -21,6 +23,18 @@ export interface ExportRequest<T> {
   rows: T[]
   /** Headline figures, printed above the table and listed under it in Excel. */
   summary?: { label: string; value: string }[]
+  /**
+   * The school's letterhead, for the printout (owner, 2026-11-06): the same as every print page, with the
+   * watermark and "Printed on … by …". Without it the page prints as before.
+   */
+  letterhead?: PrintLetterhead
+}
+
+export interface PrintLetterhead {
+  school: Letterhead
+  /** The logo as a data: URL, or null. */
+  logo: string | null
+  printedBy: string | null
 }
 
 function plain<T>(column: ExportColumn<T>, row: T): string {
@@ -97,6 +111,20 @@ function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!)
 }
 
+function letterheadHtml(lh: PrintLetterhead): string {
+  const s = lh.school
+  const lines = [[s.address, s.city].filter(Boolean).join(', '), [s.phone, s.email].filter(Boolean).join(' · '), numbersLine(s)]
+    .filter(Boolean)
+    .map((line) => `<p class="l">${escapeHtml(line)}</p>`)
+    .join('')
+  const logo = lh.logo ? `<img src="${lh.logo}" alt="">` : ''
+  return `<div class="lh">${logo}<div><p class="n">${escapeHtml(s.name)}</p>${lines}</div></div>`
+}
+
+function watermarkHtml(lh: PrintLetterhead): string {
+  return `<div class="wm" aria-hidden="true">${lh.logo ? `<img src="${lh.logo}" alt="">` : `<p>${escapeHtml(lh.school.name)}</p>`}</div>`
+}
+
 /** The printable page, as HTML. Exported for tests. */
 export function printableHtml<T>(request: ExportRequest<T>): string {
   const head = request.columns
@@ -109,9 +137,15 @@ export function printableHtml<T>(request: ExportRequest<T>): string {
       return `<td class="${c.kind && c.kind !== 'text' ? 'num' : ''}">${escapeHtml(shown)}</td>`
     }).join('')}</tr>`)
     .join('')
+  const lh = request.letterhead
+  const top = lh ? letterheadHtml(lh) : ''
+  const mark = lh?.school.watermark ? watermarkHtml(lh) : ''
+  const foot = lh
+    ? `${request.rows.length} rows · ${escapeHtml(printedLine(new Date(), lh.printedBy))}`
+    : `${request.rows.length} rows · printed ${escapeHtml(new Date().toLocaleString('en-IN'))}`
   return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(request.title)}</title>
 <style>
-  body { font: 11px/1.4 system-ui, sans-serif; color: #111; margin: 16mm 12mm; }
+  body { font: 11px/1.4 ${lh ? PRINT_FONT : 'system-ui, sans-serif'}; color: #111; margin: 16mm 12mm; }
   h1 { font-size: 16px; margin: 0 0 2px; } p { margin: 0 0 10px; color: #555; }
   table { width: 100%; border-collapse: collapse; }
   th, td { border-bottom: 1px solid #ddd; padding: 4px 6px; text-align: left; vertical-align: top; }
@@ -119,14 +153,20 @@ export function printableHtml<T>(request: ExportRequest<T>): string {
   .summary { color: #111; }
   thead { display: table-header-group; } tr { page-break-inside: avoid; }
   footer { margin-top: 8px; color: #777; }
+  .lh { display: flex; align-items: center; gap: 10px; border-bottom: 1.5px solid #374151; padding-bottom: 6px; margin-bottom: 10px; }
+  .lh img { width: 48px; height: 48px; object-fit: contain; } .lh .n { font-size: 16px; font-weight: 700; margin: 0; color: #111; }
+  .lh .l { font-size: 10px; margin: 0; color: #444; }
+  .wm { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; opacity: ${WATERMARK_OPACITY}; pointer-events: none; z-index: 0; }
+  .wm img { width: 55vmin; filter: grayscale(1); } .wm p { font-size: 56px; font-weight: 700; transform: rotate(-35deg); color: #000; text-align: center; }
+  ${lh ? printTableCss('body') : ''}
 </style></head><body>
-<h1>${escapeHtml(request.title)}</h1>${request.subtitle ? `<p>${escapeHtml(request.subtitle)}</p>` : ''}${
+${mark}${top}<h1>${escapeHtml(request.title)}</h1>${request.subtitle ? `<p>${escapeHtml(request.subtitle)}</p>` : ''}${
   request.summary?.length
     ? `<p class="summary">${request.summary.map((s) => `<b>${escapeHtml(s.label)}:</b> ${escapeHtml(s.value)}`).join(' &middot; ')}</p>`
     : ''
 }
 <table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
-<footer>${request.rows.length} rows · printed ${escapeHtml(new Date().toLocaleString('en-IN'))}</footer>
+<footer>${foot}</footer>
 </body></html>`
 }
 

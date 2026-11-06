@@ -19,6 +19,7 @@ import { readExamChoice, rememberExamChoice } from '@/lib/examChoice'
 import { ExamSteps } from './ExamSteps'
 import { CombinedResultDialog } from './CombinedResultDialog'
 import { CorrectionHistoryDialog, CorrectMarkDialog } from './CorrectMarkDialog'
+import { outcomeCounts } from './marksText'
 import { byPosition, INCOMPLETE_NOTE, OUTCOME_LABELS, OUTCOME_TONES } from './outcome'
 import { useConfirmPublish } from './publishCheck'
 
@@ -269,15 +270,15 @@ export function ResultsPage() {
                     {data.examName} — {data.className} {data.sectionName}
                   </h2>
                   <p className="mt-0.5 text-xs text-ink-500">
-                    {data.passedCount} of {data.studentCount} passed · average{' '}
-                    {data.classAverage}% · highest {data.highestPercentage}%
+                    {outcomeCounts(data.results)} · average {data.classAverage}% · highest{' '}
+                    {data.highestPercentage}%
                   </p>
                 </div>
                 {data.published ? (
                   <>
                     <Badge tone="success">Published</Badge>
                     <PrintLink to={`/print/marksheets/${examId}?sectionId=${sectionId}`} label="Marksheets" />
-                    <PrintLink to={`/print/tabulation/${examId}?sectionId=${sectionId}`} label="Tabulation sheet" />
+                    <PrintLink to={`/print/tabulation/${examId}?sectionId=${sectionId}`} label="Result register" />
                   </>
                 ) : (
                   <>
@@ -457,9 +458,8 @@ export function ResultsPage() {
             </p>
           )}
           <p className="mt-4 text-xs text-ink-500">
-            A student who failed any single subject is marked Fail regardless of percentage.
-            Absent papers are excluded from the total rather than scored zero. {INCOMPLETE_NOTE}{' '}
-            Students with no marks at all are left unranked.
+            Fail in any one subject is a Fail overall. Absent papers are left out of the total, not counted as
+            zero. {INCOMPLETE_NOTE} Students with no marks have no position.
           </p>
         </>
       )}

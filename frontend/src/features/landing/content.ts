@@ -71,7 +71,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
     features: [
       { title: 'Exams, date sheets and admit cards', blurb: 'Plan each exam’s papers and print the date sheet and admit cards.', status: 'now' },
       { title: 'Marks and grades', blurb: 'Teachers enter marks; grades follow your scale, such as CBSE’s 9-point scale.', status: 'now' },
-      { title: 'Marksheets and tabulation', blurb: 'Printable marksheets, the tabulation sheet and position holders.', status: 'now' },
+      { title: 'Marksheets and result register', blurb: 'Printable marksheets, the result register and position holders.', status: 'now' },
       { title: 'Combined result card', blurb: 'Several exams weighted into one result card for the year.', status: 'now' },
       { title: 'Corrections with a record', blurb: 'A mark changed after results are published needs a reason, and every change is kept.', status: 'now' },
       { title: 'Combined result for parents', blurb: 'The year’s combined result card in the parent portal.', status: 'next' },

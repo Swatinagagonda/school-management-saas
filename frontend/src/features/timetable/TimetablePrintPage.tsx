@@ -8,6 +8,8 @@ import { fetchSectionTimetable, fetchTeacherTimetable } from '@/api/endpoints/ti
 import type { TimetableGridResponse } from '@/api/types'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { Paper, PrintShell } from '@/features/finance/print/PrintShell'
+import { usePrintFrame } from '@/features/finance/print/printFrame'
+import { numbersLine } from '@/features/finance/print/printLook'
 import { localToday, showMonth } from '@/lib/dates'
 
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -30,6 +32,22 @@ const BREAK_ROW_MM = 6.5
 /** "01 Nov 2026", with the same month names as everywhere else ("Sep", never "Sept"). */
 function printedOn(isoDate: string) {
   return `${isoDate.slice(8, 10)} ${showMonth(isoDate.slice(0, 7))}`
+}
+
+/** The school's address, phone and numbers under its name, from the shared letterhead, in one small line. */
+function SchoolLines() {
+  const school = usePrintFrame()?.school
+  if (!school) return null
+  const line = [[school.address, school.city].filter(Boolean).join(', '), school.phone, school.email, numbersLine(school)]
+    .filter(Boolean)
+    .join(' · ')
+  return line ? <p style={{ fontSize: '8.5pt', color: '#333', marginTop: '0.5mm' }}>{line}</p> : null
+}
+
+/** " by Meena Rao", after the printed date. */
+function PrintedByName() {
+  const by = usePrintFrame()?.printedBy
+  return by ? <> by {by}</> : null
 }
 
 /**
@@ -71,7 +89,7 @@ export function TimetablePrintPage() {
     >
       {grid && (
         // On screen the paper shows the same 12 mm margin round the sheet; on paper the @page margin gives it.
-        <Paper className="w-fit overflow-hidden p-[12mm] print:p-0!">
+        <Paper className="w-fit overflow-hidden p-[12mm] print:p-0!" footer={false}>
           <div
             data-testid="print-sheet"
             className="flex flex-col"
@@ -82,6 +100,7 @@ export function TimetablePrintPage() {
                 {logo.data && <img src={logo.data} alt="" style={{ height: '12mm', width: '12mm', objectFit: 'contain' }} />}
                 <p className="font-bold leading-tight" style={{ fontSize: '20pt' }}>{user?.schoolName}</p>
               </div>
+              <SchoolLines />
               <p className="font-bold leading-tight" style={{ fontSize: '14pt', marginTop: '1.5mm' }}>
                 {grid.scope === 'TEACHER' ? 'Teacher Timetable' : 'Class Timetable'}
               </p>
@@ -97,13 +116,16 @@ export function TimetablePrintPage() {
             ) : (
               <PrintGrid grid={grid} />
             )}
-            <p
-              data-testid="print-footer"
-              className="mt-auto flex items-end justify-end"
+            <div
+              className="mt-auto flex items-end justify-between"
               style={{ height: `${FOOTER_MM}mm`, fontSize: '8pt', color: '#333' }}
             >
-              Printed on {printedOn(localToday())}
-            </p>
+              <span className="border-t border-[#111] pt-[0.5mm] text-center" style={{ width: '45mm' }}>Principal</span>
+              <span data-testid="print-footer">
+                Printed on {printedOn(localToday())}
+                <PrintedByName />
+              </span>
+            </div>
           </div>
         </Paper>
       )}

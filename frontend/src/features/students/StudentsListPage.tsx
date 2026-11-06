@@ -142,7 +142,7 @@ export function StudentsListPage() {
   const { campusId, campuses } = useCampusScope()
 
   const [searchInput, setSearchInput] = useState('')
-  // Current students first (owner, 2026-11-06): those who left are on Former students, or under All statuses.
+  // Current students first (owner, 2026-11-06): those who left are on Past students, or under All statuses.
   const [status, setStatus] = useState<StudentStatus | ''>('ACTIVE')
   const [gender, setGender] = useState<Gender | ''>('')
   const [classFilter, setClassFilter] = useState<ClassFilter>(NO_CLASS_FILTER)

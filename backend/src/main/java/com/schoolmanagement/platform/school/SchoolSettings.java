@@ -21,13 +21,25 @@ import java.util.Set;
  * @param weekStartsOn first column of any calendar or register grid
  * @param dateFormat display format hint for the frontend
  * @param admissionNumberPrefix prefix for generated admission numbers
+ * @param affiliationNumber the board's affiliation number, on every printout's letterhead when set
+ * @param udiseCode the school's UDISE code, on every printout's letterhead when set
+ * @param printWatermark a faint logo (or name) behind every printout; on unless switched off
  */
 public record SchoolSettings(
         Set<DayOfWeek> workingDays,
         DayOfWeek weekStartsOn,
         String dateFormat,
-        String admissionNumberPrefix
+        String admissionNumberPrefix,
+        String affiliationNumber,
+        String udiseCode,
+        Boolean printWatermark
 ) {
+
+    /** The settings before the formal printouts (2026-11-06): no numbers, watermark on. */
+    public SchoolSettings(Set<DayOfWeek> workingDays, DayOfWeek weekStartsOn, String dateFormat,
+                          String admissionNumberPrefix) {
+        this(workingDays, weekStartsOn, dateFormat, admissionNumberPrefix, null, null, null);
+    }
 
     /** Monday to Saturday, which is the common pattern in the target market. */
     private static final Set<DayOfWeek> DEFAULT_WORKING_DAYS = Set.of(
@@ -50,10 +62,13 @@ public record SchoolSettings(
         admissionNumberPrefix = admissionNumberPrefix == null || admissionNumberPrefix.isBlank()
                 ? "ADM"
                 : admissionNumberPrefix;
+        affiliationNumber = affiliationNumber == null || affiliationNumber.isBlank() ? null : affiliationNumber.strip();
+        udiseCode = udiseCode == null || udiseCode.isBlank() ? null : udiseCode.strip();
+        printWatermark = printWatermark == null || printWatermark;
     }
 
     public static SchoolSettings defaults() {
-        return new SchoolSettings(null, null, null, null);
+        return new SchoolSettings(null, null, null, null, null, null, null);
     }
 
     public boolean isWorkingDay(DayOfWeek day) {

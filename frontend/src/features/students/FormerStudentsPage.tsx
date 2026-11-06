@@ -48,7 +48,7 @@ export function FormerStudentsPage() {
   return (
     <PageContainer>
       <PageHeader
-        title="Former students"
+        title="Past students"
         description="Students who passed out, transferred or withdrew. Their records, results and fees are kept."
       />
 
@@ -87,11 +87,11 @@ export function FormerStudentsPage() {
         />
         <CardBody className="p-0">
           {query.isPending && <TableSkeleton rows={5} columns={4} />}
-          {query.isError && <ErrorState message="Former students could not be loaded." onRetry={() => void query.refetch()} />}
+          {query.isError && <ErrorState message="Past students could not be loaded." onRetry={() => void query.refetch()} />}
           {data && data.content.length === 0 && (
             <EmptyState
               icon={<UserMinus className="size-6" aria-hidden="true" />}
-              title={debounced || yearId ? 'Nobody matches' : 'No former students yet'}
+              title={debounced || yearId ? 'Nobody matches' : 'No past students yet'}
               description={
                 debounced || yearId
                   ? 'Try another name, admission number or year.'
@@ -127,7 +127,7 @@ export function FormerStudentsPage() {
                 last={data.last}
                 onChange={setPage}
                 isFetching={query.isFetching}
-                noun="former students"
+                noun="past students"
               />
             </>
           )}
