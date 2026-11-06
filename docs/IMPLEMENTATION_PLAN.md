@@ -3883,6 +3883,13 @@ The Fee collection search asked for Active students only, so a student who had l
 found. It now finds every student on record (archived ones stay out); former students carry a "Left" tag and
 "Left 31-10-2026 · Transferred" in place of their class.
 
+### An earlier year's exam result uses that year's class (2026-11-06)
+
+One student's result and a class's results looked up the class in the current school year, even for an
+earlier year's exam, so after moving up a student's old results could not be opened. Both now use the exam's
+own school year; a student who left during that year still gets their own result. This year's exams are
+unchanged. One test in `ExamServiceTest`.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

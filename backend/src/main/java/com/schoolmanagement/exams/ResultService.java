@@ -96,7 +96,8 @@ public class ResultService {
     public ClassResultResponse classResults(UUID examId, UUID sectionId) {
         Exam exam = examService.find(examId);
         Section section = academics.findSection(sectionId);
-        AcademicSession session = academics.requireCurrentSession();
+        // The exam's own school year, so an earlier year's exam shows that year's class (owner, 2026-11-06).
+        AcademicSession session = exam.getSession();
 
         requirePublishedOrStaff(exam);
 
@@ -141,7 +142,8 @@ public class ResultService {
     @Transactional(readOnly = true)
     public StudentResultResponse studentResult(UUID examId, UUID studentId) {
         Exam exam = examService.find(examId);
-        AcademicSession session = academics.requireCurrentSession();
+        // The class the student was in that year, not this year's (owner, 2026-11-06).
+        AcademicSession session = exam.getSession();
 
         requirePublishedOrStaff(exam);
 
@@ -152,13 +154,17 @@ public class ResultService {
         Enrollment enrollment = enrollmentRepository
                 .findByStudentIdAndSessionId(student.getId(), session.getId())
                 .orElseThrow(() -> new BusinessRuleException(
-                        "%s is not enrolled this session, so they have no result"
-                                .formatted(student.fullName())));
+                        "%s was not in a class in %s, so they have no result"
+                                .formatted(student.fullName(), session.getName())));
 
         // The rank only means something against the peer group, so the whole
-        // section is computed and this student's row picked out.
-        List<Enrollment> peers = enrollmentRepository.findEnrolledInSection(
-                enrollment.getSection().getId(), session.getId());
+        // section is computed and this student's row picked out. A student who
+        // left during that year is still counted, so their own result shows.
+        List<Enrollment> peers = new ArrayList<>(enrollmentRepository.findEnrolledInSection(
+                enrollment.getSection().getId(), session.getId()));
+        if (peers.stream().noneMatch(peer -> peer.getId().equals(enrollment.getId()))) {
+            peers.add(enrollment);
+        }
 
         return computeFor(exam, enrollment.getSection(), peers).stream()
                 .filter(result -> result.studentId().equals(student.getUuid()))
