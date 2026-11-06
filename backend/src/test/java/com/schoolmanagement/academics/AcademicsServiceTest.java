@@ -29,6 +29,9 @@ import com.schoolmanagement.people.staff.dto.StaffRequest;
 import com.schoolmanagement.people.staff.dto.UpdateStaffStatusRequest;
 import com.schoolmanagement.people.student.Gender;
 import com.schoolmanagement.people.student.StudentService;
+import com.schoolmanagement.people.student.dto.StudentSummary;
+import com.schoolmanagement.people.student.StudentSpecifications;
+import com.schoolmanagement.people.enrollment.ClassScope;
 import com.schoolmanagement.people.student.StudentStatus;
 import com.schoolmanagement.people.student.dto.StudentDetail;
 import com.schoolmanagement.people.student.dto.StudentRequest;
@@ -45,6 +48,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -789,6 +793,49 @@ class AcademicsServiceTest {
             assertThat(status.firstClassMissingTeachers()).isEqualTo(five.id());
             assertThat(status.studentsNotInAClass()).isEqualTo(1);
             assertThat(status.firstSection()).isEqualTo(a.id());
+        }
+    }
+
+    @Nested
+    @DisplayName("A student leaving the school")
+    class Leaving {
+
+        @Test
+        @DisplayName("Transferred: the day and reason are kept, the class place ends; back to Active clears them")
+        void transferredLeavesTheClass() {
+            ClassResponse five = grade("Grade 5", 5);
+            SectionResponse a = section(five, "A", 40);
+            StudentDetail ravi = student("Ravi");
+            enrol(ravi, a, "1");
+
+            StudentDetail left = as(() -> students.changeStatus(ravi.id(), new UpdateStudentStatusRequest(
+                    StudentStatus.TRANSFERRED, "Family moved to Pune", LocalDate.of(2026, 10, 31))));
+
+            assertThat(left.leftOn()).isEqualTo(LocalDate.of(2026, 10, 31));
+            assertThat(left.leavingReason()).isEqualTo("Family moved to Pune");
+            assertThat(as(() -> enrollments.roster(a.id()))).isEmpty();
+            // Still a student record: found among former students, never deleted.
+            assertThat(as(() -> students.searchIn(null, null, null, ClassScope.ALL, PageRequest.of(0, 20), null, false,
+                    StudentSpecifications.formerStudents(LocalDate.of(2026, 4, 1), LocalDate.of(2027, 3, 31)))).content())
+                    .extracting(StudentSummary::firstName).containsExactly("Ravi");
+
+            StudentDetail back = as(() -> students.changeStatus(ravi.id(), new UpdateStudentStatusRequest(StudentStatus.ACTIVE, null)));
+            assertThat(back.leftOn()).isNull();
+            assertThat(back.leavingReason()).isNull();
+        }
+
+        @Test
+        @DisplayName("Passed out keeps this year's class place, so their final results stay with the class")
+        void passedOutKeepsThisYear() {
+            ClassResponse ten = grade("Grade 10", 10);
+            SectionResponse a = section(ten, "A", 40);
+            StudentDetail meera = student("Meera");
+            enrol(meera, a, "1");
+
+            StudentDetail left = as(() -> students.changeStatus(meera.id(), new UpdateStudentStatusRequest(StudentStatus.GRADUATED, null)));
+
+            assertThat(left.leftOn()).isNotNull();
+            assertThat(as(() -> enrollments.roster(a.id()))).extracting(EnrollmentResponse::studentName).containsExactly("Meera Pupil");
         }
     }
 }

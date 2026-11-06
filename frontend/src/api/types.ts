@@ -301,6 +301,9 @@ export interface StudentSummary {
   primaryGuardianPhone?: string
   /** FATHER, MOTHER, GUARDIAN, ...: how the main guardian is related. */
   primaryGuardianRelationship?: string
+  /** When and why they left; absent while at the school. */
+  leftOn?: string | null
+  leavingReason?: string | null
   /** Current-session placement, when enrolled. */
   className?: string
   sectionName?: string
@@ -328,6 +331,9 @@ export interface StudentDetail {
   city?: string
   admissionDate: string
   status: StudentStatus
+  /** When and why they left (Withdrawn, Transferred or Passed out); absent while at the school. */
+  leftOn?: string | null
+  leavingReason?: string | null
   campusId?: string
   campusName?: string
   guardians: GuardianResponse[]
@@ -367,6 +373,10 @@ export interface StudentFilters {
   sectionId?: string
   /** Only students in no section this session. */
   unplaced?: boolean
+  /** Only former students (Passed out, Transferred, Withdrawn), optionally who left between two days. */
+  former?: boolean
+  leftFrom?: string
+  leftTo?: string
   page?: number
   size?: number
   sort?: string
@@ -375,6 +385,8 @@ export interface StudentFilters {
 export interface UpdateStudentStatus {
   status: StudentStatus
   reason?: string
+  /** The day they left, when marking as left; today if not given. */
+  leftOn?: string
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1526,6 +1538,19 @@ export interface SubjectResultResponse {
 
 /** The server's one rule for a result (ResultOutcome). */
 export type ResultOutcome = 'PASS' | 'FAIL' | 'INCOMPLETE' | 'NO_MARKS'
+
+/** One published exam in a student's history, any school year: their page's Results. */
+export interface StudentExamResult {
+  examId: string
+  examName: string
+  sessionName: string
+  className: string
+  sectionName: string
+  sectionId: string
+  percentage: string
+  grade: string | null
+  outcome: ResultOutcome
+}
 
 export interface StudentResultResponse {
   studentId: string

@@ -99,6 +99,14 @@ public class Student extends TenantAware {
     @Column(name = "status", nullable = false, length = 20)
     private StudentStatus status = StudentStatus.ACTIVE;
 
+    /** The day they left the school (Withdrawn, Transferred or Passed out); null while they are here. */
+    @Column(name = "left_on")
+    private LocalDate leftOn;
+
+    /** Why they left, as the office wrote it; printed on the transfer certificate. */
+    @Column(name = "leaving_reason", length = 255)
+    private String leavingReason;
+
     /**
      * Soft delete.
      *
@@ -299,6 +307,20 @@ public class Student extends TenantAware {
 
     public void setStatus(StudentStatus status) {
         this.status = status;
+    }
+
+    public LocalDate getLeftOn() {
+        return leftOn;
+    }
+
+    public String getLeavingReason() {
+        return leavingReason;
+    }
+
+    /** Records leaving, or clears it (both null) when a student comes back. */
+    public void setLeft(LocalDate leftOn, String leavingReason) {
+        this.leftOn = leftOn;
+        this.leavingReason = leavingReason;
     }
 
     public Instant getDeletedAt() {

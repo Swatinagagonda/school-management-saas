@@ -40,6 +40,7 @@ import {
   SlidersHorizontal,
   TriangleAlert,
   UserCheck,
+  UserMinus,
   UserRound,
   Users,
   UsersRound,
@@ -129,7 +130,11 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Students',
     icon: GraduationCap,
     items: [
-      { label: 'Students', to: '/students', icon: GraduationCap, permission: 'student:read' },
+      // Former students (owner, 2026-11-06) is a tab beside the list, so the menu stays short.
+      tabbed('Students', GraduationCap, [
+        { label: 'Students', to: '/students', icon: GraduationCap, permission: 'student:read' },
+        { label: 'Former students', to: '/students/former', icon: UserMinus, permission: 'student:read' },
+      ]),
       { label: 'Enquiries', to: '/enquiries', icon: Inbox, permission: 'enquiry:read' },
       tabbed('Attendance', ClipboardCheck, [
         { label: 'Attendance', to: '/attendance', icon: ClipboardCheck, permission: 'attendance:read' },

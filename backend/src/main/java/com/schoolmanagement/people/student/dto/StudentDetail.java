@@ -31,6 +31,9 @@ public record StudentDetail(
         String city,
         LocalDate admissionDate,
         StudentStatus status,
+        /** When and why they left; null while they are at the school. */
+        LocalDate leftOn,
+        String leavingReason,
         UUID campusId,
         String campusName,
         List<GuardianResponse> guardians,

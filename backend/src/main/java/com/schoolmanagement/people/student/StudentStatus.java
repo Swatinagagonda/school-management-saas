@@ -28,4 +28,9 @@ public enum StudentStatus {
     public boolean isCurrentlyEnrolled() {
         return this == ACTIVE;
     }
+
+    /** Left the school: Passed out (GRADUATED), Transferred or Withdrawn. Never deleted; listed as former. */
+    public boolean hasLeft() {
+        return this == GRADUATED || this == TRANSFERRED || this == WITHDRAWN;
+    }
 }

@@ -42,6 +42,7 @@ const ResetPasswordPage = page(() => import('@/features/auth/ResetPasswordPage')
 const DashboardPage = page(() => import('@/features/dashboard/DashboardPage'), 'DashboardPage')
 
 const StudentsListPage = page(() => import('@/features/students/StudentsListPage'), 'StudentsListPage')
+const FormerStudentsPage = page(() => import('@/features/students/FormerStudentsPage'), 'FormerStudentsPage')
 const StudentFormPage = page(() => import('@/features/students/StudentFormPage'), 'StudentFormPage')
 const StudentDetailPage = page(() => import('@/features/students/StudentDetailPage'), 'StudentDetailPage')
 const AddGuardianPage = page(() => import('@/features/students/AddGuardianPage'), 'AddGuardianPage')
@@ -255,6 +256,7 @@ export const router = createBrowserRouter([
       // Students. ProtectedRoute wraps the shell, so these are guarded;
       // per-permission checks live on the endpoints they call.
       { path: 'students', element: <StudentsListPage /> },
+      { path: 'students/former', element: <FormerStudentsPage /> },
       { path: 'students/new', element: <StudentFormPage /> },
       { path: 'students/bulk', element: <BulkAdmissionPage /> },
       { path: 'students/:id', element: <StudentDetailPage /> },

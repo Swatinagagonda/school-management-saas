@@ -112,6 +112,24 @@ public final class StudentSpecifications {
     }
 
     /**
+     * Former students (owner, 2026-11-06): Passed out, Transferred or Withdrawn, optionally only those who
+     * left between two days (a school year, for the "year left" filter).
+     */
+    public static Specification<Student> formerStudents(java.time.LocalDate leftFrom, java.time.LocalDate leftTo) {
+        return (root, query, cb) -> {
+            List<Predicate> all = new java.util.ArrayList<>();
+            all.add(root.get("status").in(StudentStatus.GRADUATED, StudentStatus.TRANSFERRED, StudentStatus.WITHDRAWN));
+            if (leftFrom != null) {
+                all.add(cb.greaterThanOrEqualTo(root.get("leftOn"), leftFrom));
+            }
+            if (leftTo != null) {
+                all.add(cb.lessThanOrEqualTo(root.get("leftOn"), leftTo));
+            }
+            return cb.and(all.toArray(Predicate[]::new));
+        };
+    }
+
+    /**
      * Students in no section this session (owner, 2026-11-01): the ones a section's "Add a student who isn't in
      * any class" can place. Read only; admission's "Not yet - place later" leaves students here.
      */

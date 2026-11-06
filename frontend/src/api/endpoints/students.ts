@@ -24,6 +24,9 @@ export async function fetchStudents(
   if (filters.classId) params.classId = filters.classId
   if (filters.sectionId) params.sectionId = filters.sectionId
   if (filters.unplaced) params.unplaced = 'true'
+  if (filters.former) params.former = 'true'
+  if (filters.leftFrom) params.leftFrom = filters.leftFrom
+  if (filters.leftTo) params.leftTo = filters.leftTo
   params.page = filters.page ?? 0
   params.size = filters.size ?? 20
   params.sort = filters.sort ?? 'lastName,asc'

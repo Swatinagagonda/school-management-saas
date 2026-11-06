@@ -4,6 +4,8 @@ import com.schoolmanagement.people.student.StudentStatus;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import java.time.LocalDate;
+
 /**
  * Changing a student's status.
  *
@@ -13,6 +15,12 @@ import jakarta.validation.constraints.Size;
  */
 public record UpdateStudentStatusRequest(
         @NotNull(message = "Status is required") StudentStatus status,
-        @Size(max = 255) String reason
+        @Size(max = 255) String reason,
+        /** The day they left, when marking a student as left; today if not given. */
+        LocalDate leftOn
 ) {
+    /** A status change with no leaving date: today is used when the student is marked as left. */
+    public UpdateStudentStatusRequest(StudentStatus status, String reason) {
+        this(status, reason, null);
+    }
 }

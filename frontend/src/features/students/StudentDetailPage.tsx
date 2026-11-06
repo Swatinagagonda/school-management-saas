@@ -25,6 +25,9 @@ import { GuardianAlertChoices } from './GuardianAlertChoices'
 import { StudentIdCardButton } from './IdCards'
 import { PortalAccessPanel } from './PortalAccessPanel'
 import { StudentPhotoCard } from './StudentPhotoCard'
+import { LeaveSchoolDialog } from './LeaveSchoolDialog'
+import { StudentHistory } from './StudentHistory'
+import { LEFT_STATUSES, STUDENT_STATUS_LABEL } from './statusLabels'
 import { showDate, showDateTime } from '@/lib/dates'
 import { showPhone } from '@/lib/phone'
 
@@ -61,6 +64,9 @@ export function StudentDetailPage() {
     void queryClient.invalidateQueries({ queryKey: ['students'] })
     void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
   }
+
+  // Marking as left asks for the day and reason, and warns about unpaid fees (owner, 2026-11-06).
+  const [leaving, setLeaving] = useState<StudentStatus | null>(null)
 
   const statusMutation = useMutation({
     mutationFn: (status: StudentStatus) => changeStudentStatus(id!, { status }),
@@ -187,7 +193,7 @@ export function StudentDetailPage() {
               title="Profile"
               icon={<UserRound className="size-[18px]" aria-hidden="true" />}
               action={<Badge tone={STATUS_TONES[data.status]} withDot>
-                {data.status.charAt(0) + data.status.slice(1).toLowerCase()}
+                {STUDENT_STATUS_LABEL[data.status]}
               </Badge>}
             />
             <CardBody>
@@ -199,6 +205,12 @@ export function StudentDetailPage() {
                   value={data.gender.charAt(0) + data.gender.slice(1).toLowerCase()}
                 />
                 <Field label="Admission date" value={showDate(data.admissionDate)} />
+                {data.leftOn && (
+                  <Field
+                    label="Left the school"
+                    value={`${showDate(data.leftOn)} · ${STUDENT_STATUS_LABEL[data.status]}${data.leavingReason ? ` · ${data.leavingReason}` : ''}`}
+                  />
+                )}
                 <Field label="Blood group" value={data.bloodGroup} />
                 <Field label="Nationality" value={data.nationality} />
                 <Field label="Religion" value={data.religion} />
@@ -301,6 +313,8 @@ export function StudentDetailPage() {
             </CardBody>
           </Card>
 
+          <StudentHistory studentId={data.id} />
+
           {can(PORTAL_MANAGE_PERMISSION) && <PortalAccessPanel studentId={data.id} />}
         </div>
 
@@ -319,11 +333,21 @@ export function StudentDetailPage() {
                       variant={status === 'WITHDRAWN' ? 'dangerOutline' : 'secondary'}
                       fullWidth
                       isLoading={statusMutation.isPending}
-                      onClick={() => statusMutation.mutate(status)}
+                      onClick={() => (LEFT_STATUSES.includes(status) ? setLeaving(status) : statusMutation.mutate(status))}
                     >
-                      Mark as {status.charAt(0) + status.slice(1).toLowerCase()}
+                      Mark as {STUDENT_STATUS_LABEL[status]}
                     </Button>
                   ))}
+                {leaving && (
+                  <LeaveSchoolDialog
+                    key={leaving}
+                    student={data}
+                    initialStatus={leaving}
+                    open
+                    onClose={() => setLeaving(null)}
+                    onDone={() => toast.success(`${data.fullName} marked as ${STUDENT_STATUS_LABEL[leaving].toLowerCase()}.`)}
+                  />
+                )}
               </CardBody>
             </Card>
           )}

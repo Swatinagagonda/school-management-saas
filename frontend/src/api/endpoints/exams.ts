@@ -1,5 +1,6 @@
 import { apiClient } from '../client'
 import type {
+  StudentExamResult,
   ClassResultResponse,
   ExamRequest,
   ExamResponse,
@@ -160,6 +161,12 @@ export async function fetchClassResults(
   const { data } = await apiClient.get<ClassResultResponse>(
     `/results/exams/${examId}/sections/${sectionId}`,
   )
+  return data
+}
+
+/** Every published exam a student sat, in every school year, newest first. */
+export async function fetchStudentHistory(studentId: string): Promise<StudentExamResult[]> {
+  const { data } = await apiClient.get<StudentExamResult[]>(`/results/students/${studentId}`)
   return data
 }
 

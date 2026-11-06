@@ -25,6 +25,7 @@ import { localToday } from '@/lib/dates'
 import { SectionIdCardsDialog } from './IdCards'
 import { StudentRowActions } from './StudentRowActions'
 import { showPhone } from '@/lib/phone'
+import { STUDENT_STATUS_LABEL } from './statusLabels'
 
 const STATUS_TONES: Record<StudentStatus, BadgeTone> = {
   ACTIVE: 'success',
@@ -72,7 +73,7 @@ const COLUMNS: DataColumn<StudentSummary>[] = [
           )}
           {/* The status, under the name at every width. */}
           <Badge tone={STATUS_TONES[s.status]} withDot className="mt-1">
-            {statusLabel(s.status)}
+            {STUDENT_STATUS_LABEL[s.status]}
           </Badge>
         </div>
       </div>
@@ -122,7 +123,7 @@ const COLUMNS: DataColumn<StudentSummary>[] = [
   },
   { key: 'phone', header: 'Guardian phone', exportOnly: true, value: (s) => s.primaryGuardianPhone },
   // On screen the status sits under the name.
-  { key: 'status', header: 'Status', exportOnly: true, value: (s) => statusLabel(s.status) },
+  { key: 'status', header: 'Status', exportOnly: true, value: (s) => STUDENT_STATUS_LABEL[s.status] },
   {
     // Its own last column, the same at every width: Edit, then "More". The row opens the profile.
     key: 'actions',
@@ -141,7 +142,8 @@ export function StudentsListPage() {
   const { campusId, campuses } = useCampusScope()
 
   const [searchInput, setSearchInput] = useState('')
-  const [status, setStatus] = useState<StudentStatus | ''>('')
+  // Current students first (owner, 2026-11-06): those who left are on Former students, or under All statuses.
+  const [status, setStatus] = useState<StudentStatus | ''>('ACTIVE')
   const [gender, setGender] = useState<Gender | ''>('')
   const [classFilter, setClassFilter] = useState<ClassFilter>(NO_CLASS_FILTER)
   const [idCards, setIdCards] = useState(false)
@@ -172,11 +174,13 @@ export function StudentsListPage() {
     placeholderData: keepPreviousData,
   })
 
-  const hasFilters = Boolean(search || status || gender || campusId || classFilter.classId)
+  // Active is where the list starts, so it is not counted as a filter to clear.
+  const statusFiltered = status !== 'ACTIVE'
+  const hasFilters = Boolean(search || statusFiltered || gender || campusId || classFilter.classId)
 
   function clearFilters() {
     setSearchInput('')
-    setStatus('')
+    setStatus('ACTIVE')
     setGender('')
     setClassFilter(NO_CLASS_FILTER)
   }
@@ -240,7 +244,7 @@ export function StudentsListPage() {
         value={classFilter}
         onChange={setClassFilter}
         onClear={clearFilters}
-        hasOtherFilters={Boolean(search || status || gender)}
+        hasOtherFilters={Boolean(search || statusFiltered || gender)}
       >
         <div className="min-w-52 flex-1 basis-full sm:basis-64">
           <Input
@@ -264,7 +268,7 @@ export function StudentsListPage() {
             <option value="">All statuses</option>
             <option value="ACTIVE">Active</option>
             <option value="INACTIVE">Inactive</option>
-            <option value="GRADUATED">Graduated</option>
+            <option value="GRADUATED">Passed out</option>
             <option value="TRANSFERRED">Transferred</option>
             <option value="WITHDRAWN">Withdrawn</option>
           </select>

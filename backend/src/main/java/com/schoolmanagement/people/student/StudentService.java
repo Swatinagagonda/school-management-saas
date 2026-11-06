@@ -4,6 +4,7 @@ import com.schoolmanagement.people.enrollment.dto.EnrollmentRequest;
 import com.schoolmanagement.people.enrollment.EnrollmentService;
 import com.schoolmanagement.people.enrollment.EnrollmentRepository;
 import com.schoolmanagement.people.enrollment.Enrollment;
+import com.schoolmanagement.people.enrollment.EnrollmentStatus;
 import com.schoolmanagement.common.storage.ImageType;
 import com.schoolmanagement.common.storage.FileStorage;
 import com.schoolmanagement.common.storage.ImagePreparer;
@@ -30,6 +31,7 @@ import com.schoolmanagement.platform.campus.Campus;
 import com.schoolmanagement.platform.campus.CampusRepository;
 import com.schoolmanagement.platform.plan.Plan;
 import com.schoolmanagement.platform.school.School;
+import com.schoolmanagement.platform.school.SchoolClock;
 import com.schoolmanagement.platform.school.SchoolRepository;
 import com.schoolmanagement.tenant.TenantContext;
 import org.slf4j.Logger;
@@ -70,6 +72,7 @@ public class StudentService {
     private final EnrollmentRepository enrollmentRepository;
     private final FileStorage fileStorage;
     private final StoredFiles storedFiles;
+    private final SchoolClock clock;
 
     public StudentService(StudentRepository studentRepository,
                           GuardianRepository guardianRepository,
@@ -81,7 +84,8 @@ public class StudentService {
                           EnrollmentService enrollmentService,
                           EnrollmentRepository enrollmentRepository,
                           FileStorage fileStorage,
-                          StoredFiles storedFiles) {
+                          StoredFiles storedFiles,
+                          SchoolClock clock) {
         this.studentRepository = studentRepository;
         this.guardianRepository = guardianRepository;
         this.studentGuardianRepository = studentGuardianRepository;
@@ -93,6 +97,7 @@ public class StudentService {
         this.enrollmentRepository = enrollmentRepository;
         this.fileStorage = fileStorage;
         this.storedFiles = storedFiles;
+        this.clock = clock;
     }
 
     // =====================================================================
@@ -142,9 +147,25 @@ public class StudentService {
                                                  Pageable pageable,
                                                  org.springframework.data.domain.Sort.Direction byClass,
                                                  boolean unplaced) {
+        return searchIn(search, status, gender, scope, pageable, byClass, unplaced, null);
+    }
+
+    /** As above; with {@code also}, one more filter, such as former students who left in a year. */
+    @Transactional(readOnly = true)
+    public PageResponse<StudentSummary> searchIn(String search,
+                                                 StudentStatus status,
+                                                 Gender gender,
+                                                 ClassScope scope,
+                                                 Pageable pageable,
+                                                 org.springframework.data.domain.Sort.Direction byClass,
+                                                 boolean unplaced,
+                                                 org.springframework.data.jpa.domain.Specification<Student> also) {
         var spec = StudentSpecifications.filter(search, status, gender, scope);
         if (unplaced) {
             spec = spec.and(StudentSpecifications.notPlaced());
+        }
+        if (also != null) {
+            spec = spec.and(also);
         }
         if (byClass != null) {
             spec = spec.and(StudentSpecifications.orderedByClass(byClass));
@@ -287,12 +308,30 @@ public class StudentService {
         return mapper.toDetail(saved, mapper.toGuardianResponses(links));
     }
 
+    /**
+     * Changes a student's status. Marking one as left (Withdrawn, Transferred or Passed out) records the day
+     * and reason (owner, 2026-11-06); nothing is deleted. Withdrawn and Transferred also end this year's place
+     * in their class, as Withdraw on the class list does, so they leave the class list and its seats. Passed
+     * out keeps this year's place, so their final results and marksheets stay with the class. Coming back
+     * clears the day and reason; they are placed in a class again from the class list.
+     */
     @Transactional
     public StudentDetail changeStatus(UUID id, UpdateStudentStatusRequest request) {
         Student student = find(id);
         StudentStatus previous = student.getStatus();
 
         student.setStatus(request.status());
+        if (request.status().hasLeft()) {
+            student.setLeft(request.leftOn() != null ? request.leftOn() : clock.today(), request.reason());
+            if (request.status() != StudentStatus.GRADUATED) {
+                for (Enrollment current : enrollmentRepository.findCurrentForStudents(List.of(student.getId()))) {
+                    current.setStatus(EnrollmentStatus.WITHDRAWN);
+                    enrollmentRepository.save(current);
+                }
+            }
+        } else if (previous.hasLeft()) {
+            student.setLeft(null, null);
+        }
         Student saved = studentRepository.save(student);
 
         log.info("Student {} status changed from {} to {}{}",
@@ -317,6 +356,13 @@ public class StudentService {
 
         if (student.isDeleted()) {
             return;
+        }
+        // Only a record made by mistake may be archived; a real student is marked as left instead.
+        if (studentRepository.hasFeeBills(student.getId()) || studentRepository.hasMarks(student.getId())
+                || studentRepository.hasAttendance(student.getId())) {
+            throw new BusinessRuleException(
+                    "%s has fee bills, marks or attendance, so their record is kept. Mark them as Withdrawn, Transferred or Passed out instead."
+                            .formatted(student.fullName()));
         }
 
         student.markDeleted();
