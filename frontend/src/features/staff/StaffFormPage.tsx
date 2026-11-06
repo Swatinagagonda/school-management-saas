@@ -151,8 +151,13 @@ export function StaffFormPage() {
   }, [existing.data, reset])
 
   // Adding a staff member is step 1 of 4 (owner, 2026-11-07): the photo is chosen here and uploaded once saved.
-  const { can } = useAuth()
+  const { can, refreshUser } = useAuth()
   const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null)
+  // Which next steps this person may take depends on their permissions; read them afresh, so a tab opened
+  // before a permission was granted (staff documents, 2026-11-07) does not skip the Documents step.
+  useEffect(() => {
+    if (!isEdit) void refreshUser().catch(() => undefined)
+  }, [isEdit, refreshUser])
 
   const mutation = useMutation({
     mutationFn: (payload: StaffRequest) =>
