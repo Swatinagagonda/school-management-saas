@@ -82,14 +82,14 @@ describe('Student dashboard', () => {
     expect(screen.queryByText('Balance due')).not.toBeInTheDocument()
   })
 
-  it('offers "My records" and never "Children" in the navigation', async () => {
-    api.fetchPortalDashboard.mockResolvedValue({ viewer: 'STUDENT', notices: 0, children: [] })
-
+  it('puts the student\'s own pages in the one row, and never "Children"', async () => {
     renderPortal('/portal')
 
     const [nav] = await screen.findAllByRole('navigation', { name: 'Portal' })
     if (!nav) throw new Error('portal navigation rendered')
-    expect(within(nav).getByRole('link', { name: /My records/ })).toBeInTheDocument()
+    // One row since 2026-11-06: "My records" is no longer a level of its own; its pages are here.
+    expect(await within(nav).findByRole('link', { name: /Profile/ })).toHaveAttribute('href', '/portal/me')
+    expect(within(nav).getByRole('link', { name: /Homework/ })).toHaveAttribute('href', '/portal/me/homework')
     expect(within(nav).queryByRole('link', { name: /Children/ })).not.toBeInTheDocument()
     // Parents ask for leave; a student does not ask for their own.
     expect(within(nav).queryByRole('link', { name: /Leave/ })).not.toBeInTheDocument()
@@ -110,8 +110,8 @@ describe('My records', () => {
     renderPortal('/portal/me')
 
     await screen.findByRole('heading', { name: 'Ayesha Khan' })
-    const tabs = within(screen.getByRole('navigation', { name: 'Sections' }))
-    expect(tabs.getByRole('link', { name: 'Attendance' })).toHaveAttribute('href', '/portal/me/attendance')
+    const tabs = within(screen.getAllByRole('navigation', { name: 'Portal' })[0]!)
+    expect(await tabs.findByRole('link', { name: 'Attendance' })).toHaveAttribute('href', '/portal/me/attendance')
     expect(tabs.queryByRole('link', { name: 'Fees' })).not.toBeInTheDocument()
     expect(tabs.queryByRole('link', { name: 'Payments' })).not.toBeInTheDocument()
   })

@@ -72,14 +72,20 @@ describe('Getting into the portal', () => {
     expect(screen.getAllByRole('navigation', { name: 'Portal' }).length).toBeGreaterThan(0)
   })
 
-  it("puts Leave in a parent's menu, after Children", async () => {
+  it("gives a parent one row: the chosen child's pages, then Notices and My alerts", async () => {
     auth.current = parentUser()
+    api.fetchPortalDashboard.mockResolvedValue({
+      viewer: 'PARENT', notices: 0,
+      children: [{ id: 'c1', fullName: 'Asha Khan', className: 'Grade 5', sectionName: 'A', attendancePercentage: null,
+        belowMinimum: false, publishedResults: 0, balanceDue: '0.00' }],
+    })
     renderPortal('/portal')
     const [nav] = await screen.findAllByRole('navigation', { name: 'Portal' })
     if (!nav) throw new Error('portal navigation rendered')
+    await within(nav).findByRole('link', { name: 'Attendance' })
     const labels = within(nav).getAllByRole('link').map((link) => link.textContent?.trim())
-    expect(labels).toEqual(['Home', 'Children', 'Leave', 'Notices', 'Inbox'])
-    expect(within(nav).getByRole('link', { name: 'Leave' })).toHaveAttribute('href', '/portal/leave')
+    expect(labels).toEqual(['Home', 'Attendance', 'Results', 'Timetable', 'Homework', 'Profile', 'Leave', 'Fees', 'Payments', 'Notices', 'My alerts'])
+    expect(within(nav).getByRole('link', { name: 'Leave' })).toHaveAttribute('href', '/portal/children/c1/leave')
   })
 
   it('sends a parent away from the student-only pages', async () => {
