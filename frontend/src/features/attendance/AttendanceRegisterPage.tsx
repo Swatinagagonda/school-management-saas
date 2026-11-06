@@ -12,7 +12,7 @@ import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
 import { STATUS_LABELS, STATUS_ORDER } from './statusLabels'
-import { localMonth, showDate } from '@/lib/dates'
+import { localMonth, localToday, showDate } from '@/lib/dates'
 
 /**
  * Short letters, because a month grid has no room for words.
@@ -108,6 +108,7 @@ export function AttendanceRegisterPage() {
                 type="month"
                 className={fieldStyles}
                 value={month}
+                max={localMonth()}
                 onChange={(e) => setMonth(e.target.value)}
               />
             </div>
@@ -166,7 +167,7 @@ export function AttendanceRegisterPage() {
         <Card>
           <CardHeader
             title={register.sectionName}
-            description={`${register.schoolDays} school day(s) in this range`}
+            description={schoolDaysLine(register.schoolDays, register.rows[0]?.days ?? [])}
           />
           <CardBody className="p-0">
             {/* A tally per student on phones.
@@ -192,8 +193,8 @@ export function AttendanceRegisterPage() {
                       <p className="min-w-0 truncate font-medium text-ink-900">
                         {row.studentName}
                       </p>
-                      <Badge tone={Number(row.percentage) < 75 ? 'danger' : 'success'}>
-                        {row.percentage}%
+                      <Badge tone={row.countedDays === 0 ? 'neutral' : Number(row.percentage) < 75 ? 'danger' : 'success'}>
+                        {row.countedDays === 0 ? 'Not marked' : `${row.percentage}%`}
                       </Badge>
                     </div>
 
@@ -265,8 +266,8 @@ export function AttendanceRegisterPage() {
                         </td>
                       ))}
                       <td className="px-3 py-1.5 text-right">
-                        <Badge tone={Number(row.percentage) < 75 ? 'danger' : 'success'}>
-                          {row.percentage}%
+                        <Badge tone={row.countedDays === 0 ? 'neutral' : Number(row.percentage) < 75 ? 'danger' : 'success'}>
+                          {row.countedDays === 0 ? '—' : `${row.percentage}%`}
                         </Badge>
                       </td>
                     </tr>
@@ -287,4 +288,19 @@ export function AttendanceRegisterPage() {
       )}
     </PageContainer>
   )
+}
+
+/**
+ * "22 school days this month, 4 so far", "This month has not started yet", or for a past month "22 school
+ * days" (owner, 2026-11-06): days still to come are never counted against anyone.
+ */
+function schoolDaysLine(total: number, cells: { date: string; working: boolean; holiday: boolean }[]): string {
+  const today = localToday()
+  const days = (n: number) => (n === 1 ? '1 school day' : `${n} school days`)
+  if (cells.length > 0 && cells[0]!.date > today) return 'This month has not started yet: nothing to count.'
+  if (cells.length > 0 && cells[cells.length - 1]!.date > today) {
+    const soFar = cells.filter((c) => c.date <= today && c.working && !c.holiday).length
+    return `${days(total)} this month, ${soFar} so far`
+  }
+  return days(total)
 }
