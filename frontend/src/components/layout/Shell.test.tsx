@@ -56,7 +56,7 @@ describe('Sidebar', () => {
 
 describe('navigation helpers', () => {
   it('locates the longest matching entry', () => {
-    expect(locate('/attendance/register')?.item.label).toBe('Monthly register')
+    expect(locate('/attendance/register')?.item.label).toBe('Monthly attendance')
     expect(locate('/attendance/register')?.parent.label).toBe('Attendance')
     expect(locate('/attendance/mark')?.item.label).toBe('Attendance')
     expect(locate('/fees/invoices/abc')).toMatchObject({ group: 'Fees', item: { label: 'Fee bills' }, parent: { label: 'Fee records' } })
