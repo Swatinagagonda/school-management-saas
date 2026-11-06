@@ -5,10 +5,6 @@ import com.schoolmanagement.finance.PaymentMethod;
 import com.schoolmanagement.iam.role.RoleRepository;
 import com.schoolmanagement.iam.user.User;
 import com.schoolmanagement.iam.user.UserRepository;
-import com.schoolmanagement.payroll.dto.ApproveLoanRequest;
-import com.schoolmanagement.payroll.dto.CreateLoanRequest;
-import com.schoolmanagement.payroll.dto.LoanRepaymentRequest;
-import com.schoolmanagement.payroll.dto.LoanResponse;
 import com.schoolmanagement.payroll.dto.PaySlipRequest;
 import com.schoolmanagement.payroll.dto.SalaryMonth;
 import com.schoolmanagement.payroll.dto.SalarySlipResponse;
@@ -48,8 +44,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Nobody acts on their own pay (Phase 16 review, finding 1).
  *
  * <p>Asha is the accountant and also on the payroll; Meena is a school admin,
- * also on the payroll. Each can handle the other's slip and loan, never their
- * own.
+ * also on the payroll. Each can handle the other's slip, never their own.
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -60,7 +55,6 @@ class OwnRecordTest {
     private static final LocalDate PAID = LocalDate.of(2026, 8, 1);
 
     @Autowired private PayrollService payroll;
-    @Autowired private LoanService loans;
     @Autowired private StaffService staffService;
     @Autowired private StaffRepository staffRepository;
     @Autowired private SchoolRepository schoolRepository;
@@ -184,47 +178,5 @@ class OwnRecordTest {
         assertThat(slipOf(asha).status()).isEqualTo(SalarySlipStatus.DRAFT);
         assertThat(slipOf(meena).status()).isEqualTo(SalarySlipStatus.ISSUED);
         assertThat(month.totals().drafts()).isEqualTo(1);
-    }
-
-    @Test
-    @DisplayName("not even a school admin approves their own loan; another admin can")
-    void adminsOwnLoan() {
-        signInAs(meenaUser);
-        LoanResponse own = as(() -> loans.request(new CreateLoanRequest(meena.id(), new BigDecimal("10000"),
-                new BigDecimal("1000"), null, JULY, "Medical expenses")));
-        assertThat(own.yours()).isTrue();
-
-        assertThatThrownBy(() -> as(() -> loans.approve(own.id(),
-                new ApproveLoanRequest(PAID, PaymentMethod.CASH, null))))
-                .isInstanceOf(BusinessRuleException.class)
-                .hasMessage("This is your own loan; someone else must approve it.");
-        assertThatThrownBy(() -> as(() -> loans.reject(own.id(), "No")))
-                .hasMessageContaining("your own loan");
-
-        signInAs(user("SCHOOL_ADMIN", "Ravi"));
-        LoanResponse approved = as(() -> loans.approve(own.id(), new ApproveLoanRequest(PAID, PaymentMethod.CASH, null)));
-        assertThat(approved.status()).isEqualTo(StaffLoanStatus.APPROVED);
-        assertThat(approved.yours()).isFalse();
-    }
-
-    @Test
-    @DisplayName("the accountant cannot record a repayment on their own loan, which would close it with no money paid")
-    void noFakeRepayment() {
-        signInAs(meenaUser);
-        LoanResponse loan = as(() -> loans.request(new CreateLoanRequest(asha.id(), new BigDecimal("10000"),
-                new BigDecimal("1000"), null, JULY, "Two-wheeler")));
-        as(() -> loans.approve(loan.id(), new ApproveLoanRequest(PAID, PaymentMethod.CASH, null)));
-
-        signInAs(ashaUser);
-        assertThatThrownBy(() -> as(() -> loans.repay(loan.id(),
-                new LoanRepaymentRequest(new BigDecimal("10000"), PAID, PaymentMethod.CASH, null))))
-                .isInstanceOf(BusinessRuleException.class)
-                .hasMessage("This is your own loan; someone else must record a repayment on it.");
-        assertThat(as(() -> loans.get(loan.id())).loan().remaining()).isEqualTo("10000.00");
-
-        signInAs(meenaUser);
-        assertThat(as(() -> loans.repay(loan.id(),
-                new LoanRepaymentRequest(new BigDecimal("1000"), PAID, PaymentMethod.CASH, null))).loan().remaining())
-                .isEqualTo("9000.00");
     }
 }

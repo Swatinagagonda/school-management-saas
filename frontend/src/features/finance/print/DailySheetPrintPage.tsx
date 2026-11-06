@@ -11,7 +11,7 @@ import { LetterheadBlock, Paper, PrintShell } from './PrintShell'
 /**
  * The day's collection on paper. For those who may see the accounts it also
  * carries the day's cash per person -- with a signature line each -- and the
- * expenses and staff loan repayments behind it; otherwise the signature lines
+ * expenses behind it; otherwise the signature lines
  * are on the collectors. One line at the foot for whoever receives the cash.
  */
 export function DailySheetPrintPage() {
@@ -101,7 +101,6 @@ export function DailySheetPrintPage() {
                     <tr className="border-y border-[#111]">
                       <th className="py-1">Person</th>
                       <th className="py-1 text-right">Fees</th>
-                      <th className="py-1 text-right">Loan repayments</th>
                       <th className="py-1 text-right">Paid out</th>
                       <th className="py-1 text-right">To hand over</th>
                       <th className="w-32 py-1 pl-4">Signature</th>
@@ -150,43 +149,6 @@ export function DailySheetPrintPage() {
                     <tr className="border-b-2 border-[#111]">
                       <td colSpan={4} className="py-1.5 font-bold">Total</td>
                       <td className="py-1.5 text-right font-bold tabular-nums">{formatMoney(day.expensesTotal)}</td>
-                    </tr>
-                  </tfoot>
-                </table>
-              )}
-
-              <h3 className="mt-5 font-bold">Staff loan repayments</h3>
-              {day.repayments.length === 0 ? (
-                <p className="mt-1">None.</p>
-              ) : (
-                <table className="mt-1 w-full border-collapse text-left">
-                  <thead>
-                    <tr className="border-y border-[#111]">
-                      <th className="py-1">Receipt</th>
-                      <th className="py-1">Staff</th>
-                      <th className="py-1">Method</th>
-                      <th className="py-1">Received by</th>
-                      <th className="py-1 text-right">Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {day.repayments.map((r) => (
-                      <tr key={r.receiptNumber} className="break-inside-avoid border-b border-[#ddd]">
-                        <td className="py-1 font-mono text-[11px]">{r.receiptNumber}</td>
-                        <td className="py-1">
-                          {r.staffName ?? 'Staff loan'}
-                          {r.loanNumber && <span className="text-[#555]"> {r.loanNumber}</span>}
-                        </td>
-                        <td className="py-1">{methodLabel(r.method)}</td>
-                        <td className="py-1">{r.receivedBy ?? '—'}</td>
-                        <td className="py-1 text-right tabular-nums">{formatMoney(r.amount)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr className="border-b-2 border-[#111]">
-                      <td colSpan={4} className="py-1.5 font-bold">Total</td>
-                      <td className="py-1.5 text-right font-bold tabular-nums">{formatMoney(day.repaymentsTotal)}</td>
                     </tr>
                   </tfoot>
                 </table>
@@ -244,7 +206,6 @@ function CashRow({ label, p, signature = false }: { label: string; p: DayCashPer
     <tr className={signature ? 'border-b border-[#ccc]' : 'border-b-2 border-[#111] font-bold'}>
       <td className="py-2">{label}</td>
       <td className="py-2 text-right tabular-nums">{formatMoney(p.feesCash)}</td>
-      <td className="py-2 text-right tabular-nums">{formatMoney(p.loansCash)}</td>
       <td className="py-2 text-right tabular-nums">{formatMoney(p.spentCash)}</td>
       <td className="py-2 text-right font-bold tabular-nums">{formatMoney(p.toHandOver)}</td>
       <td className="py-2 pl-4" />

@@ -43,7 +43,6 @@ const BEFORE: ({ label: string; to: string } & Rule)[] = [
   { label: 'Receipts', to: '/fees/receipts', permission: 'invoice:read' },
   { label: 'Daily collection', to: '/fees/daily', permission: 'invoice:read' },
   { label: 'Staff salary', to: '/payroll', permission: 'payroll:read' },
-  { label: 'Staff loans', to: '/payroll/loans', permission: 'payroll:read' },
   { label: 'Fee setup', to: '/fees/setup', permission: 'invoice:read' },
   { label: 'Fees overdue', to: '/fees/defaulters', permission: 'report:financial' },
   { label: 'Income & expenses', to: '/finance', permission: 'report:financial' },

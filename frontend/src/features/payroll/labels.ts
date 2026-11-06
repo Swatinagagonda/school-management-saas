@@ -1,4 +1,4 @@
-import type { DayBasis, SalarySlip, SalarySlipStatus, StaffLoanStatus } from '@/api/types'
+import type { DayBasis, SalarySlip, SalarySlipStatus } from '@/api/types'
 import type { BadgeTone } from '@/components/ui/Badge'
 
 export const SLIP_STATUS_LABELS: Record<SalarySlipStatus, string> = {
@@ -42,20 +42,4 @@ export function cutExplanation(slip: SalarySlip): string {
   if (Number(slip.cutDays) === 0) return 'No days cut'
   const per = slip.dayBasis === 'CALENDAR_DAYS' ? `${slip.basisDays} days in the month` : `${slip.basisDays} working days`
   return `${days(slip.cutDays)} of pay, at basic ÷ ${per}`
-}
-
-export const LOAN_STATUS_LABELS: Record<StaffLoanStatus, string> = {
-  REQUESTED: 'Waiting for approval',
-  APPROVED: 'Being repaid',
-  CLOSED: 'Repaid',
-  REJECTED: 'Rejected',
-  CANCELLED: 'Withdrawn',
-}
-
-export const LOAN_STATUS_TONES: Record<StaffLoanStatus, BadgeTone> = {
-  REQUESTED: 'warning',
-  APPROVED: 'info',
-  CLOSED: 'success',
-  REJECTED: 'neutral',
-  CANCELLED: 'neutral',
 }

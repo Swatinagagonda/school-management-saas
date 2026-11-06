@@ -4,7 +4,6 @@ import com.schoolmanagement.common.error.BusinessRuleException;
 import com.schoolmanagement.finance.ExpenseRepository;
 import com.schoolmanagement.finance.Money;
 import com.schoolmanagement.finance.PaymentRepository;
-import com.schoolmanagement.payroll.StaffLoanRepaymentRepository;
 import com.schoolmanagement.reports.dto.ReportColumn;
 import com.schoolmanagement.reports.dto.ReportDefinition;
 import com.schoolmanagement.reports.dto.ReportParameterSpec;
@@ -18,9 +17,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Money in and out, month by month: fees collected, staff loans repaid by
- * hand, expenses, and the difference. Salary paid and loans handed over are
- * already expenses, so they are in that column.
+ * Money in and out, month by month: fees collected, expenses, and the
+ * difference. Salary paid is already an expense, so it is in that column.
+ * (The loan repayments column went with staff loans, 2026-11-07.)
  *
  * <p>The net is cash in minus cash out, as on the dashboard -- not profit.
  */
@@ -32,20 +31,15 @@ class AccountsSummaryReport implements Report {
     private static final List<ReportColumn> COLUMNS = List.of(
             ReportColumn.text("Month"),
             ReportColumn.money("Fees Collected"),
-            ReportColumn.money("Loan Repayments"),
-            ReportColumn.money("Total In"),
             ReportColumn.money("Expenses"),
             ReportColumn.money("Net"));
 
     private final PaymentRepository payments;
     private final ExpenseRepository expenses;
-    private final StaffLoanRepaymentRepository repayments;
 
-    AccountsSummaryReport(PaymentRepository payments, ExpenseRepository expenses,
-                          StaffLoanRepaymentRepository repayments) {
+    AccountsSummaryReport(PaymentRepository payments, ExpenseRepository expenses) {
         this.payments = payments;
         this.expenses = expenses;
-        this.repayments = repayments;
     }
 
     @Override
@@ -53,7 +47,7 @@ class AccountsSummaryReport implements Report {
         return new ReportDefinition(
                 "accounts-summary",
                 "Accounts summary",
-                "Money in and out month by month: fees, loan repayments, expenses and the net.",
+                "Money in and out month by month: fees, expenses and the net.",
                 ReportDefinition.Category.FINANCIAL,
                 "report:financial",
                 List.of(
@@ -81,28 +75,22 @@ class AccountsSummaryReport implements Report {
         var from = first.atDay(1);
         var to = last.atEndOfMonth();
         Map<YearMonth, BigDecimal> fees = byMonth(payments.sumCollectedByMonth(from, to));
-        Map<YearMonth, BigDecimal> loans = byMonth(repayments.sumByMonth(from, to));
         Map<YearMonth, BigDecimal> spent = byMonth(expenses.sumByMonth(from, to));
 
-        BigDecimal[] totals = {BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO};
+        BigDecimal[] totals = {BigDecimal.ZERO, BigDecimal.ZERO};
         for (YearMonth m = first; !m.isAfter(last); m = m.plusMonths(1)) {
             totals[0] = totals[0].add(fees.getOrDefault(m, BigDecimal.ZERO));
-            totals[1] = totals[1].add(loans.getOrDefault(m, BigDecimal.ZERO));
-            totals[2] = totals[2].add(spent.getOrDefault(m, BigDecimal.ZERO));
+            totals[1] = totals[1].add(spent.getOrDefault(m, BigDecimal.ZERO));
         }
-        BigDecimal in = totals[0].add(totals[1]);
         sink.summary(List.of(
                 new SummaryItem("Fees collected", Money.format(totals[0])),
-                new SummaryItem("Loan repayments", Money.format(totals[1])),
-                new SummaryItem("Expenses", Money.format(totals[2])),
-                new SummaryItem("Net", Money.format(in.subtract(totals[2])))));
+                new SummaryItem("Expenses", Money.format(totals[1])),
+                new SummaryItem("Net", Money.format(totals[0].subtract(totals[1])))));
 
         for (YearMonth m = first; !m.isAfter(last); m = m.plusMonths(1)) {
             BigDecimal f = fees.getOrDefault(m, BigDecimal.ZERO);
-            BigDecimal l = loans.getOrDefault(m, BigDecimal.ZERO);
             BigDecimal e = spent.getOrDefault(m, BigDecimal.ZERO);
-            sink.row(List.of(m.toString(), Money.format(f), Money.format(l), Money.format(f.add(l)),
-                    Money.format(e), Money.format(f.add(l).subtract(e))));
+            sink.row(List.of(m.toString(), Money.format(f), Money.format(e), Money.format(f.subtract(e))));
         }
     }
 

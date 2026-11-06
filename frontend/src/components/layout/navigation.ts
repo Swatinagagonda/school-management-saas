@@ -20,7 +20,6 @@ import {
   FileText,
   Gauge,
   GraduationCap,
-  HandCoins,
   IdCard,
   Inbox,
   IndianRupee,
@@ -154,10 +153,8 @@ export const NAV_GROUPS: NavGroup[] = [
         { label: 'Monthly attendance', to: '/staff/attendance/monthly', icon: CalendarDays, permission: 'staff_attendance:read' },
         { label: 'Scan attendance', to: '/scan', icon: ScanLine, permission: 'staff_attendance:mark' },
       ]),
-      tabbed('Salary & loans', Banknote, [
-        { label: 'Staff salary', to: '/payroll', icon: Banknote, permission: 'payroll:read' },
-        { label: 'Staff loans', to: '/payroll/loans', icon: HandCoins, permission: 'payroll:read' },
-      ]),
+      // Staff loans were removed on 2026-11-07 (owner), so salary is a link of its own.
+      { label: 'Staff salary', to: '/payroll', icon: Banknote, permission: 'payroll:read' },
     ],
   },
   {

@@ -138,7 +138,7 @@ class RoleBoundaryTest {
                 "result:read", "timetable:read", "invoice:read", "payroll:read",
                 "notice:read", "staff_attendance:read",
                 "report:academic", "report:financial",
-                "loan:approve", "marks:correct", "leave:approve", "dashboard:principal", "enquiry:read");
+                "marks:correct", "leave:approve", "dashboard:principal", "enquiry:read");
 
         // No data entry. marks:correct is the single, audited exception, and
         // is asserted as granted above rather than hidden in this list.
@@ -273,14 +273,16 @@ class RoleBoundaryTest {
                     "student:read", "staff:read", "academics:read", "attendance:read",
                     "result:read", "timetable:read", "invoice:read", "payroll:read",
                     "notice:read", "staff_attendance:read", "report:academic",
-                    "report:financial", "loan:approve", "marks:correct", "dashboard:principal",
+                    "report:financial", "marks:correct", "dashboard:principal",
                     "enquiry:read",
                     // Their own leave, and deciding on everyone else's (V35).
                     "leave:request", "leave:approve",
                     // A whole section's ID cards (V37).
                     "id_card:bulk",
                     // Checking a staff ID card's QR code on the verify page (V42).
-                    "staff_card:verify"),
+                    "staff_card:verify",
+                    // A staff member's documents, with the admin (V48, owner 2026-11-07).
+                    "staff_document:manage"),
             "OFFICE_CLERK", Set.of(
                     "student:read", "student:create", "student:update", "academics:read",
                     "notice:read", "notice:manage", "dashboard:clerk",
@@ -356,7 +358,9 @@ class RoleBoundaryTest {
             "invoice:void", "expense:manage", "payroll:manage",
             // Other roles' dashboards and the family portal
             "dashboard:admin", "dashboard:teacher", "dashboard:finance",
-            "portal:parent", "portal:student", "portal:fees");
+            "portal:parent", "portal:student", "portal:fees",
+            // Homework is the teachers' (V45, V46: owner 2026-11-06): not the principal's, not the clerk's
+            "homework:post", "homework:read");
 
     @Test
     @DisplayName("the catalogue and the two decision lists do not overlap")

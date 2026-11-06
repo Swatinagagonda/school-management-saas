@@ -139,7 +139,7 @@ describe('printouts', () => {
     expect(api.fetchDailyCollections).toHaveBeenCalledWith('2026-09-29', { campusId: undefined })
   })
 
-  it('puts the cash to hand over, with a signature each, the expenses and repayments on the sheet', async () => {
+  it('puts the cash to hand over, with a signature each, and the expenses on the sheet', async () => {
     auth.permissions = ['invoice:read', 'report:financial']
     api.fetchDailyCollections.mockResolvedValue({
       date: '2026-09-29', receiptCount: 1, total: '12500.00', byMethod: { CASH: '12500.00' },
@@ -149,21 +149,16 @@ describe('printouts', () => {
     const day: DayCash = {
   date: '2026-09-29',
   allCampuses: true,
-  staffNamesShown: true,
   expenses: [
     { category: 'Utilities', description: 'Electricity', method: 'CASH', amount: '500.00', recordedBy: 'Lakshmi Iyer' },
     { category: 'Stationery', description: null, method: 'ONLINE', amount: '300.00', recordedBy: 'Lakshmi Iyer' },
   ],
   expensesTotal: '800.00',
-  repayments: [
-    { receiptNumber: 'LR-2026-000001', staffName: 'Priya Nair', loanNumber: 'LN-2026-000001', method: 'CASH', amount: '700.00', receivedBy: 'Vikram Shetty' },
-  ],
-  repaymentsTotal: '700.00',
   people: [
-    { name: 'Lakshmi Iyer', feesCash: '8000.00', loansCash: '0.00', spentCash: '500.00', toHandOver: '7500.00' },
-    { name: 'Vikram Shetty', feesCash: '-1000.00', loansCash: '700.00', spentCash: '0.00', toHandOver: '-300.00' },
+    { name: 'Lakshmi Iyer', feesCash: '8000.00', spentCash: '500.00', toHandOver: '7500.00' },
+    { name: 'Vikram Shetty', feesCash: '-1000.00', spentCash: '0.00', toHandOver: '-1000.00' },
   ],
-  totals: { name: null, feesCash: '7000.00', loansCash: '700.00', spentCash: '500.00', toHandOver: '7200.00' },
+  totals: { name: null, feesCash: '7000.00', spentCash: '500.00', toHandOver: '6500.00' },
 }
     api.fetchDayCash.mockResolvedValue(day)
     renderAt('/print/daily?date=2026-09-29', '/print/daily', <DailySheetPrintPage />)
@@ -173,9 +168,8 @@ describe('printouts', () => {
     expect(screen.getByText(/not the total in the drawer/)).toBeInTheDocument()
     // One signature column, on the cash table rather than the collectors.
     expect(screen.getAllByText('Signature')).toHaveLength(1)
-    const vikram = screen.getAllByRole('row').find((row) => within(row).queryByText('Vikram Shetty') && within(row).queryByText('-₹300.00'))
+    const vikram = screen.getAllByRole('row').find((row) => within(row).queryByText('Vikram Shetty') && within(row).queryByText('-₹1,000.00'))
     expect(vikram).toBeDefined()
-    expect(screen.getByText('Priya Nair')).toBeInTheDocument()
     expect(screen.getByText('₹800.00')).toBeInTheDocument()
     expect(api.fetchDayCash).toHaveBeenCalledWith('2026-09-29', undefined)
   })

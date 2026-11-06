@@ -4038,6 +4038,17 @@ unchanged. One test in `ExamServiceTest`.
   copy); once someone has resigned or been terminated, "Originals to return" with Returned. Only the admin
   and principal (`staff_document:manage`). No numbers, never an Aadhaar number, no scans.
 
+### Staff loans removed (2026-11-07)
+
+- Owner: "remove loan feature", deleted completely. V49 drops staff_loans, staff_loan_repayments,
+  staff_loan_skips and salary_slip_lines.loan_id, and the `loan:approve` permission. Demo Valley's loan
+  and its repayments are gone for good.
+- Kept: old slip lines that repaid a loan stay as ordinary deductions with their label and amount, so
+  issued and paid slips print the same; money a loan handed over stays as a "Staff loans" expense.
+- Gone: the Staff loans page, loan receipt print, skip-this-month on a slip, the dashboard "loans awaiting
+  approval" item, the "Approve loans" shortcut, and loan repayments on the daily cash (cash to hand over is
+  now fees − paid out) and in the accounts summary. The menu shows "Staff salary" as a plain link.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

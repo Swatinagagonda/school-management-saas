@@ -76,11 +76,9 @@ const DefaultersPage = page(() => import('@/features/finance/DefaultersPage'), '
 const StaffAttendancePage = page(() => import('@/features/staffAttendance/StaffAttendancePage'), 'StaffAttendancePage')
 const StaffMonthlyPage = page(() => import('@/features/staffAttendance/StaffMonthlyPage'), 'StaffMonthlyPage')
 const SalaryPage = page(() => import('@/features/payroll/SalaryPage'), 'SalaryPage')
-const LoansPage = page(() => import('@/features/payroll/LoansPage'), 'LoansPage')
 const MyLeavePage = page(() => import('@/features/leave/MyLeavePage'), 'MyLeavePage')
 const LeaveRequestsPage = page(() => import('@/features/leave/LeaveRequestsPage'), 'LeaveRequestsPage')
 const SalarySlipPrintPage = page(() => import('@/features/payroll/print/SalarySlipPrintPage'), 'SalarySlipPrintPage')
-const LoanReceiptPrintPage = page(() => import('@/features/payroll/print/LoanReceiptPrintPage'), 'LoanReceiptPrintPage')
 const ScanAttendancePage = page(() => import('@/features/staffAttendance/ScanAttendancePage'), 'ScanAttendancePage')
 const VerifyStaffCardPage = page(() => import('@/features/staff/VerifyStaffCardPage'), 'VerifyStaffCardPage')
 const DailyCollectionsPage = page(() => import('@/features/finance/DailyCollectionsPage'), 'DailyCollectionsPage')
@@ -226,7 +224,6 @@ export const router = createBrowserRouter([
       { path: 'daily', element: <DailySheetPrintPage /> },
       { path: 'salary-slip/:id', element: <SalarySlipPrintPage /> },
       { path: 'salary-slips/:period', element: <SalarySlipPrintPage /> },
-      { path: 'loan-receipt/:id', element: <LoanReceiptPrintPage /> },
       { path: 'exam-timetable/:examId', element: <ExamTimetablePrintPage /> },
       { path: 'timetable', element: <TimetablePrintPage /> },
       { path: 'admit-cards/:examId', element: <AdmitCardsPrintPage /> },
@@ -312,7 +309,6 @@ export const router = createBrowserRouter([
       { path: 'fees/receipts', element: <ReceiptsPage /> },
       { path: 'fees/daily', element: <DailyCollectionsPage /> },
       { path: 'payroll', element: <SalaryPage /> },
-      { path: 'payroll/loans', element: <LoansPage /> },
       // Leave: your own, and the requests whoever decides works through.
       { path: 'leave/mine', element: <MyLeavePage /> },
       { path: 'leave/requests', element: <LeaveRequestsPage /> },

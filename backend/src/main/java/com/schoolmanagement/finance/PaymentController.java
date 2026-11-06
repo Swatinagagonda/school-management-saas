@@ -135,7 +135,7 @@ public class PaymentController {
 
     @GetMapping("/collections/daily/cash")
     @PreAuthorize("hasAuthority('report:financial')")
-    @Operation(summary = "One day's expenses, staff loan repayments and each person's cash to hand over; defaults to today")
+    @Operation(summary = "One day's expenses and each person's cash to hand over; defaults to today")
     public ResponseEntity<DayCash> dayCash(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) UUID campusId) {

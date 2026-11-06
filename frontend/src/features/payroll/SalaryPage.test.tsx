@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '@/api/endpoints/payroll'
 import type { SalaryMonth, SalarySlip } from '@/api/types'
 import { ConfirmProvider } from '@/components/ui/ConfirmProvider'
-import { localMonth } from '@/lib/dates'
 import { ToastProvider } from '@/components/ui/ToastProvider'
 import { SalarySlipPrintPage } from './print/SalarySlipPrintPage'
 import { SalaryPage } from './SalaryPage'
@@ -29,8 +28,6 @@ vi.mock('@/api/endpoints/payroll', () => ({
   deleteDraftSlip: vi.fn(),
   fetchSlipPrint: vi.fn(),
   fetchMonthPrint: vi.fn(),
-  skipSlipLoan: vi.fn(),
-  unskipSlipLoan: vi.fn(),
 }))
 
 const mocked = vi.mocked(api)
@@ -43,7 +40,7 @@ const SLIP: SalarySlip = {
   presentDays: 23, lateDays: 1, halfDays: 0, absentDays: 2, leaveDays: 0, offDays: 5, unmarkedDays: 0,
   notEmployedDays: 0, cutDays: '2.0', paidDays: '29.0',
   basicSalary: '31000.00', attendanceCut: '2000.00', bonusTotal: '0.00', deductionTotal: '0.00',
-  netPay: '29000.00', grossPay: '31000.00', totalDeduction: '2000.00', lines: [], skippedLoans: [],
+  netPay: '29000.00', grossPay: '31000.00', totalDeduction: '2000.00', lines: [],
   generatedAt: '2026-09-01T04:00:00Z', yours: false,
 }
 
@@ -143,28 +140,6 @@ describe('SalaryPage', () => {
     await waitFor(() => expect(mocked.paySlip).toHaveBeenCalledWith('slip-1', {
       paidOn: expect.any(String), method: 'BANK_TRANSFER', reference: 'NEFT-778812',
     }))
-  }, 20_000)
-
-  it('shows a loan repayment with the balance left, and skips it for the month', async () => {
-    // The slip belongs to the month on screen, so the page takes the dialog's update.
-    const withLoan: SalarySlip = {
-      ...SLIP, period: localMonth(), deductionTotal: '2000.00', netPay: '27000.00', totalDeduction: '4000.00',
-      lines: [{ id: 'l9', kind: 'DEDUCTION', label: 'Loan repayment LN-2026-000001', amount: '2000.00', loanId: 'loan-1', balanceAfter: '3000.00' }],
-    }
-    const skipped: SalarySlip = { ...SLIP, period: localMonth(), skippedLoans: [{ loanId: 'loan-1', loanNumber: 'LN-2026-000001' }] }
-    mocked.fetchSalaryMonth.mockResolvedValueOnce(month([withLoan])).mockResolvedValue(month([skipped]))
-    mocked.skipSlipLoan.mockResolvedValue(skipped)
-    renderAt('/payroll')
-
-    await userEvent.click(await screen.findByRole('button', { name: /Priya Nair, Draft/ }))
-    const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('₹3,000.00 left on the loan after this month')).toBeInTheDocument()
-    expect(within(dialog).queryByRole('button', { name: 'Remove Loan repayment LN-2026-000001' })).not.toBeInTheDocument()
-
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Skip Loan repayment LN-2026-000001 this month' }))
-
-    await waitFor(() => expect(mocked.skipSlipLoan).toHaveBeenCalledWith('slip-1', 'loan-1'))
-    expect(await within(dialog).findByText(/Loan LN-2026-000001 is not deducted this month/)).toBeInTheDocument()
   }, 20_000)
 
   it('does not offer to change or issue your own slip', async () => {
