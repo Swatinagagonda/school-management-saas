@@ -82,8 +82,8 @@ describe('Printing a timetable', () => {
     const breakRow = within(table).getByRole('row', { name: /Short break/ })
     expect(within(breakRow).getByRole('rowheader')).toHaveAttribute('colspan', '3')
     expect(breakRow).toHaveTextContent('Short break · 09:15–09:30')
-    // "Printed on 01 Nov 2026": a short month name.
-    expect(screen.getByTestId('print-footer')).toHaveTextContent(/^Printed on \d{2} [A-Z][a-z]{2} \d{4}$/)
+    // "Printed on 01 Nov 2026": a short month name; " by …" follows when someone is signed in (2026-11-06).
+    expect(screen.getByTestId('print-footer')).toHaveTextContent(/^Printed on \d{2} [A-Z][a-z]{2} \d{4}( by .+)?$/)
     expect(timetable.fetchSectionTimetable).toHaveBeenCalledWith('s1')
   })
 
