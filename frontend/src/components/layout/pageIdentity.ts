@@ -42,7 +42,7 @@ const PORTAL_PAGES: { to: string; icon: LucideIcon; group: string }[] = [
   { to: '/portal/children', icon: Users, group: 'Children' },
   { to: '/portal/me', icon: UserRound, group: 'My records' },
   { to: '/portal/notices', icon: Megaphone, group: 'Notices' },
-  { to: '/portal/notifications', icon: Bell, group: 'Inbox' },
+  { to: '/portal/notifications', icon: Bell, group: 'My alerts' },
   { to: '/portal/leave', icon: CalendarOff, group: 'Leave' },
   { to: '/portal', icon: Home, group: 'Home' },
 ]

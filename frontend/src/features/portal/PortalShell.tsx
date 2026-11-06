@@ -1,30 +1,40 @@
+import { useQuery } from '@tanstack/react-query'
 import {
   ArrowLeftRight,
+  Award,
   Bell,
-  ChevronDown,
+  BookOpenCheck,
+  CalendarCheck2,
   CalendarOff,
+  CalendarRange,
+  ChevronDown,
+  CreditCard,
   Home,
   KeyRound,
   LogOut,
   Megaphone,
+  Receipt,
   UserRound,
-  Users,
   type LucideIcon,
 } from 'lucide-react'
-import { Suspense, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Suspense, useMemo, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { fetchPortalDashboard } from '@/api/endpoints/portal'
+import { PersonPhoto } from '@/components/ui/PersonPhoto'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { OfflineBanner } from '@/components/OfflineBanner'
 import { MyPhoto } from '@/components/ui/MyPhoto'
 import { Menu, type MenuItem } from '@/components/ui/Menu'
 import { PageSkeleton } from '@/components/ui/States'
-import { isPortalOnly, PARENT_PERMISSION, STUDENT_PERMISSION } from '@/features/auth/access'
+import { FEES_PERMISSION, isPortalOnly, PARENT_PERMISSION } from '@/features/auth/access'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { SwitchAccountDialog } from '@/features/auth/SwitchAccountDialog'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { cn } from '@/lib/cn'
 import { SchoolMark } from '@/components/layout/SchoolMark'
+import { readLastChild, rememberChild } from './lastChild'
+import { PortalChildContext, type PortalChild } from './portalChild'
 
 interface PortalNavItem {
   label: string
@@ -56,13 +66,51 @@ export function PortalShell() {
   const [switching, setSwitching] = useState(false)
   const product = isParent ? 'Parent Portal' : 'Student Portal'
 
+  // Whose records: the student's own, or the child a parent chose (owner, 2026-11-06). The chosen child
+  // follows the address when it names one, else the one chosen last, else the first.
+  const navigate = useNavigate()
+  const dashboard = useQuery({ queryKey: ['portal', 'dashboard'], queryFn: fetchPortalDashboard })
+  const cards = useMemo(() => dashboard.data?.children ?? [], [dashboard.data])
+  const fromAddress = /^\/portal\/children\/([^/]+)/.exec(location.pathname)?.[1]
+  const [picked, setPicked] = useState(() => readLastChild(user?.id))
+  const chosen = isParent
+    ? (cards.find((c) => c.id === fromAddress) ?? cards.find((c) => c.id === picked) ?? cards[0] ?? null)
+    : (cards[0] ?? null)
+  const root = !chosen ? null : isParent ? `/portal/children/${chosen.id}` : '/portal/me'
+  const child: PortalChild = {
+    cards,
+    chosen,
+    root,
+    student: !isParent,
+    choose: (id) => {
+      setPicked(id)
+      rememberChild(user?.id, id)
+      // On one child's page, the same page for the other child.
+      const rest = /^\/portal\/children\/[^/]+(\/.*)?$/.exec(location.pathname)
+      if (rest) navigate(`/portal/children/${id}${rest[1] ?? ''}`)
+    },
+  }
+
+  // One row (owner, 2026-11-06): Home, the chosen child's pages, then the school's Notices and My alerts.
+  // Every page and old address is kept; "My records" and "Children" are no longer a level of their own.
   const items: PortalNavItem[] = [{ label: 'Home', to: '/portal', icon: Home, end: true }]
-  if (isParent) items.push({ label: 'Children', to: '/portal/children', icon: Users })
-  // Parents ask for their children's leave; a student does not ask for their own.
-  if (isParent) items.push({ label: 'Leave', to: '/portal/leave', icon: CalendarOff })
-  if (can(STUDENT_PERMISSION)) items.push({ label: 'My records', to: '/portal/me', icon: UserRound })
+  if (root) {
+    items.push(
+      { label: 'Attendance', to: `${root}/attendance`, icon: CalendarCheck2 },
+      { label: 'Results', to: `${root}/results`, icon: Award },
+      { label: 'Timetable', to: `${root}/timetable`, icon: CalendarRange },
+      { label: 'Homework', to: `${root}/homework`, icon: BookOpenCheck },
+      { label: 'Profile', to: root, icon: UserRound, end: true },
+    )
+    // Parents ask for their child's leave and see the fees; a student does neither.
+    if (isParent) items.push({ label: 'Leave', to: `${root}/leave`, icon: CalendarOff })
+    if (isParent && can(FEES_PERMISSION)) {
+      items.push({ label: 'Fees', to: `${root}/invoices`, icon: Receipt }, { label: 'Payments', to: `${root}/payments`, icon: CreditCard })
+    }
+  }
   items.push({ label: 'Notices', to: '/portal/notices', icon: Megaphone })
-  items.push({ label: 'Inbox', to: '/portal/notifications', icon: Bell })
+  // Personal alerts (owner, 2026-11-06: was Inbox); the bell opens the same page.
+  items.push({ label: 'My alerts', to: '/portal/notifications', icon: Bell })
 
   // A login with no email signs in with a code sent to its phone: it has no password to change.
   const byPhone = Boolean(user && !user.email)
@@ -141,8 +189,46 @@ export function PortalShell() {
           </div>
         </div>
 
-        {/* Tabs from sm up */}
-        <nav aria-label="Portal" className="hidden border-b border-ink-200/70 bg-white/90 backdrop-blur-md sm:block">
+        <div className="border-b border-ink-200/70 bg-white/90 backdrop-blur-md">
+        {/* Whose records: the child's name and class, with chips to switch child. */}
+        {chosen && (
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-2.5 sm:px-6 lg:px-8">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <PersonPhoto name={chosen.fullName} photoUrl={chosen.photoUrl} size="sm" />
+              <p className="min-w-0 truncate text-sm">
+                <span className="font-semibold text-ink-900">{chosen.fullName}</span>
+                <span className="text-ink-500">
+                  {' · '}
+                  {[chosen.className, chosen.sectionName].filter(Boolean).join(' - ') || 'Not placed in a class'}
+                </span>
+              </p>
+            </div>
+            {isParent && cards.length > 1 && (
+              <div role="tablist" aria-label="Choose a child" className="flex flex-wrap gap-1.5">
+                {cards.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={c.id === chosen.id}
+                    onClick={() => child.choose(c.id)}
+                    className={cn(
+                      'min-h-8 rounded-full border px-3 text-xs font-medium transition-colors',
+                      c.id === chosen.id
+                        ? 'border-brand-300 bg-brand-50 text-brand-800'
+                        : 'border-ink-200 bg-white text-ink-700 hover:border-ink-300',
+                    )}
+                  >
+                    {c.fullName.split(' ')[0]}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* One row on every screen; on a phone it scrolls sideways. */}
+        <nav aria-label="Portal">
           <ul className="scroll-thin mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 py-2 sm:px-6 lg:px-8">
             {items.map((item) => (
               <li key={item.to}>
@@ -165,53 +251,19 @@ export function PortalShell() {
             ))}
           </ul>
         </nav>
+        </div>
       </header>
 
-      {/* Bottom padding keeps the last card clear of the phone tab bar. */}
-      <main id="portal-content" className="pb-24 sm:pb-0">
-        <ErrorBoundary key={location.pathname}>
-          <Suspense fallback={<PageSkeleton />}>
-            <Outlet />
-          </Suspense>
-        </ErrorBoundary>
+      <main id="portal-content">
+        <PortalChildContext.Provider value={child}>
+          <ErrorBoundary key={location.pathname}>
+            <Suspense fallback={<PageSkeleton />}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
+        </PortalChildContext.Provider>
       </main>
 
-      {/* Bottom tab bar below sm */}
-      <nav
-        aria-label="Portal"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-ink-200/80 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_-8px_rgb(15_23_42/0.12)] backdrop-blur-md sm:hidden"
-      >
-        <ul className="grid px-1" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-          {items.map((item) => (
-            <li key={item.to}>
-              <NavLink
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) =>
-                  cn(
-                    'group flex flex-col items-center gap-1 py-2 text-[11px] font-medium transition-colors',
-                    isActive ? 'text-brand-700' : 'text-ink-500',
-                  )
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <span
-                      className={cn(
-                        'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
-                        isActive ? 'bg-brand-100' : 'group-hover:bg-ink-100',
-                      )}
-                    >
-                      <item.icon className="size-5" aria-hidden="true" />
-                    </span>
-                    {item.label}
-                  </>
-                )}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
       {switching && <SwitchAccountDialog onClose={() => setSwitching(false)} />}
     </div>
   )
