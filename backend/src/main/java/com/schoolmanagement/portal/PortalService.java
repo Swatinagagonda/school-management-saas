@@ -212,6 +212,29 @@ public class PortalService {
     // Shared
     // =====================================================================
 
+    /**
+     * The portal home's "Due tomorrow" card: homework due on the next school day (days off and holidays
+     * skipped), for each visible child, or the student's own. Children with nothing due are left out.
+     */
+    public com.schoolmanagement.homework.dto.HomeworkDtos.DueNext homeworkDueNext() {
+        boolean parent = currentUser.has(PortalAccessResolver.PARENT_PERMISSION);
+        List<Student> subjects = parent
+                ? access.children().stream().map(StudentGuardian::getStudent).toList()
+                : List.of(access.self());
+        LocalDate due = homeworkService.nextSchoolDay(null);
+        List<com.schoolmanagement.homework.dto.HomeworkDtos.ChildDue> children = subjects.stream()
+                .map(student -> new com.schoolmanagement.homework.dto.HomeworkDtos.ChildDue(
+                        student.getUuid(), student.fullName(),
+                        homework(student).stream()
+                                .filter(h -> h.dueOn().equals(due))
+                                .map(h -> new com.schoolmanagement.homework.dto.HomeworkDtos.DueItem(
+                                        h.subjectName(), h.body().strip().split("\\R", 2)[0]))
+                                .toList()))
+                .filter(c -> !c.items().isEmpty())
+                .toList();
+        return new com.schoolmanagement.homework.dto.HomeworkDtos.DueNext(due, children);
+    }
+
     /** One card per visible child for a parent; the student's own card for a student. */
     public PortalDashboard dashboard() {
         boolean fees = currentUser.has(FEES_PERMISSION);
@@ -342,7 +365,6 @@ public class PortalService {
                 .toList();
     }
 
-    /** The section timetable, while the student is placed in one this session. */
     /** Homework set for the student's own section this year; none when they are not in a class. */
     private List<com.schoolmanagement.homework.dto.HomeworkDtos.HomeworkResponse> homework(Student student) {
         return enrollmentOf(student, sessions.findByCurrentTrue())
@@ -359,6 +381,7 @@ public class PortalService {
         return homeworkService.fileForSection(fileId, enrollment.getSection());
     }
 
+    /** The section timetable, while the student is placed in one this session. */
     private TimetableGridResponse timetable(Student student) {
         Enrollment enrollment = enrollmentOf(student, sessions.findByCurrentTrue())
                 .filter(e -> e.getStatus() == EnrollmentStatus.ENROLLED)

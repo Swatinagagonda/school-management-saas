@@ -64,6 +64,21 @@ public class MessagingSettings extends TenantAware {
     @Column(name = "payment_receipts_enabled", nullable = false)
     private boolean paymentReceiptsEnabled = true;
 
+    /** Homework (owner, 2026-11-06): one message each evening at this time, for the next school day. */
+    @Column(name = "homework_enabled", nullable = false)
+    private boolean homeworkEnabled = true;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "homework_route", nullable = false, length = 20)
+    private AlertRoute homeworkRoute = AlertRoute.WHATSAPP_THEN_SMS;
+
+    @Column(name = "homework_send_at", nullable = false)
+    private LocalTime homeworkSendAt = LocalTime.of(18, 0);
+
+    /** The school day the evening homework message was last sent for; never twice for one day. */
+    @Column(name = "homework_sent_for")
+    private LocalDate homeworkSentFor;
+
     @Column(name = "daily_cap", nullable = false)
     private int dailyCap = 500;
 
@@ -77,6 +92,7 @@ public class MessagingSettings extends TenantAware {
             case FEE_DUE_SOON, FEE_OVERDUE -> feeRemindersEnabled;
             case RESULTS_PUBLISHED -> resultsEnabled;
             case PAYMENT_RECEIVED -> paymentReceiptsEnabled;
+            case HOMEWORK -> homeworkEnabled;
         };
     }
 
@@ -86,6 +102,7 @@ public class MessagingSettings extends TenantAware {
             case ABSENCE -> absenceRoute;
             case FEE_DUE_SOON, FEE_OVERDUE, PAYMENT_RECEIVED -> feeRoute;
             case RESULTS_PUBLISHED -> resultsRoute;
+            case HOMEWORK -> homeworkRoute;
         };
     }
 
@@ -191,6 +208,38 @@ public class MessagingSettings extends TenantAware {
 
     public void setPaymentReceiptsEnabled(boolean paymentReceiptsEnabled) {
         this.paymentReceiptsEnabled = paymentReceiptsEnabled;
+    }
+
+    public boolean isHomeworkEnabled() {
+        return homeworkEnabled;
+    }
+
+    public void setHomeworkEnabled(boolean homeworkEnabled) {
+        this.homeworkEnabled = homeworkEnabled;
+    }
+
+    public AlertRoute getHomeworkRoute() {
+        return homeworkRoute;
+    }
+
+    public void setHomeworkRoute(AlertRoute homeworkRoute) {
+        this.homeworkRoute = homeworkRoute;
+    }
+
+    public LocalTime getHomeworkSendAt() {
+        return homeworkSendAt;
+    }
+
+    public void setHomeworkSendAt(LocalTime homeworkSendAt) {
+        this.homeworkSendAt = homeworkSendAt;
+    }
+
+    public LocalDate getHomeworkSentFor() {
+        return homeworkSentFor;
+    }
+
+    public void setHomeworkSentFor(LocalDate homeworkSentFor) {
+        this.homeworkSentFor = homeworkSentFor;
     }
 
     public int getDailyCap() {

@@ -1,5 +1,12 @@
 import { apiClient } from '../client'
-import type { Homework, HomeworkLists, HomeworkPayload, HomeworkPostOption } from '../types'
+import type {
+  Homework,
+  HomeworkAlertSettings,
+  HomeworkLists,
+  HomeworkPayload,
+  HomeworkPostOption,
+  HomeworkSummary,
+} from '../types'
 
 /* Homework for staff (owner, 2026-11-06). The portal's own calls are in portal.ts. */
 
@@ -31,6 +38,27 @@ export async function updateHomework(id: string, payload: HomeworkPayload): Prom
 
 export async function repeatHomework(id: string, dueOn: string): Promise<Homework> {
   const { data } = await apiClient.post<Homework>(`/homework/${id}/repeat`, { dueOn })
+  return data
+}
+
+/** Urgent: sent to families at once, and left out of the evening message. */
+export async function sendHomeworkNow(id: string): Promise<Homework> {
+  const { data } = await apiClient.post<Homework>(`/homework/${id}/send-now`)
+  return data
+}
+
+export async function fetchHomeworkSummary(): Promise<HomeworkSummary> {
+  const { data } = await apiClient.get<HomeworkSummary>('/homework/summary')
+  return data
+}
+
+export async function fetchHomeworkAlertSettings(): Promise<HomeworkAlertSettings> {
+  const { data } = await apiClient.get<HomeworkAlertSettings>('/messaging/settings/homework')
+  return data
+}
+
+export async function saveHomeworkAlertSettings(settings: HomeworkAlertSettings): Promise<HomeworkAlertSettings> {
+  const { data } = await apiClient.put<HomeworkAlertSettings>('/messaging/settings/homework', settings)
   return data
 }
 

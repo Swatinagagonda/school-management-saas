@@ -16,5 +16,8 @@ public enum ParentAlert {
     RESULTS_PUBLISHED,
 
     /** A fee paid online was received and recorded: the receipt number (STEP 2C-b). */
-    PAYMENT_RECEIVED
+    PAYMENT_RECEIVED,
+
+    /** Homework due on the next school day, each evening; or one urgent homework, sent at once (owner, 2026-11-06). */
+    HOMEWORK
 }

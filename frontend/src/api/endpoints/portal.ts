@@ -2,6 +2,7 @@ import { apiClient } from '../client'
 import type {
   AttendanceSummaryResponse,
   Homework,
+  HomeworkDueNext,
   InvoiceSummary,
   PortalChild,
   PortalDashboard,
@@ -97,6 +98,12 @@ export async function fetchTimetable(scope: PortalScope): Promise<TimetableGridR
 /** Homework set for the child's own section this year, soonest due first. */
 export async function fetchHomework(scope: PortalScope): Promise<Homework[]> {
   const { data } = await apiClient.get<Homework[]>(`${base(scope)}/homework`)
+  return data
+}
+
+/** Homework due on the next school day, for each child (or the student's own); children with none left out. */
+export async function fetchHomeworkDueNext(): Promise<HomeworkDueNext> {
+  const { data } = await apiClient.get<HomeworkDueNext>('/portal/homework/due-next')
   return data
 }
 

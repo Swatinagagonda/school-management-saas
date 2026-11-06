@@ -1746,7 +1746,7 @@ export interface CombinedResultPrint {
 // Parent alerts by SMS and WhatsApp (STEP 2G-a)
 // ---------------------------------------------------------------------------
 
-export type ParentAlert = 'ABSENCE' | 'FEE_DUE_SOON' | 'FEE_OVERDUE' | 'RESULTS_PUBLISHED' | 'PAYMENT_RECEIVED'
+export type ParentAlert = 'ABSENCE' | 'FEE_DUE_SOON' | 'FEE_OVERDUE' | 'RESULTS_PUBLISHED' | 'PAYMENT_RECEIVED' | 'HOMEWORK'
 export type AlertRoute = 'WHATSAPP_THEN_SMS' | 'SMS' | 'WHATSAPP'
 export type MessageChannel = 'SMS' | 'WHATSAPP'
 export type OutboxStatus = 'QUEUED' | 'SENDING' | 'SENT' | 'TEST' | 'FAILED' | 'SKIPPED'
@@ -1951,6 +1951,7 @@ export type NotificationType =
   | 'INVOICE_GENERATED'
   | 'RESULT_PUBLISHED'
   | 'RESULT_CORRECTED'
+  | 'HOMEWORK'
   | 'LEAVE'
   | 'ANNOUNCEMENT'
   | 'SYSTEM'
@@ -2934,6 +2935,30 @@ export interface Homework {
   mine: boolean
   files: HomeworkFileRef[]
   postedAt: string
+  /** When the poster sent it to families at once as urgent; null when it waits for the evening message. */
+  sentNowAt: string | null
+}
+
+/** The teacher's dashboard card. */
+export interface HomeworkSummary {
+  postedThisWeek: number
+  weekStart: string
+  /** For each section the reader is class teacher of: today's subjects on its timetable. */
+  classToday: { sectionName: string; subjects: { subjectName: string; set: boolean }[] }[]
+}
+
+/** The portal home's card: homework due on the next school day, child by child. */
+export interface HomeworkDueNext {
+  dueOn: string
+  children: { childId: string; childName: string; items: { subjectName: string; firstLine: string }[] }[]
+}
+
+/** The evening homework message, on the Parent alerts settings page. */
+export interface HomeworkAlertSettings {
+  enabled: boolean
+  route: AlertRoute
+  /** "18:00" or "18:00:00". */
+  sendAt: string
 }
 
 export interface HomeworkLists {

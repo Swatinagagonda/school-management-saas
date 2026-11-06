@@ -5,6 +5,7 @@ import com.schoolmanagement.homework.dto.HomeworkDtos.HomeworkRequest;
 import com.schoolmanagement.homework.dto.HomeworkDtos.HomeworkResponse;
 import com.schoolmanagement.homework.dto.HomeworkDtos.PostOption;
 import com.schoolmanagement.homework.dto.HomeworkDtos.RepeatRequest;
+import com.schoolmanagement.homework.dto.HomeworkDtos.TeacherSummary;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -38,9 +39,25 @@ import java.util.UUID;
 public class HomeworkController {
 
     private final HomeworkService service;
+    private final HomeworkAlertService alerts;
 
-    public HomeworkController(HomeworkService service) {
+    public HomeworkController(HomeworkService service, HomeworkAlertService alerts) {
         this.service = service;
+        this.alerts = alerts;
+    }
+
+    @GetMapping("/summary")
+    @PreAuthorize("hasAuthority('homework:post')")
+    @Operation(summary = "The teacher's dashboard card: posted this week, and today's subjects for their class")
+    public ResponseEntity<TeacherSummary> summary() {
+        return ResponseEntity.ok(service.summary());
+    }
+
+    @PostMapping("/{id}/send-now")
+    @PreAuthorize("hasAuthority('homework:post')")
+    @Operation(summary = "Send your urgent homework to families at once; it is left out of the evening message")
+    public ResponseEntity<HomeworkResponse> sendNow(@PathVariable UUID id) {
+        return ResponseEntity.ok(alerts.sendNow(id));
     }
 
     @GetMapping

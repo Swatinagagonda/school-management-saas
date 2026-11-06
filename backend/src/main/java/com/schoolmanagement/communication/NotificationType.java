@@ -26,6 +26,9 @@ public enum NotificationType {
     /** Leave was asked for, decided, or called off. */
     LEAVE,
 
+    /** Homework due on the next school day, or one sent at once as urgent. */
+    HOMEWORK,
+
     /** Operational message from the school, not tied to a notice. */
     ANNOUNCEMENT,
 
