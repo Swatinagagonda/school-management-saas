@@ -82,6 +82,15 @@ public class ResultController {
         return ResponseEntity.ok(resultService.classResults(examId, sectionId));
     }
 
+    @GetMapping("/students/{studentId}")
+    @PreAuthorize("hasAuthority('result:read')")
+    @Operation(summary = "Every published exam a student sat, in every school year, with percentage, grade and outcome")
+    public ResponseEntity<java.util.List<com.schoolmanagement.exams.dto.StudentExamResult>> studentHistory(
+            @PathVariable UUID studentId) {
+
+        return ResponseEntity.ok(resultService.studentHistory(studentId));
+    }
+
     @GetMapping("/exams/{examId}/students/{studentId}")
     @PreAuthorize("hasAuthority('result:read')")
     @Operation(summary = "One student's full result, with subject lines, grade and rank")

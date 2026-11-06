@@ -32,6 +32,9 @@ public record StudentSummary(
         String className,
         String sectionName,
         /** API path of the photo, or null. */
-        String photoUrl
+        String photoUrl,
+        /** When and why they left; null while at the school (the Former students list). */
+        LocalDate leftOn,
+        String leavingReason
 ) {
 }

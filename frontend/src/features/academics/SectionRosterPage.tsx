@@ -18,11 +18,12 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { BackLink, PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
-import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { PromoteDialog } from './PromoteDialog'
+import { Modal } from '@/components/ui/Modal'
+import { LeaveSchoolDialog } from '@/features/students/LeaveSchoolDialog'
 import { cn } from '@/lib/cn'
 import { showDate } from '@/lib/dates'
 
@@ -43,7 +44,6 @@ function byRoll(a: EnrollmentResponse, b: EnrollmentResponse): number {
  * as an error.
  */
 export function SectionRosterPage() {
-  const confirm = useConfirm()
   const toast = useToast()
   const { id: sectionId = '' } = useParams()
   const queryClient = useQueryClient()
@@ -58,6 +58,9 @@ export function SectionRosterPage() {
   /** Null until changed: the box then shows the next free roll number. */
   const [rollNumber, setRollNumber] = useState<string | null>(null)
   const [search, setSearch] = useState('')
+  // Withdraw asks first: out of this class only, or left the school (owner, 2026-11-06).
+  const [withdrawing, setWithdrawing] = useState<EnrollmentResponse | null>(null)
+  const [leaving, setLeaving] = useState<EnrollmentResponse | null>(null)
   const [transferring, setTransferring] = useState<EnrollmentResponse | null>(null)
   const [transferTarget, setTransferTarget] = useState('')
   const [promoting, setPromoting] = useState(false)
@@ -156,15 +159,12 @@ export function SectionRosterPage() {
     }
   }
 
-  async function onWithdraw(entry: EnrollmentResponse) {
-    const confirmed = await confirm({
-      title: `Withdraw ${entry.studentName}?`,
-      description: `They are removed from ${entry.sectionName}. Their record is kept.`,
-      confirmLabel: 'Withdraw',
-      tone: 'danger',
-    })
-    if (!confirmed) return
+  function onWithdraw(entry: EnrollmentResponse) {
+    setWithdrawing(entry)
+  }
 
+  async function withdrawFromClassOnly(entry: EnrollmentResponse) {
+    setWithdrawing(null)
     await run(
       () => withdraw.mutateAsync(entry.id),
       'Could not withdraw this student.',
@@ -462,7 +462,7 @@ export function SectionRosterPage() {
                       >
                         Transfer
                       </Button>
-                      <Button variant="dangerGhost" size="sm" onClick={() => void onWithdraw(entry)}>
+                      <Button variant="dangerGhost" size="sm" onClick={() => onWithdraw(entry)}>
                         Withdraw
                       </Button>
                     </div>
@@ -473,6 +473,37 @@ export function SectionRosterPage() {
           )}
         </CardBody>
       </Card>
+      {withdrawing && (
+        <Modal
+          open
+          onClose={() => setWithdrawing(null)}
+          title={`Withdraw ${withdrawing.studentName}?`}
+          description={`Is ${withdrawing.studentName} only leaving ${withdrawing.sectionName}, or leaving the school? Their record is kept either way.`}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setWithdrawing(null)}>Cancel</Button>
+              <Button variant="secondary" onClick={() => void withdrawFromClassOnly(withdrawing)}>Only this class</Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  setLeaving(withdrawing)
+                  setWithdrawing(null)
+                }}
+              >
+                Left the school…
+              </Button>
+            </>
+          }
+        />
+      )}
+      {leaving && (
+        <LeaveSchoolDialog
+          student={{ id: leaving.studentId, fullName: leaving.studentName }}
+          open
+          onClose={() => setLeaving(null)}
+          onDone={() => toast.success(`${leaving.studentName} has left the school; their record is kept.`)}
+        />
+      )}
     </PageContainer>
   )
 }

@@ -136,4 +136,16 @@ public interface StudentRepository
 
     /** Everyone with a stored photo, for the one-off metadata clean-up. */
     List<Student> findAllByPhotoUrlIsNotNull();
+
+    // Whether a student has a real school history, so may not be archived (owner, 2026-11-06): only a record
+    // made by mistake, with no fee bills, marks or attendance, can be. Real students are marked as left.
+
+    @Query("SELECT COUNT(i) > 0 FROM Invoice i WHERE i.student.id = :studentId")
+    boolean hasFeeBills(@Param("studentId") Long studentId);
+
+    @Query("SELECT COUNT(r) > 0 FROM ExamResult r WHERE r.student.id = :studentId")
+    boolean hasMarks(@Param("studentId") Long studentId);
+
+    @Query("SELECT COUNT(a) > 0 FROM AttendanceRecord a WHERE a.student.id = :studentId")
+    boolean hasAttendance(@Param("studentId") Long studentId);
 }

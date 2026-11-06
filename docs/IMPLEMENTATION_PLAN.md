@@ -3859,6 +3859,24 @@ look is otherwise unchanged (the weekday keeps its comma). The chart labels alre
 portal's dates ("6 Sep 2026") and the printed timetable's "Printed on 01 Sep 2026" follow too. Fee prints keep
 full month names ("September 2026").
 
+### Former students (2026-11-06)
+
+- **Never deleted:** Archive is refused for a student with fee bills, marks or attendance ("Mark them as
+  Withdrawn, Transferred or Passed out instead"); it stays for records made by mistake.
+- **Leaving:** marking a student Withdrawn, Transferred or Passed out (Graduated, now shown as "Passed out")
+  opens a form: left as, date left, reason. It warns when fees are unpaid but never blocks. The day and reason
+  are kept on the student (V43: `left_on`, `leaving_reason`). Withdrawn and Transferred end this year's class
+  place, as Withdraw on the class list does; Passed out keeps it, so final results stay with the class.
+  Coming back clears the day and reason.
+- **Class list Withdraw** asks "Only this class" or "Left the school…" (the same form).
+- **Lists:** the Students list starts on Active (All statuses is one choice away). A **Former students** tab
+  beside Students lists those who left, filtered by the school year they left in and searched by name or
+  admission number (`former`, `leftFrom`, `leftTo` on the student list).
+- **A student's page** shows their School years, their Results in every year (new read-only
+  `GET /api/v1/results/students/{id}`, `result:read`) and a Fees summary.
+- No permission changes. Tests in `AcademicsServiceTest`, `FeeServiceTest` (written, not run) and
+  `FormerStudents.test.tsx`.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

@@ -358,6 +358,21 @@ class FeeServiceTest {
         }
 
         @Test
+        @DisplayName("a student with fee bills cannot be archived; they are marked as left instead")
+        void billedStudentIsNotArchived() {
+            structure(new BigDecimal("5000.00"));
+            StudentDetail ayesha = enrolledStudent("Ayesha");
+            generate(APRIL);
+
+            assertThatThrownBy(() -> as(() -> {
+                students.delete(ayesha.id());
+                return null;
+            }))
+                    .isInstanceOf(com.schoolmanagement.common.error.BusinessRuleException.class)
+                    .hasMessageContaining("Mark them as Withdrawn, Transferred or Passed out instead");
+        }
+
+        @Test
         @DisplayName("an invoice adds up: gross minus discount equals net")
         void invoiceArithmetic() {
             structure(new BigDecimal("5000.00"));

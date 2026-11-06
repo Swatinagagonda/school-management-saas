@@ -2,6 +2,8 @@ package com.schoolmanagement.exams;
 
 import com.schoolmanagement.academics.AcademicStructureService;
 import com.schoolmanagement.academics.section.Section;
+import com.schoolmanagement.exams.dto.StudentExamResult;
+import com.schoolmanagement.people.enrollment.EnrollmentStatus;
 import com.schoolmanagement.common.error.BusinessRuleException;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
 import com.schoolmanagement.exams.dto.ClassResultResponse;
@@ -54,6 +56,7 @@ public class ResultService {
     private final AcademicStructureService academics;
     private final GradingService grading;
     private final CurrentUser currentUser;
+    private final ExamRepository examRepository;
 
     public ResultService(ExamService examService,
                          ExamScheduleRepository scheduleRepository,
@@ -62,7 +65,8 @@ public class ResultService {
                          StudentRepository studentRepository,
                          AcademicStructureService academics,
                          GradingService grading,
-                         CurrentUser currentUser) {
+                         CurrentUser currentUser,
+                         ExamRepository examRepository) {
         this.examService = examService;
         this.scheduleRepository = scheduleRepository;
         this.resultRepository = resultRepository;
@@ -71,6 +75,7 @@ public class ResultService {
         this.academics = academics;
         this.grading = grading;
         this.currentUser = currentUser;
+        this.examRepository = examRepository;
     }
 
     /** Permission that distinguishes staff from a family viewing their own child. */
@@ -160,6 +165,39 @@ public class ResultService {
                 .findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "No result for %s in %s".formatted(student.fullName(), exam.getName())));
+    }
+
+    /**
+     * Every published exam a student sat, in every school year they were placed, newest first, with their
+     * percentage, grade and outcome (owner, 2026-11-06: a former student's marks can still be found). Worked
+     * out against that year's class, with the student counted even if they have since left it.
+     */
+    @Transactional(readOnly = true)
+    public List<StudentExamResult> studentHistory(UUID studentId) {
+        Student student = studentRepository.findByUuid(studentId)
+                .orElseThrow(() -> ResourceNotFoundException.of("Student", studentId));
+        List<StudentExamResult> history = new ArrayList<>();
+        for (Enrollment placed : enrollmentRepository.findByStudentIdOrderByEnrolledOnDesc(student.getId())) {
+            if (placed.getStatus() == EnrollmentStatus.TRANSFERRED_OUT) {
+                continue; // moved to another section that year; their marks are counted there
+            }
+            Section section = placed.getSection();
+            List<Enrollment> peers = new ArrayList<>(
+                    enrollmentRepository.findEnrolledInSection(section.getId(), placed.getSession().getId()));
+            if (peers.stream().noneMatch(peer -> peer.getId().equals(placed.getId()))) {
+                peers.add(placed);
+            }
+            for (Exam exam : examRepository.findPublishedForClass(placed.getSession().getId(), section.getSchoolClass().getId())) {
+                computeFor(exam, section, peers).stream()
+                        .filter(result -> result.studentId().equals(student.getUuid()))
+                        .findFirst()
+                        .ifPresent(result -> history.add(new StudentExamResult(
+                                exam.getUuid(), exam.getName(), placed.getSession().getName(),
+                                section.getSchoolClass().getName(), section.getName(), section.getUuid(),
+                                result.percentage(), result.grade(), result.outcome())));
+            }
+        }
+        return history;
     }
 
     // =====================================================================
