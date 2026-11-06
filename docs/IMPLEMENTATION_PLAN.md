@@ -3978,6 +3978,23 @@ unchanged. One test in `ExamServiceTest`.
 - Next: the documents proof PDF (Download proof once one document is received; missing ones "Not received
   yet"), on the same letterhead.
 
+### Portal home for daily use (2026-11-06)
+
+- Order (phone; on a laptop the first two sit left, the last two right): Homework due from today on (up to
+  five, soonest first, "All homework"), Today's timetable (the period under way marked; "No school today"
+  on a day off), the school's pinned notices (else the latest two), then attendance, the latest published
+  result (percentage and grade) and, for parents, the fee balance, each opening its page.
+- A parent with several children sees one at a time; chips switch the child, and the last one chosen comes
+  back (this browser only). A student not placed in a class this year sees one clear line instead of empty
+  boxes. The "Due tomorrow" card's job moved into the Homework block (the card was removed).
+- Menu: Inbox is now **My alerts** (personal messages); the bell with its count opens the same page; Notices
+  stays for school announcements. Tests: `PortalHome.test.tsx` (written, not run).
+- **One menu row** (owner, 2026-11-06): Home · Attendance · Results · Timetable · Homework · Profile ·
+  (parents: Leave · Fees · Payments) · Notices · My alerts, for the chosen child. The child's name and class
+  sit above the row, with chips to switch child for parents (the last one remembered). "My records" and
+  "Children" are no longer levels of their own, and the phone's bottom bar is gone: the row scrolls
+  sideways. Every page and old address still works (`/portal/me`, `/portal/children`, `/portal/leave`).
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

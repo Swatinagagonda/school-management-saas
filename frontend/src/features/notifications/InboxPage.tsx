@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import {
   fetchChannelStatus,
@@ -57,6 +57,8 @@ function formatWhen(value: string): string {
 export function InboxPage() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  // In the portal these are "My alerts" (owner, 2026-11-06), apart from the school's Notices.
+  const inPortal = useLocation().pathname.startsWith('/portal')
 
   const [unreadOnly, setUnreadOnly] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -96,8 +98,8 @@ export function InboxPage() {
   return (
     <PageContainer width="narrow">
       <PageHeader
-        title="Notifications"
-        description="Everything the school has sent you."
+        title={inPortal ? 'My alerts' : 'Notifications'}
+        description={inPortal ? 'Messages just for you: absences, results, homework and fees. School announcements are under Notices.' : 'Everything the school has sent you.'}
         action={
           <Button
             variant="secondary"

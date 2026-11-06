@@ -222,8 +222,9 @@ describe('A child', () => {
     expect(screen.getByText('ADM-001')).toBeInTheDocument()
     expect(screen.getByText('Mother')).toBeInTheDocument()
 
-    const tabs = within(screen.getByRole('navigation', { name: 'Sections' }))
-    expect(tabs.getByRole('link', { name: 'Fees' })).toBeInTheDocument()
+    // One menu row since 2026-11-06: the child's pages sit in the portal's own navigation.
+    const tabs = within(screen.getAllByRole('navigation', { name: 'Portal' })[0]!)
+    expect(await tabs.findByRole('link', { name: 'Fees' })).toBeInTheDocument()
     expect(tabs.getByRole('link', { name: 'Payments' })).toBeInTheDocument()
     expect(api.fetchProfile).toHaveBeenCalledWith({ kind: 'child', childId: CHILD })
   })
@@ -349,7 +350,9 @@ describe('Fees (portal:fees)', () => {
     // Wait for the child page itself: the dashboard card also has the
     // child's name as a heading, so that alone would not prove we arrived.
     await router.navigate(`/portal/children/${CHILD}`)
-    const tabs = within(await screen.findByRole('navigation', { name: 'Sections' }))
+    await screen.findByRole('heading', { name: 'Ayesha Khan' })
+    const tabs = within(screen.getAllByRole('navigation', { name: 'Portal' })[0]!)
+    expect(await tabs.findByRole('link', { name: 'Leave' })).toBeInTheDocument()
     expect(tabs.queryByRole('link', { name: 'Fees' })).not.toBeInTheDocument()
     expect(tabs.queryByRole('link', { name: 'Payments' })).not.toBeInTheDocument()
   })
