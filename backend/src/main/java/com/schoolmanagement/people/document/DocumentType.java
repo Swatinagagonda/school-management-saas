@@ -21,6 +21,11 @@ public class DocumentType extends TenantAware {
     @Column(name = "display_order", nullable = false)
     private int displayOrder;
 
+    /** Whose list: the students' or the staff's (owner, 2026-11-07). */
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    @Column(name = "audience", nullable = false, length = 10, updatable = false)
+    private DocumentAudience audience = DocumentAudience.STUDENT;
+
     /** Taken off the list but kept, because a student's record uses it. */
     @Column(name = "archived", nullable = false)
     private boolean archived;
@@ -29,8 +34,17 @@ public class DocumentType extends TenantAware {
     }
 
     public DocumentType(String name, int displayOrder) {
+        this(name, displayOrder, DocumentAudience.STUDENT);
+    }
+
+    public DocumentType(String name, int displayOrder, DocumentAudience audience) {
         this.name = name;
         this.displayOrder = displayOrder;
+        this.audience = audience;
+    }
+
+    public DocumentAudience getAudience() {
+        return audience;
     }
 
     public UUID getUuid() {

@@ -42,6 +42,9 @@ const ResetPasswordPage = page(() => import('@/features/auth/ResetPasswordPage')
 const DashboardPage = page(() => import('@/features/dashboard/DashboardPage'), 'DashboardPage')
 
 const StudentsListPage = page(() => import('@/features/students/StudentsListPage'), 'StudentsListPage')
+const JoiningDocumentsStep = page(() => import('@/features/staff/joining/JoiningDocumentsStep'), 'JoiningDocumentsStep')
+const JoiningClassesStep = page(() => import('@/features/staff/joining/JoiningClassesStep'), 'JoiningClassesStep')
+const JoiningDonePage = page(() => import('@/features/staff/joining/JoiningDonePage'), 'JoiningDonePage')
 const AdmissionDocumentsStep = page(() => import('@/features/students/admission/AdmissionDocumentsStep'), 'AdmissionDocumentsStep')
 const AdmissionDonePage = page(() => import('@/features/students/admission/AdmissionDonePage'), 'AdmissionDonePage')
 const FormerStudentsPage = page(() => import('@/features/students/FormerStudentsPage'), 'FormerStudentsPage')
@@ -275,6 +278,10 @@ export const router = createBrowserRouter([
       // Teachers and staff.
       { path: 'staff', element: <StaffListPage /> },
       { path: 'staff/new', element: <StaffFormPage /> },
+      // Adding a staff member in four steps (owner, 2026-11-07).
+      { path: 'staff/join/:id/documents', element: <JoiningDocumentsStep /> },
+      { path: 'staff/join/:id/classes', element: <JoiningClassesStep /> },
+      { path: 'staff/join/:id/done', element: <JoiningDonePage /> },
       { path: 'staff/attendance', element: <StaffAttendancePage /> },
       // Staff attendance across a month, like the students' (owner, 2026-11-06).
       { path: 'staff/attendance/monthly', element: <StaffMonthlyPage /> },

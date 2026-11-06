@@ -4025,6 +4025,19 @@ unchanged. One test in `ExamServiceTest`.
   receipt (once one document is in; Documents-Receipt-<name>-<admission no.>.pdf, also on the Documents
   card), Open student's page, Admit another student. Phone first: the buttons stay above the bottom bar.
 
+### Adding staff in four steps, and staff documents (2026-11-07)
+
+- Guide: 1 Staff profile (the existing form with the photo on the same step) · 2 Documents · 3 Classes and
+  subjects (teaching staff only; the existing teacher assignments) · 4 Done. Done: Download joining form
+  (`GET /staff/{id}/joining-form.pdf`, Joining-Form-<name>-<employee no.>.pdf, no salary on it), Download
+  document receipt (once one is in), Download staff ID card (existing preview), sign-in details when an
+  account was made (the email; the temporary password is never shown again), Open staff page, Add another.
+- Staff documents (V48): Settings › Documents has a Students list and a Staff list; staff start with Aadhaar
+  card, PAN card, educational certificates, experience or relieving letter, bank passbook copy, passport
+  photos. Each staff page has a Documents card (received, not received yet, returned; day, who, original or
+  copy); once someone has resigned or been terminated, "Originals to return" with Returned. Only the admin
+  and principal (`staff_document:manage`). No numbers, never an Aadhaar number, no scans.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

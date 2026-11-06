@@ -30,24 +30,27 @@ export function DocumentsSettingsPage() {
   const [newName, setNewName] = useState('')
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // Two lists side by side (owner, 2026-11-07): what families hand in, and what staff hand in.
+  const [audience, setAudience] = useState<'STUDENT' | 'STAFF'>('STUDENT')
 
-  const query = useQuery({ queryKey: ['document-types'], queryFn: fetchDocumentTypes })
+  const query = useQuery({ queryKey: ['document-types', audience], queryFn: () => fetchDocumentTypes(audience) })
   const list = query.data ?? []
   const refresh = () => {
     setError(null)
     void queryClient.invalidateQueries({ queryKey: ['document-types'] })
     void queryClient.invalidateQueries({ queryKey: ['students'] })
+    void queryClient.invalidateQueries({ queryKey: ['staff'] })
   }
   const failed = (err: unknown) => setError(err instanceof ApiError ? err.message : 'Could not save this.')
 
-  const add = useMutation({ mutationFn: addDocumentType, onSuccess: () => { setNewName(''); refresh() }, onError: failed })
+  const add = useMutation({ mutationFn: (name: string) => addDocumentType(name, audience), onSuccess: () => { setNewName(''); refresh() }, onError: failed })
   const rename = useMutation({
     mutationFn: ({ id, name }: { id: string; name: string }) => renameDocumentType(id, name),
     onSuccess: () => { setEditing(null); refresh() },
     onError: failed,
   })
   const remove = useMutation({ mutationFn: removeDocumentType, onSuccess: refresh, onError: failed })
-  const reorder = useMutation({ mutationFn: reorderDocumentTypes, onSuccess: refresh, onError: failed })
+  const reorder = useMutation({ mutationFn: (ids: string[]) => reorderDocumentTypes(ids, audience), onSuccess: refresh, onError: failed })
 
   function move(index: number, by: -1 | 1) {
     const ids = list.map((type) => type.id)
@@ -59,7 +62,9 @@ export function DocumentsSettingsPage() {
   async function onRemove(type: DocumentType) {
     const confirmed = await confirm({
       title: `Take "${type.name}" off the list?`,
-      description: 'New students will not be asked for it. Students who already handed it in keep it on their record.',
+      description: audience === 'STAFF'
+        ? 'New staff will not be asked for it. Staff who already handed it in keep it on their record.'
+        : 'New students will not be asked for it. Students who already handed it in keep it on their record.',
       confirmLabel: 'Take off the list',
       tone: 'danger',
     })
@@ -70,15 +75,31 @@ export function DocumentsSettingsPage() {
     <PageContainer>
       <PageHeader
         title="Documents"
-        description="What your school collects from families, such as the previous school's TC or a birth certificate."
+        description="What your school collects from families and from staff when they join. Only that each was handed in is kept: no numbers, no scans."
       />
       {error && <div className="mb-4"><Alert tone="danger">{error}</Alert></div>}
+
+      <div role="group" aria-label="Whose documents" className="mb-4 inline-flex rounded-lg bg-ink-100 p-1 text-sm">
+        {(['STUDENT', 'STAFF'] as const).map((a) => (
+          <button
+            key={a}
+            type="button"
+            aria-pressed={audience === a}
+            onClick={() => { setAudience(a); setEditing(null); setError(null) }}
+            className={`min-h-9 rounded-md px-4 font-medium ${audience === a ? 'bg-white text-ink-900 shadow-xs' : 'text-ink-600'}`}
+          >
+            {a === 'STUDENT' ? 'Students' : 'Staff'}
+          </button>
+        ))}
+      </div>
 
       <Card>
         <CardHeader
           title="Your document list"
           icon={<FileCheck2 className="size-[18px]" aria-hidden="true" />}
-          description="Shown on the admission form and on each student's page. Only whether a document was received is recorded: no numbers and no scans."
+          description={audience === 'STAFF'
+            ? "Shown when a staff member joins and on each staff member's page, for the admin and principal only. Never a number: no Aadhaar numbers, no scans."
+            : "Shown on the admission form and on each student's page. Only whether a document was received is recorded: no numbers and no scans."}
         />
         <CardBody className="p-0">
           {query.isPending && <TableSkeleton rows={5} columns={2} />}

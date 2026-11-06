@@ -62,8 +62,10 @@ public class StaffController {
 
     private final StaffService staffService;
     private final StaffLoginRoleService loginRoleService;
+    private final JoiningFormService joiningForms;
 
-    public StaffController(StaffService staffService, StaffLoginRoleService loginRoleService) {
+    public StaffController(StaffService staffService, StaffLoginRoleService loginRoleService, JoiningFormService joiningForms) {
+        this.joiningForms = joiningForms;
         this.staffService = staffService;
         this.loginRoleService = loginRoleService;
     }
@@ -144,6 +146,21 @@ public class StaffController {
     @Operation(summary = "Remove a staff member's photo")
     public ResponseEntity<StaffDetail> removePhoto(@PathVariable UUID id) {
         return ResponseEntity.ok(staffService.removePhoto(id));
+    }
+
+    /** The joining form as a PDF, named with the person's name and employee number (owner, 2026-11-07). */
+    @GetMapping("/{id}/joining-form.pdf")
+    @PreAuthorize("hasAuthority('staff:read')")
+    @Operation(summary = "The joining form as a PDF: Joining-Form-<name>-<employee no.>.pdf")
+    public ResponseEntity<byte[]> joiningForm(@PathVariable UUID id) {
+        JoiningFormService.FormFile file = joiningForms.form(id);
+        return ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                        org.springframework.http.ContentDisposition.attachment().filename(file.fileName()).build().toString())
+                .cacheControl(org.springframework.http.CacheControl.noStore())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(file.pdf());
     }
 
     @GetMapping("/{id}")

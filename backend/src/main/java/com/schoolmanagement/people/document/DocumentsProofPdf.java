@@ -43,6 +43,13 @@ final class DocumentsProofPdf {
     }
 
     static byte[] write(PdfLetterhead.Head school, String studentName, List<Detail> details, List<Line> lines) {
+        return write(school, studentName, details, lines,
+                "The school has received the documents marked below for this student.");
+    }
+
+    /** The same receipt with its own first line (a staff member's, owner 2026-11-07). */
+    static byte[] write(PdfLetterhead.Head school, String studentName, List<Detail> details, List<Line> lines,
+                        String intro) {
         try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             document.getDocumentInformation().setTitle("Documents received - " + studentName);
             document.getDocumentInformation().setCreator("EasyFlowSchool");
@@ -59,7 +66,7 @@ final class DocumentsProofPdf {
             y -= 32;
             centred(text, content, "Documents received", y, 17, true, INK);
             y -= 20;
-            centred(text, content, "The school has received the documents marked below for this student.", y, 9.5f, false, MUTED);
+            centred(text, content, intro, y, 9.5f, false, MUTED);
 
             // The student.
             y -= 28;

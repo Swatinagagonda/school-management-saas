@@ -91,6 +91,18 @@ export async function downloadAdmissionFormPdf(studentId: string): Promise<void>
   saveBlob(file.blob, file.fileName)
 }
 
+/** A staff member's joining form, "Joining-Form-<name>-<employee no.>.pdf" (owner, 2026-11-07). */
+export async function downloadJoiningForm(staffId: string): Promise<void> {
+  const file = await fetchPdf(`/staff/${staffId}/joining-form.pdf`, 'Joining-Form.pdf')
+  saveBlob(file.blob, file.fileName)
+}
+
+/** A staff member's document receipt (owner, 2026-11-07). */
+export async function downloadStaffDocumentsProof(staffId: string): Promise<void> {
+  const file = await fetchPdf(`/staff/${staffId}/documents/proof`, 'Documents-Receipt.pdf')
+  saveBlob(file.blob, file.fileName)
+}
+
 /** The family's proof of the documents received (owner, 2026-11-06), saved straight away. */
 export async function downloadDocumentsProof(studentId: string): Promise<void> {
   const file = await fetchPdf(`/students/${studentId}/documents/proof`, 'documents-received.pdf')

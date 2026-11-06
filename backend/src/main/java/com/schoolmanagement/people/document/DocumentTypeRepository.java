@@ -10,5 +10,5 @@ public interface DocumentTypeRepository extends JpaRepository<DocumentType, Long
 
     Optional<DocumentType> findByUuid(UUID uuid);
 
-    List<DocumentType> findByArchivedFalseOrderByDisplayOrderAscIdAsc();
+    List<DocumentType> findByAudienceAndArchivedFalseOrderByDisplayOrderAscIdAsc(DocumentAudience audience);
 }

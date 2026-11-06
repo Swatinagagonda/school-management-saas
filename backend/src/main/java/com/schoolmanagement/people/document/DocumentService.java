@@ -37,18 +37,25 @@ public class DocumentService {
             "Previous school TC", "Aadhaar card", "Birth certificate", "Study certificate",
             "Marks card", "Caste certificate", "Photos");
 
+    /** Every school's staff list starts with these (owner, 2026-11-07). */
+    public static final List<String> STAFF_STARTING_LIST = List.of(
+            "Aadhaar card", "PAN card", "Educational certificates", "Experience or relieving letter",
+            "Bank passbook copy", "Passport photos");
+
     private final DocumentTypeRepository types;
     private final StudentDocumentRepository documents;
+    private final StaffDocumentRepository staffDocuments;
     private final StudentRepository students;
     private final UserRepository users;
     private final CurrentUser currentUser;
     private final SchoolClock clock;
 
     public DocumentService(DocumentTypeRepository types, StudentDocumentRepository documents,
-                           StudentRepository students, UserRepository users, CurrentUser currentUser,
-                           SchoolClock clock) {
+                           StaffDocumentRepository staffDocuments, StudentRepository students, UserRepository users,
+                           CurrentUser currentUser, SchoolClock clock) {
         this.types = types;
         this.documents = documents;
+        this.staffDocuments = staffDocuments;
         this.students = students;
         this.users = users;
         this.currentUser = currentUser;
@@ -59,23 +66,35 @@ public class DocumentService {
     // The school's list (Settings)
     // =====================================================================
 
+    /** The students' list. */
     @Transactional(readOnly = true)
     public List<DocumentTypeResponse> list() {
-        return types.findByArchivedFalseOrderByDisplayOrderAscIdAsc().stream().map(DocumentService::toResponse).toList();
+        return list(DocumentAudience.STUDENT);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DocumentTypeResponse> list(DocumentAudience audience) {
+        return active(audience).stream().map(DocumentService::toResponse).toList();
+    }
+
+    /** Added to the students' list. */
+    @Transactional
+    public DocumentTypeResponse add(String name) {
+        return add(name, DocumentAudience.STUDENT);
     }
 
     @Transactional
-    public DocumentTypeResponse add(String name) {
-        List<DocumentType> current = types.findByArchivedFalseOrderByDisplayOrderAscIdAsc();
+    public DocumentTypeResponse add(String name, DocumentAudience audience) {
+        List<DocumentType> current = active(audience);
         requireUniqueName(current, name.trim(), null);
         int last = current.stream().mapToInt(DocumentType::getDisplayOrder).max().orElse(0);
-        return toResponse(types.save(new DocumentType(name.trim(), last + 1)));
+        return toResponse(types.save(new DocumentType(name.trim(), last + 1, audience)));
     }
 
     @Transactional
     public DocumentTypeResponse rename(UUID id, String name) {
         DocumentType type = findType(id);
-        requireUniqueName(types.findByArchivedFalseOrderByDisplayOrderAscIdAsc(), name.trim(), type);
+        requireUniqueName(active(type.getAudience()), name.trim(), type);
         type.setName(name.trim());
         return toResponse(types.save(type));
     }
@@ -84,7 +103,7 @@ public class DocumentService {
     @Transactional
     public void remove(UUID id) {
         DocumentType type = findType(id);
-        if (documents.existsByDocumentTypeId(type.getId())) {
+        if (documents.existsByDocumentTypeId(type.getId()) || staffDocuments.existsByDocumentTypeId(type.getId())) {
             type.archive();
             types.save(type);
         } else {
@@ -94,7 +113,12 @@ public class DocumentService {
 
     @Transactional
     public List<DocumentTypeResponse> reorder(List<UUID> ids) {
-        Map<UUID, DocumentType> byId = types.findByArchivedFalseOrderByDisplayOrderAscIdAsc().stream()
+        return reorder(ids, DocumentAudience.STUDENT);
+    }
+
+    @Transactional
+    public List<DocumentTypeResponse> reorder(List<UUID> ids, DocumentAudience audience) {
+        Map<UUID, DocumentType> byId = active(audience).stream()
                 .collect(Collectors.toMap(DocumentType::getUuid, Function.identity()));
         if (ids.size() != byId.size() || !byId.keySet().equals(new HashSet<>(ids))) {
             throw new BusinessRuleException("The new order must list every document once.");
@@ -103,7 +127,11 @@ public class DocumentService {
             byId.get(ids.get(i)).setDisplayOrder(i + 1);
         }
         types.saveAll(byId.values());
-        return list();
+        return list(audience);
+    }
+
+    private List<DocumentType> active(DocumentAudience audience) {
+        return types.findByAudienceAndArchivedFalseOrderByDisplayOrderAscIdAsc(audience);
     }
 
     // =====================================================================
@@ -118,7 +146,7 @@ public class DocumentService {
                 .collect(Collectors.toMap(document -> document.getDocumentType().getId(), Function.identity()));
         List<StudentDocumentResponse> rows = new ArrayList<>();
         Set<Long> listed = new HashSet<>();
-        for (DocumentType type : types.findByArchivedFalseOrderByDisplayOrderAscIdAsc()) {
+        for (DocumentType type : active(DocumentAudience.STUDENT)) {
             listed.add(type.getId());
             rows.add(toResponse(type, recorded.get(type.getId())));
         }
@@ -133,6 +161,9 @@ public class DocumentService {
     public List<StudentDocumentResponse> receive(UUID studentId, UUID typeId, ReceiveDocumentRequest request) {
         Student student = findStudent(studentId);
         DocumentType type = findType(typeId);
+        if (type.getAudience() != DocumentAudience.STUDENT) {
+            throw ResourceNotFoundException.of("Document", typeId);
+        }
         LocalDate on = request.receivedOn() != null ? request.receivedOn() : clock.today();
         if (on.isAfter(clock.today())) {
             throw new BusinessRuleException("A document cannot be received on a future day.");
@@ -168,12 +199,12 @@ public class DocumentService {
     // Helpers
     // =====================================================================
 
-    private String signedInName() {
+    String signedInName() {
         Long id = currentUser.id();
         return id == null ? "Unknown" : users.findById(id).map(user -> user.fullName()).orElse("Unknown");
     }
 
-    private DocumentType findType(UUID id) {
+    DocumentType findType(UUID id) {
         return types.findByUuid(id).orElseThrow(() -> ResourceNotFoundException.of("Document", id));
     }
 
@@ -198,7 +229,7 @@ public class DocumentService {
         return new DocumentTypeResponse(type.getUuid(), type.getName(), type.getDisplayOrder());
     }
 
-    private static StudentDocumentResponse toResponse(DocumentType type, StudentDocument document) {
+    static StudentDocumentResponse toResponse(DocumentType type, StudentDocument document) {
         if (document == null) {
             return new StudentDocumentResponse(type.getUuid(), type.getName(), type.isArchived(), "NOT_RECEIVED",
                     null, null, null, null, null);

@@ -3,7 +3,14 @@ import { DocumentsProofButton } from './DocumentsProofButton'
 import { FileCheck2 } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError } from '@/api/client'
-import { fetchStudentDocuments, receiveDocument, returnDocument } from '@/api/endpoints/documents'
+import {
+  fetchStaffDocuments,
+  fetchStudentDocuments,
+  receiveDocument,
+  receiveStaffDocument,
+  returnDocument,
+  returnStaffDocument,
+} from '@/api/endpoints/documents'
 import type { StudentDocument } from '@/api/types'
 import { Alert } from '@/components/ui/Alert'
 import { Badge } from '@/components/ui/Badge'
@@ -26,12 +33,20 @@ function line(document: StudentDocument): string {
  * student has left, the originals still with the school come first, each with Returned. Only the record:
  * no numbers and no scans.
  */
-export function StudentDocumentsCard({ studentId, hasLeft, studentName }: { studentId: string; hasLeft: boolean; studentName?: string }) {
+export function StudentDocumentsCard({ studentId, hasLeft, studentName, kind = 'student' }: {
+  /** The student's id, or the staff member's when {@code kind} is "staff" (owner, 2026-11-07). */
+  studentId: string
+  hasLeft: boolean
+  studentName?: string
+  kind?: 'student' | 'staff'
+}) {
   const { can } = useAuth()
-  const canRecord = can('student:update')
+  const staff = kind === 'staff'
+  // Staff documents: the admin and principal only, who both see and change them.
+  const canRecord = staff ? can('staff_document:manage') : can('student:update')
   const queryClient = useQueryClient()
-  const key = ['students', studentId, 'documents']
-  const query = useQuery({ queryKey: key, queryFn: () => fetchStudentDocuments(studentId) })
+  const key = [staff ? 'staff' : 'students', studentId, 'documents']
+  const query = useQuery({ queryKey: key, queryFn: () => (staff ? fetchStaffDocuments(studentId) : fetchStudentDocuments(studentId)) })
   const [receiving, setReceiving] = useState<string | null>(null)
   const [receivedOn, setReceivedOn] = useState(localToday())
   const [original, setOriginal] = useState(true)
@@ -43,12 +58,13 @@ export function StudentDocumentsCard({ studentId, hasLeft, studentName }: { stud
     setError(null)
   }
   const receive = useMutation({
-    mutationFn: (typeId: string) => receiveDocument(studentId, typeId, { receivedOn, original }),
+    mutationFn: (typeId: string) =>
+      staff ? receiveStaffDocument(studentId, typeId, { receivedOn, original }) : receiveDocument(studentId, typeId, { receivedOn, original }),
     onSuccess: done,
     onError: (err) => setError(err instanceof ApiError ? err.message : 'Could not save this.'),
   })
   const giveBack = useMutation({
-    mutationFn: (typeId: string) => returnDocument(studentId, typeId),
+    mutationFn: (typeId: string) => (staff ? returnStaffDocument(studentId, typeId) : returnDocument(studentId, typeId)),
     onSuccess: done,
     onError: (err) => setError(err instanceof ApiError ? err.message : 'Could not save this.'),
   })
@@ -68,7 +84,7 @@ export function StudentDocumentsCard({ studentId, hasLeft, studentName }: { stud
         title="Documents"
         icon={<FileCheck2 className="size-[18px]" aria-hidden="true" />}
         description={rows.length ? `${rows.filter((r) => r.status !== 'NOT_RECEIVED').length} of ${rows.filter((r) => !r.archived).length} received` : undefined}
-        action={studentName ? <DocumentsProofButton studentId={studentId} name={studentName} size="sm" /> : undefined}
+        action={studentName ? <DocumentsProofButton studentId={studentId} name={studentName} size="sm" kind={kind} /> : undefined}
       />
       <CardBody className="p-0">
         {error && <div className="px-5 pt-4"><Alert tone="danger">{error}</Alert></div>}

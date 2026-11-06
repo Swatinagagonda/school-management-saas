@@ -8,7 +8,11 @@ import { z } from 'zod'
 import { isPhoneNumber, PHONE_MESSAGE } from '@/lib/phone'
 import { ApiError } from '@/api/client'
 import { fetchCampuses } from '@/api/endpoints/schoolAdmin'
-import { fetchGrantableRoles, fetchStaffMember, hireStaff, updateStaff } from '@/api/endpoints/staff'
+import { fetchGrantableRoles, fetchStaffMember, hireStaff, updateStaff, uploadStaffPhoto } from '@/api/endpoints/staff'
+import { PhotoCard } from '@/components/data/PhotoCard'
+import { useAuth } from '@/features/auth/AuthProvider'
+import { JoiningSteps } from './joining/JoiningSteps'
+import { nextJoiningStep } from './joining/joiningPath'
 import type { Gender, GrantableRole, StaffRequest, StaffType } from '@/api/types'
 import { LoginRoleCard } from './LoginRoleCard'
 import { Button } from '@/components/ui/Button'
@@ -146,13 +150,33 @@ export function StaffFormPage() {
     })
   }, [existing.data, reset])
 
+  // Adding a staff member is step 1 of 4 (owner, 2026-11-07): the photo is chosen here and uploaded once saved.
+  const { can, refreshUser } = useAuth()
+  const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null)
+  // Which next steps this person may take depends on their permissions; read them afresh, so a tab opened
+  // before a permission was granted (staff documents, 2026-11-07) does not skip the Documents step.
+  useEffect(() => {
+    if (!isEdit) void refreshUser().catch(() => undefined)
+  }, [isEdit, refreshUser])
+
   const mutation = useMutation({
     mutationFn: (payload: StaffRequest) =>
       isEdit ? updateStaff(id!, payload) : hireStaff(payload),
-    onSuccess: (member) => {
+    onSuccess: async (member) => {
+      if (!isEdit && photo) {
+        // A photo that fails can be added later on the staff page; the staff member is saved.
+        await uploadStaffPhoto(member.id, photo.file).catch(() => undefined)
+      }
       void queryClient.invalidateQueries({ queryKey: ['staff'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-      button.markSavedThen(() => navigate(`/staff/${member.id}`))
+      const next = isEdit
+        ? `/staff/${member.id}`
+        : nextJoiningStep(1, member.id, {
+            canDocuments: can('staff_document:manage'),
+            teaching: member.staffType === 'TEACHING',
+            canAssign: can('academics:manage'),
+          })
+      button.markSavedThen(() => navigate(next))
     },
   })
 
@@ -238,6 +262,7 @@ export function StaffFormPage() {
 
   return (
     <PageContainer width="narrow">
+      {!isEdit && <JoiningSteps current={1} />}
       <PageHeader
         title={isEdit ? 'Edit staff member' : 'Add staff member'}
         description={
@@ -454,12 +479,34 @@ export function StaffFormPage() {
           </Card>
         )}
 
-        <div className="flex justify-end gap-3">
+        {/* The profile photo, on the same step: held here and uploaded once the staff member is saved. */}
+        {!isEdit && (
+          <PhotoCard
+            name="New staff member"
+            firstName="the staff member"
+            photoUrl={photo?.url ?? null}
+            canEdit
+            inputId="joining-photo-file"
+            upload={async (file) => {
+              if (photo) URL.revokeObjectURL(photo.url)
+              setPhoto({ file, url: URL.createObjectURL(file) })
+            }}
+            remove={async () => {
+              if (photo) URL.revokeObjectURL(photo.url)
+              setPhoto(null)
+            }}
+            invalidate={['joining', 'new-photo']}
+            hint="Optional. Saved with the staff member; it can also be added later."
+          />
+        )}
+
+        {/* On a phone the buttons stay above the bottom menu. */}
+        <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 -mx-4 flex justify-end gap-3 border-t border-ink-200 bg-canvas/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
           <Button type="button" variant="secondary" onClick={() => navigate('/staff')}>
             Cancel
           </Button>
           <Button type="submit" isLoading={isSubmitting} saved={button.saved}>
-            {isEdit ? 'Save changes' : 'Add staff member'}
+            {isEdit ? 'Save changes' : 'Save and continue'}
           </Button>
         </div>
       </form>

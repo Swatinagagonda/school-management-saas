@@ -11,11 +11,13 @@ export type AdmissionDocumentChoices = Record<string, 'original' | 'copy'>
  * family hands it in, as an original or a copy. Optional: anything not ticked stays "Not received yet" and
  * can be received later on the student's page. Only the record, no numbers and no scans.
  */
-export function AdmissionDocuments({ value, onChange }: {
+export function AdmissionDocuments({ value, onChange, audience = 'STUDENT' }: {
+  /** Whose list (owner, 2026-11-07): the students' or the staff's. */
+  audience?: 'STUDENT' | 'STAFF'
   value: AdmissionDocumentChoices
   onChange: (next: AdmissionDocumentChoices) => void
 }) {
-  const types = useQuery({ queryKey: ['document-types'], queryFn: fetchDocumentTypes })
+  const types = useQuery({ queryKey: ['document-types', audience], queryFn: () => fetchDocumentTypes(audience) })
   if (!types.data || types.data.length === 0) return null
 
   function set(id: string, choice: 'original' | 'copy' | null) {
@@ -30,7 +32,9 @@ export function AdmissionDocuments({ value, onChange }: {
       <CardHeader
         title="Documents received"
         icon={<FileCheck2 className="size-[18px]" aria-hidden="true" />}
-        description="Tick what the family handed in today. Anything else can be received later on the student's page."
+        description={audience === 'STAFF'
+          ? 'Tick what the staff member handed in today. Anything else can be received later on the staff page.'
+          : "Tick what the family handed in today. Anything else can be received later on the student's page."}
       />
       <CardBody>
         <ul className="divide-y divide-ink-100">
