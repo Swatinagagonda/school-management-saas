@@ -619,6 +619,32 @@ class ExamServiceTest {
         }
 
         @Test
+        @DisplayName("last year's exam still shows the class the student was in that year, after they moved up")
+        void pastYearUsesThatYearsClass() {
+            StudentDetail ayesha = enrolledStudent("Ayesha");
+            saveMarks(mathsPaper, mark(ayesha, "80.00"));
+            saveMarks(sciencePaper, mark(ayesha, "90.00"));
+
+            // Next year becomes current and Ayesha moves up to Grade 6.
+            as(() -> {
+                AcademicSession thisYear = sessionRepository.findByCurrentTrue().orElseThrow();
+                thisYear.setCurrent(false);
+                sessionRepository.saveAndFlush(thisYear);
+                return sessionRepository.saveAndFlush(new AcademicSession(
+                        "2027-2028", LocalDate.of(2027, 4, 1), LocalDate.of(2028, 3, 31), true));
+            });
+            var six = as(() -> academics.createClass(new ClassRequest("Grade 6", 6, null)));
+            var sixA = as(() -> academics.createSection(six.id(), new SectionRequest("A", 40, null)));
+            as(() -> enrollments.enrol(new EnrollmentRequest(ayesha.id(), sixA.id(), null, null)));
+
+            StudentResultResponse result = as(() -> results.studentResult(midTerm.id(), ayesha.id()));
+            assertThat(result.className()).isEqualTo("Grade 5");
+            assertThat(result.percentage()).isEqualTo("85.00");
+            assertThat(as(() -> results.classResults(midTerm.id(), section.id())).results())
+                    .extracting(StudentResultResponse::studentName).containsExactly("Ayesha Pupil");
+        }
+
+        @Test
         @DisplayName("failing any subject fails the result, however high the percentage")
         void oneFailFailsTheResult() {
             StudentDetail ayesha = enrolledStudent("Ayesha");
