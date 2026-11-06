@@ -30,7 +30,7 @@ function homework(overrides: Partial<Homework>): Homework {
   return {
     id: 'h-1', classId: 'c5', className: 'Grade 5', subjectId: 'maths', subjectName: 'Mathematics',
     sections: [{ id: 'sa', name: 'Grade 5 - A' }], body: 'Page 12', dueOn: day(1), postedBy: 'Sana Teacher',
-    mine: false, files: [], postedAt: '2026-11-06T08:00:00Z', ...overrides,
+    mine: false, files: [], postedAt: '2026-11-06T08:00:00Z', sentNowAt: null, ...overrides,
   }
 }
 
