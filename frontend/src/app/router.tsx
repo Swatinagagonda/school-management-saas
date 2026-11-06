@@ -42,6 +42,8 @@ const ResetPasswordPage = page(() => import('@/features/auth/ResetPasswordPage')
 const DashboardPage = page(() => import('@/features/dashboard/DashboardPage'), 'DashboardPage')
 
 const StudentsListPage = page(() => import('@/features/students/StudentsListPage'), 'StudentsListPage')
+const AdmissionDocumentsStep = page(() => import('@/features/students/admission/AdmissionDocumentsStep'), 'AdmissionDocumentsStep')
+const AdmissionDonePage = page(() => import('@/features/students/admission/AdmissionDonePage'), 'AdmissionDonePage')
 const FormerStudentsPage = page(() => import('@/features/students/FormerStudentsPage'), 'FormerStudentsPage')
 const StudentFormPage = page(() => import('@/features/students/StudentFormPage'), 'StudentFormPage')
 const StudentDetailPage = page(() => import('@/features/students/StudentDetailPage'), 'StudentDetailPage')
@@ -261,6 +263,9 @@ export const router = createBrowserRouter([
       { path: 'students', element: <StudentsListPage /> },
       { path: 'students/former', element: <FormerStudentsPage /> },
       { path: 'students/new', element: <StudentFormPage /> },
+      // Admission steps 2 and 3 (owner, 2026-11-06): documents, then the papers for the family.
+      { path: 'students/admit/:id/documents', element: <AdmissionDocumentsStep /> },
+      { path: 'students/admit/:id/done', element: <AdmissionDonePage /> },
       { path: 'students/bulk', element: <BulkAdmissionPage /> },
       { path: 'students/:id', element: <StudentDetailPage /> },
       { path: 'students/:id/edit', element: <StudentFormPage /> },

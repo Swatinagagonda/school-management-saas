@@ -4014,6 +4014,17 @@ unchanged. One test in `ExamServiceTest`.
   **Documents received (PDF)** beside Print (`GET /students/{id}/documents/proof`, once one document is in;
   the rest "Not received yet"; letterhead and watermark; no document numbers).
 
+### Admission in three steps (2026-11-07)
+
+- The shared guide on top: 1 Student profile · 2 Documents · 3 Done. Step 1 is the existing admission form
+  with the profile photo on the same step (uploaded once the student is saved); "Save and continue" creates
+  the student with the automatic admission number. Step 2 (`/students/admit/:id/documents`) is the existing
+  documents box, saved to the student, or "Skip for now". Step 3 (`/students/admit/:id/done`): Download
+  admission form (server PDF, `GET /students/{id}/admission-form.pdf`, named
+  Admission-Form-<name>-<admission no.>.pdf), Download ID card (the existing preview), Download document
+  receipt (once one document is in; Documents-Receipt-<name>-<admission no.>.pdf, also on the Documents
+  card), Open student's page, Admit another student. Phone first: the buttons stay above the bottom bar.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

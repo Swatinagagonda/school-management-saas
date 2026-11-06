@@ -72,8 +72,8 @@ public class DocumentsProofService {
                 .toList();
 
         byte[] pdf = DocumentsProofPdf.write(letterheads.head(), print.student().fullName(), details, lines);
-        String number = print.student().admissionNumber().replaceAll("[^A-Za-z0-9]+", "-").replaceAll("^-|-$", "");
-        return new ProofFile("documents-received-" + number + ".pdf", pdf);
+        return new ProofFile(com.schoolmanagement.people.admission.AdmissionFormPdfService.fileName(
+                "Documents-Receipt", print.student().fullName(), print.student().admissionNumber()), pdf);
     }
 
     private static String day(LocalDate date) {
