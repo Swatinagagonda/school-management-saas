@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ApiError } from '@/api/client'
 import { fetchStudentInvoices } from '@/api/endpoints/finance'
+import { fetchStudentDocuments } from '@/api/endpoints/documents'
 import { changeStudentStatus } from '@/api/endpoints/students'
 import type { StudentStatus } from '@/api/types'
 import { Alert } from '@/components/ui/Alert'
@@ -11,6 +12,7 @@ import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { formatMoney, isPositive } from '@/features/finance/money'
 import { localToday } from '@/lib/dates'
+import { originalsToReturn } from './documents'
 import { LEFT_STATUSES, STUDENT_STATUS_LABEL } from './statusLabels'
 
 /** Adds money strings without a float: "1200.50" + "300" is "1500.50". */
@@ -24,8 +26,8 @@ function addAmounts(amounts: string[]): string {
 
 /**
  * Marking a student as having left the school: Withdrawn, Transferred or Passed out, with the day and the
- * reason (owner, 2026-11-06). The record is kept, never deleted. If fees are still unpaid it says so, but it
- * never stops the office (the fees stay on the student's record).
+ * reason (owner, 2026-11-06). The record is kept, never deleted. Unpaid fees and originals still to give back
+ * are said, but never stop the office (they stay on the student's record).
  */
 export function LeaveSchoolDialog({ student, initialStatus, open, onClose, onDone }: {
   student: { id: string; fullName: string }
@@ -47,6 +49,13 @@ export function LeaveSchoolDialog({ student, initialStatus, open, onClose, onDon
     enabled: open && can('invoice:read'),
   })
   const unpaid = (billsQuery.data ?? []).filter((bill) => bill.status !== 'VOID' && isPositive(bill.balanceAmount))
+  // Originals the school still holds go back to the family; said here, never blocking.
+  const documentsQuery = useQuery({
+    queryKey: ['students', student.id, 'documents'],
+    queryFn: () => fetchStudentDocuments(student.id),
+    enabled: open,
+  })
+  const originals = originalsToReturn(documentsQuery.data ?? [])
 
   const save = useMutation({
     mutationFn: () => changeStudentStatus(student.id, { status, leftOn, reason: reason.trim() || undefined }),
@@ -90,6 +99,12 @@ export function LeaveSchoolDialog({ student, initialStatus, open, onClose, onDon
             {formatMoney(addAmounts(unpaid.map((bill) => bill.balanceAmount)))} is still unpaid on {unpaid.length}{' '}
             {unpaid.length === 1 ? 'fee bill' : 'fee bills'}. You can still mark them as left; the bills stay on their
             record.
+          </Alert>
+        )}
+        {originals.length > 0 && (
+          <Alert tone="warning">
+            Originals to return: {originals.map((document) => document.name).join(', ')}. Mark each as returned on
+            their page when it goes back.
           </Alert>
         )}
         <fieldset>

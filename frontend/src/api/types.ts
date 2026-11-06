@@ -2856,3 +2856,28 @@ export interface LeavePreview {
   /** Nobody else could approve it, so sending records it straight away. */
   recordedDirectly?: boolean
 }
+
+/* ------------------------------------------------------------ documents received */
+
+/** One document on the school's own list (Settings › Documents). */
+export interface DocumentType {
+  id: string
+  name: string
+  displayOrder: number
+}
+
+export type StudentDocumentStatus = 'NOT_RECEIVED' | 'RECEIVED' | 'RETURNED'
+
+/** One document for one student: received or not, when, by whom, original or copy, and any return. */
+export interface StudentDocument {
+  documentTypeId: string
+  name: string
+  /** No longer on the school's list; shown because this student's record has it. */
+  archived: boolean
+  status: StudentDocumentStatus
+  original: boolean | null
+  receivedOn: string | null
+  receivedBy: string | null
+  returnedOn: string | null
+  returnedBy: string | null
+}

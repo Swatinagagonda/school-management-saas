@@ -3,6 +3,9 @@ package com.schoolmanagement.platform.registration;
 import com.schoolmanagement.iam.role.Role;
 import com.schoolmanagement.iam.user.User;
 import com.schoolmanagement.iam.user.UserRepository;
+import com.schoolmanagement.people.document.DocumentService;
+import com.schoolmanagement.people.document.DocumentType;
+import com.schoolmanagement.people.document.DocumentTypeRepository;
 import com.schoolmanagement.platform.campus.Campus;
 import com.schoolmanagement.platform.campus.CampusRepository;
 import com.schoolmanagement.platform.school.School;
@@ -52,15 +55,18 @@ public class TenantBootstrap {
     private final UserRepository userRepository;
     private final CampusRepository campusRepository;
     private final AcademicSessionRepository sessionRepository;
+    private final DocumentTypeRepository documentTypeRepository;
 
     public TenantBootstrap(SchoolRepository schoolRepository,
                            UserRepository userRepository,
                            CampusRepository campusRepository,
-                           AcademicSessionRepository sessionRepository) {
+                           AcademicSessionRepository sessionRepository,
+                           DocumentTypeRepository documentTypeRepository) {
         this.schoolRepository = schoolRepository;
         this.userRepository = userRepository;
         this.campusRepository = campusRepository;
         this.sessionRepository = sessionRepository;
+        this.documentTypeRepository = documentTypeRepository;
     }
 
     /**
@@ -92,6 +98,10 @@ public class TenantBootstrap {
     public void createTenantDefaults(Campus campus, AcademicSession session) {
         campusRepository.save(campus);
         sessionRepository.save(session);
+        // The documents a school collects at admission, to start with; each school changes its own list.
+        for (int i = 0; i < DocumentService.STARTING_LIST.size(); i++) {
+            documentTypeRepository.save(new DocumentType(DocumentService.STARTING_LIST.get(i), i + 1));
+        }
     }
 
     /**
