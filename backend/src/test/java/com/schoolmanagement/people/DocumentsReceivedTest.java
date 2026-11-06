@@ -49,6 +49,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class DocumentsReceivedTest {
 
     @Autowired private DocumentService documents;
+    @Autowired private com.schoolmanagement.people.document.DocumentsProofService proofs;
     @Autowired private StudentService students;
     @Autowired private SchoolRepository schoolRepository;
     @Autowired private PlanRepository planRepository;
@@ -144,6 +145,23 @@ class DocumentsReceivedTest {
         assertThatThrownBy(() -> as(() -> documents.receive(asha.id(), tc.id(),
                 new ReceiveDocumentRequest(LocalDate.now().plusDays(3), true))))
                 .isInstanceOf(BusinessRuleException.class);
+    }
+
+    @Test
+    @DisplayName("the proof PDF is offered once one document is in, and lists the rest as not received yet")
+    void proof() throws Exception {
+        assertThatThrownBy(() -> as(() -> proofs.proof(asha.id())))
+                .isInstanceOf(BusinessRuleException.class);
+
+        as(() -> documents.receive(asha.id(), tc.id(), new ReceiveDocumentRequest(LocalDate.of(2026, 6, 1), true)));
+        var file = as(() -> proofs.proof(asha.id()));
+
+        assertThat(file.fileName()).startsWith("documents-received-").endsWith(".pdf");
+        try (var pdf = org.apache.pdfbox.Loader.loadPDF(file.pdf())) {
+            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(pdf);
+            assertThat(text).contains("Documents received").contains("Previous school TC").contains("Original")
+                    .contains("01-06-2026").contains("Photos").contains("Not received yet").contains("by Meena Rao");
+        }
     }
 
     private <T> T as(Supplier<T> action) {

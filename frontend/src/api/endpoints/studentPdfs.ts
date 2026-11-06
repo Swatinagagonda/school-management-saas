@@ -85,6 +85,12 @@ export function fetchAllStaffIdCardsPreview(): Promise<IdCardPreview> {
   return fetchPreview('/staff/id-cards/preview')
 }
 
+/** The family's proof of the documents received (owner, 2026-11-06), saved straight away. */
+export async function downloadDocumentsProof(studentId: string): Promise<void> {
+  const file = await fetchPdf(`/students/${studentId}/documents/proof`, 'documents-received.pdf')
+  saveBlob(file.blob, file.fileName)
+}
+
 /** The admission receipt for the family, saved straight away. */
 export async function downloadAdmissionReceipt(studentId: string): Promise<void> {
   const file = await fetchPdf(`/students/${studentId}/admission-receipt`, 'admission-receipt.pdf')

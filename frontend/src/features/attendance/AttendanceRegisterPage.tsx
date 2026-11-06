@@ -8,11 +8,13 @@ import type { AttendanceStatus } from '@/api/types'
 import { Badge } from '@/components/ui/Badge'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
+import { ExportMenu } from '@/components/data/ExportMenu'
+import type { ExportColumn } from '@/lib/tableExport'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
 import { STATUS_LABELS, STATUS_ORDER } from './statusLabels'
-import { localMonth, localToday, showDate } from '@/lib/dates'
+import { localMonth, localToday, showDate, showMonth } from '@/lib/dates'
 
 /**
  * Short letters, because a month grid has no room for words.
@@ -73,8 +75,43 @@ export function AttendanceRegisterPage() {
   return (
     <PageContainer width="wide">
       <PageHeader
-        title="Monthly register"
+        title="Monthly attendance"
         description="Attendance across a month, with each student's percentage."
+        action={
+          // The month on screen, as Excel or a printout (owner, 2026-11-06).
+          <ExportMenu
+            disabled={!registerQuery.data || registerQuery.data.rows.length === 0}
+            build={async () => {
+              const r = registerQuery.data!
+              type Row = (typeof r.rows)[number]
+              const columns: ExportColumn<Row>[] = [
+                { header: 'Roll', value: (row) => row.rollNumber ?? '' },
+                { header: 'Student', value: (row) => row.studentName },
+                ...r.dates.map((d, i): ExportColumn<Row> => ({
+                  header: String(Number(d.slice(8, 10))),
+                  value: (row) => {
+                    const cell = row.days[i]
+                    return cell?.status ? CELL[cell.status].short : cell?.working ? '' : '-'
+                  },
+                })),
+                { header: 'Present', kind: 'number', value: (row) => row.presentDays },
+                { header: 'Absent', kind: 'number', value: (row) => row.absentDays },
+                { header: 'Late', kind: 'number', value: (row) => row.lateDays },
+                { header: '%', value: (row) => (row.countedDays === 0 ? 'Not marked' : row.percentage) },
+              ]
+              return {
+                truncated: false,
+                request: {
+                  fileName: `monthly-attendance-${r.sectionName.replace(/\W+/g, '-')}-${month}`,
+                  title: `Monthly attendance · ${r.sectionName} · ${showMonth(month)}`,
+                  subtitle: schoolDaysLine(r.schoolDays, r.rows[0]?.days ?? []),
+                  columns,
+                  rows: r.rows,
+                },
+              }
+            }}
+          />
+        }
       />
 
       <Card className="mb-6">

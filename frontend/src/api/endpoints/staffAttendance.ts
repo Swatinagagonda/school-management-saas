@@ -6,7 +6,14 @@ import type {
   ScanRequest,
   ScanResult,
   StaffDayBoard,
+  StaffMonth,
 } from '../types'
+
+/** One month of staff attendance, with each person's percentage ("2026-11"). */
+export async function fetchStaffMonth(month: string): Promise<StaffMonth> {
+  const { data } = await apiClient.get<StaffMonth>('/staff-attendance/month', { params: { month } })
+  return data
+}
 
 /** One scanned ID card. Every outcome, including a refusal, is an ordinary answer. */
 export async function scanCard(payload: ScanRequest): Promise<ScanResult> {

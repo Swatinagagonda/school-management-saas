@@ -3,12 +3,17 @@ import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { useAdmissionReceipt } from './useStudentPdfs'
 
-/** "Admission receipt (PDF)" on a student's page: for any student, since it records an admission that happened. */
-export function AdmissionReceiptButton({ studentId, name }: { studentId: string; name: string }) {
+/**
+ * "Admission receipt (PDF)": for any student, since it records an admission that happened. Since 2026-11-06
+ * (owner) it sits on the admission form's print screen, beside Print, rather than as a second button on the
+ * student's page: one "Admission form" button there, and both papers from it.
+ */
+export function AdmissionReceiptButton({ studentId, name, size = 'md' }: { studentId: string; name: string; size?: 'sm' | 'md' }) {
   const receipt = useAdmissionReceipt()
   return (
     <Button
       variant="secondary"
+      size={size}
       onClick={() => receipt.mutate({ id: studentId, name })}
       isLoading={receipt.isPending}
       leftIcon={<FileText className="size-4" aria-hidden="true" />}

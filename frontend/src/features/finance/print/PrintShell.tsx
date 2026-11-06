@@ -17,6 +17,8 @@ interface PrintShellProps {
   marginMm?: number
   isLoading: boolean
   error: unknown
+  /** Extra buttons in the toolbar, beside Print (never printed). */
+  actions?: ReactNode
   children?: ReactNode
 }
 
@@ -41,7 +43,7 @@ function useLogo(enabled: boolean) {
  * font and tables, a faint watermark of the school's logo (or its name) on every page unless the school
  * switched it off, and "Printed on … by …" at the foot of each sheet.
  */
-export function PrintShell({ title, orientation = 'portrait', marginMm = 10, isLoading, error, children }: PrintShellProps) {
+export function PrintShell({ title, orientation = 'portrait', marginMm = 10, isLoading, error, actions, children }: PrintShellProps) {
   const navigate = useNavigate()
   const letterhead = useQuery({ queryKey: ['print', 'letterhead'], queryFn: fetchPrintLetterhead, staleTime: 5 * 60_000 })
   const school = letterhead.data ?? null
@@ -52,7 +54,10 @@ export function PrintShell({ title, orientation = 'portrait', marginMm = 10, isL
   return (
     <PrintFrameContext.Provider value={frame}>
       <div className="min-h-dvh bg-ink-100 print:bg-white">
-        <style>{`@page { size: A4 ${orientation}; margin: ${marginMm}mm; }
+        {/* No page margin, so the browser has nowhere to print its own date, title and web address; each
+            sheet keeps the same white edge with a clear border that repeats on every printed page. */}
+        <style>{`@page { size: A4 ${orientation}; margin: 0; }
+          @media print { .print-paper { border: ${marginMm}mm solid transparent; box-decoration-break: clone; -webkit-box-decoration-break: clone; } }
           @media print { html, body { background: #fff !important; } }
           ${printTableCss('.print-doc')}`}</style>
 
@@ -61,6 +66,7 @@ export function PrintShell({ title, orientation = 'portrait', marginMm = 10, isL
             Back
           </Button>
           <h1 className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-900">{title}</h1>
+          {actions}
           <Button
             size="sm"
             leftIcon={<Printer className="size-4" />}
@@ -117,7 +123,7 @@ function Watermark({ school, logo }: { school: Letterhead; logo: string | null }
 export function Paper({ children, className = '', footer = true }: { children: ReactNode; className?: string; footer?: boolean }) {
   return (
     <div
-      className={`mx-auto mb-4 bg-white text-[#111] shadow-card print:mb-0 print:bg-transparent print:shadow-none ${className}`}
+      className={`print-paper mx-auto mb-4 bg-white text-[#111] shadow-card print:mb-0 print:bg-transparent print:shadow-none ${className}`}
       style={{ colorScheme: 'light' }}
     >
       {children}

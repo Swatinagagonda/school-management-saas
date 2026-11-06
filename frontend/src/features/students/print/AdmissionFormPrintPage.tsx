@@ -4,6 +4,8 @@ import { fetchAdmissionForm } from '@/api/endpoints/students'
 import type { AdmissionFormPrint, Gender, Relationship } from '@/api/types'
 import { PersonPhoto } from '@/components/ui/PersonPhoto'
 import { LetterheadBlock, Paper, PrintShell } from '@/features/finance/print/PrintShell'
+import { AdmissionReceiptButton } from '../AdmissionReceipt'
+import { DocumentsProofButton } from '../DocumentsProofButton'
 import { printDate } from '@/features/finance/print/format'
 import { sectionLabel } from '@/lib/sectionLabel'
 
@@ -31,6 +33,14 @@ export function AdmissionFormPrintPage() {
       title={query.data ? `Admission form · ${query.data.student.fullName}` : 'Admission form'}
       isLoading={query.isPending}
       error={query.error}
+      actions={
+        query.data && (
+          <>
+            <AdmissionReceiptButton studentId={id} name={query.data.student.fullName} size="sm" />
+            <DocumentsProofButton studentId={id} name={query.data.student.fullName} size="sm" />
+          </>
+        )
+      }
     >
       {query.data && (
         <Paper className="w-full max-w-[210mm]">

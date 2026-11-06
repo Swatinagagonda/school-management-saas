@@ -69,6 +69,7 @@ const ReceiptsPage = page(() => import('@/features/finance/ReceiptsPage'), 'Rece
 const FeeSetupPage = page(() => import('@/features/finance/FeeSetupPage'), 'FeeSetupPage')
 const DefaultersPage = page(() => import('@/features/finance/DefaultersPage'), 'DefaultersPage')
 const StaffAttendancePage = page(() => import('@/features/staffAttendance/StaffAttendancePage'), 'StaffAttendancePage')
+const StaffMonthlyPage = page(() => import('@/features/staffAttendance/StaffMonthlyPage'), 'StaffMonthlyPage')
 const SalaryPage = page(() => import('@/features/payroll/SalaryPage'), 'SalaryPage')
 const LoansPage = page(() => import('@/features/payroll/LoansPage'), 'LoansPage')
 const MyLeavePage = page(() => import('@/features/leave/MyLeavePage'), 'MyLeavePage')
@@ -270,6 +271,8 @@ export const router = createBrowserRouter([
       { path: 'staff', element: <StaffListPage /> },
       { path: 'staff/new', element: <StaffFormPage /> },
       { path: 'staff/attendance', element: <StaffAttendancePage /> },
+      // Staff attendance across a month, like the students' (owner, 2026-11-06).
+      { path: 'staff/attendance/monthly', element: <StaffMonthlyPage /> },
       { path: 'staff/:id', element: <StaffDetailPage /> },
       { path: 'staff/:id/edit', element: <StaffFormPage /> },
       // Where a staff ID card's QR code leads (printed in capitals: routes ignore case).

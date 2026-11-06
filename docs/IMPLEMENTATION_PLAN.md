@@ -4003,6 +4003,17 @@ unchanged. One test in `ExamServiceTest`.
   accounting software)"). Students, Staff, Fees overdue and the other reports offer Excel and print only.
 - Staff attendance › **Download report** opens "Staff attendance, day by day" for this month, already run.
 
+### Monthly attendance, admission papers and the documents proof (2026-11-06)
+
+- "Monthly register" is now **Monthly attendance**: a student with nothing marked shows "Not marked", not a
+  red 0.00%; the header counts school days so far; the month stops at this month. Staff attendance gets its
+  own Monthly attendance tab (`GET /api/v1/staff-attendance/month`), the same layout and day rules as
+  salary; its "Download report" button is gone. Both monthly pages have Export: Excel, or print/PDF.
+- Printouts have no page margin, so the browser prints no date, title or web address; each sheet keeps its
+  white edge. The student page has one **Admission form** button; its screen has the admission receipt and
+  **Documents received (PDF)** beside Print (`GET /students/{id}/documents/proof`, once one document is in;
+  the rest "Not received yet"; letterhead and watermark; no document numbers).
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

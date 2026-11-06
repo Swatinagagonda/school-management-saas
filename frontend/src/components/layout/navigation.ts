@@ -139,7 +139,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'Enquiries', to: '/enquiries', icon: Inbox, permission: 'enquiry:read' },
       tabbed('Attendance', ClipboardCheck, [
         { label: 'Attendance', to: '/attendance', icon: ClipboardCheck, permission: 'attendance:read' },
-        { label: 'Monthly register', to: '/attendance/register', icon: CalendarDays, permission: 'attendance:read' },
+        { label: 'Monthly attendance', to: '/attendance/register', icon: CalendarDays, permission: 'attendance:read' },
       ]),
     ],
   },
@@ -150,6 +150,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'Teachers & staff', to: '/staff', icon: Users, permission: 'staff:read' },
       tabbed('Staff attendance', UserCheck, [
         { label: 'Staff attendance', to: '/staff/attendance', icon: UserCheck, permission: 'staff_attendance:read' },
+        // Owner, 2026-11-06: the month at a glance, like the students' Monthly attendance.
+        { label: 'Monthly attendance', to: '/staff/attendance/monthly', icon: CalendarDays, permission: 'staff_attendance:read' },
         { label: 'Scan attendance', to: '/scan', icon: ScanLine, permission: 'staff_attendance:mark' },
       ]),
       tabbed('Salary & loans', Banknote, [

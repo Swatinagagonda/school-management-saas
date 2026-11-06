@@ -45,7 +45,7 @@ beforeEach(() => {
   academics.fetchSections.mockResolvedValue([{ id: 's', name: 'A', displayName: 'Class 2 - A' }] as never)
 })
 
-describe('Monthly register', () => {
+describe('Monthly attendance', () => {
   it('shows "Not marked" instead of a red 0.00% for a student with no attendance', async () => {
     register.fetchRegister.mockResolvedValue(response(['2026-11-02', '2026-11-03'], false))
     const user = userEvent.setup()

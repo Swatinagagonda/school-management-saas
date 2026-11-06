@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { DocumentsProofButton } from './DocumentsProofButton'
 import { FileCheck2 } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError } from '@/api/client'
@@ -25,7 +26,7 @@ function line(document: StudentDocument): string {
  * student has left, the originals still with the school come first, each with Returned. Only the record:
  * no numbers and no scans.
  */
-export function StudentDocumentsCard({ studentId, hasLeft }: { studentId: string; hasLeft: boolean }) {
+export function StudentDocumentsCard({ studentId, hasLeft, studentName }: { studentId: string; hasLeft: boolean; studentName?: string }) {
   const { can } = useAuth()
   const canRecord = can('student:update')
   const queryClient = useQueryClient()
@@ -67,6 +68,7 @@ export function StudentDocumentsCard({ studentId, hasLeft }: { studentId: string
         title="Documents"
         icon={<FileCheck2 className="size-[18px]" aria-hidden="true" />}
         description={rows.length ? `${rows.filter((r) => r.status !== 'NOT_RECEIVED').length} of ${rows.filter((r) => !r.archived).length} received` : undefined}
+        action={studentName ? <DocumentsProofButton studentId={studentId} name={studentName} size="sm" /> : undefined}
       />
       <CardBody className="p-0">
         {error && <div className="px-5 pt-4"><Alert tone="danger">{error}</Alert></div>}

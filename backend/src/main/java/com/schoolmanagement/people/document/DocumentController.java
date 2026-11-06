@@ -33,9 +33,11 @@ import java.util.UUID;
 public class DocumentController {
 
     private final DocumentService service;
+    private final DocumentsProofService proofs;
 
-    public DocumentController(DocumentService service) {
+    public DocumentController(DocumentService service, DocumentsProofService proofs) {
         this.service = service;
+        this.proofs = proofs;
     }
 
     @GetMapping("/document-types")
@@ -79,6 +81,22 @@ public class DocumentController {
     @Operation(summary = "A student's documents: received, not received yet, or returned")
     public ResponseEntity<List<StudentDocumentResponse>> forStudent(@PathVariable UUID studentId) {
         return ResponseEntity.ok(service.forStudent(studentId));
+    }
+
+    /** The family's proof of what was received, as a PDF (owner, 2026-11-06); once one document is in. */
+    @GetMapping("/students/{studentId}/documents/proof")
+    @PreAuthorize("hasAuthority('student:read')")
+    @Operation(summary = "Documents received, as a PDF for the family: received, returned, or not received yet")
+    public ResponseEntity<byte[]> proof(@PathVariable UUID studentId) {
+        DocumentsProofService.ProofFile file = proofs.proof(studentId);
+        return ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                        org.springframework.http.ContentDisposition.attachment().filename(file.fileName()).build().toString())
+                // A child's details: never kept by a shared cache.
+                .cacheControl(org.springframework.http.CacheControl.noStore())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(file.pdf());
     }
 
     @PostMapping("/students/{studentId}/documents/{typeId}/receive")

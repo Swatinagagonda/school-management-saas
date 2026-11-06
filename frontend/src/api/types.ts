@@ -2984,3 +2984,34 @@ export interface HomeworkPayload {
   body: string
   dueOn: string
 }
+
+/* ------------------------------------------------- staff monthly attendance */
+
+/** One month of staff attendance, staff down and days across (owner, 2026-11-06). */
+export interface StaffMonth {
+  month: string
+  from: string
+  to: string
+  dates: string[]
+  rows: StaffMonthRow[]
+  /** School days in the month (the school's week, less school-wide holidays). */
+  schoolDays: number
+  /** Of those, the ones that have already come. */
+  schoolDaysSoFar: number
+}
+
+export interface StaffMonthRow {
+  staffId: string
+  employeeNumber: string
+  name: string
+  designation: string | null
+  days: { date: string; status: StaffAttendanceStatus | null; working: boolean }[]
+  present: number
+  late: number
+  halfDay: number
+  absent: number
+  leave: number
+  countedDays: number
+  /** Null when nothing is marked yet. */
+  percentage: string | null
+}
