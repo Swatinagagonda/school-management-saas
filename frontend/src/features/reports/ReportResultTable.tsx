@@ -40,8 +40,7 @@ export function ReportResultTable({ table }: { table: ReportTable }) {
           role="status"
         >
           Showing the first {table.rows.length.toLocaleString()} of{' '}
-          {table.rowCount.toLocaleString()} rows. Excel and print include only
-          these; export to CSV for the full report.
+          {table.rowCount.toLocaleString()} rows. Print and PDF include only these; Excel has every row.
         </p>
       )}
 

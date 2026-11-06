@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Download, FileBarChart, FileDown, FileSpreadsheet, Play, Printer } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import {
   downloadReport,
@@ -15,9 +16,9 @@ import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { useToast } from '@/components/ui/ToastProvider'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { downloadReportPdf } from '@/api/endpoints/print'
-import { saveBlob } from '@/api/endpoints/reports'
+import { downloadReportExcel, saveBlob } from '@/api/endpoints/reports'
 import { withLetterhead } from '@/lib/printLetterhead'
-import { downloadExcel, printTable } from '@/lib/tableExport'
+import { printTable } from '@/lib/tableExport'
 import { readLastReport, rememberReport } from './lastReport'
 import { ReportParameterForm } from './ReportParameterForm'
 import { reportExport } from './reportExport'
@@ -38,8 +39,19 @@ export function ReportsPage() {
   const toast = useToast()
   // The report chosen last and its filters, filled in again (owner, 2026-11-06).
   const [remembered] = useState(() => readLastReport(user?.id))
-  const [selectedId, setSelectedId] = useState<string>(remembered.reportId)
-  const [values, setValues] = useState<Record<string, string>>(remembered.values[remembered.reportId] ?? {})
+  // A page can send a report straight here, filled in: /reports?report=staff-attendance-daily&from=…&to=…
+  const [params, setParams] = useSearchParams()
+  const [asked] = useState(() => {
+    const report = params.get('report')
+    if (!report) return null
+    const given: Record<string, string> = {}
+    params.forEach((value, name) => {
+      if (name !== 'report') given[name] = value
+    })
+    return { report, values: given }
+  })
+  const [selectedId, setSelectedId] = useState<string>(asked?.report ?? remembered.reportId)
+  const [values, setValues] = useState<Record<string, string>>(asked?.values ?? remembered.values[remembered.reportId] ?? {})
   const [result, setResult] = useState<ReportTable | null>(null)
   const printedBy = user ? `${user.firstName} ${user.lastName}` : null
 
@@ -66,6 +78,24 @@ export function ReportsPage() {
   const exportMutation = useMutation({
     mutationFn: () => downloadReport(selectedId, values),
   })
+
+  // Sent here with a report chosen: run it once the list is in, so Print, PDF and Excel are one click away.
+  const ranAsked = useRef(false)
+  useEffect(() => {
+    if (!asked || ranAsked.current || !catalogueQuery.data?.some((r) => r.id === asked.report)) return
+    ranAsked.current = true
+    rememberReport(user?.id, asked.report, asked.values)
+    setParams({}, { replace: true })
+    runMutation.mutate()
+  }, [asked, catalogueQuery.data, runMutation, setParams, user?.id])
+
+  // Excel with every row, made on the server (owner, 2026-11-06), so nothing needs the CSV any more.
+  const excelMutation = useMutation({
+    mutationFn: () => downloadReportExcel(selectedId, values),
+    onError: () => toast.error('The Excel file could not be made. Try again.'),
+  })
+  // CSV only for accounts data an accountant imports elsewhere: the financial reports and salary.
+  const csvKept = selected != null && (selected.category === 'FINANCIAL' || selected.id === 'salary')
 
   // A real PDF, made on the server with the school's letterhead (owner, 2026-11-06).
   const pdfMutation = useMutation({
@@ -222,7 +252,8 @@ export function ReportsPage() {
                         >
                           Run report
                         </Button>
-                        {/* Every row, for a spreadsheet; kept as a quiet button beside Run. */}
+                        {/* Kept only for accounts data (owner, 2026-11-06): for an accountant's software. */}
+                        {csvKept && (
                         <Button
                           type="button"
                           variant="tertiary"
@@ -230,8 +261,9 @@ export function ReportsPage() {
                           onClick={() => exportMutation.mutate()}
                           leftIcon={<Download className="size-4" aria-hidden="true" />}
                         >
-                          CSV (every row)
+                          CSV (for accounting software)
                         </Button>
+                        )}
                       </div>
 
                       {/* role="alert" so a rejected parameter is announced,
@@ -295,12 +327,9 @@ export function ReportsPage() {
                             type="button"
                             variant="secondary"
                             size="sm"
+                            isLoading={excelMutation.isPending}
                             leftIcon={<FileSpreadsheet className="size-4" aria-hidden="true" />}
-                            onClick={() => {
-                              downloadExcel(reportExport(result, user?.schoolName)).catch(() =>
-                                toast.error('The Excel file could not be made. Try again.'),
-                              )
-                            }}
+                            onClick={() => excelMutation.mutate()}
                           >
                             Excel
                           </Button>

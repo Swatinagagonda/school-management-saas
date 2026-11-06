@@ -147,7 +147,7 @@ export function ReceiptsPage() {
       <PageHeader
         title="Receipts"
         description="Every payment received, with who took it."
-        action={<ExportMenu build={buildExport} disabled={!data || data.totalElements === 0} />}
+        action={<ExportMenu build={buildExport} disabled={!data || data.totalElements === 0} csv />}
       />
 
       <FilterBar

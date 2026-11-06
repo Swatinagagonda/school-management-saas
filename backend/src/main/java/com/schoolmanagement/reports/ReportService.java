@@ -133,6 +133,24 @@ public class ReportService {
         }
     }
 
+    /**
+     * Streams a report as an Excel file with every row, as the CSV does (owner, 2026-11-06). Written inside
+     * the transaction for the same reason as {@link #exportCsv}.
+     */
+    @Transactional(readOnly = true)
+    public void exportXlsx(String id, ReportParameters parameters, OutputStream out) {
+        Report report = require(id);
+        try {
+            org.dhatim.fastexcel.Workbook workbook = new org.dhatim.fastexcel.Workbook(out, "EasyFlowSchool", "1.0");
+            String name = report.definition().name();
+            org.dhatim.fastexcel.Worksheet sheet = workbook.newWorksheet(name.length() > 31 ? name.substring(0, 31) : name);
+            report.produce(parameters, new XlsxRowSink(sheet, report.columns()));
+            workbook.finish();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed writing the %s Excel file".formatted(id), e);
+        }
+    }
+
     /** The filename offered to the browser. */
     public String filenameFor(String id) {
         return "%s-%s.csv".formatted(id, java.time.LocalDate.now());

@@ -48,6 +48,19 @@ export async function downloadReport(
   saveBlob(response.data, filenameFrom(response.headers['content-disposition'], id))
 }
 
+/**
+ * The same report as an Excel file with every row, made on the server (owner, 2026-11-06): Excel now carries
+ * everything the CSV did, so the CSV is kept only for accounts data an accountant imports elsewhere.
+ */
+export async function downloadReportExcel(id: string, parameters: Record<string, string>): Promise<void> {
+  const response = await apiClient.get<Blob>(`/reports/${id}/xlsx`, {
+    params: prune(parameters),
+    responseType: 'blob',
+    timeout: 120_000,
+  })
+  saveBlob(response.data, filenameFrom(response.headers['content-disposition'], id).replace(/\.csv$/, '.xlsx'))
+}
+
 /** Drops empty values so an untouched optional control is simply absent. */
 function prune(parameters: Record<string, string>): Record<string, string> {
   return Object.fromEntries(

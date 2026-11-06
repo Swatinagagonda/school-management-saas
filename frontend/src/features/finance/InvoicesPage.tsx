@@ -385,7 +385,7 @@ export function InvoicesPage() {
               className="border border-ink-200"
             />
           )}
-          <ExportMenu build={buildExport} disabled={!invoices || invoices.totalElements === 0} />
+          <ExportMenu build={buildExport} disabled={!invoices || invoices.totalElements === 0} csv />
         </div>
       </FilterBar>
 

@@ -87,6 +87,21 @@ public class ReportController {
         return ResponseEntity.ok(reports.run(id, new ReportParameters(parameters)));
     }
 
+    /** The same report as an Excel file, every row (owner, 2026-11-06: Excel now carries what the CSV did). */
+    @GetMapping("/{id}/xlsx")
+    @Operation(summary = "Stream a report as an Excel file; no row limit")
+    public void xlsx(@PathVariable String id, @RequestParam Map<String, String> parameters, HttpServletResponse response) {
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
+                "attachment; filename=\"%s\"".formatted(reports.filenameFor(id).replaceAll("\\.csv$", ".xlsx")));
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        try {
+            reports.exportXlsx(id, new ReportParameters(parameters), response.getOutputStream());
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed streaming the %s Excel file".formatted(id), e);
+        }
+    }
+
     /**
      * Streams the same report as CSV, with no row cap.
      *
