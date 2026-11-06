@@ -81,6 +81,7 @@ public class PortalService {
     private final InvoiceService invoiceService;
     private final PaymentService paymentService;
     private final TimetableService timetableService;
+    private final com.schoolmanagement.homework.HomeworkService homeworkService;
     private final NoticeService noticeService;
     private final CurrentUser currentUser;
     private final StudentService studentService;
@@ -95,6 +96,7 @@ public class PortalService {
                          InvoiceService invoiceService,
                          PaymentService paymentService,
                          TimetableService timetableService,
+                         com.schoolmanagement.homework.HomeworkService homeworkService,
                          NoticeService noticeService,
                          CurrentUser currentUser,
                          StudentService studentService,
@@ -108,6 +110,7 @@ public class PortalService {
         this.invoiceService = invoiceService;
         this.paymentService = paymentService;
         this.timetableService = timetableService;
+        this.homeworkService = homeworkService;
         this.noticeService = noticeService;
         this.currentUser = currentUser;
         this.studentService = studentService;
@@ -164,6 +167,15 @@ public class PortalService {
         return timetable(access.child(childId).getStudent());
     }
 
+    /** A child's homework: their own section's only, soonest due first (owner, 2026-11-06). */
+    public List<com.schoolmanagement.homework.dto.HomeworkDtos.HomeworkResponse> childHomework(UUID childId) {
+        return homework(access.child(childId).getStudent());
+    }
+
+    public com.schoolmanagement.homework.dto.HomeworkDtos.FileContent childHomeworkFile(UUID childId, UUID fileId) {
+        return homeworkFile(access.child(childId).getStudent(), fileId);
+    }
+
     // =====================================================================
     // Student: no id, ever
     // =====================================================================
@@ -186,6 +198,14 @@ public class PortalService {
 
     public TimetableGridResponse myTimetable() {
         return timetable(access.self());
+    }
+
+    public List<com.schoolmanagement.homework.dto.HomeworkDtos.HomeworkResponse> myHomework() {
+        return homework(access.self());
+    }
+
+    public com.schoolmanagement.homework.dto.HomeworkDtos.FileContent myHomeworkFile(UUID fileId) {
+        return homeworkFile(access.self(), fileId);
     }
 
     // =====================================================================
@@ -323,6 +343,22 @@ public class PortalService {
     }
 
     /** The section timetable, while the student is placed in one this session. */
+    /** Homework set for the student's own section this year; none when they are not in a class. */
+    private List<com.schoolmanagement.homework.dto.HomeworkDtos.HomeworkResponse> homework(Student student) {
+        return enrollmentOf(student, sessions.findByCurrentTrue())
+                .filter(e -> e.getStatus() == EnrollmentStatus.ENROLLED)
+                .map(e -> homeworkService.forSection(e.getSection()))
+                .orElse(List.of());
+    }
+
+    /** An attachment, only when its homework was set for the student's own section. */
+    private com.schoolmanagement.homework.dto.HomeworkDtos.FileContent homeworkFile(Student student, UUID fileId) {
+        Enrollment enrollment = enrollmentOf(student, sessions.findByCurrentTrue())
+                .filter(e -> e.getStatus() == EnrollmentStatus.ENROLLED)
+                .orElseThrow(() -> new ResourceNotFoundException("No homework for this student"));
+        return homeworkService.fileForSection(fileId, enrollment.getSection());
+    }
+
     private TimetableGridResponse timetable(Student student) {
         Enrollment enrollment = enrollmentOf(student, sessions.findByCurrentTrue())
                 .filter(e -> e.getStatus() == EnrollmentStatus.ENROLLED)

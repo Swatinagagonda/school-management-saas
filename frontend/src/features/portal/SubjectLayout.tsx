@@ -34,6 +34,7 @@ export function SubjectLayout() {
     { label: 'Attendance', to: `${root}/attendance` },
     { label: 'Results', to: `${root}/results` },
     { label: 'Timetable', to: `${root}/timetable` },
+    { label: 'Homework', to: `${root}/homework` },
   ]
   if (scope.kind === 'child') {
     tabs.push({ label: 'Leave', to: `${root}/leave` })

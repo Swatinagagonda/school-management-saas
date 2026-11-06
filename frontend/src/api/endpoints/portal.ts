@@ -1,6 +1,7 @@
 import { apiClient } from '../client'
 import type {
   AttendanceSummaryResponse,
+  Homework,
   InvoiceSummary,
   PortalChild,
   PortalDashboard,
@@ -91,6 +92,17 @@ export async function fetchResult(scope: PortalScope, examId: string): Promise<S
 export async function fetchTimetable(scope: PortalScope): Promise<TimetableGridResponse> {
   const { data } = await apiClient.get<TimetableGridResponse>(`${base(scope)}/timetable`)
   return data
+}
+
+/** Homework set for the child's own section this year, soonest due first. */
+export async function fetchHomework(scope: PortalScope): Promise<Homework[]> {
+  const { data } = await apiClient.get<Homework[]>(`${base(scope)}/homework`)
+  return data
+}
+
+/** An attachment's address in this scope; open it with openHomeworkFile. */
+export function homeworkFilePath(scope: PortalScope, fileId: string): string {
+  return `${base(scope)}/homework/files/${encodeURIComponent(fileId)}`
 }
 
 /* ------------------------------------------------ parent fees (D1) */

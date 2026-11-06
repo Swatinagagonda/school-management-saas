@@ -94,8 +94,10 @@ spring:
   # being read into memory at all.
   servlet:
     multipart:
-      max-file-size: 3MB
-      max-request-size: 3MB
+      # Homework attachments may be 5 MB (owner, 2026-11-06); each upload still checks its own limit
+      # in code (photos and Excel sheets 2 MB), so this only has to sit above the largest.
+      max-file-size: 6MB
+      max-request-size: 6MB
 
 server:
   port: ${SERVER_PORT:8080}

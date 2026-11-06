@@ -3,6 +3,7 @@ import {
   Banknote,
   BellRing,
   BookOpen,
+  BookOpenCheck,
   Building2,
   CalendarCheck2,
   CalendarClock,
@@ -176,6 +177,8 @@ export const NAV_GROUPS: NavGroup[] = [
         { label: 'Results', to: '/exams/results', icon: Award, permission: 'result:read' },
         { label: 'Grading scale', to: '/exams/grading', icon: Scale, permission: 'result:read' },
       ]),
+      // Homework (owner, 2026-11-06): teachers only (posting, and their class as class teacher); not the admin or principal.
+      { label: 'Homework', to: '/homework', icon: BookOpenCheck, anyPermission: ['homework:read', 'homework:post'] },
     ],
   },
   {
