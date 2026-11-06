@@ -23,9 +23,9 @@ import java.util.List;
  * with their photo, this session's class, address and contact, parents and guardians, and the declaration
  * with signature lines. On the shared letterhead, watermark and "Printed on … by …".
  */
-final class AdmissionFormPdf {
+public final class AdmissionFormPdf {
 
-    record Field(String label, String value) {
+    public record Field(String label, String value) {
     }
 
     record Parent(String relationship, String name, String phone, String occupation, String notes) {
@@ -43,10 +43,27 @@ final class AdmissionFormPdf {
     private AdmissionFormPdf() {
     }
 
+    /** A block of label-above-value fields, {@code columns} to a row. */
+    public record Section(String title, List<Field> fields, int columns) {
+    }
+
     static byte[] write(PdfLetterhead.Head school, String admissionNumber, byte[] photo, List<Field> student,
                         List<Field> placement, List<Field> contact, List<Parent> parents) {
+        return form(school, "Admission form", "Admission no. " + admissionNumber, photo,
+                new Section("The student", student, 3),
+                List.of(new Section("Class this session", placement, 3), new Section("Address and contact", contact, 2)),
+                parents, DECLARATION, "Signature of parent or guardian", "Signature of the principal");
+    }
+
+    /**
+     * A one-page form on the letterhead (owner, 2026-11-07): the admission form, and the staff joining form.
+     * The first section sits beside the photo; {@code parents} may be null for a form without them.
+     */
+    public static byte[] form(PdfLetterhead.Head school, String title, String numberLine, byte[] photo, Section first,
+                              List<Section> sections, List<Parent> parents, String declaration, String leftSign,
+                              String rightSign) {
         try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            document.getDocumentInformation().setTitle("Admission form - " + admissionNumber);
+            document.getDocumentInformation().setTitle(title + " - " + numberLine);
             document.getDocumentInformation().setCreator("EasyFlowSchool");
             PdfText text = new PdfText(document);
             PdfLetterhead.Images images = PdfLetterhead.images(document, school);
@@ -57,9 +74,8 @@ final class AdmissionFormPdf {
             try (PDPageContentStream content = new PDPageContentStream(document, page)) {
                 PdfLetterhead.watermark(text, content, school, images, PDRectangle.A4);
                 float y = PdfLetterhead.draw(text, content, school, images, MARGIN, right - 150, HEIGHT - MARGIN);
-                String title = "Admission form";
                 text.draw(content, title, right - text.width(title, 16, true), HEIGHT - MARGIN - 18, 16, true, INK);
-                String number = "Admission no. " + admissionNumber;
+                String number = numberLine;
                 text.draw(content, number, right - text.width(number, 9.5f, true), HEIGHT - MARGIN - 34, 9.5f, true, INK);
 
                 // The student, with the photo at the right.
@@ -80,16 +96,16 @@ final class AdmissionFormPdf {
                 } else {
                     text.draw(content, "Photo", right - boxW / 2 - text.width("Photo", 9, false) / 2, photoTop - boxH / 2, 9, false, MUTED);
                 }
-                y = section(text, content, "The student", y);
-                y = grid(text, content, student, y, right - boxW - 14 - MARGIN, 3);
+                y = section(text, content, first.title(), y);
+                y = grid(text, content, first.fields(), y, right - boxW - 14 - MARGIN, first.columns());
                 y = Math.min(y, photoTop - boxH - 6);
 
-                y = section(text, content, "Class this session", y - 10);
-                y = grid(text, content, placement, y, right - MARGIN, 3);
+                for (Section more : sections) {
+                    y = section(text, content, more.title(), y - 10);
+                    y = grid(text, content, more.fields(), y, right - MARGIN, more.columns());
+                }
 
-                y = section(text, content, "Address and contact", y - 10);
-                y = grid(text, content, contact, y, right - MARGIN, 2);
-
+                if (parents != null) {
                 y = section(text, content, "Parents and guardians", y - 10);
                 float[] x = {MARGIN, MARGIN + 80, MARGIN + 210, MARGIN + 300, MARGIN + 395};
                 float[] w = {76, 126, 86, 91, right - MARGIN - 395};
@@ -114,9 +130,10 @@ final class AdmissionFormPdf {
                     y -= 15;
                     text.draw(content, "None recorded", MARGIN, y, 9.5f, false, MUTED);
                 }
+                }
 
                 y = section(text, content, "Declaration", y - 18);
-                PdfText.Lines words = text.layout(DECLARATION, right - MARGIN, 10, 8, false);
+                PdfText.Lines words = text.layout(declaration, right - MARGIN, 10, 8, false);
                 y = text.draw(content, words, MARGIN, y, right - MARGIN, words.size() + 4, false, INK);
 
                 // Signature lines.
@@ -129,7 +146,7 @@ final class AdmissionFormPdf {
                     content.moveTo(left, signY);
                     content.lineTo(left + half, signY);
                     content.stroke();
-                    String label = i == 0 ? "Signature of parent or guardian" : "Signature of the principal";
+                    String label = i == 0 ? leftSign : rightSign;
                     text.draw(content, label, left, signY - 12, 9, false, MUTED);
                 }
                 PdfLetterhead.footer(text, content, school, MARGIN, right, MARGIN - 18, 1, 1);

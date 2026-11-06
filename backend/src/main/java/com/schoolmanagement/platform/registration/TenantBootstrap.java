@@ -102,6 +102,11 @@ public class TenantBootstrap {
         for (int i = 0; i < DocumentService.STARTING_LIST.size(); i++) {
             documentTypeRepository.save(new DocumentType(DocumentService.STARTING_LIST.get(i), i + 1));
         }
+        // And the documents staff hand in when they join (owner, 2026-11-07).
+        for (int i = 0; i < DocumentService.STAFF_STARTING_LIST.size(); i++) {
+            documentTypeRepository.save(new DocumentType(DocumentService.STAFF_STARTING_LIST.get(i), i + 1,
+                    com.schoolmanagement.people.document.DocumentAudience.STAFF));
+        }
     }
 
     /**

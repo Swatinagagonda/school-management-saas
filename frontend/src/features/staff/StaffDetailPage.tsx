@@ -26,6 +26,7 @@ import { useToast } from '@/components/ui/ToastProvider'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { TemporaryPasswordDialog } from '@/features/auth/TemporaryPasswordDialog'
 import { StaffCardPanel } from './StaffCardPanel'
+import { StudentDocumentsCard } from '@/features/students/StudentDocumentsCard'
 import { StaffIdCardButton } from '@/features/students/IdCards'
 
 const STATUS_TONES: Record<StaffStatus, BadgeTone> = {
@@ -266,6 +267,17 @@ export function StaffDetailPage() {
           />
 
           {can('staff:update') && <StaffCardPanel staffId={data.id} firstName={data.firstName} />}
+
+          {/* Documents handed in when they joined (owner, 2026-11-07): the admin and principal only. Once the
+              person has left, the originals still with the school come first, each with Returned. */}
+          {can('staff_document:manage') && (
+            <StudentDocumentsCard
+              kind="staff"
+              studentId={data.id}
+              studentName={data.fullName}
+              hasLeft={data.status === 'RESIGNED' || data.status === 'TERMINATED'}
+            />
+          )}
 
           <Card>
             <CardHeader title="System access" icon={<KeyRound className="size-[18px]" aria-hidden="true" />} />

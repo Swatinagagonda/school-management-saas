@@ -34,31 +34,78 @@ public class DocumentController {
 
     private final DocumentService service;
     private final DocumentsProofService proofs;
+    private final StaffDocumentService staffDocuments;
 
-    public DocumentController(DocumentService service, DocumentsProofService proofs) {
+    public DocumentController(DocumentService service, DocumentsProofService proofs, StaffDocumentService staffDocuments) {
         this.service = service;
         this.proofs = proofs;
+        this.staffDocuments = staffDocuments;
+    }
+
+    // =====================================================================
+    // A staff member's documents (owner, 2026-11-07): the admin and principal only
+    // =====================================================================
+
+    @GetMapping("/staff/{staffId}/documents")
+    @PreAuthorize("hasAuthority('staff_document:manage')")
+    @Operation(summary = "A staff member's documents: received, not received yet, or returned")
+    public ResponseEntity<List<StudentDocumentResponse>> forStaff(@PathVariable UUID staffId) {
+        return ResponseEntity.ok(staffDocuments.forStaff(staffId));
+    }
+
+    @PostMapping("/staff/{staffId}/documents/{typeId}/receive")
+    @PreAuthorize("hasAuthority('staff_document:manage')")
+    @Operation(summary = "Record a staff member's document as received: the day, and original or copy")
+    public ResponseEntity<List<StudentDocumentResponse>> receiveForStaff(@PathVariable UUID staffId, @PathVariable UUID typeId,
+                                                                         @Valid @RequestBody ReceiveDocumentRequest request) {
+        return ResponseEntity.ok(staffDocuments.receive(staffId, typeId, request));
+    }
+
+    @PostMapping("/staff/{staffId}/documents/{typeId}/return")
+    @PreAuthorize("hasAuthority('staff_document:manage')")
+    @Operation(summary = "Record a staff member's original as returned")
+    public ResponseEntity<List<StudentDocumentResponse>> returnForStaff(@PathVariable UUID staffId, @PathVariable UUID typeId,
+                                                                        @RequestBody(required = false) ReturnDocumentRequest request) {
+        return ResponseEntity.ok(staffDocuments.markReturned(staffId, typeId, request == null ? null : request.returnedOn()));
+    }
+
+    @GetMapping("/staff/{staffId}/documents/proof")
+    @PreAuthorize("hasAuthority('staff_document:manage')")
+    @Operation(summary = "A staff member's document receipt, as a PDF")
+    public ResponseEntity<byte[]> staffProof(@PathVariable UUID staffId) {
+        StaffDocumentService.ProofFile file = staffDocuments.proof(staffId);
+        return ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                        org.springframework.http.ContentDisposition.attachment().filename(file.fileName()).build().toString())
+                .cacheControl(org.springframework.http.CacheControl.noStore())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(file.pdf());
     }
 
     @GetMapping("/document-types")
-    @PreAuthorize("hasAuthority('student:read')")
-    @Operation(summary = "The school's list of documents it collects, in order")
-    public ResponseEntity<List<DocumentTypeResponse>> list() {
-        return ResponseEntity.ok(service.list());
+    @PreAuthorize("#audience == null || #audience.name() == 'STUDENT' ? hasAuthority('student:read')"
+            + " : hasAnyAuthority('staff_document:manage', 'school:configure')")
+    @Operation(summary = "The school's list of documents it collects, in order: the students' (default) or the staff's")
+    public ResponseEntity<List<DocumentTypeResponse>> list(
+            @org.springframework.web.bind.annotation.RequestParam(required = false) DocumentAudience audience) {
+        return ResponseEntity.ok(service.list(audience == null ? DocumentAudience.STUDENT : audience));
     }
 
     @PostMapping("/document-types")
     @PreAuthorize("hasAuthority('school:configure')")
     @Operation(summary = "Add a document to the school's list")
-    public ResponseEntity<DocumentTypeResponse> add(@Valid @RequestBody DocumentTypeRequest request) {
-        return ResponseEntity.ok(service.add(request.name()));
+    public ResponseEntity<DocumentTypeResponse> add(@Valid @RequestBody DocumentTypeRequest request,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) DocumentAudience audience) {
+        return ResponseEntity.ok(service.add(request.name(), audience == null ? DocumentAudience.STUDENT : audience));
     }
 
     @PutMapping("/document-types/order")
     @PreAuthorize("hasAuthority('school:configure')")
     @Operation(summary = "Put the school's document list in a new order")
-    public ResponseEntity<List<DocumentTypeResponse>> reorder(@Valid @RequestBody DocumentOrderRequest request) {
-        return ResponseEntity.ok(service.reorder(request.ids()));
+    public ResponseEntity<List<DocumentTypeResponse>> reorder(@Valid @RequestBody DocumentOrderRequest request,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) DocumentAudience audience) {
+        return ResponseEntity.ok(service.reorder(request.ids(), audience == null ? DocumentAudience.STUDENT : audience));
     }
 
     @PutMapping("/document-types/{id}")
