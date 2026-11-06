@@ -11,10 +11,15 @@ interface ExportMenuProps<T> {
   /** Builds the export on demand: fetches the rows and names the file. */
   build: () => Promise<{ request: ExportRequest<T>; truncated: boolean }>
   disabled?: boolean
+  /**
+   * Offer CSV too (owner, 2026-11-06): only for accounts data an accountant imports into other software,
+   * such as fee bills and receipts. Everywhere else Excel holds the same rows, so CSV is not offered.
+   */
+  csv?: boolean
 }
 
 /** CSV, Excel and a print view (which the browser can save as PDF). */
-export function ExportMenu<T>({ build, disabled = false }: ExportMenuProps<T>) {
+export function ExportMenu<T>({ build, disabled = false, csv = false }: ExportMenuProps<T>) {
   const toast = useToast()
   const printedBy = usePrintedBy()
   const [busy, setBusy] = useState(false)
@@ -52,9 +57,11 @@ export function ExportMenu<T>({ build, disabled = false }: ExportMenuProps<T>) {
         </>
       }
       items={[
-        { kind: 'button', label: 'CSV', onSelect: () => void run('csv'), icon: <FileText className="size-4" /> },
-        { kind: 'button', label: 'Excel', onSelect: () => void run('excel'), icon: <FileSpreadsheet className="size-4" /> },
-        { kind: 'button', label: 'Print or save as PDF', onSelect: () => void run('print'), icon: <Printer className="size-4" /> },
+        { kind: 'button' as const, label: 'Excel', onSelect: () => void run('excel'), icon: <FileSpreadsheet className="size-4" /> },
+        { kind: 'button' as const, label: 'Print or save as PDF', onSelect: () => void run('print'), icon: <Printer className="size-4" /> },
+        ...(csv
+          ? [{ kind: 'button' as const, label: 'CSV (for accounting software)', onSelect: () => void run('csv'), icon: <FileText className="size-4" /> }]
+          : []),
       ]}
     />
   )

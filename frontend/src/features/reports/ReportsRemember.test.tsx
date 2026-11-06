@@ -13,6 +13,7 @@ vi.mock('@/api/endpoints/reports', () => ({
   fetchReportCatalogue: vi.fn(),
   runReport: vi.fn(),
   downloadReport: vi.fn(),
+  downloadReportExcel: vi.fn(() => Promise.resolve()),
   saveBlob: vi.fn(),
 }))
 vi.mock('@/api/endpoints/print', () => ({ downloadReportPdf: vi.fn(), fetchPrintLetterhead: vi.fn() }))
@@ -35,12 +36,12 @@ const TABLE: ReportTable = {
   summary: [], rows: [['Asha Rao']], rowCount: 1, truncated: false, appliedParameters: {},
 } as unknown as ReportTable
 
-function renderPage() {
+function renderPage(path = '/reports') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
       <ToastProvider>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[path]}>
           <ReportsPage />
         </MemoryRouter>
       </ToastProvider>
@@ -79,5 +80,12 @@ describe('Reports: last choices and one row of buttons', () => {
     expect(print.downloadReportPdf).toHaveBeenCalledWith('students', { q: 'Asha' })
     // The filters are kept for next time.
     expect(JSON.parse(localStorage.getItem('reports:last:u-1')!).values.students).toEqual({ q: 'Asha' })
+  })
+
+  it('opens a report sent from another page, filled in and already run (Staff attendance › Download report)', async () => {
+    renderPage('/reports?report=students&q=Kavitha')
+    expect(await screen.findByRole('group', { name: 'Print or save' })).toBeInTheDocument()
+    expect(reports.runReport).toHaveBeenCalledWith('students', { q: 'Kavitha' })
+    expect(screen.getByLabelText(/Name has/)).toHaveValue('Kavitha')
   })
 })

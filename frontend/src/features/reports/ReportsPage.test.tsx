@@ -12,6 +12,7 @@ vi.mock('@/api/endpoints/reports', () => ({
   fetchReportCatalogue: vi.fn(),
   runReport: vi.fn(),
   downloadReport: vi.fn(),
+  downloadReportExcel: vi.fn(() => Promise.resolve()),
 }))
 vi.mock('@/lib/tableExport', () => ({ downloadExcel: vi.fn(() => Promise.resolve()), printTable: vi.fn() }))
 // The letterhead is added before printing (2026-11-06); here the request goes through as it is.
@@ -92,19 +93,20 @@ describe('ReportsPage', () => {
     expect(await screen.findByText('Stationery')).toBeInTheDocument()
     expect(api.runReport).toHaveBeenCalledWith('expenses', { month: '2026-06', category: 'Utilities' })
 
+    // Excel is made on the server with every row since 2026-11-06; the printout keeps the on-screen rows.
     await user.click(screen.getByRole('button', { name: 'Excel' }))
-    const request = vi.mocked(exporter.downloadExcel).mock.calls[0]![0]
+    await waitFor(() => expect(api.downloadReportExcel).toHaveBeenCalledWith('expenses', { month: '2026-06', category: 'Utilities' }))
+    await user.click(screen.getByRole('button', { name: 'Print' }))
+    await waitFor(() => expect(exporter.printTable).toHaveBeenCalledTimes(1))
+    const request = vi.mocked(exporter.printTable).mock.calls[0]![0]
     expect(request.fileName).toBe('expenses-2026-06-01-2026-07-31')
     expect(request.columns.map((c) => c.kind)).toEqual(['text', 'text', 'money'])
     expect(request.summary).toEqual([{ label: 'Total', value: '1500.00' }])
     expect(request.subtitle).toBe('Green Valley · from 2026-06-01, to 2026-07-31')
 
-    // One row of buttons since 2026-11-06: Print, PDF, Excel.
-    await user.click(screen.getByRole('button', { name: 'Print' }))
-    await waitFor(() => expect(exporter.printTable).toHaveBeenCalledTimes(1))
   }, 20_000)
 
-  it('says Excel and print hold only the rows on screen when the report was cut short', async () => {
+  it('says print and PDF hold only the rows on screen when the report was cut short; Excel has every row', async () => {
     vi.mocked(api).fetchReportCatalogue.mockResolvedValue([
       { id: 'expenses', name: 'Expenses', description: 'Every expense.', category: 'FINANCIAL', permission: 'report:financial', parameters: [] },
     ])
@@ -115,6 +117,6 @@ describe('ReportsPage', () => {
     await user.click(await screen.findByRole('button', { name: /Expenses/ }))
     await user.click(screen.getByRole('button', { name: 'Run report' }))
 
-    expect(await screen.findByText(/Excel and print include only/)).toBeInTheDocument()
+    expect(await screen.findByText(/Print and PDF include only these; Excel has every row/)).toBeInTheDocument()
   }, 20_000)
 })

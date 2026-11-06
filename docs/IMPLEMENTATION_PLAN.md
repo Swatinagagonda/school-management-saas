@@ -3995,6 +3995,14 @@ unchanged. One test in `ExamServiceTest`.
   "Children" are no longer levels of their own, and the phone's bottom bar is gone: the row scrolls
   sideways. Every page and old address still works (`/portal/me`, `/portal/children`, `/portal/leave`).
 
+### Downloads: Excel instead of CSV (2026-11-06)
+
+- Reports' Excel is now made on the server with every row (`GET /reports/{id}/xlsx`), as the CSV was; print
+  and PDF keep the on-screen 1000 rows. CSV is offered only where accounts data goes into other software:
+  the financial reports and Salary on the Reports page, and the Fee bills and Receipts lists ("CSV (for
+  accounting software)"). Students, Staff, Fees overdue and the other reports offer Excel and print only.
+- Staff attendance › **Download report** opens "Staff attendance, day by day" for this month, already run.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

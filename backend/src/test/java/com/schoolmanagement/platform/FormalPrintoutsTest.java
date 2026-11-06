@@ -109,6 +109,19 @@ class FormalPrintoutsTest {
         }
     }
 
+    @Test
+    @DisplayName("a report downloads as an Excel file with every row (it replaces the CSV)")
+    void reportExcel() throws Exception {
+        var response = new org.springframework.mock.web.MockHttpServletResponse();
+        as(() -> {
+            reports.xlsx("students", Map.of(), response);
+            return null;
+        });
+        byte[] file = response.getContentAsByteArray();
+        assertThat(new String(file, 0, 2)).isEqualTo("PK");
+        assertThat(response.getHeader("Content-Disposition")).endsWith(".xlsx\"");
+    }
+
     private void setSettings(String affiliation, String udise, boolean watermark) {
         transactionTemplate.executeWithoutResult(status -> {
             School school = schoolRepository.findById(schoolId).orElseThrow();
