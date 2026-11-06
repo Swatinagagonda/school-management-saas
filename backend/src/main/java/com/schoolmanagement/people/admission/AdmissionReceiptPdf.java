@@ -1,5 +1,6 @@
 package com.schoolmanagement.people.admission;
 
+import com.schoolmanagement.common.pdf.PdfLetterhead;
 import com.schoolmanagement.common.pdf.PdfText;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -27,10 +28,6 @@ import java.util.List;
  */
 final class AdmissionReceiptPdf {
 
-    /** The school, as its header prints. */
-    record School(String name, String address, String contact, byte[] logo) {
-    }
-
     /** One line of label and value. */
     record Row(String label, String value) {
     }
@@ -44,10 +41,9 @@ final class AdmissionReceiptPdf {
     private static final float HEIGHT = PDRectangle.A4.getHeight();
     private static final float LABEL_WIDTH = 150;
 
-    private static final Color BRAND = new Color(30, 64, 175);
-    private static final Color INK = new Color(17, 24, 39);
-    private static final Color MUTED = new Color(75, 85, 99);
-    private static final Color RULE = new Color(209, 213, 219);
+    private static final Color INK = PdfLetterhead.INK;
+    private static final Color MUTED = PdfLetterhead.MUTED;
+    private static final Color RULE = PdfLetterhead.RULE;
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd-MM-yyyy");
 
     private AdmissionReceiptPdf() {
@@ -57,8 +53,8 @@ final class AdmissionReceiptPdf {
         return date == null ? null : DAY.format(date);
     }
 
-    static byte[] write(School school, String studentName, List<Row> admission, List<Parent> parents,
-                        LocalDate printedOn) {
+    /** The school's letterhead, watermark and "Printed on … by …" are the shared ones (owner, 2026-11-06). */
+    static byte[] write(PdfLetterhead.Head school, String studentName, List<Row> admission, List<Parent> parents) {
         try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             document.getDocumentInformation().setTitle("Admission receipt - " + studentName);
             document.getDocumentInformation().setCreator("EasyFlowSchool");
@@ -68,33 +64,10 @@ final class AdmissionReceiptPdf {
             float right = WIDTH - MARGIN;
             float textWidth = right - MARGIN;
 
+            PdfLetterhead.Images images = PdfLetterhead.images(document, school);
             try (PDPageContentStream content = new PDPageContentStream(document, page)) {
-                // The school's header.
-                float top = HEIGHT - MARGIN;
-                float headerLeft = MARGIN;
-                PDImageXObject logo = logo(document, school.logo());
-                if (logo != null) {
-                    float box = 58;
-                    float scale = Math.min(box / logo.getWidth(), box / logo.getHeight());
-                    content.drawImage(logo, MARGIN, top - box + (box - logo.getHeight() * scale) / 2,
-                            logo.getWidth() * scale, logo.getHeight() * scale);
-                    headerLeft = MARGIN + box + 14;
-                }
-                float headerWidth = right - headerLeft;
-                PdfText.Lines name = text.layout(school.name(), headerWidth, 18, 12, true);
-                float y = text.draw(content, name, headerLeft, top - 18, headerWidth, name.size() + 3, true, INK);
-                for (String line : new String[] {school.address(), school.contact()}) {
-                    if (line != null) {
-                        y -= 15;
-                        text.drawFitted(content, line, headerLeft, y, headerWidth, 10, 8, false, MUTED);
-                    }
-                }
-                y = Math.min(y, top - 58) - 16;
-                content.setStrokingColor(BRAND);
-                content.setLineWidth(1.5f);
-                content.moveTo(MARGIN, y);
-                content.lineTo(right, y);
-                content.stroke();
+                PdfLetterhead.watermark(text, content, school, images, PDRectangle.A4);
+                float y = PdfLetterhead.draw(text, content, school, images, MARGIN, right, HEIGHT - MARGIN);
 
                 // The title.
                 y -= 36;
@@ -142,7 +115,7 @@ final class AdmissionReceiptPdf {
                 float w = text.width("Received by (school office)", 10, false);
                 text.draw(content, "Received by (school office)", signLeft + (190 - w) / 2, bottom + 6, 10, false, MUTED);
 
-                text.draw(content, "Printed on " + day(printedOn), MARGIN, MARGIN - 4, 9, false, MUTED);
+                PdfLetterhead.footer(text, content, school, MARGIN, right, MARGIN - 18, 1, 1);
             }
             document.save(out);
             return out.toByteArray();
@@ -180,16 +153,4 @@ final class AdmissionReceiptPdf {
         text.draw(content, line, (WIDTH - w) / 2, y, size, bold, color);
     }
 
-    private static PDImageXObject logo(PDDocument document, byte[] bytes) throws IOException {
-        if (bytes == null) {
-            return null;
-        }
-        BufferedImage image;
-        try {
-            image = ImageIO.read(new ByteArrayInputStream(bytes));
-        } catch (IOException e) {
-            return null;
-        }
-        return image == null ? null : LosslessFactory.createFromImage(document, image);
-    }
 }

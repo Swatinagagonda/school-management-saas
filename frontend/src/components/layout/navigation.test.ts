@@ -17,7 +17,7 @@ const BEFORE: ({ label: string; to: string } & Rule)[] = [
   { label: 'My leave', to: '/leave/mine', permission: 'leave:request', staffMemberOnly: true },
   { label: 'Students', to: '/students', permission: 'student:read' },
   // Added 2026-11-06 (owner): students who have left, for everyone who can see students.
-  { label: 'Former students', to: '/students/former', permission: 'student:read' },
+  { label: 'Past students', to: '/students/former', permission: 'student:read' },
   { label: 'Enquiries', to: '/enquiries', permission: 'enquiry:read' },
   { label: 'Teachers & staff', to: '/staff', permission: 'staff:read' },
   { label: 'Scan attendance', to: '/scan', permission: 'staff_attendance:mark' },

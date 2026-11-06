@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Download, FileBarChart, FileSpreadsheet, Play, Printer } from 'lucide-react'
+import { Download, FileBarChart, FileDown, FileSpreadsheet, Play, Printer } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ApiError } from '@/api/client'
 import {
@@ -14,7 +14,11 @@ import { Card, CardBody } from '@/components/ui/Card'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { useToast } from '@/components/ui/ToastProvider'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { downloadReportPdf } from '@/api/endpoints/print'
+import { saveBlob } from '@/api/endpoints/reports'
+import { withLetterhead } from '@/lib/printLetterhead'
 import { downloadExcel, printTable } from '@/lib/tableExport'
+import { readLastReport, rememberReport } from './lastReport'
 import { ReportParameterForm } from './ReportParameterForm'
 import { reportExport } from './reportExport'
 import { ReportResultTable } from './ReportResultTable'
@@ -30,11 +34,14 @@ import { ReportResultTable } from './ReportResultTable'
  * only ever offered reports they can actually run.
  */
 export function ReportsPage() {
-  const [selectedId, setSelectedId] = useState<string>('')
-  const [values, setValues] = useState<Record<string, string>>({})
-  const [result, setResult] = useState<ReportTable | null>(null)
   const { user } = useAuth()
   const toast = useToast()
+  // The report chosen last and its filters, filled in again (owner, 2026-11-06).
+  const [remembered] = useState(() => readLastReport(user?.id))
+  const [selectedId, setSelectedId] = useState<string>(remembered.reportId)
+  const [values, setValues] = useState<Record<string, string>>(remembered.values[remembered.reportId] ?? {})
+  const [result, setResult] = useState<ReportTable | null>(null)
+  const printedBy = user ? `${user.firstName} ${user.lastName}` : null
 
   const catalogueQuery = useQuery({
     queryKey: ['reports', 'catalogue'],
@@ -60,19 +67,32 @@ export function ReportsPage() {
     mutationFn: () => downloadReport(selectedId, values),
   })
 
+  // A real PDF, made on the server with the school's letterhead (owner, 2026-11-06).
+  const pdfMutation = useMutation({
+    mutationFn: () => downloadReportPdf(selectedId, values),
+    onSuccess: ({ blob, fileName }) => saveBlob(blob, fileName),
+    onError: () => toast.error('The PDF could not be made. Try again.'),
+  })
+
   function selectReport(report: ReportDefinition) {
     setSelectedId(report.id)
     // Parameters and results belong to the report that produced them. Keeping
     // either across a switch would show one report's rows under another's
-    // heading.
-    setValues({})
+    // heading. The filters this person last used for this report come back.
+    const last = readLastReport(user?.id).values[report.id] ?? {}
+    setValues(last)
+    rememberReport(user?.id, report.id, last)
     setResult(null)
     runMutation.reset()
     exportMutation.reset()
   }
 
   function setValue(name: string, value: string) {
-    setValues((current) => ({ ...current, [name]: value }))
+    setValues((current) => {
+      const next = { ...current, [name]: value }
+      rememberReport(user?.id, selectedId, next)
+      return next
+    })
     // The table on screen was produced by the old parameters; leaving it up
     // while the form says something else invites reading a stale figure as
     // the new one.
@@ -87,7 +107,7 @@ export function ReportsPage() {
     <PageContainer width="wide">
       <PageHeader
         title="Reports"
-        description="Run a report, review it on screen, and export it to CSV or Excel, or print it."
+        description="Choose a report, run it, then print it or save it as PDF or Excel. Your last choices are kept."
       />
 
       {catalogueQuery.isPending && (
@@ -202,14 +222,15 @@ export function ReportsPage() {
                         >
                           Run report
                         </Button>
+                        {/* Every row, for a spreadsheet; kept as a quiet button beside Run. */}
                         <Button
                           type="button"
-                          variant="secondary"
+                          variant="tertiary"
                           isLoading={exportMutation.isPending}
                           onClick={() => exportMutation.mutate()}
                           leftIcon={<Download className="size-4" aria-hidden="true" />}
                         >
-                          Export CSV
+                          CSV (every row)
                         </Button>
                       </div>
 
@@ -248,7 +269,28 @@ export function ReportsPage() {
                   <Card>
                     <CardBody>
                       {result.rows.length > 0 && (
-                        <div className="mb-4 flex flex-wrap justify-end gap-2">
+                        <div className="mb-4 flex flex-wrap justify-end gap-2" role="group" aria-label="Print or save">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            leftIcon={<Printer className="size-4" aria-hidden="true" />}
+                            onClick={() => {
+                              void withLetterhead(reportExport(result, user?.schoolName), printedBy).then(printTable)
+                            }}
+                          >
+                            Print
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            isLoading={pdfMutation.isPending}
+                            leftIcon={<FileDown className="size-4" aria-hidden="true" />}
+                            onClick={() => pdfMutation.mutate()}
+                          >
+                            PDF
+                          </Button>
                           <Button
                             type="button"
                             variant="secondary"
@@ -261,15 +303,6 @@ export function ReportsPage() {
                             }}
                           >
                             Excel
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            leftIcon={<Printer className="size-4" aria-hidden="true" />}
-                            onClick={() => printTable(reportExport(result, user?.schoolName))}
-                          >
-                            Print or save as PDF
                           </Button>
                         </div>
                       )}

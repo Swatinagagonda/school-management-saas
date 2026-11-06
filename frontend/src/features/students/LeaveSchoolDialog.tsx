@@ -82,7 +82,7 @@ export function LeaveSchoolDialog({ student, initialStatus, open, onClose, onDon
       open={open}
       onClose={onClose}
       title={`${student.fullName} is leaving the school`}
-      description="Their record, fees and marks are kept and can be found under Former students."
+      description="Their record, fees and marks are kept and can be found under Past students."
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>

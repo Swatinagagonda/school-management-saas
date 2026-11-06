@@ -14,9 +14,9 @@ import type {
   SubjectResultResponse,
 } from '@/api/types'
 import { PersonPhoto } from '@/components/ui/PersonPhoto'
-import { LetterheadBlock, Paper, PrintShell } from '@/features/finance/print/PrintShell'
+import { LetterheadBlock, Paper, PrintShell, Signatures } from '@/features/finance/print/PrintShell'
 import { printDate } from '@/features/finance/print/format'
-import { localToday } from '@/lib/dates'
+import { marks, outcomeCounts } from '../marksText'
 import { INCOMPLETE_NOTE, OUTCOME_LABELS } from '../outcome'
 import { attendanceLine } from './attendanceLine'
 
@@ -79,16 +79,6 @@ function Heading({ school, title, lines }: { school: Letterhead; title: string; 
   )
 }
 
-function Signatures({ labels }: { labels: string[] }) {
-  return (
-    <div className="mt-10 grid gap-6" style={{ gridTemplateColumns: `repeat(${labels.length}, minmax(0, 1fr))` }}>
-      {labels.map((label) => (
-        <p key={label} className="border-t border-[#111] pt-1 text-center text-[11px]">{label}</p>
-      ))}
-    </div>
-  )
-}
-
 // =========================================================================
 // Date sheet: /print/exam-timetable/:examId?classId=
 // =========================================================================
@@ -123,7 +113,7 @@ export function ExamTimetablePrintPage() {
               </section>
             ))
           )}
-          <p className="mt-6 text-[11px] text-[#555]">Printed {printDate(localToday())}</p>
+          <Signatures labels={['Principal']} />
         </Paper>
       )}
     </PrintShell>
@@ -323,7 +313,6 @@ function MarksheetSheet({ data, sheet }: { data: MarksheetsPrint; sheet: Markshe
       )}
 
       <Signatures labels={['Class teacher', 'Principal', 'Parent']} />
-      <p className="mt-3 text-[11px] text-[#555]">Printed {printDate(localToday())}</p>
     </section>
   )
 }
@@ -354,7 +343,7 @@ export function TabulationPrintPage() {
 
   return (
     <PrintShell
-      title={data ? `Tabulation sheet · ${data.examName} · ${data.className} ${data.sectionName}` : 'Tabulation sheet'}
+      title={data ? `Result register · ${data.examName} · ${data.className} ${data.sectionName}` : 'Result register'}
       orientation="landscape"
       isLoading={query.isPending}
       error={query.error}
@@ -363,7 +352,7 @@ export function TabulationPrintPage() {
         <Paper className="w-full max-w-[297mm] px-6 py-5 text-[11px] leading-snug">
           <Heading
             school={data.school}
-            title="Tabulation sheet"
+            title="Result register"
             lines={[`${data.examName} · ${data.className} ${data.sectionName}`, `Session ${data.sessionName}`]}
           />
           <table className="mt-3 w-full border-collapse text-left">
@@ -374,7 +363,7 @@ export function TabulationPrintPage() {
                 {data.subjects.map((s) => (
                   <th key={s.subjectId} className="py-1 text-right">
                     {s.name}
-                    <span className="block font-normal text-[#555]">/{s.maxMarks}</span>
+                    <span className="block font-normal text-[#555]">/{marks(s.maxMarks)}</span>
                   </th>
                 ))}
                 <th className="py-1 text-right">Total</th>
@@ -396,11 +385,11 @@ export function TabulationPrintPage() {
                     const mark = r.subjects.find((x) => x.subjectId === s.subjectId)
                     return (
                       <td key={s.subjectId} className="py-1 text-right tabular-nums">
-                        {!mark ? '—' : mark.absent ? 'AB' : (mark.marksObtained ?? '—')}
+                        {!mark ? '—' : mark.absent ? 'AB' : marks(mark.marksObtained)}
                       </td>
                     )
                   })}
-                  <td className="py-1 text-right font-semibold tabular-nums">{r.totalMarks}/{r.totalMaxMarks}</td>
+                  <td className="py-1 text-right font-semibold tabular-nums whitespace-nowrap">{marks(r.totalMarks)} / {marks(r.totalMaxMarks)}</td>
                   <td className="py-1 text-right tabular-nums">{r.percentage}</td>
                   <td className="py-1 text-center">{r.grade ?? '—'}</td>
                   <td className="py-1">{OUTCOME_LABELS[r.outcome]}</td>
@@ -410,9 +399,10 @@ export function TabulationPrintPage() {
             </tbody>
           </table>
           <p className="mt-2">
-            {data.passed} of {data.rows.length} passed · average {data.classAverage}% · AB = absent from that paper; an
-            Incomplete result has no position until that paper is entered
+            {outcomeCounts(data.rows)} · average {data.classAverage}%
+            {data.rows.length > 0 && ` · highest ${Math.max(...data.rows.map((r) => Number(r.percentage))).toFixed(2)}%`}
           </p>
+          <p className="text-[#555]">AB = absent. Incomplete = a paper still to be entered; no position until then.</p>
 
           <h2 className="mt-4 font-bold">Position holders</h2>
           {data.positionHolders.length === 0 ? (
@@ -560,7 +550,6 @@ function CombinedResultCard({ data, card }: { data: CombinedResultPrint; card: C
       <ProgressChart subjects={card.subjects} />
 
       <Signatures labels={['Class teacher', 'Principal', 'Parent']} />
-      <p className="mt-3 text-[11px] text-[#555]">Printed {printDate(localToday())}</p>
     </section>
   )
 }

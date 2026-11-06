@@ -38,6 +38,10 @@ const schema = z.object({
   workingDays: z.array(z.string()).min(1, 'Select at least one working day'),
   weekStartsOn: z.string().min(1),
   admissionNumberPrefix: z.string().max(10),
+  // On every printout's letterhead when set (owner, 2026-11-06).
+  affiliationNumber: z.string().max(40, 'Keep it under 40 characters'),
+  udiseCode: z.string().regex(/^(\d{11})?$/, 'A UDISE code is 11 digits'),
+  printWatermark: z.boolean(),
 })
 
 type FormValues = z.infer<typeof schema>
@@ -80,6 +84,9 @@ export function SchoolProfilePage() {
       workingDays: data.settings.workingDays,
       weekStartsOn: data.settings.weekStartsOn,
       admissionNumberPrefix: data.settings.admissionNumberPrefix ?? 'ADM',
+      affiliationNumber: data.settings.affiliationNumber ?? '',
+      udiseCode: data.settings.udiseCode ?? '',
+      printWatermark: data.settings.printWatermark ?? true,
     // keepDirtyValues: the school is refetched when the logo changes, and that
     // must not throw away fields the user is halfway through editing.
     }, { keepDirtyValues: true })
@@ -125,6 +132,9 @@ export function SchoolProfilePage() {
           workingDays: values.workingDays as DayOfWeek[],
           weekStartsOn: values.weekStartsOn as DayOfWeek,
           admissionNumberPrefix: values.admissionNumberPrefix || undefined,
+          affiliationNumber: values.affiliationNumber.trim() || null,
+          udiseCode: values.udiseCode.trim() || null,
+          printWatermark: values.printWatermark,
         },
       })
       // Amounts elsewhere switch to the new currency without signing in again.
@@ -214,6 +224,26 @@ export function SchoolProfilePage() {
             </div>
             <Input label="City" error={errors.city?.message} {...register('city')} />
             <Input label="Country" error={errors.country?.message} {...register('country')} />
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardHeader
+            title="Printouts"
+            description="Every printout carries the school's logo, name, address, phone and email, and these numbers when filled in."
+          />
+          <CardBody className="grid gap-4 sm:grid-cols-2">
+            <Input label="Affiliation number" hint="From your board, for example CBSE." error={errors.affiliationNumber?.message} {...register('affiliationNumber')} />
+            <Input label="UDISE code" inputMode="numeric" hint="11 digits." error={errors.udiseCode?.message} {...register('udiseCode')} />
+            <label className="flex items-start gap-2.5 text-sm sm:col-span-2">
+              <input type="checkbox" className="mt-0.5 size-4 rounded border-ink-300" {...register('printWatermark')} />
+              <span>
+                <span className="block font-medium text-ink-900">Watermark on printouts</span>
+                <span className="block text-xs text-ink-500">
+                  A faint school logo behind every printout, or the school&apos;s name when there is no logo. Light enough to read over, and it prints in black and white.
+                </span>
+              </span>
+            </label>
           </CardBody>
         </Card>
 

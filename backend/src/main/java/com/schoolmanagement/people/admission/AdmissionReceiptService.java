@@ -37,13 +37,12 @@ public class AdmissionReceiptService {
     }
 
     private final AdmissionFormService forms;
-    private final SchoolRepository schools;
-    private final FileStorage files;
+    private final com.schoolmanagement.platform.school.PrintLetterheadService letterheads;
 
-    public AdmissionReceiptService(AdmissionFormService forms, SchoolRepository schools, FileStorage files) {
+    public AdmissionReceiptService(AdmissionFormService forms,
+                                   com.schoolmanagement.platform.school.PrintLetterheadService letterheads) {
         this.forms = forms;
-        this.schools = schools;
-        this.files = files;
+        this.letterheads = letterheads;
     }
 
     @Transactional(readOnly = true)
@@ -75,42 +74,14 @@ public class AdmissionReceiptService {
                 .map(g -> new AdmissionReceiptPdf.Parent(g.fullName(), words(g.relationship().name()), g.phone()))
                 .toList();
 
-        byte[] pdf = AdmissionReceiptPdf.write(school(print.letterhead()), student.fullName(), rows, parents,
-                print.printedOn());
+        byte[] pdf = AdmissionReceiptPdf.write(letterheads.head(), student.fullName(), rows, parents);
         String number = student.admissionNumber().replaceAll("[^A-Za-z0-9]+", "-").replaceAll("^-|-$", "");
         return new ReceiptFile("admission-receipt-" + number + ".pdf", pdf);
-    }
-
-    private AdmissionReceiptPdf.School school(Letterhead letterhead) {
-        Long schoolId = TenantContext.require();
-        School school = schools.findById(schoolId)
-                .orElseThrow(() -> ResourceNotFoundException.of("School", schoolId));
-        byte[] logo = Optional.ofNullable(school.getLogoUrl())
-                .flatMap(key -> files.read(schoolId, key))
-                .orElse(null);
-        String address = joined(", ", letterhead.address(), letterhead.city());
-        String contact = joined("   ·   ",
-                blank(letterhead.phone()) ? null : "Phone: " + letterhead.phone(),
-                blank(letterhead.email()) ? null : "Email: " + letterhead.email());
-        return new AdmissionReceiptPdf.School(letterhead.name(), address, contact, logo);
     }
 
     /** "MOTHER" as "Mother". */
     private static String words(String constant) {
         String lower = constant.toLowerCase(Locale.ROOT).replace('_', ' ');
         return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
-    }
-
-    private static boolean blank(String value) {
-        return value == null || value.isBlank();
-    }
-
-    private static String joined(String between, String... parts) {
-        String joined = String.join(between, Stream.of(parts)
-                .filter(Objects::nonNull)
-                .map(String::strip)
-                .filter(part -> !part.isEmpty())
-                .toList());
-        return joined.isEmpty() ? null : joined;
     }
 }

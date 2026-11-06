@@ -2,6 +2,8 @@ import { Download, FileSpreadsheet, FileText, Printer } from 'lucide-react'
 import { useState } from 'react'
 import { Menu } from '@/components/ui/Menu'
 import { useToast } from '@/components/ui/ToastProvider'
+import { usePrintedBy } from '@/features/finance/print/printFrame'
+import { withLetterhead } from '@/lib/printLetterhead'
 import { downloadCsv, downloadExcel, printTable, type ExportRequest } from '@/lib/tableExport'
 import { EXPORT_LIMIT } from './table'
 
@@ -14,6 +16,7 @@ interface ExportMenuProps<T> {
 /** CSV, Excel and a print view (which the browser can save as PDF). */
 export function ExportMenu<T>({ build, disabled = false }: ExportMenuProps<T>) {
   const toast = useToast()
+  const printedBy = usePrintedBy()
   const [busy, setBusy] = useState(false)
 
   async function run(kind: 'csv' | 'excel' | 'print') {
@@ -23,7 +26,8 @@ export function ExportMenu<T>({ build, disabled = false }: ExportMenuProps<T>) {
       const { request, truncated } = await build()
       if (kind === 'csv') downloadCsv(request)
       else if (kind === 'excel') await downloadExcel(request)
-      else printTable(request)
+      // On the school's letterhead, as every printout (owner, 2026-11-06).
+      else printTable(await withLetterhead(request, printedBy))
       if (truncated) {
         toast.error(`Only the first ${EXPORT_LIMIT.toLocaleString('en-IN')} rows were included. Narrow the filters for the rest.`)
       }

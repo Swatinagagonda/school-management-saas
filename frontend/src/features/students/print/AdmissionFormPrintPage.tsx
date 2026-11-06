@@ -144,7 +144,6 @@ function AdmissionForm({ data }: { data: AdmissionFormPrint }) {
         <p className="border-t border-[#111] pt-1">Signature of the principal</p>
         <p className="border-t border-[#111] pt-1">Date</p>
       </footer>
-      <p className="mt-6 text-[10px] text-[#666]">Printed on {printDate(data.printedOn)} from the school&apos;s records.</p>
     </section>
   )
 }

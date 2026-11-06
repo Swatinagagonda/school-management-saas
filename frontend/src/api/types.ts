@@ -140,6 +140,12 @@ export interface SchoolSettings {
   weekStartsOn: DayOfWeek
   dateFormat?: string
   admissionNumberPrefix?: string
+  /** On every printout's letterhead when set (owner, 2026-11-06). */
+  affiliationNumber?: string | null
+  /** 11 digits. */
+  udiseCode?: string | null
+  /** A faint logo (or the school's name) behind every printout; on unless switched off. */
+  printWatermark?: boolean
 }
 
 export interface School {
@@ -1167,6 +1173,10 @@ export interface Letterhead {
   email?: string | null
   hasLogo: boolean
   currency: string
+  affiliationNumber?: string | null
+  udiseCode?: string | null
+  /** A faint logo, or the school's name, behind the printout. */
+  watermark?: boolean
 }
 
 export interface ReceiptPrint {

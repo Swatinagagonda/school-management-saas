@@ -40,9 +40,29 @@ import java.util.Map;
 public class ReportController {
 
     private final ReportService reports;
+    private final com.schoolmanagement.platform.school.PrintLetterheadService letterheads;
 
-    public ReportController(ReportService reports) {
+    public ReportController(ReportService reports,
+                            com.schoolmanagement.platform.school.PrintLetterheadService letterheads) {
         this.reports = reports;
+        this.letterheads = letterheads;
+    }
+
+    /**
+     * The report as a PDF with the school's letterhead (owner, 2026-11-06). Same permission rule as running
+     * it, since it runs it; same 1000-row cap as the screen.
+     */
+    @GetMapping("/{id}/pdf")
+    @Operation(summary = "A report as a PDF with the school's letterhead; at most 1000 rows")
+    public ResponseEntity<byte[]> pdf(@PathVariable String id, @RequestParam Map<String, String> parameters) {
+        ReportTable table = reports.run(id, new ReportParameters(parameters));
+        byte[] pdf = ReportPdf.write(letterheads.head(), table);
+        String name = reports.filenameFor(id).replaceAll("\\.csv$", ".pdf");
+        return ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"%s\"".formatted(name))
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(pdf);
     }
 
     @GetMapping
