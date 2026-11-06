@@ -11,6 +11,7 @@ import { fetchCampuses } from '@/api/endpoints/schoolAdmin'
 import { fetchClasses } from '@/api/endpoints/academics'
 import { fetchEnquiry } from '@/api/endpoints/enquiries'
 import { admitStudent, fetchStudent, updateStudent } from '@/api/endpoints/students'
+import { receiveDocument } from '@/api/endpoints/documents'
 import type { Gender, GuardianMatch, Relationship, StudentRequest } from '@/api/types'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
@@ -21,6 +22,7 @@ import { useState } from 'react'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useSaved } from '@/lib/useSaved'
 import { GuardianMatchPrompt } from './GuardianMatchPrompt'
+import { AdmissionDocuments, type AdmissionDocumentChoices } from './AdmissionDocuments'
 
 /**
  * Mirrors StudentRequest on the backend.
@@ -88,6 +90,8 @@ export function StudentFormPage() {
   const { id } = useParams<{ id: string }>()
   const button = useSaved()
   const isEdit = Boolean(id)
+  // Documents handed in at admission (owner, 2026-11-06), recorded once the student is admitted.
+  const [documents, setDocuments] = useState<AdmissionDocumentChoices>({})
   // Admitting from an enquiry: the form starts filled in from it, and saving
   // marks it admitted in the same step. See EnquiryService.admit.
   const [params] = useSearchParams()
@@ -212,7 +216,12 @@ export function StudentFormPage() {
   const mutation = useMutation({
     mutationFn: (payload: StudentRequest) =>
       isEdit ? updateStudent(id!, payload) : enquiryId ? admitStudent(payload, enquiryId) : admitStudent(payload),
-    onSuccess: (student) => {
+    onSuccess: async (student) => {
+      if (!isEdit) {
+        // Received today, by whoever admits; one that fails can still be received on the student's page.
+        await Promise.allSettled(Object.entries(documents).map(([typeId, kind]) =>
+          receiveDocument(student.id, typeId, { original: kind === 'original' })))
+      }
       void queryClient.invalidateQueries({ queryKey: ['students'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       if (enquiryId) void queryClient.invalidateQueries({ queryKey: ['enquiries'] })
@@ -611,6 +620,8 @@ export function StudentFormPage() {
             </CardBody>
           </Card>
         )}
+
+        {!isEdit && <AdmissionDocuments value={documents} onChange={setDocuments} />}
 
         <div className="flex justify-end gap-3">
           <Button type="button" variant="secondary" onClick={() => navigate('/students')}>

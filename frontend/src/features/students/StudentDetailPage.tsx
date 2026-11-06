@@ -27,6 +27,7 @@ import { PortalAccessPanel } from './PortalAccessPanel'
 import { StudentPhotoCard } from './StudentPhotoCard'
 import { LeaveSchoolDialog } from './LeaveSchoolDialog'
 import { StudentHistory } from './StudentHistory'
+import { StudentDocumentsCard } from './StudentDocumentsCard'
 import { LEFT_STATUSES, STUDENT_STATUS_LABEL } from './statusLabels'
 import { showDate, showDateTime } from '@/lib/dates'
 import { showPhone } from '@/lib/phone'
@@ -312,6 +313,8 @@ export function StudentDetailPage() {
               )}
             </CardBody>
           </Card>
+
+          <StudentDocumentsCard studentId={data.id} hasLeft={LEFT_STATUSES.includes(data.status)} />
 
           <StudentHistory studentId={data.id} />
 

@@ -221,6 +221,7 @@ export const NAV_GROUPS: NavGroup[] = [
         { label: 'School profile', to: '/settings/school', icon: School, permission: 'school:read' },
         { label: 'Campuses', to: '/settings/campuses', icon: Building2, permission: 'school:read' },
         { label: 'ID card design', to: '/settings/id-card-design', icon: IdCard, permission: 'school:configure' },
+        { label: 'Documents', to: '/settings/documents', icon: FileCheck2, permission: 'school:configure' },
         // academics:manage, not academics:read: a principal needs the read
         // permission to monitor, and it would otherwise put this settings page
         // in their menu. Nobody who cannot change a session needs the screen.

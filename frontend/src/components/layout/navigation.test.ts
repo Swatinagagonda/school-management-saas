@@ -50,6 +50,8 @@ const BEFORE: ({ label: string; to: string } & Rule)[] = [
   { label: 'School profile', to: '/settings/school', permission: 'school:read' },
   { label: 'Campuses', to: '/settings/campuses', permission: 'school:read' },
   { label: 'ID card design', to: '/settings/id-card-design', permission: 'school:configure' },
+  // Added 2026-11-06 (owner): the school's own list of documents it collects.
+  { label: 'Documents', to: '/settings/documents', permission: 'school:configure' },
   { label: 'Academic sessions', to: '/settings/sessions', permission: 'academics:manage' },
   { label: 'Parent alerts', to: '/settings/parent-alerts', permission: 'messaging:manage' },
   { label: 'Online payments', to: '/settings/online-payments', permission: 'payment_gateway:manage' },

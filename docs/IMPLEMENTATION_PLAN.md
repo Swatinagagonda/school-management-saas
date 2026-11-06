@@ -3890,6 +3890,23 @@ earlier year's exam, so after moving up a student's old results could not be ope
 own school year; a student who left during that year still gets their own result. This year's exams are
 unchanged. One test in `ExamServiceTest`.
 
+### Documents received (2026-11-06)
+
+- **Settings › Documents** (`school:configure`): the school's own list of documents it collects; add, rename,
+  move up or down, remove. Every school starts with seven (previous school TC, Aadhaar card, birth
+  certificate, study certificate, marks card, caste certificate, photos): existing schools from V44, new ones
+  at registration (`TenantBootstrap`). A document a student's record has is archived, not deleted.
+- **Admission form:** "Documents received", each ticked with Original or Copy; recorded once the student is
+  admitted, received today by the person admitting. Optional.
+- **A student's page:** a Documents card, "2 of 7 received": each document Not received yet / Received /
+  Returned, with the day, Original or Copy, and who. A document brought later is received here (Receive);
+  a mistake is corrected with Change. Read with `student:read`, recorded with `student:update`.
+- **Leaving:** the leaving form says "Originals to return: …" (never blocking), and a former student's card
+  lists the originals still held first, each with Returned (the day and who). Copies are never returned.
+- Only the record: no document numbers (no Aadhaar numbers) and no uploads. "Received by" is always the
+  person signed in. V44: `document_types`, `student_documents`, with row-level security. No new permissions.
+  Tests: `DocumentsReceivedTest` (written, not run), `StudentDocuments.test.tsx`.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

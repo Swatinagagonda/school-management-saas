@@ -1,0 +1,99 @@
+package com.schoolmanagement.people.document;
+
+import com.schoolmanagement.people.document.dto.DocumentDtos.DocumentOrderRequest;
+import com.schoolmanagement.people.document.dto.DocumentDtos.DocumentTypeRequest;
+import com.schoolmanagement.people.document.dto.DocumentDtos.DocumentTypeResponse;
+import com.schoolmanagement.people.document.dto.DocumentDtos.ReceiveDocumentRequest;
+import com.schoolmanagement.people.document.dto.DocumentDtos.ReturnDocumentRequest;
+import com.schoolmanagement.people.document.dto.DocumentDtos.StudentDocumentResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Documents received. The list is the school's (Settings, {@code school:configure}); a student's documents
+ * are read with {@code student:read} and recorded with {@code student:update}, like the rest of their record.
+ */
+@RestController
+@RequestMapping("/api/v1")
+@Tag(name = "Documents received", description = "The school's document list, and what each student handed in")
+public class DocumentController {
+
+    private final DocumentService service;
+
+    public DocumentController(DocumentService service) {
+        this.service = service;
+    }
+
+    @GetMapping("/document-types")
+    @PreAuthorize("hasAuthority('student:read')")
+    @Operation(summary = "The school's list of documents it collects, in order")
+    public ResponseEntity<List<DocumentTypeResponse>> list() {
+        return ResponseEntity.ok(service.list());
+    }
+
+    @PostMapping("/document-types")
+    @PreAuthorize("hasAuthority('school:configure')")
+    @Operation(summary = "Add a document to the school's list")
+    public ResponseEntity<DocumentTypeResponse> add(@Valid @RequestBody DocumentTypeRequest request) {
+        return ResponseEntity.ok(service.add(request.name()));
+    }
+
+    @PutMapping("/document-types/order")
+    @PreAuthorize("hasAuthority('school:configure')")
+    @Operation(summary = "Put the school's document list in a new order")
+    public ResponseEntity<List<DocumentTypeResponse>> reorder(@Valid @RequestBody DocumentOrderRequest request) {
+        return ResponseEntity.ok(service.reorder(request.ids()));
+    }
+
+    @PutMapping("/document-types/{id}")
+    @PreAuthorize("hasAuthority('school:configure')")
+    @Operation(summary = "Rename a document on the school's list")
+    public ResponseEntity<DocumentTypeResponse> rename(@PathVariable UUID id, @Valid @RequestBody DocumentTypeRequest request) {
+        return ResponseEntity.ok(service.rename(id, request.name()));
+    }
+
+    @DeleteMapping("/document-types/{id}")
+    @PreAuthorize("hasAuthority('school:configure')")
+    @Operation(summary = "Take a document off the list; kept if a student's record has it")
+    public ResponseEntity<Void> remove(@PathVariable UUID id) {
+        service.remove(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/students/{studentId}/documents")
+    @PreAuthorize("hasAuthority('student:read')")
+    @Operation(summary = "A student's documents: received, not received yet, or returned")
+    public ResponseEntity<List<StudentDocumentResponse>> forStudent(@PathVariable UUID studentId) {
+        return ResponseEntity.ok(service.forStudent(studentId));
+    }
+
+    @PostMapping("/students/{studentId}/documents/{typeId}/receive")
+    @PreAuthorize("hasAuthority('student:update')")
+    @Operation(summary = "Record a document as received: the day, and original or copy")
+    public ResponseEntity<List<StudentDocumentResponse>> receive(@PathVariable UUID studentId, @PathVariable UUID typeId,
+                                                                 @Valid @RequestBody ReceiveDocumentRequest request) {
+        return ResponseEntity.ok(service.receive(studentId, typeId, request));
+    }
+
+    @PostMapping("/students/{studentId}/documents/{typeId}/return")
+    @PreAuthorize("hasAuthority('student:update')")
+    @Operation(summary = "Record an original as returned to the family")
+    public ResponseEntity<List<StudentDocumentResponse>> markReturned(@PathVariable UUID studentId, @PathVariable UUID typeId,
+                                                                      @RequestBody(required = false) ReturnDocumentRequest request) {
+        return ResponseEntity.ok(service.markReturned(studentId, typeId, request == null ? null : request.returnedOn()));
+    }
+}
