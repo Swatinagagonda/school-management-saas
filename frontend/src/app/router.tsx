@@ -97,6 +97,7 @@ const GradingScalePage = page(() => import('@/features/exams/GradingScalePage'),
 const TimetablePage = page(() => import('@/features/timetable/TimetablePage'), 'TimetablePage')
 const TeacherTimetablePage = page(() => import('@/features/timetable/TeacherTimetablePage'), 'TeacherTimetablePage')
 const PeriodSlotsPage = page(() => import('@/features/timetable/PeriodSlotsPage'), 'PeriodSlotsPage')
+const HomeworkPage = page(() => import('@/features/homework/HomeworkPage'), 'HomeworkPage')
 
 const ReportsPage = page(() => import('@/features/reports/ReportsPage'), 'ReportsPage')
 
@@ -314,6 +315,9 @@ export const router = createBrowserRouter([
       { path: 'timetable', element: <TimetablePage /> },
       { path: 'timetable/teacher', element: <TeacherTimetablePage /> },
       { path: 'timetable/periods', element: <PeriodSlotsPage /> },
+
+      // Homework: teachers post for their own class and subject; families read it in the portal.
+      { path: 'homework', element: <HomeworkPage /> },
 
       // Reports: one hub for every report, driven by the server catalogue.
       { path: 'reports', element: <ReportsPage /> },

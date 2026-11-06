@@ -2898,3 +2898,54 @@ export interface StudentDocument {
   returnedOn: string | null
   returnedBy: string | null
 }
+
+/* ------------------------------------------------------------- homework */
+
+/** One of the teacher's own (section, subject) pairs this year: what the Post form offers. */
+export interface HomeworkPostOption {
+  classId: string
+  className: string
+  sectionId: string
+  sectionName: string
+  subjectId: string
+  subjectName: string
+}
+
+export interface HomeworkFileRef {
+  id: string
+  fileName: string
+  contentType: string
+  sizeBytes: number
+}
+
+export interface Homework {
+  id: string
+  classId: string
+  className: string
+  subjectId: string
+  subjectName: string
+  /** Each section it was set for, by its full name ("Grade 5 - A"). */
+  sections: { id: string; name: string }[]
+  body: string
+  /** ISO date. */
+  dueOn: string
+  postedBy: string
+  /** The reader posted it: they may edit it, post it again and delete it. */
+  mine: boolean
+  files: HomeworkFileRef[]
+  postedAt: string
+}
+
+export interface HomeworkLists {
+  mine: Homework[]
+  /** The sections the reader is class teacher of; empty when none. */
+  myClassSections: string[]
+  myClass: Homework[]
+}
+
+export interface HomeworkPayload {
+  sectionIds: string[]
+  subjectId: string
+  body: string
+  dueOn: string
+}

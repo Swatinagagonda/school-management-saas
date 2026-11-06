@@ -87,4 +87,16 @@ public class StudentPortalController {
     public ResponseEntity<TimetableGridResponse> timetable() {
         return ResponseEntity.ok(portal.myTimetable());
     }
+
+    @GetMapping("/homework")
+    @Operation(summary = "My homework: my own section's only, soonest due first")
+    public ResponseEntity<List<com.schoolmanagement.homework.dto.HomeworkDtos.HomeworkResponse>> homework() {
+        return ResponseEntity.ok(portal.myHomework());
+    }
+
+    @GetMapping("/homework/files/{fileId}")
+    @Operation(summary = "An attachment of my homework")
+    public ResponseEntity<byte[]> homeworkFile(@PathVariable UUID fileId) {
+        return com.schoolmanagement.homework.HomeworkFiles.send(portal.myHomeworkFile(fileId));
+    }
 }

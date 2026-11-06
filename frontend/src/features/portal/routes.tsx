@@ -17,6 +17,7 @@ const AttendancePage = page(() => import('./AttendancePage'), 'AttendancePage')
 const ResultsListPage = page(() => import('./ResultsPages'), 'ResultsListPage')
 const ResultDetailPage = page(() => import('./ResultsPages'), 'ResultDetailPage')
 const PortalTimetablePage = page(() => import('./PortalTimetablePage'), 'PortalTimetablePage')
+const PortalHomeworkPage = page(() => import('./PortalHomeworkPage'), 'PortalHomeworkPage')
 const InvoicesPage = page(() => import('./FeesPages'), 'InvoicesPage')
 const PaymentsPage = page(() => import('./FeesPages'), 'PaymentsPage')
 const PortalNoticesPage = page(() => import('./PortalNoticesPage'), 'PortalNoticesPage')
@@ -31,6 +32,7 @@ const subjectPages: RouteObject[] = [
   { path: 'results', element: <ResultsListPage /> },
   { path: 'results/:examId', element: <ResultDetailPage /> },
   { path: 'timetable', element: <PortalTimetablePage /> },
+  { path: 'homework', element: <PortalHomeworkPage /> },
 ]
 
 /**

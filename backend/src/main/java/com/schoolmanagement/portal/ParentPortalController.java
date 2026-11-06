@@ -111,4 +111,16 @@ public class ParentPortalController {
     public ResponseEntity<TimetableGridResponse> timetable(@PathVariable UUID childId) {
         return ResponseEntity.ok(portal.childTimetable(childId));
     }
+
+    @GetMapping("/{childId}/homework")
+    @Operation(summary = "A child's homework: their own section's only, soonest due first")
+    public ResponseEntity<List<com.schoolmanagement.homework.dto.HomeworkDtos.HomeworkResponse>> homework(@PathVariable UUID childId) {
+        return ResponseEntity.ok(portal.childHomework(childId));
+    }
+
+    @GetMapping("/{childId}/homework/files/{fileId}")
+    @Operation(summary = "An attachment of a child's homework")
+    public ResponseEntity<byte[]> homeworkFile(@PathVariable UUID childId, @PathVariable UUID fileId) {
+        return com.schoolmanagement.homework.HomeworkFiles.send(portal.childHomeworkFile(childId, fileId));
+    }
 }

@@ -3922,6 +3922,28 @@ unchanged. One test in `ExamServiceTest`.
   (`SESSION_SET_CURRENT`). No new permissions. Tests in `AdmissionAndPromotionTest` (written, not run) and
   `PromoteDialog.test.tsx`.
 
+### Homework, step one: posting and the portal view (2026-11-06)
+
+- **Academics › Homework** (`/homework`): a big Post homework button (phone first). A teacher posts for
+  their own class and subject only (the marks rule), to several sections at once (ticks). Filled in for
+  them, each shown as such and changeable: the class or subject when there is only one, the section when
+  there is only one, and the due day as the next school day (working days and holidays). Up to 3 PDFs or
+  photos, 5 MB each, from Take photo (the phone camera) or Choose file; photos over 1600 px are made smaller
+  as JPEG on the phone. The server reads each file's real type from its first bytes (PDF, JPEG, PNG or WebP)
+  and refuses anything else, whatever its name.
+- The poster may Change it (text, day, sections; not the subject or class), Post again (same text, sections
+  and files, for a new day) and Delete it. The class teacher sees every homework for their class. The admin
+  and principal have no homework at all (owner, 2026-11-06): no page, no permission.
+- **Portal:** a Homework tab for each child and for the student, their own section only, soonest due first,
+  earlier homework folded away. Attachments open only for that section. No grading, no hand-in, no
+  mark-as-done.
+- V45: `homework`, `homework_sections`, `homework_files`, with row-level security. New permissions:
+  `homework:post` and `homework:read`, teachers only (V46 takes back what V45 first gave the admin and
+  principal, and drops `homework:delete`). Uploads may now be up to 6 MB per request; other uploads keep their own 2 MB check.
+  Tests: `HomeworkTest` (written, not run), `HomeworkPage.test.tsx`, `PortalHomeworkPage.test.tsx`.
+- **Step two, later on its own branch:** the evening homework notice to families, "send now", and the class
+  teacher's week view (day × subject).
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
