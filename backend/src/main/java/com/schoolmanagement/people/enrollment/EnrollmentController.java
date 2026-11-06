@@ -60,6 +60,14 @@ public class EnrollmentController {
         return ResponseEntity.ok(enrollmentService.promote(request));
     }
 
+    @PostMapping("/promote/plan")
+    @PreAuthorize("hasAuthority('student:update')")
+    @Operation(summary = "Promote a section with one choice per student: move up, keep in class, or passed out")
+    public ResponseEntity<com.schoolmanagement.people.enrollment.dto.PromotionPlanResult> promotePlan(
+            @Valid @RequestBody com.schoolmanagement.people.enrollment.dto.PromotionPlanRequest request) {
+        return ResponseEntity.ok(enrollmentService.promotePlan(request));
+    }
+
     @PostMapping("/{id}/transfer")
     @PreAuthorize("hasAuthority('student:update')")
     @Operation(summary = "Move an enrolment to a different section")

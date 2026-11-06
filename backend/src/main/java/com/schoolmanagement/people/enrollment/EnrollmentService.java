@@ -1,6 +1,8 @@
 package com.schoolmanagement.people.enrollment;
 
 import com.schoolmanagement.platform.session.AcademicSessionRepository;
+import com.schoolmanagement.people.enrollment.dto.PromotionPlanRequest;
+import com.schoolmanagement.people.enrollment.dto.PromotionPlanResult;
 import com.schoolmanagement.people.enrollment.dto.PromotionResult;
 import com.schoolmanagement.people.enrollment.dto.PromotionRequest;
 import com.schoolmanagement.academics.AcademicStructureService;
@@ -133,6 +135,118 @@ public class EnrollmentService {
                 promote.size(), from.getId(), to.getId(), target.getId());
 
         return new PromotionResult(target.getName(), to.displayName(), promote.size(), skipped);
+    }
+
+    /**
+     * Promotes a section with one choice per student (owner, 2026-11-06): move up into a higher class, keep in
+     * the same class (detained), or mark as passed out from the top class. Each placed student gets the roll
+     * number chosen for them. This year's places are not changed. A student already placed next year, or not
+     * in this section now, is skipped with the reason; everything else is saved together, or nothing is.
+     */
+    @Transactional
+    public PromotionPlanResult promotePlan(PromotionPlanRequest request) {
+        AcademicSession current = academics.requireCurrentSession();
+        AcademicSession target = sessionRepository.findByUuid(request.toSessionId())
+                .orElseThrow(() -> ResourceNotFoundException.of("Academic session", request.toSessionId()));
+        if (!target.getStartDate().isAfter(current.getStartDate())) {
+            throw new BusinessRuleException(
+                    "Students can only be promoted into a later session than %s".formatted(current.getName()));
+        }
+        Section from = academics.findSection(request.fromSectionId());
+
+        java.util.Map<UUID, Enrollment> inSection = new java.util.HashMap<>();
+        for (Enrollment e : enrollmentRepository.findEnrolledInSection(from.getId(), current.getId())) {
+            inSection.put(e.getStudent().getUuid(), e);
+        }
+
+        List<PromotionResult.Skipped> skipped = new java.util.ArrayList<>();
+        java.util.Map<Section, List<PromotionPlanRequest.Choice>> placing = new java.util.LinkedHashMap<>();
+        List<Student> passingOut = new java.util.ArrayList<>();
+        int movedUp = 0;
+        int kept = 0;
+        java.util.Set<UUID> seen = new java.util.HashSet<>();
+        for (PromotionPlanRequest.Choice choice : request.choices()) {
+            if (!seen.add(choice.studentId())) {
+                continue;
+            }
+            Enrollment now = inSection.get(choice.studentId());
+            if (now == null) {
+                skipped.add(new PromotionResult.Skipped(choice.studentId(), null,
+                        "Not enrolled in %s this session".formatted(from.displayName())));
+                continue;
+            }
+            Student student = now.getStudent();
+            if (!student.getStatus().isCurrentlyEnrolled()) {
+                skipped.add(new PromotionResult.Skipped(choice.studentId(), student.fullName(),
+                        "Marked %s".formatted(student.getStatus().name().toLowerCase())));
+                continue;
+            }
+            if (choice.action() == PromotionPlanRequest.Action.PASS_OUT) {
+                passingOut.add(student);
+                continue;
+            }
+            var already = enrollmentRepository.findByStudentIdAndSessionId(student.getId(), target.getId());
+            if (already.isPresent()) {
+                skipped.add(new PromotionResult.Skipped(choice.studentId(), student.fullName(),
+                        "Already placed in %s for %s".formatted(already.get().getSection().displayName(), target.getName())));
+                continue;
+            }
+            if (choice.toSectionId() == null) {
+                throw new BusinessRuleException("Choose a section for %s".formatted(student.fullName()));
+            }
+            Section to = academics.findSection(choice.toSectionId());
+            boolean sameClass = to.getSchoolClass().getId().equals(from.getSchoolClass().getId());
+            if (choice.action() == PromotionPlanRequest.Action.KEEP && !sameClass) {
+                throw new BusinessRuleException("%s is kept in %s, so their section must be one of %s's"
+                        .formatted(student.fullName(), from.getSchoolClass().getName(), from.getSchoolClass().getName()));
+            }
+            placing.computeIfAbsent(to, key -> new java.util.ArrayList<>()).add(choice);
+            if (choice.action() == PromotionPlanRequest.Action.KEEP) {
+                kept++;
+            } else {
+                movedUp++;
+            }
+        }
+
+        // Seats and roll numbers, section by section, before anything is saved.
+        for (var entry : placing.entrySet()) {
+            Section to = entry.getKey();
+            List<PromotionPlanRequest.Choice> coming = entry.getValue();
+            long occupied = enrollmentRepository.countOccupiedSeats(to.getId(), target.getId());
+            if (to.getCapacity() != null && occupied + coming.size() > to.getCapacity()) {
+                throw new BusinessRuleException(
+                        "%s has room for %d more in %s, and %d students were chosen for it. Increase its capacity or choose another section."
+                                .formatted(to.displayName(), Math.max(to.getCapacity() - occupied, 0), target.getName(), coming.size()));
+            }
+            java.util.Set<String> rolls = new java.util.HashSet<>();
+            enrollmentRepository.findEnrolledInSection(to.getId(), target.getId()).stream()
+                    .map(Enrollment::getRollNumber).filter(java.util.Objects::nonNull).forEach(rolls::add);
+            for (PromotionPlanRequest.Choice choice : coming) {
+                String roll = choice.rollNumber() == null || choice.rollNumber().isBlank() ? null : choice.rollNumber().trim();
+                if (roll != null && !rolls.add(roll)) {
+                    throw new BusinessRuleException("Roll number %s is given twice in %s for %s"
+                            .formatted(roll, to.displayName(), target.getName()));
+                }
+            }
+        }
+
+        for (var entry : placing.entrySet()) {
+            for (PromotionPlanRequest.Choice choice : entry.getValue()) {
+                Enrollment placed = new Enrollment(inSection.get(choice.studentId()).getStudent(), target, entry.getKey(), target.getStartDate());
+                placed.setRollNumber(choice.rollNumber() == null || choice.rollNumber().isBlank() ? null : choice.rollNumber().trim());
+                save(placed);
+            }
+        }
+        // Passed out: they finished the top class this year. Their place this year stays, so their final
+        // results stay with the class; they leave on the year's last day and appear among former students.
+        for (Student student : passingOut) {
+            student.setStatus(com.schoolmanagement.people.student.StudentStatus.GRADUATED);
+            student.setLeft(current.getEndDate(), "Passed out");
+            studentRepository.save(student);
+        }
+        log.info("Promoted section {} into session {}: {} moved up, {} kept, {} passed out, {} skipped",
+                from.getId(), target.getId(), movedUp, kept, passingOut.size(), skipped.size());
+        return new PromotionPlanResult(target.getName(), movedUp, kept, passingOut.size(), skipped);
     }
 
     /**

@@ -7,10 +7,12 @@ import com.schoolmanagement.academics.dto.SectionRequest;
 import com.schoolmanagement.academics.dto.SectionResponse;
 import com.schoolmanagement.common.error.BusinessRuleException;
 import com.schoolmanagement.people.enrollment.EnrollmentRepository;
+import com.schoolmanagement.people.enrollment.dto.PromotionPlanRequest;
 import com.schoolmanagement.people.enrollment.EnrollmentService;
 import com.schoolmanagement.people.enrollment.dto.PromotionRequest;
 import com.schoolmanagement.people.student.Gender;
 import com.schoolmanagement.people.student.StudentRepository;
+import com.schoolmanagement.people.student.StudentStatus;
 import com.schoolmanagement.people.student.StudentService;
 import com.schoolmanagement.people.student.dto.StudentDetail;
 import com.schoolmanagement.people.student.dto.StudentRequest;
@@ -157,6 +159,51 @@ class AdmissionAndPromotionTest {
         assertThat(as(() -> enrollmentRepository.countOccupiedSeats(
                 academics.findSection(sixA.id()).getId(), nextYear.getId()))).isEqualTo(2);
         assertThat(held).isNotNull();
+    }
+
+    @Test
+    @DisplayName("one choice per student: move up with a roll number, keep in the same class, or pass out")
+    void promotesWithAChoicePerStudent() {
+        StudentDetail asha = as(() -> students.admit(admission("Asha", fiveA.id(), null)));
+        StudentDetail bala = as(() -> students.admit(admission("Bala", fiveA.id(), null)));
+        StudentDetail chitra = as(() -> students.admit(admission("Chitra", fiveA.id(), null)));
+        StudentDetail dev = as(() -> students.admit(admission("Dev", fiveA.id(), null)));
+        SectionResponse fiveB = as(() -> academics.createSection(class5.id(), new SectionRequest("B", 40, null)));
+
+        var result = as(() -> enrollments.promotePlan(new PromotionPlanRequest(fiveA.id(), nextYear.getUuid(), List.of(
+                new PromotionPlanRequest.Choice(asha.id(), PromotionPlanRequest.Action.MOVE_UP, sixA.id(), "1"),
+                new PromotionPlanRequest.Choice(bala.id(), PromotionPlanRequest.Action.KEEP, fiveB.id(), "1"),
+                new PromotionPlanRequest.Choice(chitra.id(), PromotionPlanRequest.Action.PASS_OUT, null, null)))));
+
+        assertThat(result.movedUp()).isEqualTo(1);
+        assertThat(result.kept()).isEqualTo(1);
+        assertThat(result.passedOut()).isEqualTo(1);
+        // Dev was not chosen: not placed yet. This year's class is unchanged for all four.
+        assertThat(as(() -> enrollments.roster(fiveA.id()))).hasSize(4);
+        var ashaNext = as(() -> enrollmentRepository.findByStudentIdAndSessionId(
+                studentRepository.findByUuid(asha.id()).orElseThrow().getId(), nextYear.getId()).orElseThrow());
+        assertThat(as(() -> ashaNext.getRollNumber())).isEqualTo("1");
+        StudentDetail passed = as(() -> students.get(chitra.id()));
+        assertThat(passed.status()).isEqualTo(StudentStatus.GRADUATED);
+        assertThat(passed.leftOn()).isEqualTo(LocalDate.of(2027, 3, 31));
+        assertThat(dev).isNotNull();
+    }
+
+    @Test
+    @DisplayName("a kept student stays in the same class, and a roll number cannot be given twice in a section")
+    void promotionPlanRules() {
+        StudentDetail asha = as(() -> students.admit(admission("Asha", fiveA.id(), null)));
+        StudentDetail bala = as(() -> students.admit(admission("Bala", fiveA.id(), null)));
+
+        assertThatThrownBy(() -> as(() -> enrollments.promotePlan(new PromotionPlanRequest(fiveA.id(), nextYear.getUuid(), List.of(
+                new PromotionPlanRequest.Choice(asha.id(), PromotionPlanRequest.Action.KEEP, sixA.id(), null))))))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("is kept in Class 5");
+        assertThatThrownBy(() -> as(() -> enrollments.promotePlan(new PromotionPlanRequest(fiveA.id(), nextYear.getUuid(), List.of(
+                new PromotionPlanRequest.Choice(asha.id(), PromotionPlanRequest.Action.MOVE_UP, sixA.id(), "7"),
+                new PromotionPlanRequest.Choice(bala.id(), PromotionPlanRequest.Action.MOVE_UP, sixA.id(), "7"))))))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("Roll number 7 is given twice");
     }
 
     @Test

@@ -3907,6 +3907,21 @@ unchanged. One test in `ExamServiceTest`.
   person signed in. V44: `document_types`, `student_documents`, with row-level security. No new permissions.
   Tests: `DocumentsReceivedTest` (written, not run), `StudentDocuments.test.tsx`.
 
+### Promotion with a choice per student (2026-11-06)
+
+- **Promote dialog** (a section's class list): every student with a choice for next year: Move up (into a
+  section of the next class), Keep in this class (detained), Passed out (top class only), or Don't place yet.
+  A published exam's result only suggests (passed moves up; not passed or incomplete stays); any student can
+  be changed. A class with no published result starts everyone on Move up. New roll numbers are filled in by
+  name order in each new section and stay editable. Passed out marks the student Passed out, leaving on the
+  year's last day; their place this year stays, so their results stay with the class.
+- **Server:** `POST /api/v1/enrollments/promote/plan` (`student:update`, as before): one choice per student,
+  seats and roll numbers checked per section before anything is saved; the old one-section promote stays.
+- **School years:** "Set as current" on a year that has not started says so ("… starts on 01-04-2027,
+  which is after today") with "Switch anyway"; every switch is written to the audit log
+  (`SESSION_SET_CURRENT`). No new permissions. Tests in `AdmissionAndPromotionTest` (written, not run) and
+  `PromoteDialog.test.tsx`.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

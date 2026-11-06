@@ -15,7 +15,7 @@ import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
-import { showDate } from '@/lib/dates'
+import { localToday, showDate } from '@/lib/dates'
 import { useSaved } from '@/lib/useSaved'
 
 const schema = z
@@ -107,12 +107,15 @@ export function SessionsPage() {
   }
 
   async function onSetCurrent(session: AcademicSession) {
+    // A year that has not started yet is rarely meant (owner, 2026-11-06): say so before switching.
+    const notStarted = session.startDate > localToday()
     const confirmed = await confirm({
       title: `Make ${session.name} the current session?`,
       description:
+        (notStarted ? `${session.name} starts on ${showDate(session.startDate)}, which is after today. ` : '') +
         'New attendance, fee bills and exams will be recorded against it. ' +
         'Existing records keep the session they were created in.',
-      confirmLabel: 'Switch session',
+      confirmLabel: notStarted ? 'Switch anyway' : 'Switch session',
     })
     if (!confirmed) return
 

@@ -1,5 +1,6 @@
 package com.schoolmanagement.platform.session;
 
+import com.schoolmanagement.common.audit.AuditLogService;
 import com.schoolmanagement.common.error.BusinessRuleException;
 import com.schoolmanagement.common.error.DuplicateResourceException;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
@@ -13,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -31,7 +33,10 @@ public class AcademicSessionService {
 
     private final AcademicSessionRepository sessionRepository;
 
-    public AcademicSessionService(AcademicSessionRepository sessionRepository) {
+    private final AuditLogService audit;
+
+    public AcademicSessionService(AcademicSessionRepository sessionRepository, AuditLogService audit) {
+        this.audit = audit;
         this.sessionRepository = sessionRepository;
     }
 
@@ -107,6 +112,7 @@ public class AcademicSessionService {
             return AcademicSessionResponse.from(session);
         }
 
+        String before = sessionRepository.findByCurrentTrue().map(AcademicSession::getName).orElse("");
         sessionRepository.findByCurrentTrue().ifPresent(existing -> {
             existing.setCurrent(false);
             sessionRepository.saveAndFlush(existing);
@@ -114,6 +120,9 @@ public class AcademicSessionService {
 
         session.setCurrent(true);
         log.info("Current academic session changed to {}", session.getName());
+        // Who switched the school year, and when (owner, 2026-11-06: it was not recorded).
+        audit.record("SESSION_SET_CURRENT", "ACADEMIC_SESSION", session.getUuid().toString(),
+                Map.of("current", before), Map.of("current", session.getName()));
         return AcademicSessionResponse.from(sessionRepository.save(session));
     }
 
