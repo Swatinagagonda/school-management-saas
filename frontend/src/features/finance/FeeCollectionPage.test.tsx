@@ -97,6 +97,20 @@ describe('Fee collection', () => {
     expect(within(warning).getByRole('link', { name: 'Make them in Fee bills' })).toHaveAttribute('href', '/fees/invoices')
   })
 
+  it('finds a former student too, marked Left, so their dues can still be collected', async () => {
+    vi.mocked(studentsApi.fetchStudents).mockResolvedValue({
+      content: [{ ...asha, status: 'TRANSFERRED', leftOn: '2026-10-31', className: undefined, sectionName: undefined }],
+      totalElements: 1,
+    } as never)
+    const user = userEvent.setup()
+    renderPage()
+    await user.type(screen.getByLabelText('Find a student'), 'As')
+    const result = await screen.findByRole('button', { name: /Asha Rao/ })
+    expect(within(result).getByText('Left')).toBeInTheDocument()
+    expect(result).toHaveTextContent('Left 31-10-2026 · Transferred · Father: Ramesh Rao')
+    expect(studentsApi.fetchStudents).toHaveBeenCalledWith(expect.not.objectContaining({ status: 'ACTIVE' }))
+  })
+
   it('does not warn someone who cannot make fee bills', async () => {
     vi.mocked(financeApi.fetchBillingCheck).mockResolvedValue([{ period: '2026-10', feesDue: true, billsMade: false }])
     renderPage()

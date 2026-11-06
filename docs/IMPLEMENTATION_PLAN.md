@@ -3877,6 +3877,12 @@ full month names ("September 2026").
 - No permission changes. Tests in `AcademicsServiceTest`, `FeeServiceTest` (written, not run) and
   `FormerStudents.test.tsx`.
 
+### Fee collection finds former students (2026-11-06)
+
+The Fee collection search asked for Active students only, so a student who had left with dues could not be
+found. It now finds every student on record (archived ones stay out); former students carry a "Left" tag and
+"Left 31-10-2026 · Transferred" in place of their class.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
