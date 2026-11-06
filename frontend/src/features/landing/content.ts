@@ -100,7 +100,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       { title: 'Staff records', blurb: 'Every teacher and staff member, with photo, role and salary.', status: 'now' },
       { title: 'QR check-in', blurb: 'Staff scan their card at the gate; the school can require its location or network.', status: 'now' },
       { title: 'Staff attendance reports', blurb: 'Who came, who was late, month by month.', status: 'now' },
-      { title: 'Salary slips and loans', blurb: 'Monthly slips worked out from attendance, and staff loans repaid from salary.', status: 'now' },
+      { title: 'Salary slips', blurb: 'Monthly slips worked out from attendance.', status: 'now' },
       { title: 'Roles and sign-ins', blurb: 'School admin, principal, office clerk, accountant, teacher and staff, each seeing only their part.', status: 'now' },
     ],
   },

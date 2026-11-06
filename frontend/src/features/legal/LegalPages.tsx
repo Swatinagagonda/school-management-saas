@@ -116,7 +116,7 @@ export function PrivacyPage() {
           whether they agree to messages by SMS or WhatsApp.
         </p>
         <h3>About staff</h3>
-        <p>Name, contact details, photo, role, joining date, attendance and check-in times, salary and loans.</p>
+        <p>Name, contact details, photo, role, joining date, attendance and check-in times and salary.</p>
         <h3>When someone signs in</h3>
         <p>
           Email and a password (stored only as a one-way hash, never readable), the time of sign-in, and the

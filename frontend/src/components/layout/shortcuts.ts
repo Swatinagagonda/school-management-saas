@@ -3,7 +3,6 @@ import {
   CalendarCheck2,
   ClipboardCheck,
   FileBarChart,
-  HandCoins,
   Inbox,
   PenLine,
   Receipt,
@@ -66,7 +65,6 @@ export const SHORTCUTS: Shortcut[] = [
   // Last on purpose. A principal enters nothing, so without these their
   // Quick links would be a single Reports tile; for anyone who can also
   // admit, collect and mark, the six above fill the panel first.
-  { label: 'Approve loans', title: 'Staff loans awaiting approval', to: '/payroll/loans', icon: HandCoins, permission: 'loan:approve', quick: true },
   { label: 'Results', title: 'Published results', to: '/exams/results', icon: Award, permission: 'result:read', quick: true },
 ]
 

@@ -45,10 +45,7 @@ function SlipSheet({ slip, school, netInWords }: { slip: SalarySlip; school: Let
   const earnings = [{ label: 'Basic salary', amount: slip.basicSalary }, ...bonuses]
   const less = [
     ...(isPositive(slip.attendanceCut) ? [{ label: `Attendance (${cutExplanation(slip)})`, amount: slip.attendanceCut }] : []),
-    ...deductions.map((line) => ({
-      label: line.balanceAfter != null ? `${line.label} (left after: ${money(line.balanceAfter)})` : line.label,
-      amount: line.amount,
-    })),
+    ...deductions.map((line) => ({ label: line.label, amount: line.amount })),
   ]
 
   return (

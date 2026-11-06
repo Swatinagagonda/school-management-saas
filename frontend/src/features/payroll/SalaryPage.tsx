@@ -45,7 +45,6 @@ export function SalaryPage() {
     onSuccess: (next) => {
       setResult(next)
       void queryClient.invalidateQueries({ queryKey: ['payroll', 'month', period] })
-      void queryClient.invalidateQueries({ queryKey: ['payroll', 'loans'] })
     },
     onError: (err) => setError(err instanceof ApiError ? err.message : 'Could not generate salaries.'),
   })
@@ -54,7 +53,6 @@ export function SalaryPage() {
     mutationFn: () => issueAllSlips(period),
     onSuccess: (next) => {
       queryClient.setQueryData(['payroll', 'month', period], next)
-      void queryClient.invalidateQueries({ queryKey: ['payroll', 'loans'] })
       const ownLeft = next.slips.some((s) => s.yours && s.status === 'DRAFT')
       toast.success(`${next.totals.issued} slip${next.totals.issued === 1 ? '' : 's'} issued for ${monthLabel(period)}.`
         + (ownLeft ? ' Your own slip is left for someone else to issue.' : ''))

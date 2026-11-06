@@ -56,7 +56,6 @@ public record SalarySlipResponse(
         String grossPay,
         String totalDeduction,
         List<Line> lines,
-        List<SkippedLoan> skippedLoans,
 
         Instant generatedAt,
         Instant issuedAt,
@@ -69,14 +68,6 @@ public record SalarySlipResponse(
         boolean yours
 ) {
 
-    /**
-     * @param loanId       the loan a repayment line repays; null for a line added by hand
-     * @param balanceAfter what is left on that loan after this month (a draft's is what it would be)
-     */
-    public record Line(UUID id, SlipLineKind kind, String label, String amount, UUID loanId, String balanceAfter) {
-    }
-
-    /** A loan not deducted this month. */
-    public record SkippedLoan(UUID loanId, String loanNumber) {
+    public record Line(UUID id, SlipLineKind kind, String label, String amount) {
     }
 }

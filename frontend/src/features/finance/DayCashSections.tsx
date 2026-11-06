@@ -10,7 +10,7 @@ function personName(p: DayCashPerson) {
 }
 
 /**
- * The day's cash per person, then the expenses and staff loan repayments
+ * The day's cash per person, then the expenses
  * behind it. Every amount is the server's, totalled there.
  */
 export function DayCashSections({ day }: { day: DayCash }) {
@@ -31,7 +31,7 @@ export function DayCashSections({ day }: { day: DayCash }) {
                       <HandOver amount={p.toHandOver} />
                     </div>
                     <p className="mt-0.5 text-xs text-ink-500">
-                      Fees {formatMoney(p.feesCash)} · Loans {formatMoney(p.loansCash)} · Paid out {formatMoney(p.spentCash)}
+                      Fees {formatMoney(p.feesCash)} · Paid out {formatMoney(p.spentCash)}
                     </p>
                   </li>
                 ))}
@@ -42,7 +42,6 @@ export function DayCashSections({ day }: { day: DayCash }) {
                   <tr className="border-b border-ink-200 text-left text-xs font-medium text-ink-500">
                     <th scope="col" className="px-5 py-2.5">Person</th>
                     <th scope="col" className="px-3 py-2.5 text-right">Fees in cash</th>
-                    <th scope="col" className="px-3 py-2.5 text-right">Loan repayments in cash</th>
                     <th scope="col" className="px-3 py-2.5 text-right">Paid out in cash</th>
                     <th scope="col" className="px-5 py-2.5 text-right">To hand over</th>
                   </tr>
@@ -93,34 +92,6 @@ export function DayCashSections({ day }: { day: DayCash }) {
           )}
         </CardBody>
       </Card>
-
-      <Card>
-        <CardHeader
-          title="Staff loan repayments"
-          description={`${day.repayments.length} on this day · ${formatMoney(day.repaymentsTotal)}`}
-        />
-        <CardBody className="p-0">
-          {day.repayments.length === 0 ? (
-            <p className="px-5 py-4 text-sm text-ink-500">No loan repayments by hand dated this day.</p>
-          ) : (
-            <ul className="divide-y divide-ink-100">
-              {day.repayments.map((r) => (
-                <li key={r.receiptNumber} className="flex items-start justify-between gap-3 px-5 py-2.5">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-ink-900">{r.staffName ?? 'Staff loan'}</p>
-                    <p className="text-xs text-ink-500">
-                      {r.receiptNumber}
-                      {r.loanNumber ? ` · ${r.loanNumber}` : ''} · {methodLabel(r.method)} · received by{' '}
-                      {r.receivedBy ?? 'not recorded'}
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-sm font-medium tabular-nums text-ink-900">{formatMoney(r.amount)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardBody>
-      </Card>
     </div>
   )
 }
@@ -130,7 +101,6 @@ function PersonRow({ label, p }: { label: string; p: DayCashPerson }) {
     <tr>
       <th scope="row" className="px-5 py-2.5 text-left font-medium text-ink-900">{label}</th>
       <td className="px-3 py-2.5 text-right tabular-nums text-ink-700">{formatMoney(p.feesCash)}</td>
-      <td className="px-3 py-2.5 text-right tabular-nums text-ink-700">{formatMoney(p.loansCash)}</td>
       <td className="px-3 py-2.5 text-right tabular-nums text-ink-700">{formatMoney(p.spentCash)}</td>
       <td className="px-5 py-2.5 text-right">
         <HandOver amount={p.toHandOver} />

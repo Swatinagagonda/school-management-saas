@@ -9,8 +9,6 @@ import {
   issueSlip,
   paySlip,
   removeSlipLine,
-  skipSlipLoan,
-  unskipSlipLoan,
 } from '@/api/endpoints/payroll'
 import type { PaymentMethod, SalaryMonth, SalarySlip, SlipLineKind } from '@/api/types'
 import { Alert } from '@/components/ui/Alert'
@@ -59,15 +57,13 @@ export function SlipDialog({
 
   /**
    * Puts the server's answer straight into the month, then refreshes the
-   * totals -- and the loans, whose balances move when a slip is issued,
-   * cancelled or skipped.
+   * totals.
    */
   function updated(next: SalarySlip) {
     queryClient.setQueryData<SalaryMonth>(['payroll', 'month', next.period], (month) =>
       month ? { ...month, slips: month.slips.map((s) => (s.id === next.id ? next : s)) } : month,
     )
     void queryClient.invalidateQueries({ queryKey: ['payroll', 'month', next.period] })
-    void queryClient.invalidateQueries({ queryKey: ['payroll', 'loans'] })
   }
 
   const fail = (fallback: string) => (err: unknown) => setError(err instanceof ApiError ? err.message : fallback)
@@ -85,16 +81,6 @@ export function SlipDialog({
     mutationFn: (lineId: string) => removeSlipLine(slip!.id, lineId),
     onSuccess: updated,
     onError: fail('Could not remove that line.'),
-  })
-  const skipLoan = useMutation({
-    mutationFn: (loanId: string) => skipSlipLoan(slip!.id, loanId),
-    onSuccess: updated,
-    onError: fail('Could not skip the loan this month.'),
-  })
-  const unskipLoan = useMutation({
-    mutationFn: (loanId: string) => unskipSlipLoan(slip!.id, loanId),
-    onSuccess: updated,
-    onError: fail('Could not deduct the loan.'),
   })
   const issue = useMutation({
     mutationFn: () => issueSlip(slip!.id),
@@ -126,7 +112,6 @@ export function SlipDialog({
     mutationFn: () => deleteDraftSlip(slip!.id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['payroll', 'month', slip!.period] })
-      void queryClient.invalidateQueries({ queryKey: ['payroll', 'loans'] })
       toast.success('Draft deleted.')
       close()
     },
@@ -151,8 +136,7 @@ export function SlipDialog({
   const negative = slip.netPay.startsWith('-')
   const amountValid = /^\d{1,10}(\.\d{1,2})?$/.test(amount.trim()) && isPositive(amount.trim())
   const bonuses = slip.lines.filter((l) => l.kind === 'BONUS')
-  const deductions = slip.lines.filter((l) => l.kind === 'DEDUCTION' && !l.loanId)
-  const repayments = slip.lines.filter((l) => l.loanId)
+  const deductions = slip.lines.filter((l) => l.kind === 'DEDUCTION')
 
   const footer = (
     <>
@@ -268,11 +252,6 @@ export function SlipDialog({
                 <Row key={line.id} label={line.label} detail="Deduction" amount={line.amount} minus
                   onRemove={canManage && draft ? () => removeLine.mutate(line.id) : undefined} />
               ))}
-              {repayments.map((line) => (
-                <Row key={line.id} label={line.label} amount={line.amount} minus
-                  detail={line.balanceAfter != null ? `${formatMoney(line.balanceAfter)} left on the loan after this month` : 'Loan'}
-                  onSkip={canManage && draft ? () => { setError(null); skipLoan.mutate(line.loanId!) } : undefined} />
-              ))}
               <tr className="border-t-2 border-ink-300">
                 <th scope="row" className="py-2 text-left font-semibold text-ink-900">Net pay</th>
                 <td className="py-2 text-right text-base font-bold tabular-nums text-ink-900">{formatMoney(slip.netPay)}</td>
@@ -281,21 +260,6 @@ export function SlipDialog({
           </table>
           {negative && (
             <Alert tone="danger" className="mt-2">The deductions are more than the pay. Remove one before issuing.</Alert>
-          )}
-          {slip.skippedLoans.length > 0 && (
-            <ul className="mt-2 space-y-1 text-xs text-ink-600" aria-label="Loans skipped this month">
-              {slip.skippedLoans.map((loan) => (
-                <li key={loan.loanId} className="flex flex-wrap items-center gap-2">
-                  Loan {loan.loanNumber} is not deducted this month.
-                  {canManage && draft && (
-                    <button type="button" className="font-medium text-brand-700 underline"
-                      onClick={() => { setError(null); unskipLoan.mutate(loan.loanId) }}>
-                      Deduct it after all
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
           )}
         </section>
 
@@ -403,15 +367,12 @@ function Row({
   amount,
   minus = false,
   onRemove,
-  onSkip,
 }: {
   label: string
   detail?: string
   amount: string
   minus?: boolean
   onRemove?: () => void
-  /** For a loan repayment: not this month. */
-  onSkip?: () => void
 }) {
   return (
     <tr>
@@ -429,12 +390,6 @@ function Row({
             </button>
           )}
         </span>
-        {onSkip && (
-          <button type="button" onClick={onSkip} aria-label={`Skip ${label} this month`}
-            className="block w-full text-right text-xs font-medium text-brand-700 hover:underline">
-            Skip this month
-          </button>
-        )}
       </td>
     </tr>
   )

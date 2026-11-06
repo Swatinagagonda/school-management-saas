@@ -21,7 +21,7 @@ import { PrintLink } from './print/PrintLink'
 /**
  * The day's money, for closing time: how much each person at the counter
  * took, split by cash, cheque and the rest; and, for those who may see the
- * accounts, the day's expenses and staff loan repayments and each person's
+ * accounts, the day's expenses and each person's
  * cash for the day, to hand over.
  */
 export function DailyCollectionsPage() {

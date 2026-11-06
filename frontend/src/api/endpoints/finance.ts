@@ -246,7 +246,7 @@ export async function fetchDailyCollections(date?: string, scope: ScopeFilter = 
   return data
 }
 
-/** One day's expenses, staff loan repayments and each person's cash to hand over. */
+/** One day's expenses and each person's cash to hand over. */
 export async function fetchDayCash(date?: string, campusId?: string): Promise<DayCash> {
   const params: Record<string, string> = {}
   if (date) params.date = date

@@ -13,7 +13,6 @@ import {
   GraduationCap,
   HeartHandshake,
   LayoutList,
-  HandCoins,
   Megaphone,
   Moon,
   Pin,
@@ -37,7 +36,6 @@ import {
 } from '@/api/endpoints/dashboard'
 import { fetchCollectionSummary, fetchPayments } from '@/api/endpoints/finance'
 import { fetchNoticeBoard } from '@/api/endpoints/notices'
-import { fetchLoans } from '@/api/endpoints/payroll'
 import { fetchDashboard } from '@/api/endpoints/schoolAdmin'
 import { fetchStaffDay } from '@/api/endpoints/staffAttendance'
 import type { ClassBoard, Dashboard, MoneyFigures, SetupTask, StaffDayBoard } from '@/api/types'
@@ -140,15 +138,6 @@ export function DashboardPage() {
     ...live,
   })
   const notices = useQuery({ queryKey: ['dashboard', 'notices'], queryFn: fetchNoticeBoard, enabled: canNotices })
-  // The only genuine approval queue in the system today. Asked for only by
-  // someone who can actually approve one.
-  const canApproveLoans = can('loan:approve')
-  const loans = useQuery({
-    queryKey: ['dashboard', 'loans-requested'],
-    queryFn: () => fetchLoans('REQUESTED'),
-    enabled: canApproveLoans,
-    ...live,
-  })
 
   const totals = board.data?.totals
   const notTaken = board.data?.rows.filter((r) => r.strength > 0 && r.notMarked === r.strength).length ?? 0
@@ -185,7 +174,6 @@ export function DashboardPage() {
     canAttendance && !board.isError, canFinance && !finance.isError].filter(Boolean).length
 
   const attention = attentionItems({
-    loansToApprove: canApproveLoans ? (loans.data?.length ?? 0) : 0,
     unpaidInvoices: canFinance ? (money.data?.unpaidInvoices ?? 0) : 0,
     outstanding: canFinance ? money.data?.outstanding : undefined,
     setupTasks,
@@ -891,25 +879,12 @@ interface AttentionItem {
  * actually fetched. An empty list is a good day, and says so, rather than
  * padding itself to five.
  */
-function attentionItems({ loansToApprove, unpaidInvoices, outstanding, setupTasks }: {
-  loansToApprove: number
+function attentionItems({ unpaidInvoices, outstanding, setupTasks }: {
   unpaidInvoices: number
   outstanding?: string
   setupTasks: SetupTask[]
 }): AttentionItem[] {
   const items: AttentionItem[] = []
-
-  // First, because somebody is waiting on it rather than merely owing it.
-  if (loansToApprove > 0) {
-    items.push({
-      key: 'loans',
-      label: `${loansToApprove} staff ${loansToApprove === 1 ? 'loan' : 'loans'} awaiting approval`,
-      detail: 'Requested and not yet decided',
-      to: '/payroll/loans',
-      tone: 'warning',
-      icon: HandCoins,
-    })
-  }
 
   if (unpaidInvoices > 0) {
     items.push({
