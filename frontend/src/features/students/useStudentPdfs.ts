@@ -1,10 +1,20 @@
 import { useMutation } from '@tanstack/react-query'
 import { ApiError } from '@/api/client'
-import { downloadAdmissionReceipt } from '@/api/endpoints/studentPdfs'
+import { downloadAdmissionReceipt, downloadDocumentsProof } from '@/api/endpoints/studentPdfs'
 import { useToast } from '@/components/ui/ToastProvider'
 
 export function errorText(err: unknown, fallback: string) {
   return err instanceof ApiError ? err.message : fallback
+}
+
+/** "Documents received", saved as a PDF for the family: what the school holds, and what is still to come. */
+export function useDocumentsProof() {
+  const toast = useToast()
+  return useMutation({
+    mutationFn: (student: { id: string; name: string }) => downloadDocumentsProof(student.id),
+    onSuccess: (_done, student) => toast.success(`${student.name}'s documents received is in your downloads.`),
+    onError: (err) => toast.error(errorText(err, 'Could not make the documents received PDF.')),
+  })
 }
 
 /** The admission receipt, saved as a PDF. Any student's: it records an admission that happened. */

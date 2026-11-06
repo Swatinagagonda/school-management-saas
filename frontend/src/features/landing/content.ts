@@ -58,7 +58,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
     tint: 'bg-emerald-600',
     features: [
       { title: 'Daily register', blurb: 'Present, absent, late, half day or excused, by section, from a phone or a computer.', status: 'now' },
-      { title: 'Monthly register', blurb: 'Every day of the month for a section, with each student’s percentage.', status: 'now' },
+      { title: 'Monthly attendance', blurb: 'Every day of the month for a section, with each student’s percentage.', status: 'now' },
       { title: 'Holidays and working days', blurb: 'Your own working week and holiday list, so percentages are fair.', status: 'now' },
       { title: 'Timetable', blurb: 'Each section’s week and each teacher’s, built from your own period timings.', status: 'now' },
     ],

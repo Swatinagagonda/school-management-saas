@@ -42,6 +42,8 @@ const ResetPasswordPage = page(() => import('@/features/auth/ResetPasswordPage')
 const DashboardPage = page(() => import('@/features/dashboard/DashboardPage'), 'DashboardPage')
 
 const StudentsListPage = page(() => import('@/features/students/StudentsListPage'), 'StudentsListPage')
+const AdmissionDocumentsStep = page(() => import('@/features/students/admission/AdmissionDocumentsStep'), 'AdmissionDocumentsStep')
+const AdmissionDonePage = page(() => import('@/features/students/admission/AdmissionDonePage'), 'AdmissionDonePage')
 const FormerStudentsPage = page(() => import('@/features/students/FormerStudentsPage'), 'FormerStudentsPage')
 const StudentFormPage = page(() => import('@/features/students/StudentFormPage'), 'StudentFormPage')
 const StudentDetailPage = page(() => import('@/features/students/StudentDetailPage'), 'StudentDetailPage')
@@ -69,6 +71,7 @@ const ReceiptsPage = page(() => import('@/features/finance/ReceiptsPage'), 'Rece
 const FeeSetupPage = page(() => import('@/features/finance/FeeSetupPage'), 'FeeSetupPage')
 const DefaultersPage = page(() => import('@/features/finance/DefaultersPage'), 'DefaultersPage')
 const StaffAttendancePage = page(() => import('@/features/staffAttendance/StaffAttendancePage'), 'StaffAttendancePage')
+const StaffMonthlyPage = page(() => import('@/features/staffAttendance/StaffMonthlyPage'), 'StaffMonthlyPage')
 const SalaryPage = page(() => import('@/features/payroll/SalaryPage'), 'SalaryPage')
 const LoansPage = page(() => import('@/features/payroll/LoansPage'), 'LoansPage')
 const MyLeavePage = page(() => import('@/features/leave/MyLeavePage'), 'MyLeavePage')
@@ -260,6 +263,9 @@ export const router = createBrowserRouter([
       { path: 'students', element: <StudentsListPage /> },
       { path: 'students/former', element: <FormerStudentsPage /> },
       { path: 'students/new', element: <StudentFormPage /> },
+      // Admission steps 2 and 3 (owner, 2026-11-06): documents, then the papers for the family.
+      { path: 'students/admit/:id/documents', element: <AdmissionDocumentsStep /> },
+      { path: 'students/admit/:id/done', element: <AdmissionDonePage /> },
       { path: 'students/bulk', element: <BulkAdmissionPage /> },
       { path: 'students/:id', element: <StudentDetailPage /> },
       { path: 'students/:id/edit', element: <StudentFormPage /> },
@@ -270,6 +276,8 @@ export const router = createBrowserRouter([
       { path: 'staff', element: <StaffListPage /> },
       { path: 'staff/new', element: <StaffFormPage /> },
       { path: 'staff/attendance', element: <StaffAttendancePage /> },
+      // Staff attendance across a month, like the students' (owner, 2026-11-06).
+      { path: 'staff/attendance/monthly', element: <StaffMonthlyPage /> },
       { path: 'staff/:id', element: <StaffDetailPage /> },
       { path: 'staff/:id/edit', element: <StaffFormPage /> },
       // Where a staff ID card's QR code leads (printed in capitals: routes ignore case).

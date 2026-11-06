@@ -145,7 +145,9 @@ export function printableHtml<T>(request: ExportRequest<T>): string {
     : `${request.rows.length} rows · printed ${escapeHtml(new Date().toLocaleString('en-IN'))}`
   return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(request.title)}</title>
 <style>
-  body { font: 11px/1.4 ${lh ? PRINT_FONT : 'system-ui, sans-serif'}; color: #111; margin: 16mm 12mm; }
+  @page { margin: 0; }
+  body { font: 11px/1.4 ${lh ? PRINT_FONT : 'system-ui, sans-serif'}; color: #111; margin: 0; }
+  .sheet { border: 14mm solid transparent; border-left-width: 12mm; border-right-width: 12mm; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   h1 { font-size: 16px; margin: 0 0 2px; } p { margin: 0 0 10px; color: #555; }
   table { width: 100%; border-collapse: collapse; }
   th, td { border-bottom: 1px solid #ddd; padding: 4px 6px; text-align: left; vertical-align: top; }
@@ -159,7 +161,7 @@ export function printableHtml<T>(request: ExportRequest<T>): string {
   .wm { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; opacity: ${WATERMARK_OPACITY}; pointer-events: none; z-index: 0; }
   .wm img { width: 55vmin; filter: grayscale(1); } .wm p { font-size: 56px; font-weight: 700; transform: rotate(-35deg); color: #000; text-align: center; }
   ${lh ? printTableCss('body') : ''}
-</style></head><body>
+</style></head><body><div class="sheet">
 ${mark}${top}<h1>${escapeHtml(request.title)}</h1>${request.subtitle ? `<p>${escapeHtml(request.subtitle)}</p>` : ''}${
   request.summary?.length
     ? `<p class="summary">${request.summary.map((s) => `<b>${escapeHtml(s.label)}:</b> ${escapeHtml(s.value)}`).join(' &middot; ')}</p>`
@@ -167,7 +169,7 @@ ${mark}${top}<h1>${escapeHtml(request.title)}</h1>${request.subtitle ? `<p>${esc
 }
 <table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
 <footer>${foot}</footer>
-</body></html>`
+</div></body></html>`
 }
 
 /**

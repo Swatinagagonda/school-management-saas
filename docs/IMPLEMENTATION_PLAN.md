@@ -4003,6 +4003,28 @@ unchanged. One test in `ExamServiceTest`.
   accounting software)"). Students, Staff, Fees overdue and the other reports offer Excel and print only.
 - Staff attendance › **Download report** opens "Staff attendance, day by day" for this month, already run.
 
+### Monthly attendance, admission papers and the documents proof (2026-11-06)
+
+- "Monthly register" is now **Monthly attendance**: a student with nothing marked shows "Not marked", not a
+  red 0.00%; the header counts school days so far; the month stops at this month. Staff attendance gets its
+  own Monthly attendance tab (`GET /api/v1/staff-attendance/month`), the same layout and day rules as
+  salary; its "Download report" button is gone. Both monthly pages have Export: Excel, or print/PDF.
+- Printouts have no page margin, so the browser prints no date, title or web address; each sheet keeps its
+  white edge. The student page has one **Admission form** button; its screen has the admission receipt and
+  **Documents received (PDF)** beside Print (`GET /students/{id}/documents/proof`, once one document is in;
+  the rest "Not received yet"; letterhead and watermark; no document numbers).
+
+### Admission in three steps (2026-11-07)
+
+- The shared guide on top: 1 Student profile · 2 Documents · 3 Done. Step 1 is the existing admission form
+  with the profile photo on the same step (uploaded once the student is saved); "Save and continue" creates
+  the student with the automatic admission number. Step 2 (`/students/admit/:id/documents`) is the existing
+  documents box, saved to the student, or "Skip for now". Step 3 (`/students/admit/:id/done`): Download
+  admission form (server PDF, `GET /students/{id}/admission-form.pdf`, named
+  Admission-Form-<name>-<admission no.>.pdf), Download ID card (the existing preview), Download document
+  receipt (once one document is in; Documents-Receipt-<name>-<admission no.>.pdf, also on the Documents
+  card), Open student's page, Admit another student. Phone first: the buttons stay above the bottom bar.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),

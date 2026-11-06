@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as clientApi from '@/api/client'
 import * as studentsApi from '@/api/endpoints/students'
 import type { AdmissionFormPrint } from '@/api/types'
+import { ToastProvider } from '@/components/ui/ToastProvider'
 import { AdmissionFormPrintPage } from './AdmissionFormPrintPage'
 
 vi.mock('@/api/endpoints/students', () => ({ fetchAdmissionForm: vi.fn() }))
@@ -34,11 +35,14 @@ function renderAt(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/print/admission-form/:id" element={<AdmissionFormPrintPage />} />
-        </Routes>
-      </MemoryRouter>
+      {/* The receipt PDF button beside Print reports through toasts (2026-11-06). */}
+      <ToastProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/print/admission-form/:id" element={<AdmissionFormPrintPage />} />
+          </Routes>
+        </MemoryRouter>
+      </ToastProvider>
     </QueryClientProvider>,
   )
 }

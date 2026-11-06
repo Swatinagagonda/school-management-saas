@@ -10,8 +10,7 @@ import { ApiError } from '@/api/client'
 import { fetchCampuses } from '@/api/endpoints/schoolAdmin'
 import { fetchClasses } from '@/api/endpoints/academics'
 import { fetchEnquiry } from '@/api/endpoints/enquiries'
-import { admitStudent, fetchStudent, updateStudent } from '@/api/endpoints/students'
-import { receiveDocument } from '@/api/endpoints/documents'
+import { admitStudent, fetchStudent, updateStudent, uploadStudentPhoto } from '@/api/endpoints/students'
 import type { Gender, GuardianMatch, Relationship, StudentRequest } from '@/api/types'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
@@ -22,7 +21,8 @@ import { useState } from 'react'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useSaved } from '@/lib/useSaved'
 import { GuardianMatchPrompt } from './GuardianMatchPrompt'
-import { AdmissionDocuments, type AdmissionDocumentChoices } from './AdmissionDocuments'
+import { PhotoCard } from '@/components/data/PhotoCard'
+import { AdmissionSteps } from './admission/AdmissionSteps'
 
 /**
  * Mirrors StudentRequest on the backend.
@@ -91,7 +91,8 @@ export function StudentFormPage() {
   const button = useSaved()
   const isEdit = Boolean(id)
   // Documents handed in at admission (owner, 2026-11-06), recorded once the student is admitted.
-  const [documents, setDocuments] = useState<AdmissionDocumentChoices>({})
+  // The photo chosen before the student exists; uploaded right after the student is saved (owner, 2026-11-06).
+  const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null)
   // Admitting from an enquiry: the form starts filled in from it, and saving
   // marks it admitted in the same step. See EnquiryService.admit.
   const [params] = useSearchParams()
@@ -217,16 +218,15 @@ export function StudentFormPage() {
     mutationFn: (payload: StudentRequest) =>
       isEdit ? updateStudent(id!, payload) : enquiryId ? admitStudent(payload, enquiryId) : admitStudent(payload),
     onSuccess: async (student) => {
-      if (!isEdit) {
-        // Received today, by whoever admits; one that fails can still be received on the student's page.
-        await Promise.allSettled(Object.entries(documents).map(([typeId, kind]) =>
-          receiveDocument(student.id, typeId, { original: kind === 'original' })))
+      if (!isEdit && photo) {
+        // A photo that fails to upload can be added later on the student's page; the admission stands.
+        await uploadStudentPhoto(student.id, photo.file).catch(() => undefined)
       }
       void queryClient.invalidateQueries({ queryKey: ['students'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       if (enquiryId) void queryClient.invalidateQueries({ queryKey: ['enquiries'] })
-      // A new admission opens with the note offering the admission receipt.
-      button.markSavedThen(() => navigate(`/students/${student.id}`, isEdit ? undefined : { state: { admitted: true } }))
+      // A new admission goes on to step 2, Documents (owner, 2026-11-06).
+      button.markSavedThen(() => navigate(isEdit ? `/students/${student.id}` : `/students/admit/${student.id}/documents`))
     },
   })
 
@@ -319,6 +319,7 @@ export function StudentFormPage() {
 
   return (
     <PageContainer width="narrow">
+      {!isEdit && <AdmissionSteps current={1} />}
       <PageHeader
         title={isEdit ? 'Edit student' : 'Admit student'}
         description={
@@ -621,14 +622,34 @@ export function StudentFormPage() {
           </Card>
         )}
 
-        {!isEdit && <AdmissionDocuments value={documents} onChange={setDocuments} />}
+        {/* The profile photo, on the same step: held here and uploaded once the student is saved. */}
+        {!isEdit && (
+          <PhotoCard
+            name="New student"
+            firstName="the student"
+            photoUrl={photo?.url ?? null}
+            canEdit
+            inputId="admission-photo-file"
+            upload={async (file) => {
+              if (photo) URL.revokeObjectURL(photo.url)
+              setPhoto({ file, url: URL.createObjectURL(file) })
+            }}
+            remove={async () => {
+              if (photo) URL.revokeObjectURL(photo.url)
+              setPhoto(null)
+            }}
+            invalidate={['admission', 'new-photo']}
+            hint="Optional. Saved with the student; it can also be added later."
+          />
+        )}
 
-        <div className="flex justify-end gap-3">
+        {/* On a phone the buttons stay at the bottom of the screen. */}
+        <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 -mx-4 flex justify-end gap-3 border-t border-ink-200 bg-canvas/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
           <Button type="button" variant="secondary" onClick={() => navigate('/students')}>
             Cancel
           </Button>
           <Button type="submit" isLoading={isSubmitting} saved={button.saved}>
-            {isEdit ? 'Save changes' : 'Admit student'}
+            {isEdit ? 'Save changes' : 'Save and continue'}
           </Button>
         </div>
       </form>

@@ -27,10 +27,13 @@ public class AdmissionFormController {
 
     private final AdmissionFormService service;
     private final AdmissionReceiptService receipts;
+    private final AdmissionFormPdfService formPdfs;
 
-    public AdmissionFormController(AdmissionFormService service, AdmissionReceiptService receipts) {
+    public AdmissionFormController(AdmissionFormService service, AdmissionReceiptService receipts,
+                                   AdmissionFormPdfService formPdfs) {
         this.service = service;
         this.receipts = receipts;
+        this.formPdfs = formPdfs;
     }
 
     @GetMapping("/{id}/admission-form")
@@ -38,6 +41,21 @@ public class AdmissionFormController {
     @Operation(summary = "Everything the printed admission form shows, with the school's header")
     public ResponseEntity<AdmissionFormPrint> print(@PathVariable UUID id) {
         return ResponseEntity.ok(service.print(id));
+    }
+
+    /** The admission form as a PDF, named with the student's name and admission number (owner, 2026-11-06). */
+    @GetMapping("/{id}/admission-form.pdf")
+    @PreAuthorize("hasAuthority('student:read')")
+    @Operation(summary = "The admission form as a PDF: Admission-Form-<name>-<admission no.>.pdf")
+    public ResponseEntity<byte[]> formPdf(@PathVariable UUID id) {
+        AdmissionFormPdfService.FormFile file = formPdfs.form(id);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(file.fileName()).build().toString())
+                .cacheControl(CacheControl.noStore())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(file.pdf());
     }
 
     @GetMapping("/{id}/admission-receipt")

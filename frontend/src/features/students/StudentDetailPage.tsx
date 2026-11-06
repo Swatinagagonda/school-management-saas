@@ -20,7 +20,7 @@ import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
 import { PORTAL_MANAGE_PERMISSION } from '@/features/auth/access'
 import { useAuth } from '@/features/auth/AuthProvider'
-import { AdmissionReceiptButton, JustAdmittedNote } from './AdmissionReceipt'
+import { JustAdmittedNote } from './AdmissionReceipt'
 import { GuardianAlertChoices } from './GuardianAlertChoices'
 import { StudentIdCardButton } from './IdCards'
 import { PortalAccessPanel } from './PortalAccessPanel'
@@ -160,8 +160,9 @@ export function StudentDetailPage() {
         }`}
         action={
           <div className="flex flex-wrap gap-2">
-            <PrintLink to={`/print/admission-form/${data.id}`} label="Print admission form" />
-            <AdmissionReceiptButton studentId={data.id} name={data.fullName} />
+            {/* One button for the admission papers (owner, 2026-11-06): the form opens to print, with the
+                receipt PDF beside Print there. */}
+            <PrintLink to={`/print/admission-form/${data.id}`} label="Admission form" />
             {/* Only a child studying here now gets a card; the server says the same. */}
             {data.status === 'ACTIVE' && <StudentIdCardButton studentId={data.id} name={data.fullName} />}
             {can('student:update') && (
@@ -314,7 +315,7 @@ export function StudentDetailPage() {
             </CardBody>
           </Card>
 
-          <StudentDocumentsCard studentId={data.id} hasLeft={LEFT_STATUSES.includes(data.status)} />
+          <StudentDocumentsCard studentId={data.id} hasLeft={LEFT_STATUSES.includes(data.status)} studentName={data.fullName} />
 
           <StudentHistory studentId={data.id} />
 
