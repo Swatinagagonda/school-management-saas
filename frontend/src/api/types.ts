@@ -2376,6 +2376,23 @@ export interface PromotionResult {
   skipped: { studentId: string; studentName: string | null; reason: string }[]
 }
 
+/** One student's choice when promoting (owner, 2026-11-06). */
+export type PromotionAction = 'MOVE_UP' | 'KEEP' | 'PASS_OUT'
+
+export interface PromotionPlanRequest {
+  fromSectionId: string
+  toSessionId: string
+  choices: { studentId: string; action: PromotionAction; toSectionId?: string; rollNumber?: string }[]
+}
+
+export interface PromotionPlanResult {
+  toSessionName: string
+  movedUp: number
+  kept: number
+  passedOut: number
+  skipped: { studentId: string; studentName: string | null; reason: string }[]
+}
+
 // ---------------------------------------------------------------------------
 // Payroll (STEP 2E-b)
 // ---------------------------------------------------------------------------

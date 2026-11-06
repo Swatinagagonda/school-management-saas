@@ -1,5 +1,7 @@
 import { apiClient } from '../client'
 import type {
+  PromotionPlanRequest,
+  PromotionPlanResult,
   PromotionRequest,
   PromotionResult,
   ClassRequest,
@@ -182,6 +184,12 @@ export async function fetchSectionAssignments(
 }
 
 /** Moves the chosen students of a section into next session's section. */
+/** Promotes a section with one choice per student: move up, keep in the class, or passed out. */
+export async function promoteWithChoices(payload: PromotionPlanRequest): Promise<PromotionPlanResult> {
+  const { data } = await apiClient.post<PromotionPlanResult>('/enrollments/promote/plan', payload)
+  return data
+}
+
 export async function promoteStudents(payload: PromotionRequest): Promise<PromotionResult> {
   const { data } = await apiClient.post<PromotionResult>('/enrollments/promote', payload)
   return data
