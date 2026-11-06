@@ -10,7 +10,7 @@ import { ToastProvider } from '@/components/ui/ToastProvider'
 import { StaffFormPage } from './StaffFormPage'
 
 // Adding staff is step 1 of 4 since 2026-11-07: the form asks who may take the next steps, and holds a photo.
-vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ can: () => false }) }))
+vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ can: () => false, refreshUser: () => Promise.resolve() }) }))
 
 vi.mock('@/api/endpoints/schoolAdmin', () => ({ fetchCampuses: vi.fn() }))
 vi.mock('@/api/endpoints/staff', () => ({
