@@ -10,10 +10,12 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.Generated;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 /**
@@ -77,6 +79,22 @@ public class School extends BaseEntity {
 
     @Column(name = "trial_ends_at")
     private Instant trialEndsAt;
+
+    /**
+     * The running number behind the school ID (SCH001), given by the database
+     * on insert and never changed (owner, 2026-11-07; a trigger refuses it).
+     */
+    @Generated
+    @Column(name = "school_number", insertable = false, updatable = false)
+    private Long schoolNumber;
+
+    /** The last day a paying school is covered; null before its first payment. */
+    @Column(name = "paid_until")
+    private LocalDate paidUntil;
+
+    /** The Super Admin's notes on this school. Never shown to the school. */
+    @Column(name = "platform_notes", columnDefinition = "text")
+    private String platformNotes;
 
     @Column(name = "email", length = 255)
     private String email;
@@ -193,6 +211,31 @@ public class School extends BaseEntity {
 
     public void setTrialEndsAt(Instant trialEndsAt) {
         this.trialEndsAt = trialEndsAt;
+    }
+
+    public Long getSchoolNumber() {
+        return schoolNumber;
+    }
+
+    /** The school ID people see and quote: SCH001, SCH002, ... SCH1000. */
+    public String getSchoolId() {
+        return SchoolIds.format(schoolNumber);
+    }
+
+    public LocalDate getPaidUntil() {
+        return paidUntil;
+    }
+
+    public void setPaidUntil(LocalDate paidUntil) {
+        this.paidUntil = paidUntil;
+    }
+
+    public String getPlatformNotes() {
+        return platformNotes;
+    }
+
+    public void setPlatformNotes(String platformNotes) {
+        this.platformNotes = platformNotes;
     }
 
     public String getEmail() {

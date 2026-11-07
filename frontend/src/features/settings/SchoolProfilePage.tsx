@@ -212,7 +212,7 @@ export function SchoolProfilePage() {
         )}
 
         <Card>
-          <CardHeader title="Identity" description={`Code ${data.code} · ${data.subdomain}`} />
+          <CardHeader title="Identity" description={`School ID ${data.schoolId} · Code ${data.code} · ${data.subdomain}`} />
           <CardBody className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <Input label="School name" required error={errors.name?.message} {...register('name')} />

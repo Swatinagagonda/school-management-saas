@@ -154,6 +154,8 @@ export interface SchoolSettings {
 
 export interface School {
   id: string
+  /** The permanent school ID, e.g. SCH001 (2026-11-07). Quote it when contacting us. */
+  schoolId: string
   name: string
   code: string
   subdomain: string
@@ -174,7 +176,7 @@ export interface School {
 }
 
 export type UpdateSchoolRequest = Omit<
-  School, 'id' | 'code' | 'subdomain' | 'status' | 'trialEndsAt' | 'logoUrl'
+  School, 'id' | 'schoolId' | 'code' | 'subdomain' | 'status' | 'trialEndsAt' | 'logoUrl'
 >
 
 export interface Campus {

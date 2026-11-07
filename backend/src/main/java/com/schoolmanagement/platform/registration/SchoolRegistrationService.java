@@ -9,6 +9,7 @@ import com.schoolmanagement.iam.user.User;
 import com.schoolmanagement.platform.campus.Campus;
 import com.schoolmanagement.platform.plan.Plan;
 import com.schoolmanagement.platform.plan.PlanRepository;
+import com.schoolmanagement.platform.settings.PlatformSettingsService;
 import com.schoolmanagement.platform.registration.dto.RegisterSchoolRequest;
 import com.schoolmanagement.platform.registration.dto.RegisterSchoolResponse;
 import com.schoolmanagement.platform.school.School;
@@ -41,7 +42,6 @@ public class SchoolRegistrationService {
 
     private static final Logger log = LoggerFactory.getLogger(SchoolRegistrationService.class);
 
-    private static final Duration TRIAL_LENGTH = Duration.ofDays(14);
     private static final Month ACADEMIC_YEAR_START = Month.APRIL;
 
     private final SchoolRepository schoolRepository;
@@ -49,17 +49,20 @@ public class SchoolRegistrationService {
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
     private final TenantBootstrap tenantBootstrap;
+    private final PlatformSettingsService platformSettings;
 
     public SchoolRegistrationService(SchoolRepository schoolRepository,
                                      PlanRepository planRepository,
                                      RoleRepository roleRepository,
                                      PasswordEncoder passwordEncoder,
-                                     TenantBootstrap tenantBootstrap) {
+                                     TenantBootstrap tenantBootstrap,
+                                     PlatformSettingsService platformSettings) {
         this.schoolRepository = schoolRepository;
         this.planRepository = planRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.tenantBootstrap = tenantBootstrap;
+        this.platformSettings = platformSettings;
     }
 
     /**
@@ -94,7 +97,8 @@ public class SchoolRegistrationService {
         School school = new School(request.schoolName(), generateSchoolCode(subdomain), subdomain, plan);
         school.setEmail(email);
         school.setStatus(SchoolStatus.TRIAL);
-        school.setTrialEndsAt(Instant.now().plus(TRIAL_LENGTH));
+        // The trial length is the Super Admin's setting (owner, 2026-11-07), 14 days unless changed.
+        school.setTrialEndsAt(Instant.now().plus(Duration.ofDays(platformSettings.current().getDefaultTrialDays())));
         if (request.timezone() != null && !request.timezone().isBlank()) {
             school.setTimezone(request.timezone());
         }
