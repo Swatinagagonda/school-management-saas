@@ -82,7 +82,7 @@ beforeEach(() => {
   vi.mocked(examsApi.fetchCorrections).mockResolvedValue([])
   vi.mocked(examsApi.fetchRemarks).mockResolvedValue({ canEdit: false, classTeacher: null, rows: [] })
   vi.mocked(aiApi.fetchAiStatus).mockResolvedValue({
-    enabled: false, usedThisMonth: 0, monthlyLimit: 300, provider: 'simulated', providerLabel: 'Simulated', external: false,
+    enabled: false, inPlan: true, usedThisMonth: 0, monthlyLimit: 300, provider: 'simulated', providerLabel: 'Simulated', external: false,
   })
   vi.mocked(examsApi.fetchExamSchedules).mockResolvedValue([
     { id: 'paper-maths', classId: 'c5', className: 'Grade 5', subjectId: 'maths', subjectName: 'Mathematics',

@@ -19,7 +19,7 @@ const GUIDE: GuideEntry[] = [
   { id: 'id-cards', title: 'Print ID cards', area: 'Students › Students', text: 'Press ID cards, preview them, then download the PDF.', keywords: ['badge'] },
   { id: 'enter-marks', title: 'Enter marks', area: 'Academics › Enter marks', text: 'Choose the exam, the section and the paper.', keywords: ['scores'] },
 ]
-const ON: AiStatus = { enabled: true, usedThisMonth: 0, monthlyLimit: 300, provider: 'simulated', providerLabel: 'Simulated', external: false }
+const ON: AiStatus = { enabled: true, inPlan: true, usedThisMonth: 0, monthlyLimit: 300, provider: 'simulated', providerLabel: 'Simulated', external: false }
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })

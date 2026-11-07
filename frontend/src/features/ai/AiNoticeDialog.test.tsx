@@ -16,7 +16,7 @@ vi.mock('@/api/endpoints/ai', () => ({
 const api = vi.mocked(aiApi)
 
 const ON: AiStatus = {
-  enabled: true, usedThisMonth: 10, monthlyLimit: 300, provider: 'simulated', providerLabel: 'Simulated', external: false,
+  enabled: true, inPlan: true, usedThisMonth: 10, monthlyLimit: 300, provider: 'simulated', providerLabel: 'Simulated', external: false,
 }
 
 /** The notice form's two boxes, as the notices page has them. */

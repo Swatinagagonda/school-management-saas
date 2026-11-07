@@ -186,11 +186,14 @@ class RoleBoundaryTest {
             "PRINCIPAL,    /api/v1/settings/roles",
             "PRINCIPAL,    /api/v1/platform/schools",
             "PRINCIPAL,    /api/v1/platform/metrics",
+            // The Super Admin's plans (owner, 2026-11-07): a platform account only.
+            "PRINCIPAL,    /api/v1/platform/plans",
             "OFFICE_CLERK, /api/v1/settings/school",
             "OFFICE_CLERK, /api/v1/settings/users",
             "OFFICE_CLERK, /api/v1/settings/roles",
             "OFFICE_CLERK, /api/v1/platform/schools",
             "OFFICE_CLERK, /api/v1/platform/metrics",
+            "OFFICE_CLERK, /api/v1/platform/plans",
             "OFFICE_CLERK, /api/v1/finance/money",
     })
     void refusedOverHttp(String roleCode, String path) throws Exception {

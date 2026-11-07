@@ -18,7 +18,7 @@ vi.mock('@/api/endpoints/ai', () => ({
 const api = vi.mocked(aiApi)
 
 const OFF: AiStatus = {
-  enabled: false, usedThisMonth: 4, monthlyLimit: 300, provider: 'gemini', providerLabel: 'Google Gemini', external: true,
+  enabled: false, inPlan: true, usedThisMonth: 4, monthlyLimit: 300, provider: 'gemini', providerLabel: 'Google Gemini', external: true,
 }
 
 function renderPage() {

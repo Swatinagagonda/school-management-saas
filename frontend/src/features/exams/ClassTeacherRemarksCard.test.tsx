@@ -13,7 +13,7 @@ vi.mock('@/api/endpoints/exams', () => ({ fetchRemarks: vi.fn(), saveRemark: vi.
 const ai = vi.mocked(aiApi)
 const exams = vi.mocked(examsApi)
 
-const ON: AiStatus = { enabled: true, usedThisMonth: 0, monthlyLimit: 300, provider: 'simulated', providerLabel: 'Simulated', external: false }
+const ON: AiStatus = { enabled: true, inPlan: true, usedThisMonth: 0, monthlyLimit: 300, provider: 'simulated', providerLabel: 'Simulated', external: false }
 const SHEET: RemarksSheet = {
   canEdit: true,
   classTeacher: 'Kavitha Rao',
