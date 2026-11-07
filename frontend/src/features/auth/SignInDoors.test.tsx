@@ -83,7 +83,7 @@ describe('Separate sign-in pages', () => {
     await userEvent.type(screen.getByLabelText('Password'), 'Correct-Horse-2026')
     await userEvent.click(screen.getByRole('button', { name: button }))
 
-    expect(signIn).toHaveBeenCalledWith('someone@example.com', 'Correct-Horse-2026')
+    expect(signIn).toHaveBeenCalledWith('someone@example.com', 'Correct-Horse-2026', false)
   })
 
   /**
@@ -148,7 +148,7 @@ describe('A door opened from a landing card', () => {
 
     // Two arguments, the same two, whichever card was chosen. The key never
     // reaches the server.
-    expect(signIn).toHaveBeenCalledWith('someone@example.com', 'Correct-Horse-2026')
+    expect(signIn).toHaveBeenCalledWith('someone@example.com', 'Correct-Horse-2026', false)
   })
 
   it.each([
