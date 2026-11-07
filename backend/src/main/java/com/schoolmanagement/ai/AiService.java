@@ -9,6 +9,8 @@ import com.schoolmanagement.ai.provider.AiReply;
 import com.schoolmanagement.ai.provider.AiRequest;
 import com.schoolmanagement.common.dto.PageResponse;
 import com.schoolmanagement.iam.user.UserRepository;
+import com.schoolmanagement.platform.plan.PlanFeature;
+import com.schoolmanagement.platform.plan.PlanGuard;
 import com.schoolmanagement.platform.school.SchoolClock;
 import com.schoolmanagement.security.CurrentUser;
 import org.slf4j.Logger;
@@ -48,9 +50,11 @@ public class AiService {
     private final SchoolClock clock;
     private final CurrentUser currentUser;
     private final UserRepository users;
+    private final PlanGuard planGuard;
 
     public AiService(AiProvider provider, AiSettingsRepository settings, AiUsageRepository usage, SchoolClock clock,
-                     CurrentUser currentUser, UserRepository users) {
+                     CurrentUser currentUser, UserRepository users, PlanGuard planGuard) {
+        this.planGuard = planGuard;
         this.provider = provider;
         this.settings = settings;
         this.usage = usage;
@@ -66,8 +70,9 @@ public class AiService {
     @Transactional(readOnly = true)
     public AiStatus status() {
         AiSettings current = current();
-        return new AiStatus(current.isEnabled(), usedThisMonth(), current.getMonthlyLimit(), provider.name(),
-                providerLabel(), provider.external());
+        boolean inPlan = planGuard.has(PlanFeature.AI);
+        return new AiStatus(current.isEnabled() && inPlan, inPlan, usedThisMonth(), current.getMonthlyLimit(),
+                provider.name(), providerLabel(), provider.external());
     }
 
     @Transactional
@@ -97,6 +102,7 @@ public class AiService {
      */
     public String complete(AiFeature feature, AiRequest request) {
         AiSettings current = current();
+        planGuard.requireFeature(PlanFeature.AI);
         if (!current.isEnabled()) {
             throw AiException.switchedOff();
         }

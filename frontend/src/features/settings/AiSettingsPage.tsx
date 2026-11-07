@@ -97,6 +97,11 @@ function SwitchCard() {
             if (limitValid) save.mutate(s)
           }}
         >
+          {!s.inPlan && (
+            <p className="rounded-lg border border-warning-100 bg-warning-50 px-3 py-2 text-sm text-warning-700">
+              Your plan does not include the AI assistant. Contact us to upgrade.
+            </p>
+          )}
           <p className="text-sm text-ink-700">
             Uses this month: <span className="font-semibold tabular-nums">{s.usedThisMonth}</span> of{' '}
             <span className="tabular-nums">{s.monthlyLimit}</span>

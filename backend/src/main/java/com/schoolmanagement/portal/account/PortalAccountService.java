@@ -18,6 +18,8 @@ import com.schoolmanagement.people.guardian.StudentGuardianRepository;
 import com.schoolmanagement.people.student.Student;
 import com.schoolmanagement.people.student.StudentRepository;
 import com.schoolmanagement.people.student.StudentStatus;
+import com.schoolmanagement.platform.plan.PlanFeature;
+import com.schoolmanagement.platform.plan.PlanGuard;
 import com.schoolmanagement.portal.account.dto.CreateParentAccountRequest;
 import com.schoolmanagement.portal.account.dto.CreateStudentAccountRequest;
 import com.schoolmanagement.portal.account.dto.PortalAccountView;
@@ -82,6 +84,7 @@ public class PortalAccountService {
     private final AccountProvisioner accountProvisioner;
     private final CurrentUser currentUser;
     private final PasswordResetService passwordResetService;
+    private final PlanGuard planGuard;
 
     public PortalAccountService(GuardianRepository guardianRepository,
                                 StudentRepository studentRepository,
@@ -90,8 +93,10 @@ public class PortalAccountService {
                                 RefreshTokenRepository refreshTokenRepository,
                                 AccountProvisioner accountProvisioner,
                                 CurrentUser currentUser,
-                                PasswordResetService passwordResetService) {
+                                PasswordResetService passwordResetService,
+                                PlanGuard planGuard) {
         this.passwordResetService = passwordResetService;
+        this.planGuard = planGuard;
         this.guardianRepository = guardianRepository;
         this.studentRepository = studentRepository;
         this.linkRepository = linkRepository;
@@ -119,6 +124,7 @@ public class PortalAccountService {
      * login (D2).
      */
     public PortalAccountView createParentAccount(UUID guardianId, CreateParentAccountRequest request) {
+        planGuard.requireFeature(PlanFeature.PARENT_PORTAL);
         Guardian guardian = findGuardian(guardianId);
         if (guardian.getUser() != null) {
             throw new DuplicateResourceException("This guardian already has a portal account");
@@ -148,6 +154,7 @@ public class PortalAccountService {
 
     /** Gives a current student their own portal login (D3: email required). */
     public PortalAccountView createStudentAccount(UUID studentId, CreateStudentAccountRequest request) {
+        planGuard.requireFeature(PlanFeature.PARENT_PORTAL);
         Student student = findStudent(studentId);
         if (student.getUser() != null) {
             throw new DuplicateResourceException("This student already has a portal account");
@@ -183,6 +190,9 @@ public class PortalAccountService {
      * and never put in a token, so it takes effect on the next request.
      */
     public PortalAccountsResponse setPortalAccess(UUID studentId, UUID guardianId, boolean portalAccess) {
+        if (portalAccess) {
+            planGuard.requireFeature(PlanFeature.PARENT_PORTAL);
+        }
         Student student = findStudent(studentId);
         Guardian guardian = findGuardian(guardianId);
 
@@ -212,12 +222,14 @@ public class PortalAccountService {
     }
 
     public PortalAccountView reinstateGuardian(UUID guardianId) {
+        planGuard.requireFeature(PlanFeature.PARENT_PORTAL);
         Guardian guardian = findGuardian(guardianId);
         return reinstate(accountOf(guardian.getUser(), "guardian"), PARENT_ROLE);
     }
 
     /** Only while the student is at the school: the login would not work otherwise. */
     public PortalAccountView reinstateStudent(UUID studentId) {
+        planGuard.requireFeature(PlanFeature.PARENT_PORTAL);
         Student student = findStudent(studentId);
         User account = accountOf(student.getUser(), "student");
         requireCurrent(student);

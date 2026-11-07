@@ -2907,7 +2907,10 @@ export interface StaffMonthRow {
 export type AiProviderName = 'simulated' | 'gemini' | 'anthropic'
 
 export interface AiStatus {
+  /** Switched on by the school and included in its plan. */
   enabled: boolean
+  /** Whether the school's plan includes the AI assistant (2026-11-07). */
+  inPlan: boolean
   usedThisMonth: number
   monthlyLimit: number
   provider: AiProviderName

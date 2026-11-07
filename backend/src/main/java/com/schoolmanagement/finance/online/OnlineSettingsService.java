@@ -4,6 +4,8 @@ import com.schoolmanagement.common.error.BusinessRuleException;
 import com.schoolmanagement.finance.online.dto.OnlinePaymentDtos;
 import com.schoolmanagement.finance.online.gateway.PaymentGateway;
 import com.schoolmanagement.finance.online.gateway.RazorpayGateway;
+import com.schoolmanagement.platform.plan.PlanFeature;
+import com.schoolmanagement.platform.plan.PlanGuard;
 import com.schoolmanagement.platform.school.SchoolRepository;
 import com.schoolmanagement.tenant.TenantContext;
 import org.springframework.beans.factory.annotation.Value;
@@ -24,10 +26,13 @@ public class OnlineSettingsService {
     private final PayLinkService payLinks;
     private final SchoolRepository schools;
     private final String apiBaseUrl;
+    private final PlanGuard planGuard;
 
     public OnlineSettingsService(GatewaySettingsRepository repository, SecretBox secrets, PaymentGateway gateway,
                                  PayLinkService payLinks, SchoolRepository schools,
-                                 @Value("${app.payments.api-base-url:http://localhost:8080}") String apiBaseUrl) {
+                                 @Value("${app.payments.api-base-url:http://localhost:8080}") String apiBaseUrl,
+                                 PlanGuard planGuard) {
+        this.planGuard = planGuard;
         this.repository = repository;
         this.secrets = secrets;
         this.gateway = gateway;
@@ -71,6 +76,9 @@ public class OnlineSettingsService {
             s.setWebhookSecretEnc(secrets.encrypt(request.webhookSecret().trim()));
         }
         s.setLiveAllowed(request.liveAllowed());
+        if (request.enabled()) {
+            planGuard.requireFeature(PlanFeature.ONLINE_PAYMENTS);
+        }
         if (request.enabled() && (s.getKeyId() == null || s.getKeySecretEnc() == null || s.getWebhookSecretEnc() == null)) {
             throw new BusinessRuleException("Enter the key id, key secret and webhook secret before turning online payments on");
         }

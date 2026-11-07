@@ -19,11 +19,13 @@ public final class AiDtos {
     /**
      * Whether the AI buttons should show for this school, and how much is left.
      *
+     * @param enabled       switched on by the school AND included in its plan
+     * @param inPlan        whether the school's plan includes the AI (owner, 2026-11-07)
      * @param provider      simulated, gemini or anthropic
      * @param providerLabel the provider in words, for Settings
      * @param external      whether text leaves this computer
      */
-    public record AiStatus(boolean enabled, int usedThisMonth, int monthlyLimit, String provider,
+    public record AiStatus(boolean enabled, boolean inPlan, int usedThisMonth, int monthlyLimit, String provider,
                            String providerLabel, boolean external) {
 
         public int remaining() {
