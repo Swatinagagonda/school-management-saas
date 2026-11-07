@@ -696,9 +696,14 @@ export function LandingPage() {
             </ul>
           </nav>
         </div>
-        <p className="border-t border-ink-200/70 py-5 text-center text-xs text-ink-600">
-          © {new Date().getFullYear()} {BRAND_NAME}
-        </p>
+        <div className="relative border-t border-ink-200/70 py-5 text-center text-xs text-ink-600">
+          <p>© {new Date().getFullYear()} {BRAND_NAME}</p>
+          {/* The platform operator's door (owner, 2026-11-07): a lock only, no words. */}
+          <Link to="/platform/sign-in" aria-label="Platform sign-in" title="Platform sign-in"
+            className="absolute bottom-4 right-4 rounded-md p-1.5 text-ink-300 hover:bg-ink-100 hover:text-ink-600 sm:right-6">
+            <LockKeyhole className="size-3.5" aria-hidden="true" />
+          </Link>
+        </div>
       </footer>
 
       {/* Phone only: the main action stays one tap away once the hero's buttons have scrolled off. */}

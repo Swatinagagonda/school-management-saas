@@ -20,7 +20,8 @@ interface AuthContextValue {
   /** True until the initial session restore finishes. */
   isInitialising: boolean
   isAuthenticated: boolean
-  signIn: (email: string, password: string) => Promise<void>
+  /** {@code platform}: the Super Admin's sign-in page, which only platform accounts pass. */
+  signIn: (email: string, password: string, platform?: boolean) => Promise<void>
   /** Starts a session someone has already signed in to another way: a code sent to their phone. */
   acceptSession: (session: LoginResponse) => void
   signOut: () => Promise<void>
@@ -108,8 +109,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(session.user)
   }, [])
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    acceptSession(await authApi.login({ email, password }))
+  const signIn = useCallback(async (email: string, password: string, platform = false) => {
+    acceptSession(await (platform ? authApi.platformLogin({ email, password }) : authApi.login({ email, password })))
   }, [acceptSession])
 
   const signOut = useCallback(async () => {

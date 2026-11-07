@@ -64,6 +64,16 @@ public class AuthController {
         return noStore().body(response);
     }
 
+    @PostMapping("/platform/login")
+    @Operation(summary = "Super Admin sign-in: platform accounts only; school accounts sign in at /login")
+    public ResponseEntity<LoginResponse> platformLogin(@Valid @RequestBody LoginRequest request,
+                                                       HttpServletRequest httpRequest) {
+        LoginResponse response = limits.failuresLimited("login-failed", httpRequest, () -> authService.login(
+                request, clientIp(httpRequest), httpRequest.getHeader(HttpHeaders.USER_AGENT), true));
+
+        return noStore().body(response);
+    }
+
     @PostMapping("/refresh")
     @Operation(summary = "Exchange a refresh token for a new pair; the old token is revoked")
     public ResponseEntity<LoginResponse> refresh(@Valid @RequestBody RefreshRequest request,

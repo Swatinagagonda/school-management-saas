@@ -100,10 +100,27 @@ public class AuthService {
      */
     @Transactional(noRollbackFor = AuthenticationFailedException.class)
     public LoginResponse login(LoginRequest request, String ipAddress, String userAgent) {
+        return login(request, ipAddress, userAgent, false);
+    }
+
+    /**
+     * Signs in at one of two doors (owner, 2026-11-07): the school sign-in
+     * pages for school accounts, the platform page for the Super Admin. At
+     * each door the other kind of account is simply not a candidate, so it
+     * gets the same answer, in the same time, as an unknown email -- nothing
+     * says which kind of account an address is -- and the wrong-password
+     * pause works as before for the accounts that belong there.
+     *
+     * @param platformDoor true at the platform sign-in page
+     */
+    @Transactional(noRollbackFor = AuthenticationFailedException.class)
+    public LoginResponse login(LoginRequest request, String ipAddress, String userAgent, boolean platformDoor) {
         // A list, not an Optional. Email is unique per school, not globally,
         // so the same address can legitimately exist at two schools. Treating
         // that as a single result throws and turns a valid login into a 500.
-        List<User> candidates = userRepository.findAllByEmail(request.email());
+        List<User> candidates = userRepository.findAllByEmail(request.email()).stream()
+                .filter(candidate -> candidate.isPlatformUser() == platformDoor)
+                .toList();
 
         if (candidates.isEmpty()) {
             // Hash anyway, so a request for an unknown account takes about as

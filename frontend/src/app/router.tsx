@@ -4,6 +4,7 @@ import { AppShell } from '@/components/layout/AppShell'
 import { NotFoundPage } from '@/components/layout/NotFoundPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { PortalLoginPage } from '@/features/auth/PortalLoginPage'
+import { PlatformLoginPage } from '@/features/auth/PlatformLoginPage'
 import { CHANGE_PASSWORD_PATH, ProtectedRoute } from '@/features/auth/ProtectedRoute'
 import { portalRoute } from '@/features/portal/routes'
 import { SchoolOrPlatformHome } from '@/features/platform/PlatformHome'
@@ -148,6 +149,8 @@ export const router = createBrowserRouter([
   // other's accounts.
   { path: '/login', element: <LoginPage /> },
   { path: '/portal/login', element: <PortalLoginPage /> },
+  // The Super Admin's own door, from the lock on the main portal page (2026-11-07).
+  { path: '/platform/sign-in', element: <PlatformLoginPage /> },
   // The privacy notice and terms (drafts): public, plain background, outside the shell.
   { path: '/privacy', element: <Suspense fallback={<PageSkeleton />}><PrivacyPage /></Suspense> },
   { path: '/terms', element: <Suspense fallback={<PageSkeleton />}><TermsPage /></Suspense> },

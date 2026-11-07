@@ -49,7 +49,10 @@ export function SignInForm({
   emailPlaceholder = 'you@school.edu',
   submitLabel = 'Sign in',
   submitClassName,
+  platform = false,
 }: {
+  /** The platform sign-in page: the Super Admin's door, and straight to its home after. */
+  platform?: boolean
   emailLabel?: string
   emailPlaceholder?: string
   submitLabel?: string
@@ -78,8 +81,8 @@ export function SignInForm({
   async function onSubmit(values: SignInValues) {
     setFormError(null)
     try {
-      await signIn(values.email, values.password)
-      navigate(from, { replace: true })
+      await signIn(values.email, values.password, platform)
+      navigate(platform ? '/platform/schools' : from, { replace: true })
     } catch (error) {
       // The server's message is shown as-is. It is deliberately generic for
       // credential failures and specific for lockout or suspension.

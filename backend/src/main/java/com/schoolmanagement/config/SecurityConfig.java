@@ -54,6 +54,7 @@ public class SecurityConfig {
      */
     static final String[] PUBLIC_ENDPOINTS = {
             "/api/v1/auth/login",
+            "/api/v1/auth/platform/login",
             "/api/v1/auth/refresh",
             "/api/v1/auth/register-school",
             "/api/v1/auth/forgot-password",
