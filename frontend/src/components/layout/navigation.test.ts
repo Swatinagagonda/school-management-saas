@@ -58,6 +58,7 @@ const BEFORE: ({ label: string; to: string } & Rule)[] = [
   { label: 'Academic sessions', to: '/settings/sessions', permission: 'academics:manage' },
   { label: 'Parent alerts', to: '/settings/parent-alerts', permission: 'messaging:manage' },
   { label: 'Online payments', to: '/settings/online-payments', permission: 'payment_gateway:manage' },
+  { label: 'AI assistant', to: '/settings/ai', permission: 'ai:configure' },
 ]
 
 /** The system roles' permissions, as the database grants them (V3 to V46). */

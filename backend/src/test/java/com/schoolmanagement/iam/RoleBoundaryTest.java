@@ -282,7 +282,9 @@ class RoleBoundaryTest {
                     // Checking a staff ID card's QR code on the verify page (V42).
                     "staff_card:verify",
                     // A staff member's documents, with the admin (V48, owner 2026-11-07).
-                    "staff_document:manage"),
+                    "staff_document:manage",
+                    // The AI assistant's switch, limit and log, with the admin (V50, owner 2026-11-07).
+                    "ai:configure"),
             "OFFICE_CLERK", Set.of(
                     "student:read", "student:create", "student:update", "academics:read",
                     "notice:read", "notice:manage", "dashboard:clerk",
