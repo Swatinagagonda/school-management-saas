@@ -46,6 +46,7 @@ class AiServiceTest {
 
     @Autowired private AiService ai;
     @Autowired private AiNoticeService notices;
+    @Autowired private AiHelpService help;
     @Autowired private SchoolRepository schoolRepository;
     @Autowired private PlanRepository planRepository;
     @Autowired private UserRepository userRepository;
@@ -135,6 +136,20 @@ class AiServiceTest {
         assertThat(draft.content()).startsWith("ಆತ್ಮೀಯ ಪೋಷಕರೇ");
         assertThat(as(() -> ai.log(0, 20)).content()).singleElement()
                 .satisfies(entry -> assertThat(entry.feature()).isEqualTo("NOTICE"));
+    }
+
+    @Test
+    @DisplayName("help answers from the guide; a question the guide does not cover uses no request")
+    void help() {
+        as(() -> ai.change(new AiSettingsRequest(true, 300)));
+        var found = TenantContext.runAs(schoolId, () -> this.help.answer("How do I print ID cards?"));
+        assertThat(found.found()).isTrue();
+        assertThat(found.answer()).contains("ID cards");
+        assertThat(found.sources()).first().satisfies(s -> assertThat(s.id()).isEqualTo("id-cards"));
+
+        var missing = TenantContext.runAs(schoolId, () -> this.help.answer("weather tomorrow"));
+        assertThat(missing.found()).isFalse();
+        assertThat(as(ai::status).usedThisMonth()).isEqualTo(1);
     }
 
     private <T> T as(Supplier<T> action) {
