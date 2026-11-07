@@ -179,7 +179,8 @@ export function LetterheadBlock({ school, compact = false }: { school?: Letterhe
         <img
           src={logo.data}
           alt=""
-          className={compact ? 'size-10 shrink-0 object-contain' : 'size-14 shrink-0 object-contain'}
+          // A wide logo may be up to 2.5 times as wide as high, as on the PDFs.
+          className={compact ? 'h-10 w-auto max-w-[100px] shrink-0 object-contain' : 'h-14 w-auto max-w-[140px] shrink-0 object-contain'}
         />
       )}
       <div className="min-w-0">

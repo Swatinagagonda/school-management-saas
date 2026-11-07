@@ -1,5 +1,6 @@
 package com.schoolmanagement.people.idcard;
 
+import com.schoolmanagement.common.pdf.PdfLetterhead;
 import com.schoolmanagement.common.pdf.PdfText;
 import com.schoolmanagement.common.storage.SignatureInk;
 import com.google.zxing.BarcodeFormat;
@@ -188,8 +189,11 @@ final class IdCardPdf {
 
         // The band: the logo in a top corner on white, the school's details beside it.
         boolean logoRight = design.logo() == IdCardTemplate.LogoPosition.HEADER_RIGHT;
-        float logoLeft = logoRight ? right - 6 - LOGO : x + 6;
-        float textLeft = logo == null ? x + 8 : logoRight ? x + 8 : logoLeft + LOGO + 6;
+        // A wide logo gets a wider white plate, up to twice as wide as high (owner, 2026-11-07).
+        float logoWidth = logo == null ? LOGO
+                : 5 + Math.min(PdfLetterhead.wideLogoWidth(LOGO - 5, logo.getWidth(), logo.getHeight()), 2 * LOGO - 5);
+        float logoLeft = logoRight ? right - 6 - logoWidth : x + 6;
+        float textLeft = logo == null ? x + 8 : logoRight ? x + 8 : logoLeft + logoWidth + 6;
         float textRight = logo == null ? right - 8 : logoRight ? logoLeft - 6 : right - 8;
         float textWidth = textRight - textLeft;
         PdfText.Lines name = text.layout(school.name().toUpperCase(Locale.ROOT), textWidth, 9.5f, 6, true, 3);
@@ -221,10 +225,10 @@ final class IdCardPdf {
 
         if (logo != null) {
             float logoY = top - header / 2 - LOGO / 2;
-            roundedRect(page, logoLeft, logoY, LOGO, LOGO, 5);
+            roundedRect(page, logoLeft, logoY, logoWidth, LOGO, 5);
             page.setNonStrokingColor(Color.WHITE);
             page.fill();
-            drawContained(page, logo, logoLeft + 2.5f, logoY + 2.5f, LOGO - 5, LOGO - 5);
+            drawContained(page, logo, logoLeft + 2.5f, logoY + 2.5f, logoWidth - 5, LOGO - 5);
         }
         float line = top - (header - block) / 2 - name.size() * 0.8f;
         for (String part : name.lines()) {

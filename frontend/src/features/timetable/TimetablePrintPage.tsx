@@ -97,7 +97,7 @@ export function TimetablePrintPage() {
           >
             <header className="flex flex-col items-center justify-center text-center" style={{ height: `${HEADER_MM}mm` }}>
               <div className="flex items-center justify-center gap-[3mm]">
-                {logo.data && <img src={logo.data} alt="" style={{ height: '12mm', width: '12mm', objectFit: 'contain' }} />}
+                {logo.data && <img src={logo.data} alt="" style={{ height: '12mm', width: 'auto', maxWidth: '30mm', objectFit: 'contain' }} />}
                 <p className="font-bold leading-tight" style={{ fontSize: '20pt' }}>{user?.schoolName}</p>
               </div>
               <SchoolLines />
