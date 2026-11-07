@@ -1,5 +1,6 @@
 package com.schoolmanagement.ai;
 
+import com.schoolmanagement.ai.dto.AiDtos.AiNoticeRequest;
 import com.schoolmanagement.ai.dto.AiDtos.AiSettingsRequest;
 import com.schoolmanagement.ai.dto.AiDtos.AiUsageEntry;
 import com.schoolmanagement.ai.provider.AiRequest;
@@ -44,6 +45,7 @@ class AiServiceTest {
             "School closed on Friday for Diwali", false, 400, "Dear parents, the school is closed on Friday for Diwali.");
 
     @Autowired private AiService ai;
+    @Autowired private AiNoticeService notices;
     @Autowired private SchoolRepository schoolRepository;
     @Autowired private PlanRepository planRepository;
     @Autowired private UserRepository userRepository;
@@ -121,6 +123,18 @@ class AiServiceTest {
         assertThat(as(() -> ai.log(0, 20)).content()).singleElement()
                 .satisfies(entry -> assertThat(entry.outcome()).isEqualTo("BLOCKED"));
         assertThat(as(ai::status).usedThisMonth()).isZero();
+    }
+
+    @Test
+    @DisplayName("the notice writer answers in Kannada, through the same rules and log")
+    void noticeInKannada() {
+        as(() -> ai.change(new AiSettingsRequest(true, 300)));
+        var draft = TenantContext.runAs(schoolId, () -> notices.draft(new AiNoticeRequest(
+                AiNoticeService.Mode.WRITE, AiNoticeService.Language.KANNADA, "School closed on Friday", null, null)));
+        assertThat(draft.title()).isEqualTo("ಶುಕ್ರವಾರ ಶಾಲೆಗೆ ರಜೆ");
+        assertThat(draft.content()).startsWith("ಆತ್ಮೀಯ ಪೋಷಕರೇ");
+        assertThat(as(() -> ai.log(0, 20)).content()).singleElement()
+                .satisfies(entry -> assertThat(entry.feature()).isEqualTo("NOTICE"));
     }
 
     private <T> T as(Supplier<T> action) {
