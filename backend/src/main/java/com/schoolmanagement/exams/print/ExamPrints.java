@@ -59,7 +59,8 @@ public final class ExamPrints {
      *                    session's start, or the day they were admitted if later
      */
     public record Marksheet(StudentResultResponse result, String rollNumber, String photoUrl,
-                            String attended, int workingDays, int recordedDays, LocalDate countedFrom) {
+                            String attended, int workingDays, int recordedDays, LocalDate countedFrom,
+                            String classTeacherRemark) {
     }
 
     /**

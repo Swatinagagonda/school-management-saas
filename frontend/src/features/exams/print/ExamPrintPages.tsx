@@ -312,6 +312,13 @@ function MarksheetSheet({ data, sheet }: { data: MarksheetsPrint; sheet: Markshe
         </div>
       )}
 
+      {sheet.classTeacherRemark && (
+        <div className="mt-4 break-inside-avoid">
+          <p className="font-bold">Class teacher&rsquo;s remark</p>
+          <p className="mt-1 whitespace-pre-line">{sheet.classTeacherRemark}</p>
+        </div>
+      )}
+
       <Signatures labels={['Class teacher', 'Principal', 'Parent']} />
     </section>
   )

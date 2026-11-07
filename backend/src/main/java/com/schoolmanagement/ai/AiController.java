@@ -2,6 +2,8 @@ package com.schoolmanagement.ai;
 
 import com.schoolmanagement.ai.dto.AiDtos.AiNoticeDraft;
 import com.schoolmanagement.ai.dto.AiDtos.AiNoticeRequest;
+import com.schoolmanagement.ai.dto.AiDtos.AiRemarkRequest;
+import com.schoolmanagement.ai.dto.AiDtos.AiRemarkSuggestion;
 import com.schoolmanagement.ai.dto.AiDtos.AiSettingsRequest;
 import com.schoolmanagement.ai.dto.AiDtos.AiStatus;
 import com.schoolmanagement.ai.dto.AiDtos.AiUsageEntry;
@@ -25,10 +27,12 @@ public class AiController {
 
     private final AiService ai;
     private final AiNoticeService notices;
+    private final AiRemarksService remarks;
 
-    public AiController(AiService ai, AiNoticeService notices) {
+    public AiController(AiService ai, AiNoticeService notices, AiRemarksService remarks) {
         this.ai = ai;
         this.notices = notices;
+        this.remarks = remarks;
     }
 
     @GetMapping("/ai/status")
@@ -43,6 +47,13 @@ public class AiController {
     @Operation(summary = "A notice draft from a few words, or a translation (English, Kannada, Hindi). Fills the form; saves nothing")
     public AiNoticeDraft notice(@Valid @RequestBody AiNoticeRequest request) {
         return notices.draft(request);
+    }
+
+    @PostMapping("/ai/remarks")
+    @PreAuthorize("hasAnyAuthority('marks:enter', 'exam:manage')")
+    @Operation(summary = "A report card remark from the marks only (no name sent). Fills the box; saves nothing")
+    public AiRemarkSuggestion remark(@Valid @RequestBody AiRemarkRequest request) {
+        return new AiRemarkSuggestion(remarks.suggest(request.examId(), request.studentId()));
     }
 
     @GetMapping("/settings/ai")

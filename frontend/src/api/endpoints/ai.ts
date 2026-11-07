@@ -1,5 +1,5 @@
 import { apiClient } from '../client'
-import type { AiNoticeDraft, AiNoticeRequest, AiSettingsUpdate, AiStatus, AiUsageEntry, PageResponse } from '../types'
+import type { AiNoticeDraft, AiNoticeRequest, AiRemarkSuggestion, AiSettingsUpdate, AiStatus, AiUsageEntry, PageResponse } from '../types'
 
 /* AI assistant, phase 1 (2026-11-07). The key and the provider live on the server only. */
 
@@ -28,5 +28,11 @@ export async function fetchAiUsage(page: number, size: number): Promise<PageResp
 /** A notice draft from a few words, or a translation of the form. Fills the form only; nothing is saved. */
 export async function draftNotice(request: AiNoticeRequest): Promise<AiNoticeDraft> {
   const { data } = await apiClient.post<AiNoticeDraft>('/ai/notice', request)
+  return data
+}
+
+/** A remark suggestion from the student's marks only; the name is put back by the server. Nothing is saved. */
+export async function suggestRemark(examId: string, studentId: string): Promise<AiRemarkSuggestion> {
+  const { data } = await apiClient.post<AiRemarkSuggestion>('/ai/remarks', { examId, studentId })
   return data
 }

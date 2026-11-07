@@ -1634,6 +1634,8 @@ export interface MarksheetPrint {
   recordedDays: number
   /** The session's start, or the day the student was admitted if later. */
   countedFrom: string
+  /** The class teacher's remark for this exam (2026-11-07), when written. */
+  classTeacherRemark?: string | null
 }
 
 export interface MarksheetsPrint {
@@ -2946,4 +2948,25 @@ export interface AiNoticeRequest {
 export interface AiNoticeDraft {
   title: string
   content: string
+}
+
+// ---- Class teacher's remarks (2026-11-07)
+
+export interface RemarkRow {
+  studentId: string
+  studentName: string
+  rollNumber: string | null
+  remark: string | null
+  writtenBy: string | null
+}
+
+export interface RemarksSheet {
+  /** The class teacher of the section, or someone who manages exams. */
+  canEdit: boolean
+  classTeacher: string | null
+  rows: RemarkRow[]
+}
+
+export interface AiRemarkSuggestion {
+  remark: string
 }

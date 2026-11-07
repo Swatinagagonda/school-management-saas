@@ -54,6 +54,14 @@ public final class AiDtos {
     public record AiNoticeDraft(String title, String content) {
     }
 
+    /** A remark suggestion for one student in one exam. */
+    public record AiRemarkRequest(@NotNull java.util.UUID examId, @NotNull java.util.UUID studentId) {
+    }
+
+    /** The suggestion, with the student's first name already put back. Nothing is saved. */
+    public record AiRemarkSuggestion(String remark) {
+    }
+
     /** One line of the AI log. No text that was sent or received. */
     public record AiUsageEntry(long id, LocalDate usedOn, String userName, String feature, String provider, String model,
                                int charsSent, int charsReceived, String outcome) {
