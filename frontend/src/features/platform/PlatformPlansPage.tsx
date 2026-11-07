@@ -13,7 +13,7 @@ import { useToast } from '@/components/ui/ToastProvider'
 import { Link } from 'react-router-dom'
 import { day, daysWords, FEATURE_LABELS, PHASE_LABELS, PHASE_TONES } from './labels'
 
-const FEATURES: PlanFeatureCode[] = ['AI', 'ONLINE_PAYMENTS', 'PARENT_PORTAL']
+const FEATURES: PlanFeatureCode[] = ['ONLINE_PAYMENTS', 'PARENT_PORTAL']
 
 /** Super Admin, Plans (2026-11-07): each plan's price, limits and features. A blank limit means no limit. */
 export function PlatformPlansPage() {

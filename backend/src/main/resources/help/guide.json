@@ -249,7 +249,7 @@
     "id": "class-teacher-remarks",
     "title": "Write the class teacher's remarks",
     "area": "Academics › Results",
-    "text": "Choose the exam and the section, then scroll to Class teacher's remarks. Write a remark for each student and press Save; it prints on the marksheet. With the AI assistant on, AI suggest writes one from the marks for you to change.",
+    "text": "Choose the exam and the section, then scroll to Class teacher's remarks. Write a remark for each student and press Save; it prints on the marksheet.",
     "keywords": [
       "remark",
       "comment",
@@ -351,13 +351,12 @@
     "id": "notices",
     "title": "Send a notice",
     "area": "Messages › Manage notices",
-    "text": "Press New notice, write the title and content, choose who it is for, then Save draft. Nothing is sent until you press Publish. With the AI assistant on, AI draft writes or translates the notice for you to check.",
+    "text": "Press New notice, write the title and content, choose who it is for, then Save draft. Nothing is sent until you press Publish.",
     "keywords": [
       "notice",
       "circular",
       "announcement",
-      "message parents",
-      "translate"
+      "message parents"
     ]
   },
   {
@@ -398,18 +397,6 @@
       "access",
       "password",
       "sign in"
-    ]
-  },
-  {
-    "id": "ai-assistant",
-    "title": "Switch the AI assistant on or off",
-    "area": "Settings › AI assistant",
-    "text": "The admin or the principal can switch the AI assistant on, set how many requests a month it may make, and see the log. The AI only fills a box; a person always presses Save or Send. Names, phone numbers and addresses are never sent to it.",
-    "keywords": [
-      "ai",
-      "assistant",
-      "artificial intelligence",
-      "limit"
     ]
   }
 ]

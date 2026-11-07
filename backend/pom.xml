@@ -79,13 +79,6 @@
 			<artifactId>core</artifactId>
 			<version>3.5.3</version>
 		</dependency>
-		<!-- AI assistant (2026-11-07): the official Anthropic SDK, used only when
-		     AI_PROVIDER=anthropic. Gemini is called over plain HTTPS. MIT licence. -->
-		<dependency>
-			<groupId>com.anthropic</groupId>
-			<artifactId>anthropic-java</artifactId>
-			<version>3.2.0</version>
-		</dependency>
 
 		<!-- Authentication and authorisation (Phase 3) -->
 		<dependency>

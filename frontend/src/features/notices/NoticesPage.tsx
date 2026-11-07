@@ -24,7 +24,6 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
-import { AiNoticeButton } from '@/features/ai/AiNoticeDialog'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useSaved } from '@/lib/useSaved'
 
@@ -227,9 +226,6 @@ export function NoticesPage() {
             description="Saved as a draft. Nothing is sent until you publish it."
           />
           <CardBody className="space-y-4">
-            {/* The AI only fills the boxes below; Save draft is still the person's (owner, 2026-11-07). */}
-            <AiNoticeButton title={title} content={content}
-              onUse={(draft) => { if (draft.title) setTitle(draft.title); setContent(draft.content) }} />
             <Input
               label="Title"
               value={title}

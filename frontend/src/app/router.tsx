@@ -115,7 +115,6 @@ const CampusesPage = page(() => import('@/features/settings/CampusesPage'), 'Cam
 const SessionsPage = page(() => import('@/features/settings/SessionsPage'), 'SessionsPage')
 const IdCardDesignPage = page(() => import('@/features/settings/IdCardDesignPage'), 'IdCardDesignPage')
 const DocumentsSettingsPage = page(() => import('@/features/settings/DocumentsSettingsPage'), 'DocumentsSettingsPage')
-const AiSettingsPage = page(() => import('@/features/settings/AiSettingsPage'), 'AiSettingsPage')
 const HelpPage = page(() => import('@/features/help/HelpPage'), 'HelpPage')
 const PlatformSchoolsPage = page(() => import('@/features/platform/PlatformSchoolsPage'), 'PlatformSchoolsPage')
 const PlatformSchoolPage = page(() => import('@/features/platform/PlatformSchoolPage'), 'PlatformSchoolPage')
@@ -352,7 +351,6 @@ export const router = createBrowserRouter([
       { path: 'settings/school', element: <SchoolProfilePage /> },
       { path: 'settings/id-card-design', element: <IdCardDesignPage /> },
       { path: 'settings/documents', element: <DocumentsSettingsPage /> },
-      { path: 'settings/ai', element: <AiSettingsPage /> },
       { path: 'help', element: <HelpPage /> },
       // Super Admin (2026-11-07): a platform account only; the server checks platform:manage on every call.
       { path: 'platform/schools', element: <PlatformSchoolsPage /> },

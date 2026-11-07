@@ -32,10 +32,6 @@ public enum ErrorCode {
     /** The school's plan ended and the grace days passed: it can read and download, not change (2026-11-07). */
     SCHOOL_READ_ONLY,
     RATE_LIMIT_EXCEEDED,
-    /** The AI assistant is off, at its monthly limit, or its service did not answer. */
-    AI_UNAVAILABLE,
-    /** The text for the AI looked like it held personal details, so it was not sent. */
-    AI_BLOCKED,
 
     INTERNAL_ERROR
 }

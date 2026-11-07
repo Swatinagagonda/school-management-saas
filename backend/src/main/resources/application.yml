@@ -171,18 +171,6 @@ app:
     pay-base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
     api-base-url: ${PUBLIC_API_BASE_URL:http://localhost:8080}
 
-  # AI assistant (owner, 2026-11-07). AI_PROVIDER is simulated (the default:
-  # free, nothing leaves this computer), gemini or anthropic. A real provider
-  # needs AI_API_KEY, kept in .env on the server only, never in the frontend
-  # and never committed. AI_MODEL / AI_MODEL_FAST name the models (blank =
-  # the provider's default). Switch provider by editing .env and restarting.
-  ai:
-    provider: ${AI_PROVIDER:simulated}
-    api-key: ${AI_API_KEY:}
-    model: ${AI_MODEL:}
-    model-fast: ${AI_MODEL_FAST:}
-    timeout: PT40S
-
   # Staff ID cards (owner, 2026-10-31): the QR code on a staff card opens
   # <verify-base-url>/v/<the card's secret code>, the verify page. A printed
   # card cannot be changed, so real cards must NOT be printed until this is

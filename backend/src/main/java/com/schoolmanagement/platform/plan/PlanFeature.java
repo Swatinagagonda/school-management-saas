@@ -1,11 +1,10 @@
 package com.schoolmanagement.platform.plan;
 
 /**
- * A feature a plan can switch on or off (owner, 2026-11-07). Stored by name
+ * A feature a plan can switch on or off (owner, 2026-11-07; the AI assistant was removed the same day). Stored by name
  * in {@code plans.features}, so a name must never change once used.
  */
 public enum PlanFeature {
-    AI("AI assistant"),
     ONLINE_PAYMENTS("Online fee payments"),
     PARENT_PORTAL("Parent and student portal");
 

@@ -89,17 +89,6 @@ public class ClassTeacherRemarkService {
         return row(enrollment, remarks.save(remark));
     }
 
-    /**
-     * The student, when the caller may write their remark for this exam: for
-     * the AI's suggestion, which is asked for only by someone who could save it.
-     */
-    @Transactional(readOnly = true)
-    public Student requireCanWrite(UUID examId, UUID studentId) {
-        Enrollment enrollment = enrollmentFor(exams.find(examId), studentId);
-        requireCanEdit(enrollment.getSection());
-        return enrollment.getStudent();
-    }
-
     /** The remarks of one exam, by the student's public id, for the marksheets. */
     @Transactional(readOnly = true)
     public Map<UUID, String> byStudent(Exam exam) {

@@ -27,10 +27,6 @@ export type ApiErrorCode =
   /** The school's plan ended and the grace days passed: view and download only (2026-11-07). */
   | 'SCHOOL_READ_ONLY'
   | 'RATE_LIMIT_EXCEEDED'
-  /** The AI assistant is off, at its monthly limit, or its service did not answer. */
-  | 'AI_UNAVAILABLE'
-  /** The text for the AI looked like it held personal details, so it was not sent. */
-  | 'AI_BLOCKED'
   | 'INTERNAL_ERROR'
 
 export interface ApiFieldError {
@@ -2904,59 +2900,6 @@ export interface StaffMonthRow {
   percentage: string | null
 }
 
-// ---- AI assistant, phase 1 (2026-11-07)
-
-export type AiProviderName = 'simulated' | 'gemini' | 'anthropic'
-
-export interface AiStatus {
-  /** Switched on by the school and included in its plan. */
-  enabled: boolean
-  /** Whether the school's plan includes the AI assistant (2026-11-07). */
-  inPlan: boolean
-  usedThisMonth: number
-  monthlyLimit: number
-  provider: AiProviderName
-  providerLabel: string
-  /** Whether text leaves this computer (false for the simulated provider). */
-  external: boolean
-}
-
-export interface AiSettingsUpdate {
-  enabled: boolean
-  monthlyLimit: number
-}
-
-export type AiFeature = 'NOTICE' | 'REMARKS' | 'HELP'
-export type AiOutcome = 'OK' | 'FAILED' | 'BLOCKED' | 'REFUSED'
-
-export interface AiUsageEntry {
-  id: number
-  usedOn: string
-  userName: string | null
-  feature: AiFeature
-  provider: string
-  model: string | null
-  charsSent: number
-  charsReceived: number
-  outcome: AiOutcome
-}
-
-export type AiNoticeMode = 'WRITE' | 'TRANSLATE'
-export type AiLanguage = 'ENGLISH' | 'KANNADA' | 'HINDI'
-
-export interface AiNoticeRequest {
-  mode: AiNoticeMode
-  language: AiLanguage
-  idea?: string
-  title?: string
-  content?: string
-}
-
-export interface AiNoticeDraft {
-  title: string
-  content: string
-}
-
 // ---- Class teacher's remarks (2026-11-07)
 
 export interface RemarkRow {
@@ -2974,10 +2917,6 @@ export interface RemarksSheet {
   rows: RemarkRow[]
 }
 
-export interface AiRemarkSuggestion {
-  remark: string
-}
-
 // ---- Help (2026-11-07)
 
 export interface GuideEntry {
@@ -2989,18 +2928,11 @@ export interface GuideEntry {
   keywords: string[]
 }
 
-export interface AiHelpAnswer {
-  /** False when the guide does not cover the question. */
-  found: boolean
-  answer: string | null
-  sources: { id: string; title: string; area: string }[]
-}
-
 // ---- Super Admin (2026-11-07)
 
 /** Worked out from the dates on the server: Expired is past the end, Read-only past the grace days too. */
 export type SubscriptionPhase = 'TRIAL' | 'ACTIVE' | 'EXPIRED' | 'READ_ONLY' | 'SUSPENDED'
-export type PlanFeatureCode = 'AI' | 'ONLINE_PAYMENTS' | 'PARENT_PORTAL'
+export type PlanFeatureCode = 'ONLINE_PAYMENTS' | 'PARENT_PORTAL'
 
 export interface PlatformSchoolRow {
   id: string
