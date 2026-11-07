@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as academicsApi from '@/api/endpoints/academics'
+import * as aiApi from '@/api/endpoints/ai'
 import * as examsApi from '@/api/endpoints/exams'
 import type { ClassResultResponse, ExamResponse, StudentResultResponse } from '@/api/types'
 import { ConfirmProvider } from '@/components/ui/ConfirmProvider'
@@ -23,7 +24,11 @@ vi.mock('@/api/endpoints/exams', () => ({
   fetchExamSchedules: vi.fn(),
   correctMark: vi.fn(),
   publishExam: vi.fn(),
+  fetchRemarks: vi.fn(),
+  saveRemark: vi.fn(),
 }))
+// The class teacher's remarks card (2026-11-07) asks whether the AI is on.
+vi.mock('@/api/endpoints/ai', () => ({ fetchAiStatus: vi.fn(), suggestRemark: vi.fn() }))
 
 function row(id: string, name: string, over: Partial<StudentResultResponse> = {}): StudentResultResponse {
   return {
@@ -75,6 +80,10 @@ beforeEach(() => {
   vi.mocked(academicsApi.fetchSections).mockResolvedValue([])
   vi.mocked(examsApi.fetchClassResults).mockResolvedValue(RESULTS)
   vi.mocked(examsApi.fetchCorrections).mockResolvedValue([])
+  vi.mocked(examsApi.fetchRemarks).mockResolvedValue({ canEdit: false, classTeacher: null, rows: [] })
+  vi.mocked(aiApi.fetchAiStatus).mockResolvedValue({
+    enabled: false, usedThisMonth: 0, monthlyLimit: 300, provider: 'simulated', providerLabel: 'Simulated', external: false,
+  })
   vi.mocked(examsApi.fetchExamSchedules).mockResolvedValue([
     { id: 'paper-maths', classId: 'c5', className: 'Grade 5', subjectId: 'maths', subjectName: 'Mathematics',
       subjectCode: 'MATH', examDate: '2026-09-01', startTime: null, endTime: null, maxMarks: '100.00',
