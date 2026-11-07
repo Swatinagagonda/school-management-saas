@@ -24,6 +24,7 @@ export function LoginPage() {
     <AuthLayout
       illustrated
       audience="staff"
+      role={portal?.key}
       title={portal?.heading ?? 'Welcome back'}
       description={portal?.subheading ?? 'Sign in to your school workspace.'}
       icon={portal ? <portal.icon className="size-6" aria-hidden="true" /> : undefined}

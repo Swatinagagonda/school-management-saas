@@ -23,6 +23,9 @@ import { BrowserFrame, PhoneFrame, SampleLabel } from './DeviceFrame'
 import { ILLUSTRATIONS, KEY_SHOTS, SHOWCASE, srcSetOf, type Illustration, type Shot } from './media'
 import { useCountUp, useReveal, useScrolled, useSeen } from './motion'
 import { PORTALS } from './portals'
+import { RoleArt } from './RoleArt'
+import { SchoolHub } from './SchoolHub'
+import { CampusScene } from './CampusScene'
 
 const NAV = [
   { href: '#screens', label: 'Product' },
@@ -382,11 +385,15 @@ export function LandingPage() {
             </div>
 
             <div className="relative min-w-0 px-2 pt-6 sm:px-6">
-              <Art art={ILLUSTRATIONS.hero} className="block h-auto w-full drop-shadow-xl" />
+              {/* An original campus drawn in code, in the style the owner chose (2026-11-07). */}
+              <CampusScene className="block h-auto w-full" />
               <PreviewCards />
             </div>
           </div>
         </section>
+
+        {/* ------------------------------------------- everything in one place */}
+        <SchoolHub />
 
         {/* ------------------------------------------------------- key screens */}
         <section id="screens" aria-labelledby="screens-title" className="scroll-mt-20">
@@ -428,8 +435,10 @@ export function LandingPage() {
                     to={`${portal.door}?as=${portal.key}`}
                     aria-label={`Sign in as ${portal.title}`}
                     aria-describedby={`door-${portal.key}`}
-                    className={`group flex h-full min-h-44 flex-col rounded-3xl bg-linear-to-br p-5 text-white shadow-lg transition-all hover:shadow-2xl motion-safe:hover:-translate-y-1.5 sm:p-6 ${DOOR_STYLE[portal.key]}`}
+                    className={`group relative flex h-full min-h-44 flex-col overflow-hidden rounded-3xl bg-linear-to-br p-5 text-white shadow-lg transition-all hover:shadow-2xl motion-safe:hover:-translate-y-1.5 sm:p-6 ${DOOR_STYLE[portal.key]}`}
                   >
+                    {/* That portal's own small drawing, faint in the corner (2026-11-07). */}
+                    <RoleArt role={portal.key} className="pointer-events-none absolute -bottom-3 -right-4 w-32 opacity-25 brightness-0 invert transition-transform motion-safe:group-hover:-translate-y-1 sm:w-36" />
                     <span className="flex size-12 items-center justify-center rounded-2xl bg-white/15">
                       <portal.icon className="size-6" aria-hidden="true" />
                     </span>
