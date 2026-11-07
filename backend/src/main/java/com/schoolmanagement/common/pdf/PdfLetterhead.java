@@ -79,10 +79,13 @@ public final class PdfLetterhead {
         float box = 56;
         if (images.logo() != null) {
             PDImageXObject logo = images.logo();
-            float scale = Math.min(box / logo.getWidth(), box / logo.getHeight());
+            // A wide logo gets a wider space, up to WIDE_LOGO times its height,
+            // so a banner logo is not shrunk to a thin strip (owner, 2026-11-07).
+            float boxWidth = wideLogoWidth(box, logo.getWidth(), logo.getHeight());
+            float scale = Math.min(boxWidth / logo.getWidth(), box / logo.getHeight());
             content.drawImage(logo, left, top - box + (box - logo.getHeight() * scale) / 2,
                     logo.getWidth() * scale, logo.getHeight() * scale);
-            headerLeft = left + box + 14;
+            headerLeft = left + logo.getWidth() * scale + 14;
         }
         float width = right - headerLeft;
         PdfText.Lines name = text.layout(head.name(), width, 18, 12, true);
@@ -100,6 +103,21 @@ public final class PdfLetterhead {
         content.lineTo(right, y);
         content.stroke();
         return y;
+    }
+
+    /** How wide a logo's space may be, at most this many times its height. */
+    public static final float WIDE_LOGO = 2.5f;
+
+    /**
+     * The width of a logo's space for a given height: square for a square or
+     * tall logo, wider for a wide one, up to {@link #WIDE_LOGO} times the height.
+     */
+    public static float wideLogoWidth(float height, int imageWidth, int imageHeight) {
+        if (imageWidth <= 0 || imageHeight <= 0) {
+            return height;
+        }
+        float ratio = imageWidth / (float) imageHeight;
+        return height * Math.max(1, Math.min(WIDE_LOGO, ratio));
     }
 
     /** The faint watermark in the middle of the page; draw it first, so everything else sits on top. */

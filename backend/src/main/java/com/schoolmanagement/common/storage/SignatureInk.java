@@ -20,7 +20,7 @@ public final class SignatureInk {
     /** From this much darker it is ink, fully. Between the two: a soft edge. */
     private static final double INK_FROM = 0.42;
     /** Areas the paper is measured in, across the longer side: small, so uneven light is followed closely. */
-    private static final int AREAS = 12;
+    private static final int AREAS = 16;
     /**
      * The paper in an area is its pixel three quarters of the way up in
      * brightness: still paper while ink covers less than three quarters of
@@ -128,21 +128,26 @@ public final class SignatureInk {
         return 255;
     }
 
-    /** The paper level at a pixel, blended from the areas around it, so area edges do not show. */
+    /**
+     * The paper level at a pixel, blended from the areas around it, so area
+     * edges do not show. Between the outer areas and the photo's edge the
+     * trend is carried on rather than held flat: a photo that darkens towards
+     * its edges (a lamp's shadow) then loses that shadow too (owner, 2026-11-07).
+     */
     private static double paperAt(int[][] paper, int cell, int x, int y) {
         int rows = paper.length;
         int cols = paper[0].length;
-        double fx = Math.clamp((x + 0.5) / cell - 0.5, 0, cols - 1);
-        double fy = Math.clamp((y + 0.5) / cell - 0.5, 0, rows - 1);
-        int c0 = (int) Math.floor(fx);
-        int r0 = (int) Math.floor(fy);
+        double fx = (x + 0.5) / cell - 0.5;
+        double fy = (y + 0.5) / cell - 0.5;
+        int c0 = Math.clamp((int) Math.floor(fx), 0, Math.max(0, cols - 2));
+        int r0 = Math.clamp((int) Math.floor(fy), 0, Math.max(0, rows - 2));
         int c1 = Math.min(cols - 1, c0 + 1);
         int r1 = Math.min(rows - 1, r0 + 1);
-        double tx = fx - c0;
-        double ty = fy - r0;
+        double tx = c1 == c0 ? 0 : Math.clamp(fx - c0, -0.5, 1.5);
+        double ty = r1 == r0 ? 0 : Math.clamp(fy - r0, -0.5, 1.5);
         double top = paper[r0][c0] * (1 - tx) + paper[r0][c1] * tx;
         double bottom = paper[r1][c0] * (1 - tx) + paper[r1][c1] * tx;
-        return top * (1 - ty) + bottom * ty;
+        return Math.clamp(top * (1 - ty) + bottom * ty, 0, 255);
     }
 
     private static int luminance(int p) {
