@@ -51,7 +51,7 @@ class PlanGuardTest {
         Long schoolId = schoolOn(plan(EnumSet.of(PlanFeature.ONLINE_PAYMENTS), 5));
         TenantContext.runAs(schoolId, () -> {
             assertThat(guard.has(PlanFeature.ONLINE_PAYMENTS)).isTrue();
-            assertThat(guard.has(PlanFeature.AI)).isFalse();
+            assertThat(guard.has(PlanFeature.PARENT_PORTAL)).isFalse();
             assertThatThrownBy(() -> guard.requireFeature(PlanFeature.PARENT_PORTAL))
                     .isInstanceOf(PlanGuard.PlanLimitException.class)
                     .hasMessageContaining("does not include Parent and student portal");

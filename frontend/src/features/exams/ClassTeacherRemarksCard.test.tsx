@@ -2,18 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import * as aiApi from '@/api/endpoints/ai'
 import * as examsApi from '@/api/endpoints/exams'
-import type { AiStatus, RemarksSheet } from '@/api/types'
+import type { RemarksSheet } from '@/api/types'
 import { ClassTeacherRemarksCard } from './ClassTeacherRemarksCard'
 
-vi.mock('@/api/endpoints/ai', () => ({ fetchAiStatus: vi.fn(), suggestRemark: vi.fn() }))
 vi.mock('@/api/endpoints/exams', () => ({ fetchRemarks: vi.fn(), saveRemark: vi.fn() }))
 
-const ai = vi.mocked(aiApi)
 const exams = vi.mocked(examsApi)
 
-const ON: AiStatus = { enabled: true, inPlan: true, usedThisMonth: 0, monthlyLimit: 300, provider: 'simulated', providerLabel: 'Simulated', external: false }
 const SHEET: RemarksSheet = {
   canEdit: true,
   classTeacher: 'Kavitha Rao',
@@ -30,34 +26,27 @@ function renderCard() {
 
 beforeEach(() => {
   vi.resetAllMocks()
-  ai.fetchAiStatus.mockResolvedValue(ON)
   exams.fetchRemarks.mockResolvedValue(SHEET)
 })
 
 describe("Class teacher's remarks", () => {
-  it('the AI suggestion only fills the box; Save stores it', async () => {
+  it('the class teacher writes a remark and Save stores it', async () => {
     const user = userEvent.setup()
-    ai.suggestRemark.mockResolvedValue({ remark: 'Ananya does well in Mathematics.' })
-    exams.saveRemark.mockResolvedValue({ ...SHEET.rows[0]!, remark: 'Ananya does well in Mathematics!', writtenBy: 'Kavitha Rao' })
+    exams.saveRemark.mockResolvedValue({ ...SHEET.rows[0]!, remark: 'Does well in Mathematics.', writtenBy: 'Kavitha Rao' })
     renderCard()
 
     expect(await screen.findByText(/1 of 2 written/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'AI suggest for Ananya Sharma' }))
-    const box = screen.getByLabelText(/Ananya Sharma/)
-    await waitFor(() => expect(box).toHaveValue('Ananya does well in Mathematics.'))
-    expect(ai.suggestRemark).toHaveBeenCalledWith('e1', 's1')
-    expect(exams.saveRemark).not.toHaveBeenCalled()
-
-    await user.type(box, '{backspace}!')
-    await user.click(screen.getByRole('button', { name: 'Save remark for Ananya Sharma' }))
-    await waitFor(() => expect(exams.saveRemark).toHaveBeenCalledWith('e1', 's1', 'Ananya does well in Mathematics!'))
+    const save = screen.getByRole('button', { name: 'Save remark for Ananya Sharma' })
+    expect(save).toBeDisabled()
+    await user.type(screen.getByLabelText(/Ananya Sharma/), 'Does well in Mathematics.')
+    await user.click(save)
+    await waitFor(() => expect(exams.saveRemark).toHaveBeenCalledWith('e1', 's1', 'Does well in Mathematics.'))
   })
 
-  it('without the AI on, there is no AI button', async () => {
-    ai.fetchAiStatus.mockResolvedValue({ ...ON, enabled: false })
+  it('shows the saved remark, and offers no AI', async () => {
     renderCard()
     expect(await screen.findByLabelText(/Ravi Kumar/)).toHaveValue('Works hard.')
-    expect(screen.queryByRole('button', { name: /AI suggest/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /AI/ })).not.toBeInTheDocument()
   })
 
   it('someone who cannot write them reads the remarks', async () => {
