@@ -2,7 +2,9 @@ package com.schoolmanagement.ai.dto;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import com.schoolmanagement.ai.AiNoticeService;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
 
@@ -31,6 +33,25 @@ public final class AiDtos {
     public record AiSettingsRequest(
             @NotNull Boolean enabled,
             @NotNull @Min(0) @Max(100000) Integer monthlyLimit) {
+    }
+
+    /**
+     * The notice writer: a draft from a few words, or a translation of the form's title and content.
+     *
+     * @param idea    what the notice is about (WRITE)
+     * @param title   the form's title (TRANSLATE)
+     * @param content the form's content (TRANSLATE)
+     */
+    public record AiNoticeRequest(
+            @NotNull AiNoticeService.Mode mode,
+            @NotNull AiNoticeService.Language language,
+            @Size(max = 1000) String idea,
+            @Size(max = 200) String title,
+            @Size(max = 5000) String content) {
+    }
+
+    /** What fills the notice form. Nothing is saved. */
+    public record AiNoticeDraft(String title, String content) {
     }
 
     /** One line of the AI log. No text that was sent or received. */

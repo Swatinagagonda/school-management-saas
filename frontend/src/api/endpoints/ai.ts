@@ -1,5 +1,5 @@
 import { apiClient } from '../client'
-import type { AiSettingsUpdate, AiStatus, AiUsageEntry, PageResponse } from '../types'
+import type { AiNoticeDraft, AiNoticeRequest, AiSettingsUpdate, AiStatus, AiUsageEntry, PageResponse } from '../types'
 
 /* AI assistant, phase 1 (2026-11-07). The key and the provider live on the server only. */
 
@@ -22,5 +22,11 @@ export async function updateAiSettings(update: AiSettingsUpdate): Promise<AiStat
 /** The AI log, newest first. It never holds the text that was sent or received. */
 export async function fetchAiUsage(page: number, size: number): Promise<PageResponse<AiUsageEntry>> {
   const { data } = await apiClient.get<PageResponse<AiUsageEntry>>('/settings/ai/usage', { params: { page, size } })
+  return data
+}
+
+/** A notice draft from a few words, or a translation of the form. Fills the form only; nothing is saved. */
+export async function draftNotice(request: AiNoticeRequest): Promise<AiNoticeDraft> {
+  const { data } = await apiClient.post<AiNoticeDraft>('/ai/notice', request)
   return data
 }

@@ -1,5 +1,7 @@
 package com.schoolmanagement.ai;
 
+import com.schoolmanagement.ai.dto.AiDtos.AiNoticeDraft;
+import com.schoolmanagement.ai.dto.AiDtos.AiNoticeRequest;
 import com.schoolmanagement.ai.dto.AiDtos.AiSettingsRequest;
 import com.schoolmanagement.ai.dto.AiDtos.AiStatus;
 import com.schoolmanagement.ai.dto.AiDtos.AiUsageEntry;
@@ -9,6 +11,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,9 +24,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AiController {
 
     private final AiService ai;
+    private final AiNoticeService notices;
 
-    public AiController(AiService ai) {
+    public AiController(AiService ai, AiNoticeService notices) {
         this.ai = ai;
+        this.notices = notices;
     }
 
     @GetMapping("/ai/status")
@@ -31,6 +36,13 @@ public class AiController {
     @Operation(summary = "Whether the AI buttons show, and how many requests are left this month")
     public AiStatus status() {
         return ai.status();
+    }
+
+    @PostMapping("/ai/notice")
+    @PreAuthorize("hasAuthority('notice:manage')")
+    @Operation(summary = "A notice draft from a few words, or a translation (English, Kannada, Hindi). Fills the form; saves nothing")
+    public AiNoticeDraft notice(@Valid @RequestBody AiNoticeRequest request) {
+        return notices.draft(request);
     }
 
     @GetMapping("/settings/ai")

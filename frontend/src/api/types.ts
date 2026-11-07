@@ -25,6 +25,10 @@ export type ApiErrorCode =
   | 'PASSWORD_CHANGE_REQUIRED'
   | 'PLAN_LIMIT_EXCEEDED'
   | 'RATE_LIMIT_EXCEEDED'
+  /** The AI assistant is off, at its monthly limit, or its service did not answer. */
+  | 'AI_UNAVAILABLE'
+  /** The text for the AI looked like it held personal details, so it was not sent. */
+  | 'AI_BLOCKED'
   | 'INTERNAL_ERROR'
 
 export interface ApiFieldError {
@@ -2926,4 +2930,20 @@ export interface AiUsageEntry {
   charsSent: number
   charsReceived: number
   outcome: AiOutcome
+}
+
+export type AiNoticeMode = 'WRITE' | 'TRANSLATE'
+export type AiLanguage = 'ENGLISH' | 'KANNADA' | 'HINDI'
+
+export interface AiNoticeRequest {
+  mode: AiNoticeMode
+  language: AiLanguage
+  idea?: string
+  title?: string
+  content?: string
+}
+
+export interface AiNoticeDraft {
+  title: string
+  content: string
 }
