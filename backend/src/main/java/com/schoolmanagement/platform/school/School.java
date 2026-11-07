@@ -96,6 +96,10 @@ public class School extends BaseEntity {
     @Column(name = "platform_notes", columnDefinition = "text")
     private String platformNotes;
 
+    /** One of the many schools the automated tests made; hidden from the Super Admin's list by default (V54). */
+    @Column(name = "is_test", nullable = false)
+    private boolean test;
+
     @Column(name = "email", length = 255)
     private String email;
 
@@ -228,6 +232,14 @@ public class School extends BaseEntity {
 
     public void setPaidUntil(LocalDate paidUntil) {
         this.paidUntil = paidUntil;
+    }
+
+    public boolean isTest() {
+        return test;
+    }
+
+    public void setTest(boolean test) {
+        this.test = test;
     }
 
     public String getPlatformNotes() {

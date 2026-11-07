@@ -5,7 +5,7 @@ import { cn } from '@/lib/cn'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { ThemeMenu } from '@/components/ui/ThemeMenu'
 import { BRAND_NAME } from '@/features/landing/brand'
-import { locate, visibleGroups } from './navigation'
+import { locate, PLATFORM_GROUPS, visibleGroups } from './navigation'
 import { groupTone } from './pageIdentity'
 import { SchoolMark } from './SchoolMark'
 import { usePendingLeave, usePendingStudentLeave } from '@/features/leave/hooks'
@@ -53,7 +53,8 @@ interface SidebarProps {
  */
 export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: SidebarProps) {
   const { user, can } = useAuth()
-  const groups = visibleGroups(can, user?.staffMember === true)
+  // The Super Admin belongs to no school: their own menu, never the school's (2026-11-07).
+  const groups = user?.platformUser ? PLATFORM_GROUPS : visibleGroups(can, user?.staffMember === true)
   // Counts beside menu items: what is waiting on this reader there. The same
   // cache as the dashboard card, so a decision there lowers this at once.
   const pendingLeave = usePendingLeave(can('leave:approve'))

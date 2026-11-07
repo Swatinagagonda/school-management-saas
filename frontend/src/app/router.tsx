@@ -6,6 +6,7 @@ import { LoginPage } from '@/features/auth/LoginPage'
 import { PortalLoginPage } from '@/features/auth/PortalLoginPage'
 import { CHANGE_PASSWORD_PATH, ProtectedRoute } from '@/features/auth/ProtectedRoute'
 import { portalRoute } from '@/features/portal/routes'
+import { SchoolOrPlatformHome } from '@/features/platform/PlatformHome'
 import { PageSkeleton } from '@/components/ui/States'
 
 /**
@@ -116,6 +117,13 @@ const IdCardDesignPage = page(() => import('@/features/settings/IdCardDesignPage
 const DocumentsSettingsPage = page(() => import('@/features/settings/DocumentsSettingsPage'), 'DocumentsSettingsPage')
 const AiSettingsPage = page(() => import('@/features/settings/AiSettingsPage'), 'AiSettingsPage')
 const HelpPage = page(() => import('@/features/help/HelpPage'), 'HelpPage')
+const PlatformSchoolsPage = page(() => import('@/features/platform/PlatformSchoolsPage'), 'PlatformSchoolsPage')
+const PlatformSchoolPage = page(() => import('@/features/platform/PlatformSchoolPage'), 'PlatformSchoolPage')
+const PlatformPaymentsPage = page(() => import('@/features/platform/PlatformPaymentsPage'), 'PlatformPaymentsPage')
+const RecordPaymentPage = page(() => import('@/features/platform/RecordPaymentPage'), 'RecordPaymentPage')
+const PlatformPlansPage = page(() => import('@/features/platform/PlatformPlansPage'), 'PlatformPlansPage')
+const PlatformSettingsPage = page(() => import('@/features/platform/PlatformPlansPage'), 'PlatformSettingsPage')
+const PlatformEndingSoonPage = page(() => import('@/features/platform/PlatformPlansPage'), 'PlatformEndingSoonPage')
 const ParentAlertsSettingsPage = page(() => import('@/features/messaging/ParentAlertsSettingsPage'), 'ParentAlertsSettingsPage')
 const MessagesPage = page(() => import('@/features/messaging/MessagesPage'), 'MessagesPage')
 const OnlinePaymentsPage = page(() => import('@/features/payments/OnlinePaymentsPage'), 'OnlinePaymentsPage')
@@ -258,7 +266,7 @@ export const router = createBrowserRouter([
       </ProtectedRoute>
     ),
     children: [
-      { index: true, element: <DashboardPage /> },
+      { index: true, element: <SchoolOrPlatformHome><DashboardPage /></SchoolOrPlatformHome> },
 
       // Students. ProtectedRoute wraps the shell, so these are guarded;
       // per-permission checks live on the endpoints they call.
@@ -346,6 +354,14 @@ export const router = createBrowserRouter([
       { path: 'settings/documents', element: <DocumentsSettingsPage /> },
       { path: 'settings/ai', element: <AiSettingsPage /> },
       { path: 'help', element: <HelpPage /> },
+      // Super Admin (2026-11-07): a platform account only; the server checks platform:manage on every call.
+      { path: 'platform/schools', element: <PlatformSchoolsPage /> },
+      { path: 'platform/schools/:id', element: <PlatformSchoolPage /> },
+      { path: 'platform/ending-soon', element: <PlatformEndingSoonPage /> },
+      { path: 'platform/payments', element: <PlatformPaymentsPage /> },
+      { path: 'platform/payments/record', element: <RecordPaymentPage /> },
+      { path: 'platform/plans', element: <PlatformPlansPage /> },
+      { path: 'platform/settings', element: <PlatformSettingsPage /> },
       { path: 'settings/campuses', element: <CampusesPage /> },
       { path: 'settings/sessions', element: <SessionsPage /> },
       { path: 'settings/parent-alerts', element: <ParentAlertsSettingsPage /> },

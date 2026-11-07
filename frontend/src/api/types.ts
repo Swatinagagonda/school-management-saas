@@ -2993,3 +2993,140 @@ export interface AiHelpAnswer {
   answer: string | null
   sources: { id: string; title: string; area: string }[]
 }
+
+// ---- Super Admin (2026-11-07)
+
+/** Worked out from the dates on the server: Expired is past the end, Read-only past the grace days too. */
+export type SubscriptionPhase = 'TRIAL' | 'ACTIVE' | 'EXPIRED' | 'READ_ONLY' | 'SUSPENDED'
+export type PlanFeatureCode = 'AI' | 'ONLINE_PAYMENTS' | 'PARENT_PORTAL'
+
+export interface PlatformSchoolRow {
+  id: string
+  schoolId: string
+  name: string
+  adminEmail: string | null
+  planCode: string
+  planName: string
+  phase: SubscriptionPhase
+  trialEndsOn: string | null
+  paidUntil: string | null
+  daysLeft: number | null
+  students: number
+  lastLogin: string | null
+  test: boolean
+}
+
+export interface PlatformHistoryEntry {
+  action: string
+  detail: string
+  doneBy: string | null
+  doneAt: string
+}
+
+export interface PlatformPaymentRow {
+  id: string
+  paidOn: string
+  schoolUuid: string
+  schoolId: string
+  schoolName: string
+  planName: string | null
+  periodMonths: number
+  amount: string
+  currency: string
+  method: 'UPI' | 'BANK'
+  reference: string
+  paidUntil: string
+  recordedBy: string | null
+}
+
+export interface PlatformSchoolDetail {
+  school: PlatformSchoolRow
+  phone: string | null
+  city: string | null
+  registeredAt: string
+  notes: string | null
+  readOnlyFrom: string | null
+  history: PlatformHistoryEntry[]
+  payments: PlatformPaymentRow[]
+}
+
+export interface EndingSoon {
+  school: PlatformSchoolRow
+  endsOn: string
+  daysLeft: number
+  what: string
+}
+
+export interface PaymentTotals {
+  total: string
+  thisMonth: string
+  thisYear: string
+  count: number
+}
+
+export interface PaymentPage {
+  totals: PaymentTotals
+  rows: PlatformPaymentRow[]
+  totalElements: number
+  page: number
+  size: number
+}
+
+export interface SchoolTotal {
+  schoolUuid: string
+  schoolId: string
+  schoolName: string
+  total: string
+  payments: number
+  lastPaidOn: string | null
+  paidUntil: string | null
+}
+
+export interface PaymentPreview {
+  schoolUuid: string
+  schoolId: string
+  schoolName: string
+  planCode: string
+  planName: string
+  currentEnd: string | null
+  newPaidUntil: string
+  /** The plan's price for the period, to start the amount box with. */
+  suggestedAmount: string
+}
+
+export interface RecordSubscriptionPayment {
+  schoolUuid: string
+  planCode: string
+  periodMonths: number
+  amount: string
+  method: 'UPI' | 'BANK'
+  reference: string
+  paidOn?: string
+}
+
+export interface PlatformPlan {
+  code: string
+  name: string
+  priceMinor: number
+  currency: string
+  maxStudents: number | null
+  maxStaff: number | null
+  maxCampuses: number
+  features: PlanFeatureCode[]
+  active: boolean
+}
+
+export interface PlatformPlanUpdate {
+  name: string
+  priceMinor: number
+  maxStudents: number | null
+  maxStaff: number | null
+  maxCampuses: number
+  features: PlanFeatureCode[]
+}
+
+export interface PlatformSettings {
+  defaultTrialDays: number
+  graceDays: number
+  warningDays: number
+}

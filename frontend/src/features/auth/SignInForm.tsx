@@ -24,7 +24,10 @@ const signInSchema = z.object({
   email: z
     .string()
     .min(1, 'Email is required')
-    .email('Enter a valid email address')
+    // Only the shape something@something: the platform operator signs in as
+    // admin@localhost, which the stricter check refused before the server
+    // ever saw it (2026-11-07). Whether the account exists is the server's call.
+    .regex(/^[^\s@]+@[^\s@]+$/, 'Enter a valid email address')
     .max(255, 'Email must be at most 255 characters'),
   password: z.string().min(1, 'Password is required'),
 })

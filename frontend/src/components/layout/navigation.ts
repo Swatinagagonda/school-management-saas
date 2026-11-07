@@ -48,6 +48,10 @@ import {
   UsersRound,
   Wallet,
   type LucideIcon,
+  AlarmClock,
+  Building,
+  Package,
+  Settings2,
 } from 'lucide-react'
 
 /**
@@ -255,6 +259,25 @@ export function visibleTabs(item: NavItem, can: (permission: string) => boolean,
  * The groups and items this caller may see. An item made of tabs is shown
  * when any of its tabs is, opens the first of those, and carries only those.
  */
+/**
+ * The Super Admin's menu (owner, 2026-11-07), shown instead of the school menu
+ * to an account that belongs to no school. Every page behind it checks
+ * platform:manage on the server.
+ */
+export const PLATFORM_GROUPS: NavGroup[] = [
+  {
+    label: 'Super Admin',
+    icon: Building,
+    items: [
+      { label: 'Schools', to: '/platform/schools', icon: Building, permission: 'platform:manage' },
+      { label: 'Ending soon', to: '/platform/ending-soon', icon: AlarmClock, permission: 'platform:manage' },
+      { label: 'Payments', to: '/platform/payments', icon: IndianRupee, permission: 'platform:manage' },
+      { label: 'Plans', to: '/platform/plans', icon: Package, permission: 'platform:manage' },
+      { label: 'Platform settings', to: '/platform/settings', icon: Settings2, permission: 'platform:manage' },
+    ],
+  },
+]
+
 export function visibleGroups(can: (permission: string) => boolean, staffMember = false): NavGroup[] {
   return NAV_GROUPS.map((group) => ({
     ...group,
@@ -274,7 +297,8 @@ export function visibleGroups(can: (permission: string) => boolean, staffMember 
  */
 export function locate(pathname: string): { group: string; item: NavPage; parent: NavItem } | null {
   let best: { group: string; item: NavPage; parent: NavItem } | null = null
-  for (const group of NAV_GROUPS) {
+  // The Super Admin's pages too, so their group opens and their link lights up (2026-11-07).
+  for (const group of [...NAV_GROUPS, ...PLATFORM_GROUPS]) {
     for (const parent of group.items) {
       for (const page of parent.tabs ?? [parent]) {
         const hit = page.to === '/' ? pathname === '/' : pathname === page.to || pathname.startsWith(page.to + '/')

@@ -162,19 +162,20 @@ export function AppShell() {
 
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
             {(can('student:read') || can('staff:read')) && <GlobalSearch />}
-            <HeaderCampusPicker />
-            <HeaderSessionPicker />
+            {/* A Super Admin belongs to no school: no campus, year, trial or alerts of its own (2026-11-07). */}
+            {!user?.platformUser && <HeaderCampusPicker />}
+            {!user?.platformUser && <HeaderSessionPicker />}
             {/* Beside the session, where the rest of "which school, which
                 year" already lives. */}
-            <TrialBadge />
+            {!user?.platformUser && <TrialBadge />}
             {/* The Portal is in the account menu (Step B). The theme: a sun/moon button opening Light,
                 Dark and Match device (owner, 2026-11-01). From tablet width up: a phone's bar is full,
                 and its menu drawer has the same button. */}
             <span className="hidden sm:contents"><ThemeMenu /></span>
-            <NotificationBell />
+            {!user?.platformUser && <NotificationBell />}
 
             {/* Starting a job should never require going home first. */}
-            <NewMenu />
+            {!user?.platformUser && <NewMenu />}
 
             <span className="mx-1 hidden h-6 w-px bg-ink-200 sm:block" aria-hidden="true" />
 

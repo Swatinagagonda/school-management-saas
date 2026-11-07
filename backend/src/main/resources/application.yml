@@ -171,13 +171,6 @@ app:
     pay-base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
     api-base-url: ${PUBLIC_API_BASE_URL:http://localhost:8080}
 
-  # The first Super Admin (owner, 2026-11-07): made once at startup when both
-  # are set and no Super Admin exists. Must change the password at first
-  # sign-in; take SUPER_ADMIN_PASSWORD out of .env afterwards.
-  platform:
-    super-admin-email: ${SUPER_ADMIN_EMAIL:}
-    super-admin-password: ${SUPER_ADMIN_PASSWORD:}
-
   # AI assistant (owner, 2026-11-07). AI_PROVIDER is simulated (the default:
   # free, nothing leaves this computer), gemini or anthropic. A real provider
   # needs AI_API_KEY, kept in .env on the server only, never in the frontend
