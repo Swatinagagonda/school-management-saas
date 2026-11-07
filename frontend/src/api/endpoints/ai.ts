@@ -1,5 +1,5 @@
 import { apiClient } from '../client'
-import type { AiNoticeDraft, AiNoticeRequest, AiRemarkSuggestion, AiSettingsUpdate, AiStatus, AiUsageEntry, PageResponse } from '../types'
+import type { AiHelpAnswer, AiNoticeDraft, AiNoticeRequest, AiRemarkSuggestion, AiSettingsUpdate, AiStatus, AiUsageEntry, PageResponse } from '../types'
 
 /* AI assistant, phase 1 (2026-11-07). The key and the provider live on the server only. */
 
@@ -34,5 +34,11 @@ export async function draftNotice(request: AiNoticeRequest): Promise<AiNoticeDra
 /** A remark suggestion from the student's marks only; the name is put back by the server. Nothing is saved. */
 export async function suggestRemark(examId: string, studentId: string): Promise<AiRemarkSuggestion> {
   const { data } = await apiClient.post<AiRemarkSuggestion>('/ai/remarks', { examId, studentId })
+  return data
+}
+
+/** An answer from the app's own guide only. */
+export async function askHelp(question: string): Promise<AiHelpAnswer> {
+  const { data } = await apiClient.post<AiHelpAnswer>('/ai/help', { question })
   return data
 }

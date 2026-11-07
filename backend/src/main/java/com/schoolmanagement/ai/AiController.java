@@ -1,5 +1,7 @@
 package com.schoolmanagement.ai;
 
+import com.schoolmanagement.ai.dto.AiDtos.AiHelpAnswer;
+import com.schoolmanagement.ai.dto.AiDtos.AiHelpRequest;
 import com.schoolmanagement.ai.dto.AiDtos.AiNoticeDraft;
 import com.schoolmanagement.ai.dto.AiDtos.AiNoticeRequest;
 import com.schoolmanagement.ai.dto.AiDtos.AiRemarkRequest;
@@ -28,11 +30,13 @@ public class AiController {
     private final AiService ai;
     private final AiNoticeService notices;
     private final AiRemarksService remarks;
+    private final AiHelpService help;
 
-    public AiController(AiService ai, AiNoticeService notices, AiRemarksService remarks) {
+    public AiController(AiService ai, AiNoticeService notices, AiRemarksService remarks, AiHelpService help) {
         this.ai = ai;
         this.notices = notices;
         this.remarks = remarks;
+        this.help = help;
     }
 
     @GetMapping("/ai/status")
@@ -54,6 +58,13 @@ public class AiController {
     @Operation(summary = "A report card remark from the marks only (no name sent). Fills the box; saves nothing")
     public AiRemarkSuggestion remark(@Valid @RequestBody AiRemarkRequest request) {
         return new AiRemarkSuggestion(remarks.suggest(request.examId(), request.studentId()));
+    }
+
+    @PostMapping("/ai/help")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "An answer from the app's own guide only; says so when the guide does not cover it")
+    public AiHelpAnswer help(@Valid @RequestBody AiHelpRequest request) {
+        return help.answer(request.question());
     }
 
     @GetMapping("/settings/ai")

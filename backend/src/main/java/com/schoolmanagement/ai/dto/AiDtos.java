@@ -2,11 +2,13 @@ package com.schoolmanagement.ai.dto;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import com.schoolmanagement.ai.AiNoticeService;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
+import java.util.List;
 
 /** What the AI screens send and receive. */
 public final class AiDtos {
@@ -60,6 +62,23 @@ public final class AiDtos {
 
     /** The suggestion, with the student's first name already put back. Nothing is saved. */
     public record AiRemarkSuggestion(String remark) {
+    }
+
+    /** A question for Help. The guide is about the app, not about people: no names, please. */
+    public record AiHelpRequest(@NotBlank @Size(max = 300) String question) {
+    }
+
+    /**
+     * An answer from the guide.
+     *
+     * @param found   false when the guide does not cover it (then the AI was not asked, or said so)
+     * @param answer  the steps, when found
+     * @param sources the guide entries the answer came from, to open in full
+     */
+    public record AiHelpAnswer(boolean found, String answer, List<Source> sources) {
+
+        public record Source(String id, String title, String area) {
+        }
     }
 
     /** One line of the AI log. No text that was sent or received. */

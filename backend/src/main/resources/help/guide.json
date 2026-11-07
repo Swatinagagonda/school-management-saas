@@ -1,0 +1,415 @@
+[
+  {
+    "id": "admit-student",
+    "title": "Admit a new student",
+    "area": "Students › Students",
+    "text": "Press Admit student. Step 1: fill in the student's details and add a photo. Step 2: tick the documents the family handed in. Step 3: download the admission form and the admission receipt, or admit another student.",
+    "keywords": [
+      "admission",
+      "new student",
+      "enrol",
+      "register",
+      "join"
+    ]
+  },
+  {
+    "id": "admit-excel",
+    "title": "Admit many students from Excel",
+    "area": "Students › Students",
+    "text": "Press Admit from Excel. Download the sample sheet, fill one student per row, then upload it. The app checks every row first and shows what is wrong before anyone is admitted.",
+    "keywords": [
+      "bulk",
+      "import",
+      "spreadsheet",
+      "many students",
+      "upload"
+    ]
+  },
+  {
+    "id": "student-documents",
+    "title": "Record a student's documents",
+    "area": "Students › a student's page › Documents",
+    "text": "Open the student and find the Documents card. Mark each document as received, with the day and whether it is an original or a copy. Once at least one is received, Download proof gives a receipt for the family. The list of documents is set in Settings › Documents.",
+    "keywords": [
+      "documents",
+      "certificate",
+      "tc",
+      "birth certificate",
+      "proof",
+      "received"
+    ]
+  },
+  {
+    "id": "past-students",
+    "title": "Find a student who has left",
+    "area": "Students › Past students",
+    "text": "Students who left or finished school are kept under Past students, with their records and marks. Search by name or admission number.",
+    "keywords": [
+      "left",
+      "former",
+      "alumni",
+      "transfer",
+      "old student"
+    ]
+  },
+  {
+    "id": "id-cards",
+    "title": "Print ID cards",
+    "area": "Students › Students, or Staff › Teachers & staff",
+    "text": "Press ID cards on the Students list (a whole section) or the staff list, preview them, then download the PDF and print. A single card is on each student's or staff member's page. The look of the card is set in Settings › ID card design; the principal's signature and the logo in Settings › School profile.",
+    "keywords": [
+      "id card",
+      "identity card",
+      "print card",
+      "badge"
+    ]
+  },
+  {
+    "id": "enquiries",
+    "title": "Keep track of admission enquiries",
+    "area": "Students › Enquiries",
+    "text": "Add each family that asks about admission, with the class they want. Note each follow-up, and mark the enquiry as admitted or closed when it is done.",
+    "keywords": [
+      "enquiry",
+      "inquiry",
+      "lead",
+      "follow up",
+      "prospective"
+    ]
+  },
+  {
+    "id": "mark-attendance",
+    "title": "Mark today's attendance",
+    "area": "Students › Attendance",
+    "text": "Choose the date and the section. Press All present, then change the students who are absent or late. Press Save register. A class teacher can mark their own section; a subject teacher cannot.",
+    "keywords": [
+      "attendance",
+      "absent",
+      "present",
+      "roll call",
+      "register"
+    ]
+  },
+  {
+    "id": "monthly-attendance",
+    "title": "See or download a month's attendance",
+    "area": "Students › Monthly attendance",
+    "text": "Choose the month and the section to see every day of the month for every student, with totals. Export downloads it as an Excel file.",
+    "keywords": [
+      "monthly",
+      "attendance report",
+      "register",
+      "export",
+      "excel"
+    ]
+  },
+  {
+    "id": "add-staff",
+    "title": "Add a teacher or staff member",
+    "area": "Staff › Teachers & staff",
+    "text": "Press Add staff. Step 1: the staff profile and photo. Step 2: the documents handed in. Step 3: classes and subjects, for teaching staff. Step 4: download the joining form, the document receipt and the staff ID card.",
+    "keywords": [
+      "new teacher",
+      "hire",
+      "staff",
+      "employee",
+      "joining"
+    ]
+  },
+  {
+    "id": "staff-attendance",
+    "title": "Staff attendance and QR check-in",
+    "area": "Staff › Staff attendance",
+    "text": "Mark staff attendance for the day on Staff attendance. With Scan attendance, staff can check in by showing the QR code on their staff ID card. Monthly attendance shows the whole month and can be exported to Excel.",
+    "keywords": [
+      "staff attendance",
+      "qr",
+      "scan",
+      "check in",
+      "teacher attendance"
+    ]
+  },
+  {
+    "id": "staff-salary",
+    "title": "Make salary slips",
+    "area": "Staff › Staff salary",
+    "text": "Choose the month and press Generate salary. Each slip is worked out from staff attendance. Open a slip to add bonuses or deductions, then Issue slip, Mark paid, and print it.",
+    "keywords": [
+      "salary",
+      "payroll",
+      "pay slip",
+      "wages",
+      "bonus",
+      "deduction"
+    ]
+  },
+  {
+    "id": "apply-leave",
+    "title": "Ask for leave",
+    "area": "Home › My leave",
+    "text": "Choose the days, full or half day, and write the reason, then send the request. You can see whether it was approved on the same page.",
+    "keywords": [
+      "leave",
+      "holiday",
+      "day off",
+      "sick",
+      "apply"
+    ]
+  },
+  {
+    "id": "approve-leave",
+    "title": "Approve or turn down leave",
+    "area": "Home › Leave requests",
+    "text": "Requests waiting for a decision are listed here. Open one and press Approve or Reject.",
+    "keywords": [
+      "approve leave",
+      "leave request",
+      "reject",
+      "decline"
+    ]
+  },
+  {
+    "id": "classes-subjects",
+    "title": "Set up classes, sections and subjects",
+    "area": "Academics › Classes, and Academics › Subjects",
+    "text": "Add each class and its sections under Classes, with the class teacher. Add subjects under Subjects, then choose which subjects each class has and who teaches them.",
+    "keywords": [
+      "class",
+      "section",
+      "subject",
+      "class teacher",
+      "setup"
+    ]
+  },
+  {
+    "id": "timetable",
+    "title": "Make the timetable",
+    "area": "Academics › Class timetable",
+    "text": "Set the school's periods first in Period timings. Then open Class timetable, choose a section and fill each period with a subject and teacher. Teacher timetable shows each teacher's week.",
+    "keywords": [
+      "timetable",
+      "periods",
+      "schedule",
+      "time table"
+    ]
+  },
+  {
+    "id": "create-exam",
+    "title": "Create an exam",
+    "area": "Academics › Exams",
+    "text": "Press New exam, give it a name, type and dates, then Create exam. Add each paper with its date and maximum marks. Teachers then enter marks, and the results are published from Results.",
+    "keywords": [
+      "exam",
+      "test",
+      "unit test",
+      "paper",
+      "create exam"
+    ]
+  },
+  {
+    "id": "enter-marks",
+    "title": "Enter marks",
+    "area": "Academics › Enter marks",
+    "text": "Choose the exam, the section and the paper. Type each student's marks, or tick Absent, then press Save marks. A teacher sees only the papers they teach.",
+    "keywords": [
+      "marks",
+      "enter marks",
+      "scores",
+      "absent"
+    ]
+  },
+  {
+    "id": "results",
+    "title": "See results and publish them",
+    "area": "Academics › Results",
+    "text": "Choose the exam and the section to see ranked results. Publish makes the results visible to families. After that you can print marksheets, the result register and a combined result for several exams.",
+    "keywords": [
+      "results",
+      "publish",
+      "rank",
+      "marksheet",
+      "report card",
+      "result register"
+    ]
+  },
+  {
+    "id": "grading-scale",
+    "title": "Set the grading scale",
+    "area": "Academics › Grading scale",
+    "text": "Choose a ready scale or add your own grades with the percentage range for each. Grades then appear on results and marksheets.",
+    "keywords": [
+      "grade",
+      "grading",
+      "scale",
+      "a1",
+      "cgpa"
+    ]
+  },
+  {
+    "id": "class-teacher-remarks",
+    "title": "Write the class teacher's remarks",
+    "area": "Academics › Results",
+    "text": "Choose the exam and the section, then scroll to Class teacher's remarks. Write a remark for each student and press Save; it prints on the marksheet. With the AI assistant on, AI suggest writes one from the marks for you to change.",
+    "keywords": [
+      "remark",
+      "comment",
+      "report card remark",
+      "class teacher"
+    ]
+  },
+  {
+    "id": "homework",
+    "title": "Post homework",
+    "area": "Academics › Homework",
+    "text": "Press Post homework, choose the section and subject, write the work and the day it is due. Families see it in the portal.",
+    "keywords": [
+      "homework",
+      "assignment",
+      "classwork"
+    ]
+  },
+  {
+    "id": "fee-setup",
+    "title": "Set up fees",
+    "area": "Fees › Fee setup",
+    "text": "Add fee heads (such as tuition or transport) and the amount for each class, with when they are due and any late fee. Fee bills are then made from this setup.",
+    "keywords": [
+      "fee structure",
+      "fee setup",
+      "tuition",
+      "transport",
+      "late fee"
+    ]
+  },
+  {
+    "id": "fee-bills",
+    "title": "Make fee bills",
+    "area": "Fees › Fee bills",
+    "text": "Choose the billing period and the class or section, then press Generate. Each student gets a bill from the fee setup. Bills can be printed as vouchers.",
+    "keywords": [
+      "invoice",
+      "fee bill",
+      "generate",
+      "voucher",
+      "challan"
+    ]
+  },
+  {
+    "id": "collect-fee",
+    "title": "Collect a fee payment",
+    "area": "Fees › Fee collection",
+    "text": "Find the student, check the amount, the method and the date received, then press Record payment. A receipt is made for the family to print or download.",
+    "keywords": [
+      "collect",
+      "payment",
+      "receipt",
+      "cash",
+      "upi",
+      "pay fee"
+    ]
+  },
+  {
+    "id": "daily-collection",
+    "title": "Close the day's cash",
+    "area": "Fees › Daily collection",
+    "text": "Choose the day to see each receipt by who took it and how it was paid, the day's expenses, and the cash each person should hand over. Print sheet gives a page to sign.",
+    "keywords": [
+      "daily collection",
+      "cash",
+      "day book",
+      "hand over",
+      "closing"
+    ]
+  },
+  {
+    "id": "fees-overdue",
+    "title": "See who owes fees",
+    "area": "Fees › Fees overdue",
+    "text": "Lists students with unpaid bills past their due date, with the amount and how long it has been due, so the office can remind families.",
+    "keywords": [
+      "defaulters",
+      "due",
+      "pending fees",
+      "reminder",
+      "outstanding"
+    ]
+  },
+  {
+    "id": "reports",
+    "title": "Download reports",
+    "area": "Reports › All reports",
+    "text": "Choose a report, set the filters, and view it. Download gives an Excel file; some reports can also be printed as PDF.",
+    "keywords": [
+      "report",
+      "download",
+      "excel",
+      "export",
+      "pdf"
+    ]
+  },
+  {
+    "id": "notices",
+    "title": "Send a notice",
+    "area": "Messages › Manage notices",
+    "text": "Press New notice, write the title and content, choose who it is for, then Save draft. Nothing is sent until you press Publish. With the AI assistant on, AI draft writes or translates the notice for you to check.",
+    "keywords": [
+      "notice",
+      "circular",
+      "announcement",
+      "message parents",
+      "translate"
+    ]
+  },
+  {
+    "id": "school-profile",
+    "title": "Change the school's name, logo or signature",
+    "area": "Settings › School profile",
+    "text": "Change the school's name, address and contact details, upload the logo, and the principal's signature. The logo and details appear on every printout; the signature on ID cards.",
+    "keywords": [
+      "logo",
+      "school name",
+      "address",
+      "signature",
+      "letterhead"
+    ]
+  },
+  {
+    "id": "academic-sessions",
+    "title": "Start a new school year",
+    "area": "Settings › Academic sessions",
+    "text": "Add the new school year with its start and end dates, and make it the current one when the year begins.",
+    "keywords": [
+      "session",
+      "academic year",
+      "new year",
+      "school year"
+    ]
+  },
+  {
+    "id": "users-roles",
+    "title": "Give a staff member a login",
+    "area": "Staff › Teachers & staff",
+    "text": "When adding staff (Add staff, step 1), choose to make a login and enter their email and role, such as teacher, accountant or office clerk. The last step shows the sign-in details once. The role decides what they can see and do.",
+    "keywords": [
+      "user",
+      "login",
+      "role",
+      "permission",
+      "access",
+      "password",
+      "sign in"
+    ]
+  },
+  {
+    "id": "ai-assistant",
+    "title": "Switch the AI assistant on or off",
+    "area": "Settings › AI assistant",
+    "text": "The admin or the principal can switch the AI assistant on, set how many requests a month it may make, and see the log. The AI only fills a box; a person always presses Save or Send. Names, phone numbers and addresses are never sent to it.",
+    "keywords": [
+      "ai",
+      "assistant",
+      "artificial intelligence",
+      "limit"
+    ]
+  }
+]

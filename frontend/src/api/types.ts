@@ -2970,3 +2970,21 @@ export interface RemarksSheet {
 export interface AiRemarkSuggestion {
   remark: string
 }
+
+// ---- Help (2026-11-07)
+
+export interface GuideEntry {
+  id: string
+  title: string
+  /** Where it is in the menu. */
+  area: string
+  text: string
+  keywords: string[]
+}
+
+export interface AiHelpAnswer {
+  /** False when the guide does not cover the question. */
+  found: boolean
+  answer: string | null
+  sources: { id: string; title: string; area: string }[]
+}

@@ -24,6 +24,7 @@ import {
   Inbox,
   IndianRupee,
   Layers,
+  LifeBuoy,
   LayoutDashboard,
   Library,
   Megaphone,
@@ -125,6 +126,8 @@ export const NAV_GROUPS: NavGroup[] = [
       // Staff leave for whoever decides it; student leave for class teachers (and the principal while one is away).
       { label: 'Leave requests', to: '/leave/requests', icon: CalendarOff, anyPermission: ['leave:approve', 'attendance:mark'], count: 'pendingLeave' },
       { label: 'My leave', to: '/leave/mine', icon: CalendarPlus, permission: 'leave:request', staffMemberOnly: true },
+      // The app's own guide, for everyone (owner, 2026-11-07).
+      { label: 'Help', to: '/help', icon: LifeBuoy },
     ],
   },
   {
