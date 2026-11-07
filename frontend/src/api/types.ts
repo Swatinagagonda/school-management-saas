@@ -2893,3 +2893,37 @@ export interface StaffMonthRow {
   /** Null when nothing is marked yet. */
   percentage: string | null
 }
+
+// ---- AI assistant, phase 1 (2026-11-07)
+
+export type AiProviderName = 'simulated' | 'gemini' | 'anthropic'
+
+export interface AiStatus {
+  enabled: boolean
+  usedThisMonth: number
+  monthlyLimit: number
+  provider: AiProviderName
+  providerLabel: string
+  /** Whether text leaves this computer (false for the simulated provider). */
+  external: boolean
+}
+
+export interface AiSettingsUpdate {
+  enabled: boolean
+  monthlyLimit: number
+}
+
+export type AiFeature = 'NOTICE' | 'REMARKS' | 'HELP'
+export type AiOutcome = 'OK' | 'FAILED' | 'BLOCKED' | 'REFUSED'
+
+export interface AiUsageEntry {
+  id: number
+  usedOn: string
+  userName: string | null
+  feature: AiFeature
+  provider: string
+  model: string | null
+  charsSent: number
+  charsReceived: number
+  outcome: AiOutcome
+}

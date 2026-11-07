@@ -30,6 +30,10 @@ public enum ErrorCode {
     PASSWORD_CHANGE_REQUIRED,
     PLAN_LIMIT_EXCEEDED,
     RATE_LIMIT_EXCEEDED,
+    /** The AI assistant is off, at its monthly limit, or its service did not answer. */
+    AI_UNAVAILABLE,
+    /** The text for the AI looked like it held personal details, so it was not sent. */
+    AI_BLOCKED,
 
     INTERNAL_ERROR
 }

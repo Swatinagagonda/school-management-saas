@@ -114,6 +114,7 @@ const CampusesPage = page(() => import('@/features/settings/CampusesPage'), 'Cam
 const SessionsPage = page(() => import('@/features/settings/SessionsPage'), 'SessionsPage')
 const IdCardDesignPage = page(() => import('@/features/settings/IdCardDesignPage'), 'IdCardDesignPage')
 const DocumentsSettingsPage = page(() => import('@/features/settings/DocumentsSettingsPage'), 'DocumentsSettingsPage')
+const AiSettingsPage = page(() => import('@/features/settings/AiSettingsPage'), 'AiSettingsPage')
 const ParentAlertsSettingsPage = page(() => import('@/features/messaging/ParentAlertsSettingsPage'), 'ParentAlertsSettingsPage')
 const MessagesPage = page(() => import('@/features/messaging/MessagesPage'), 'MessagesPage')
 const OnlinePaymentsPage = page(() => import('@/features/payments/OnlinePaymentsPage'), 'OnlinePaymentsPage')
@@ -342,6 +343,7 @@ export const router = createBrowserRouter([
       { path: 'settings/school', element: <SchoolProfilePage /> },
       { path: 'settings/id-card-design', element: <IdCardDesignPage /> },
       { path: 'settings/documents', element: <DocumentsSettingsPage /> },
+      { path: 'settings/ai', element: <AiSettingsPage /> },
       { path: 'settings/campuses', element: <CampusesPage /> },
       { path: 'settings/sessions', element: <SessionsPage /> },
       { path: 'settings/parent-alerts', element: <ParentAlertsSettingsPage /> },
