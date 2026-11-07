@@ -1,7 +1,9 @@
 package com.schoolmanagement.config;
 
+import com.schoolmanagement.platform.subscription.ReadOnlyInterceptor;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
@@ -19,4 +21,16 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 @EnableConfigurationProperties(CorsProperties.class)
 public class WebConfig implements WebMvcConfigurer {
+
+    private final ReadOnlyInterceptor readOnly;
+
+    public WebConfig(ReadOnlyInterceptor readOnly) {
+        this.readOnly = readOnly;
+    }
+
+    /** Read-only mode (owner, 2026-11-07): a school past its plan and grace days changes nothing. */
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(readOnly).addPathPatterns("/api/v1/**");
+    }
 }

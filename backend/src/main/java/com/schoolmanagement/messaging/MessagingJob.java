@@ -3,6 +3,7 @@ package com.schoolmanagement.messaging;
 import com.schoolmanagement.platform.school.School;
 import com.schoolmanagement.platform.school.SchoolClock;
 import com.schoolmanagement.platform.school.SchoolRepository;
+import com.schoolmanagement.platform.subscription.SubscriptionGate;
 import com.schoolmanagement.tenant.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,9 +42,11 @@ public class MessagingJob {
 
     /** School id to the school day its reminders were last raised. */
     private final Map<Long, LocalDate> remindedOn = new ConcurrentHashMap<>();
+    private final SubscriptionGate subscriptionGate;
 
     public MessagingJob(SchoolRepository schools, MessageSender sender, FeeReminderService reminders,
-                        SchoolClock clock, TransactionTemplate transaction) {
+                        SchoolClock clock, TransactionTemplate transaction, SubscriptionGate subscriptionGate) {
+        this.subscriptionGate = subscriptionGate;
         this.schools = schools;
         this.sender = sender;
         this.reminders = reminders;
@@ -79,6 +82,6 @@ public class MessagingJob {
     }
 
     private List<School> active() {
-        return schools.findAll().stream().filter(s -> s.getStatus().permitsWrites()).toList();
+        return schools.findAll().stream().filter(s -> subscriptionGate.permitsWrites(s)).toList();
     }
 }

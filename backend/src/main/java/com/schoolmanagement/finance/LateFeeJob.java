@@ -3,6 +3,7 @@ package com.schoolmanagement.finance;
 import com.schoolmanagement.platform.school.School;
 import com.schoolmanagement.platform.school.SchoolClock;
 import com.schoolmanagement.platform.school.SchoolRepository;
+import com.schoolmanagement.platform.subscription.SubscriptionGate;
 import com.schoolmanagement.tenant.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,9 +41,11 @@ public class LateFeeJob {
 
     /** School id to the school day it was last brought up to date. */
     private final Map<Long, LocalDate> lastRun = new ConcurrentHashMap<>();
+    private final SubscriptionGate subscriptionGate;
 
     public LateFeeJob(SchoolRepository schools, InvoiceService invoices,
-                      SchoolClock clock, TransactionTemplate transaction) {
+                      SchoolClock clock, TransactionTemplate transaction, SubscriptionGate subscriptionGate) {
+        this.subscriptionGate = subscriptionGate;
         this.schools = schools;
         this.invoices = invoices;
         this.clock = clock;
@@ -52,7 +55,7 @@ public class LateFeeJob {
     @Scheduled(cron = "${app.fees.late-fee-cron:0 5 * * * *}")
     public void runHourly() {
         List<School> active = schools.findAll().stream()
-                .filter(school -> school.getStatus().permitsWrites())
+                .filter(school -> subscriptionGate.permitsWrites(school))
                 .toList();
         for (School school : active) {
             LocalDate today = clock.today(school);

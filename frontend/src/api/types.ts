@@ -24,6 +24,8 @@ export type ApiErrorCode =
   /** Signed in, but still holding a password the school set (D4). */
   | 'PASSWORD_CHANGE_REQUIRED'
   | 'PLAN_LIMIT_EXCEEDED'
+  /** The school's plan ended and the grace days passed: view and download only (2026-11-07). */
+  | 'SCHOOL_READ_ONLY'
   | 'RATE_LIMIT_EXCEEDED'
   /** The AI assistant is off, at its monthly limit, or its service did not answer. */
   | 'AI_UNAVAILABLE'
@@ -3129,4 +3131,16 @@ export interface PlatformSettings {
   defaultTrialDays: number
   graceDays: number
   warningDays: number
+}
+
+/** This school's own plan status (2026-11-07). */
+export interface SchoolSubscription {
+  phase: SubscriptionPhase
+  planName: string
+  /** The last day of the trial or of the paid period; null when there is none. */
+  endsOn: string | null
+  daysLeft: number | null
+  readOnlyFrom: string | null
+  /** Show "Your plan ends in N days": within the warning days, or ended and in its grace days. */
+  warn: boolean
 }

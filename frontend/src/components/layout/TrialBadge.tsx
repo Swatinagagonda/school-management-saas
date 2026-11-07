@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { fetchDashboard } from '@/api/endpoints/schoolAdmin'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { useSubscription } from '@/features/subscription/useSubscription'
 import { cn } from '@/lib/cn'
 import { showDate } from '@/lib/dates'
 
@@ -29,6 +30,8 @@ export function TrialBadge() {
     enabled: can('dashboard:admin'),
     staleTime: 5 * 60_000,
   })
+  // When the trial or the paid plan ends, and whether to warn (owner, 2026-11-07).
+  const plan = useSubscription()
 
   useEffect(() => {
     if (!open) return
@@ -47,8 +50,11 @@ export function TrialBadge() {
   }, [open])
 
   const data = admin.data
-  const days = data?.subscription.daysRemainingInTrial
-  if (!data || data.school.status !== 'TRIAL' || days == null) return null
+  const status = plan.data
+  // "Your plan ends in N days": the school admin, within the warning days of the end.
+  if (!can('dashboard:admin') || !status?.warn || status.daysLeft == null || status.daysLeft < 0) return null
+  const days = status.daysLeft
+  const trial = status.phase === 'TRIAL'
 
   // Urgency rises as the trial runs out; the words never nag.
   const tone =
@@ -58,7 +64,9 @@ export function TrialBadge() {
         ? 'border-warning-200 bg-warning-50 text-warning-700 hover:bg-warning-100'
         : 'border-warning-200/70 bg-warning-50/70 text-warning-700 hover:bg-warning-100'
 
-  const headline = days === 0 ? 'Trial ends today' : `${days} day${days === 1 ? '' : 's'} left`
+  const headline = days === 0
+    ? (trial ? 'Trial ends today' : 'Plan ends today')
+    : `Your plan ends in ${days} day${days === 1 ? '' : 's'}`
   // Shorter on a phone or a small tablet, where the top bar is full (Step E).
   const short = days === 0 ? 'Ends today' : `${days} day${days === 1 ? '' : 's'}`
 
@@ -86,7 +94,7 @@ export function TrialBadge() {
           className="absolute right-0 top-full z-40 mt-1.5 w-72 rounded-xl border border-ink-200 bg-white p-4 shadow-overlay"
         >
           <div className="flex items-start justify-between gap-3">
-            <p className="text-sm font-semibold text-ink-900">{headline} in your trial</p>
+            <p className="text-sm font-semibold text-ink-900">{headline}</p>
             <button
               type="button"
               onClick={() => setOpen(false)}
@@ -98,13 +106,11 @@ export function TrialBadge() {
           </div>
 
           <p className="mt-1.5 text-sm text-ink-600">
-            You are on the <span className="font-medium text-ink-900">{data.subscription.planName}</span> plan.
-            {data.subscription.trialEndsAt && (
-              <> It runs until {showDate(data.subscription.trialEndsAt.slice(0, 10))}.</>
-            )}
+            You are on the <span className="font-medium text-ink-900">{status.planName}</span> plan
+            {trial ? ' trial' : ''}. It runs until {showDate(status.endsOn)}; contact us to renew.
           </p>
 
-          <dl className="mt-3 space-y-1.5 border-t border-ink-100 pt-3 text-sm">
+          {data && <dl className="mt-3 space-y-1.5 border-t border-ink-100 pt-3 text-sm">
             <div className="flex justify-between gap-3">
               <dt className="text-ink-500">Campuses</dt>
               <dd className="font-medium text-ink-900 tabular">
@@ -124,7 +130,7 @@ export function TrialBadge() {
                 <dd className="font-medium text-ink-900 tabular">{data.subscription.maxStudents}</dd>
               </div>
             )}
-          </dl>
+          </dl>}
 
           <Link
             to="/settings/school"
