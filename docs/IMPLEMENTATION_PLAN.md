@@ -4049,6 +4049,14 @@ unchanged. One test in `ExamServiceTest`.
   approval" item, the "Approve loans" shortcut, and loan repayments on the daily cash (cash to hand over is
   now fees − paid out) and in the accounts summary. The menu shows "Staff salary" as a plain link.
 
+### Logo and signature check on 5 schools (2026-11-07)
+
+- Owner-approved test data: Demo Valley and 4 e2e schools (Bulk, Combined, Form, Receipt) now keep test
+  logos and principal signatures. Every PDF and printout showed each school's own logo.
+- Fixed: a wide logo gets up to 2.5x its height in width (2x on ID cards) instead of a square; the
+  signature cleaner removes a lamp's shadow at a photo's edges (16 areas, edge trend carried out).
+- Known limit: a very thin, light pen line may print broken at ID-card size.
+
 ### STEP 2 — the rest, each part needs its own plan and "ok"
 
 - **B. Admissions and students.** Done: promotion (2B), bulk admission from Excel (2B-b),
