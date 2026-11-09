@@ -289,12 +289,12 @@
      hidden: reading is never held up by an animation. */
   .reveal-armed {
     opacity: 0;
-    transform: translateY(18px);
+    transform: translateY(10px);
   }
   .reveal-shown {
     opacity: 1;
     transform: none;
-    transition: opacity 700ms var(--ease-out-soft), transform 700ms var(--ease-out-soft);
+    transition: opacity 400ms var(--ease-out-soft), transform 400ms var(--ease-out-soft);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -319,6 +319,11 @@
 @media screen {
   /* The homepage headline's coloured words: a lighter blue-to-teal on dark,
      where the light-mode gradient would be too dark to read. */
+  /* Main-page photos sit a little darker on a dark page (2026-11-09). */
+  html[data-theme="dark"] .efs-photo {
+    filter: brightness(0.86);
+  }
+
   html[data-theme="dark"] .efs-headline-gradient {
     --tw-gradient-from: oklch(0.80 0.12 260);
     --tw-gradient-via: oklch(0.82 0.11 230);

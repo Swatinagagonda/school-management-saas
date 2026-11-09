@@ -178,13 +178,14 @@ export const FAQ = [
  * with the real story. Even here: no customers, numbers, awards or
  * testimonials. While this is true the page says so beside the text.
  */
-export const ABOUT_IS_PLACEHOLDER = true
+/** About us (owner, 2026-11-09): what the product is and does. No claims about a team, customers or numbers. */
 export const ABOUT = {
-  heading: 'Made for the way Indian schools work',
+  heading: 'About EasyFlowSchool',
   paragraphs: [
-    'EasyFlowSchool is built by a small team in India who spent time in school offices, staff rooms and fee counters before writing a line of code.',
-    'We saw registers kept in three places, receipts written by hand and parents calling to ask about marks. So we built one system the office, the teachers and the families share — in rupees, with Indian dates, CBSE-style grades and the forms schools already use.',
-    'We would rather show you than tell you: book a demo and see it with classes and fees like yours.',
+    'EasyFlowSchool is school management software for Indian schools: one place for admissions, attendance, timetables, exams and results, fees and receipts, staff and salary, and notices and homework for families.',
+    'It works in the browser on a phone or a computer, with nothing to install. Amounts are in rupees, dates are written the Indian way, and printouts follow the forms schools already use.',
+    'Some parts are still being built. The Features section marks each one as available now, in testing or planned.',
+    'To see it with your own classes and fees, book a free demo or write to us from the Contact section.',
   ],
 }
 

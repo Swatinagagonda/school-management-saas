@@ -30,7 +30,7 @@ export function useReveal() {
         entry.target.classList.remove('reveal-armed')
         observer.unobserve(entry.target)
       }
-    }, { rootMargin: '0px 0px -8% 0px' })
+    }, { rootMargin: '0px 0px 25% 0px' })
     for (const el of targets) {
       el.classList.add('reveal-armed')
       observer.observe(el)
