@@ -125,10 +125,7 @@ class DemoSchoolTest {
     @DisplayName("signed in to the demo school: every save, a password change and payment keys are refused; reading and signing out are not")
     void readOnly() {
         School demo = demoSchool();
-        Long userId = account(demo.getId(), "PRINCIPAL");
-        UserPrincipal principal = UserPrincipal.from(tx.execute(s -> users.findByIdWithRolesAndPermissions(userId).orElseThrow()));
-        SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+        signInAs(account(demo.getId(), "PRINCIPAL"));
 
         for (String uri : new String[] {"/api/v1/students", "/api/v1/auth/change-password",
                 "/api/v1/finance/online/settings", "/api/v1/staff-cards/check"}) {
@@ -167,6 +164,43 @@ class DemoSchoolTest {
     }
 
     @Test
+    @DisplayName("a copy still being built is never opened by the demo door; the ready copy stays live")
+    void notReadyNotOpened() {
+        School ready = demoSchool();
+        account(ready.getId(), "TEACHER");
+        School building = demoBeingBuilt();
+        account(building.getId(), "TEACHER");
+
+        LoginResponse response = demoSignIn.signIn(DemoRole.TEACHER, "127.0.0.1", "test");
+        assertThat(response.user().schoolId()).isEqualTo(ready.getUuid());
+    }
+
+    @Test
+    @DisplayName("while a copy is being built its saves go through (only the builder holds a sign-in); once ready they are refused")
+    void builderSaves() {
+        School building = demoBeingBuilt();
+        signInAs(account(building.getId(), "SCHOOL_ADMIN"));
+        assertThat(interceptor.preHandle(request("POST", "/api/v1/students"), new MockHttpServletResponse(), null)).isTrue();
+
+        tx.executeWithoutResult(s -> {
+            School school = schools.findById(building.getId()).orElseThrow();
+            school.markDemoReady(java.time.Instant.now());
+            schools.save(school);
+        });
+        assertThatThrownBy(() -> interceptor.preHandle(request("POST", "/api/v1/students"), new MockHttpServletResponse(), null))
+                .isInstanceOf(ReadOnlyInterceptor.ReadOnlyException.class);
+    }
+
+    @Test
+    @DisplayName("a real school can never be marked ready as a demo copy")
+    void readyOnlyDemo() {
+        School real = realSchool();
+        assertThatThrownBy(() -> real.markDemoReady(java.time.Instant.now())).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> jdbc.update("UPDATE schools SET demo_ready_at = now() WHERE id = ?", real.getId()))
+                .hasMessageContaining("ck_schools_ready_only_demo");
+    }
+
+    @Test
     @DisplayName("a demo account cannot sign in with a password: only through the demo door")
     void noPassword() {
         School demo = demoSchool();
@@ -199,7 +233,19 @@ class DemoSchoolTest {
                 plans.findByCode("FREE").orElseThrow())));
     }
 
+    /** A finished (ready) demo copy: the one the demo door opens, read-only. */
     private School demoSchool() {
+        School built = demoBeingBuilt();
+        tx.executeWithoutResult(s -> {
+            School school = schools.findById(built.getId()).orElseThrow();
+            school.markDemoReady(java.time.Instant.now());
+            schools.save(school);
+        });
+        return tx.execute(s -> schools.findById(built.getId()).orElseThrow());
+    }
+
+    /** A demo copy still being built (not ready). */
+    private School demoBeingBuilt() {
         String u = tag();
         Long id = tx.execute(s -> schools.saveAndFlush(School.demo("Sunrise Demo " + u, "DM" + u, "dm" + u,
                 plans.findByCode("FREE").orElseThrow())).getId());
@@ -217,6 +263,12 @@ class DemoSchoolTest {
             user.addRole(role);
             return users.save(user).getId();
         }));
+    }
+
+    private void signInAs(Long userId) {
+        UserPrincipal principal = UserPrincipal.from(tx.execute(s -> users.findByIdWithRolesAndPermissions(userId).orElseThrow()));
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
     }
 
     private static MockHttpServletRequest request(String method, String uri) {
