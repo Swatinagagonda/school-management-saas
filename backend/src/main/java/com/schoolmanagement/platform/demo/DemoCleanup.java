@@ -115,6 +115,33 @@ public class DemoCleanup {
     }
 
     /**
+     * Deletes every half-built copy (demo-marked, never ready) left by an
+     * earlier failed or interrupted build. Called only by a rebuild, under its
+     * lock, so no copy is being built at the time. A half-built copy was never
+     * live: the demo door opens ready copies only.
+     *
+     * @return how many were removed
+     */
+    public int removeHalfBuilt() {
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT id, is_demo, school_number, demo_number FROM schools"
+                + " WHERE is_demo AND demo_ready_at IS NULL ORDER BY id");
+        int removed = 0;
+        for (Map<String, Object> row : rows) {
+            if (!isDemoCopy(row)) {
+                continue;
+            }
+            Long id = ((Number) row.get("id")).longValue();
+            try {
+                deleteCopy(id);
+                removed++;
+            } catch (RuntimeException failed) {
+                log.error("Could not remove half-built demo copy {}", id, failed);
+            }
+        }
+        return removed;
+    }
+
+    /**
      * Deletes one demo copy and everything in it, in one transaction. Refuses a
      * school not marked demo, one with an SCH number, and the live copy.
      */

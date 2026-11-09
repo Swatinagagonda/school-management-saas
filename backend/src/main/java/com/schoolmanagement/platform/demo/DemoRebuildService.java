@@ -106,6 +106,10 @@ public class DemoRebuildService {
         String detail = "Stopped unexpectedly.";
         DemoCleanup.Result cleaned = null;
         try {
+            int leftovers = cleanup.removeHalfBuilt();
+            if (leftovers > 0) {
+                log.info("Removed {} half-built demo cop{} from earlier builds", leftovers, leftovers == 1 ? "y" : "ies");
+            }
             try {
                 long schoolId = builder.build(progress, step -> log.info("Demo rebuild: {}", step));
                 demoId = tx.execute(s -> {
@@ -119,13 +123,14 @@ public class DemoRebuildService {
             } catch (RuntimeException failed) {
                 log.error("Demo rebuild failed; the previous copy stays live", failed);
                 detail = "Build failed, the previous copy stays live: " + failed.getMessage();
+                // Its own half-built copy goes right away (owner, 2026-11-09).
                 if (progress.schoolId() != null) {
                     try {
                         cleanup.deleteCopy(progress.schoolId());
                         detail += " The half-built copy was removed.";
                     } catch (RuntimeException notRemoved) {
                         log.error("Could not remove the half-built demo copy {}", progress.schoolId(), notRemoved);
-                        detail += " The half-built copy could not be removed; the 7-day cleanup will.";
+                        detail += " The half-built copy could not be removed yet; the next rebuild removes it first.";
                     }
                 }
             }

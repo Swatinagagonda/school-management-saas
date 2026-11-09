@@ -101,6 +101,11 @@ public class DemoSchoolBuilder {
         public Long schoolId() {
             return schoolId;
         }
+
+        /** The copy the build has made so far (the builder, and tests standing in for it). */
+        void started(Long id) {
+            this.schoolId = id;
+        }
     }
 
     /**
