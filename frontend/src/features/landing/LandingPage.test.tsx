@@ -8,7 +8,8 @@ import * as demoApi from '@/api/endpoints/demo'
 import { BRAND_NAME } from './brand'
 import { AVAILABILITY_LABEL, FAQ, FEATURE_GROUPS, SECURITY_FACTS, STEPS } from './content'
 import { LandingPage } from './LandingPage'
-import { ILLUSTRATIONS, KEY_SHOTS, SHOWCASE } from './media'
+import { KEY_SHOTS, SHOWCASE } from './media'
+import { PHOTO_CREDITS, PHOTOS } from './photos'
 import { PORTALS } from './portals'
 
 vi.mock('@/api/endpoints/demo', () => ({ bookDemo: vi.fn() }))
@@ -44,7 +45,7 @@ const SECTIONS = [
   'From demo to your first day',
   'Built to keep children’s records safe',
   'Children’s data, handled with care',
-  'Made for the way Indian schools work',
+  'About EasyFlowSchool',
   'Questions schools ask',
   'Less paperwork starts with one call',
 ]
@@ -65,9 +66,11 @@ describe('Homepage: the first screen', () => {
     expect(within(hero).getByText('Made for Indian schools')).toBeInTheDocument()
   })
 
-  it('draws the hero illustration with its description, and the preview figures marked as sample', async () => {
+  it('shows the hero photo first, and the preview figures marked as sample', async () => {
     renderLanding()
-    expect(screen.getByRole('img', { name: ILLUSTRATIONS.hero.alt })).toBeInTheDocument()
+    const photo = screen.getByRole('img', { name: PHOTOS.officeHero.alt })
+    expect(photo).toHaveAttribute('loading', 'eager')
+    expect(photo).toHaveAttribute('src', '/landing/photos/office-hero-960.webp')
     const preview = screen.getByRole('group', { name: 'Sample figures from the Sample School' })
     expect(within(preview).getAllByText('Sample data')).toHaveLength(2)
     // The ring and the counter run up to the sample figures.
@@ -102,13 +105,22 @@ describe('Homepage: the first screen', () => {
     expect(screen.getByRole('link', { name: `${BRAND_NAME}, home` })).toHaveAttribute('href', '/')
   })
 
-  it('ends every section with "Book a free demo"', () => {
+  it('offers "Book a free demo" only in the header (tablet and up), the top, the phone bar and the contact section (owner, 2026-11-09)', () => {
     renderLanding()
+    // Header, top and contact section; the phone's bottom bar joins once the top has scrolled away.
+    expect(screen.getAllByRole('button', { name: 'Book a free demo' })).toHaveLength(3)
     for (const title of SECTIONS) {
+      if (title === 'Less paperwork starts with one call') continue
       const section = screen.getByRole('heading', { level: 2, name: title }).closest('section') as HTMLElement
-      const buttons = within(section).getAllByRole('button', { name: 'Book a free demo' })
-      expect(buttons.length, title).toBeGreaterThanOrEqual(1)
+      expect(within(section).queryByRole('button', { name: 'Book a free demo' }), title).not.toBeInTheDocument()
     }
+  })
+
+  it('keeps a spot for the demo video, and hides WhatsApp until a number is set', () => {
+    renderLanding()
+    expect(screen.getByRole('heading', { level: 2, name: 'See it in 2 minutes' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Demo video coming soon' })).toBeDisabled()
+    expect(screen.queryByRole('link', { name: 'Chat with us on WhatsApp' })).not.toBeInTheDocument()
   })
 })
 
@@ -222,8 +234,7 @@ describe('Homepage: features and the rest, honestly labelled', () => {
     for (const step of STEPS) expect(screen.getByRole('heading', { level: 3, name: new RegExp(step.title) })).toBeInTheDocument()
     for (const fact of SECURITY_FACTS) expect(screen.getByRole('heading', { level: 3, name: fact.title })).toBeInTheDocument()
     for (const item of FAQ) expect(screen.getByText(item.q)).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: ILLUSTRATIONS.office.alt })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: ILLUSTRATIONS.parent.alt })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: PHOTOS.setupTogether.alt })).toBeInTheDocument()
     await userEvent.click(screen.getByText('How much does it cost?'))
     expect(screen.getByText(/We share pricing on the demo call/)).toBeVisible()
   })
@@ -235,12 +246,16 @@ describe('Homepage: features and the rest, honestly labelled', () => {
     expect(text).not.toMatch(/\d[\d,]*\+?\s*(schools|users|teachers|parents|students|customers)\b/i)
     expect(text).not.toMatch(/backup/i)
     expect(text).not.toMatch(/Unsplash|Photo:/)
-    expect(document.querySelectorAll('img[src*="/photos/"]')).toHaveLength(0)
+    // Our own WebP photos only, each with alt text (2026-11-09).
+    for (const img of document.querySelectorAll('img[src*="/photos/"]')) {
+      expect(img.getAttribute('src')).toMatch(/^\/landing\/photos\/[a-z-]+-\d+\.webp$/)
+    }
   })
 
-  it('says the About text and the contact details are placeholders, and links the drafts', () => {
+  it('About is factual, the contact details say they are placeholders, and the drafts are linked', () => {
     renderLanding()
-    expect(screen.getByText('Placeholder text, to be replaced with our own story')).toBeInTheDocument()
+    expect(screen.queryByText('Placeholder text, to be replaced with our own story')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'About EasyFlowSchool' })).toBeInTheDocument()
     expect(screen.getByText('Placeholder details, to be replaced')).toBeInTheDocument()
     const footer = screen.getByRole('navigation', { name: 'Legal and contact' })
     expect(within(footer).getByRole('link', { name: 'Privacy notice (draft)' })).toHaveAttribute('href', '/privacy')
@@ -337,5 +352,19 @@ describe('Book a free demo', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Request a demo' }))
     expect(await screen.findByText('Enter a valid email address')).toBeInTheDocument()
     expect(api.bookDemo).not.toHaveBeenCalled()
+  })
+
+  it('real photos load late except the first, all with alt text, credited as illustration only', () => {
+    renderLanding()
+    for (const photo of [PHOTOS.setupTogether, PHOTOS.principal]) {
+      const img = screen.getByRole('img', { name: photo.alt })
+      expect(img).toHaveAttribute('loading', 'lazy')
+      expect(img).toHaveAttribute('width', String(photo.width))
+      expect(img.getAttribute('srcset')).toContain('.webp')
+    }
+    const footer = screen.getByRole('contentinfo')
+    expect(within(footer).getByText(new RegExp(PHOTO_CREDITS[0]!))).toHaveTextContent('Photos are for illustration.')
+    // The Super Admin lock is still a lock with no words.
+    expect(within(footer).getByRole('link', { name: 'Platform sign-in' })).toHaveTextContent('')
   })
 })
