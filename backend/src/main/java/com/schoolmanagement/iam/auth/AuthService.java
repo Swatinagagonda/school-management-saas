@@ -120,6 +120,9 @@ public class AuthService {
         // that as a single result throws and turns a valid login into a 500.
         List<User> candidates = userRepository.findAllByEmail(request.email()).stream()
                 .filter(candidate -> candidate.isPlatformUser() == platformDoor)
+                // Demo accounts open only at the demo door (owner, 2026-11-09).
+                .filter(candidate -> candidate.isPlatformUser() || schoolRepository.findById(candidate.getSchoolId())
+                        .map(school -> !school.isDemo()).orElse(true))
                 .toList();
 
         if (candidates.isEmpty()) {

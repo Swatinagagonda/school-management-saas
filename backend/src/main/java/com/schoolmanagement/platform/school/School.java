@@ -100,6 +100,20 @@ public class School extends BaseEntity {
     @Column(name = "is_test", nullable = false)
     private boolean test;
 
+    /**
+     * The public demo school (owner, 2026-11-09, V58): marked when it is made,
+     * never changed after (a trigger refuses it), so cleaning up demo schools
+     * can never reach a real one. Read-only for visitors, no plan dates, no
+     * payments, and left out of everything the Super Admin counts.
+     */
+    @Column(name = "is_demo", nullable = false, updatable = false)
+    private boolean demo;
+
+    /** The running number behind a demo school's ID (DEMO-001); the database gives it. Null for real schools. */
+    @Generated
+    @Column(name = "demo_number", insertable = false, updatable = false)
+    private Long demoNumber;
+
     @Column(name = "email", length = 255)
     private String email;
 
@@ -221,9 +235,25 @@ public class School extends BaseEntity {
         return schoolNumber;
     }
 
-    /** The school ID people see and quote: SCH001, SCH002, ... SCH1000. */
+    /** The school ID people see and quote: SCH001, SCH002, ... SCH1000; a demo school's is DEMO-001. */
     public String getSchoolId() {
-        return SchoolIds.format(schoolNumber);
+        return demo ? SchoolIds.formatDemo(demoNumber) : SchoolIds.format(schoolNumber);
+    }
+
+    public boolean isDemo() {
+        return demo;
+    }
+
+    public Long getDemoNumber() {
+        return demoNumber;
+    }
+
+    /** A new demo school. Only the demo builder makes these; the mark cannot be set later. */
+    public static School demo(String name, String code, String subdomain, Plan plan) {
+        School school = new School(name, code, subdomain, plan);
+        school.demo = true;
+        school.status = SchoolStatus.ACTIVE;
+        return school;
     }
 
     public LocalDate getPaidUntil() {

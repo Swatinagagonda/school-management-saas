@@ -55,6 +55,8 @@ public class SecurityConfig {
     static final String[] PUBLIC_ENDPOINTS = {
             "/api/v1/auth/login",
             "/api/v1/auth/platform/login",
+            // The read-only demo school (2026-11-09): demo accounts only, rate-limited.
+            "/api/v1/auth/demo",
             "/api/v1/auth/refresh",
             "/api/v1/auth/register-school",
             "/api/v1/auth/forgot-password",

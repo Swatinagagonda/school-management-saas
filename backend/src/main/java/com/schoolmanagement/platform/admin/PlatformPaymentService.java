@@ -210,7 +210,8 @@ public class PlatformPaymentService {
     }
 
     private static Filter filter(String school, LocalDate from, LocalDate to) {
-        StringBuilder where = new StringBuilder();
+        // A demo school has no payments (a trigger refuses them, V58); left out here too.
+        StringBuilder where = new StringBuilder(" and s.demo = false");
         Map<String, Object> params = new HashMap<>();
         String q = school == null ? "" : school.trim();
         if (!q.isEmpty()) {
@@ -272,8 +273,9 @@ public class PlatformPaymentService {
         return BigDecimal.valueOf(minor, 2).setScale(2, RoundingMode.UNNECESSARY).toPlainString();
     }
 
+    /** A real school: a demo school takes no payments, so it is "not found" here. */
     private School school(UUID id) {
-        return schools.findByUuid(id).orElseThrow(() -> ResourceNotFoundException.of("School", id));
+        return schools.findByUuid(id).filter(s -> !s.isDemo()).orElseThrow(() -> ResourceNotFoundException.of("School", id));
     }
 
     private Plan plan(String code) {

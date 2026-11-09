@@ -162,7 +162,7 @@ public class PasswordResetService {
             School school = null;
             if (!user.isPlatformUser()) {
                 school = schoolRepository.findById(user.getSchoolId()).orElse(null);
-                if (school == null || !school.permitsLogin()) {
+                if (school == null || !school.permitsLogin() || school.isDemo()) {
                     continue;
                 }
             }
@@ -218,7 +218,7 @@ public class PasswordResetService {
         }
         if (!user.isPlatformUser()) {
             School school = schoolRepository.findById(user.getSchoolId()).orElse(null);
-            if (school == null || !school.permitsLogin()) {
+            if (school == null || !school.permitsLogin() || school.isDemo()) {
                 throw new InvalidResetLinkException();
             }
         }

@@ -20,6 +20,11 @@ public final class SchoolIds {
         return number == null ? null : "SCH%03d".formatted(number);
     }
 
+    /** A demo school's ID (V58): DEMO-001, its own series, never an SCH number. */
+    public static String formatDemo(Long number) {
+        return number == null ? null : "DEMO-%03d".formatted(number);
+    }
+
     /** The running number in an ID as typed ("sch7", "SCH007"), or empty when it is not one. */
     public static Optional<Long> parse(String text) {
         if (text == null) {

@@ -29,6 +29,12 @@ public record SubscriptionState(Phase phase, LocalDate endsOn, LocalDate readOnl
     public enum Phase { TRIAL, ACTIVE, EXPIRED, READ_ONLY, SUSPENDED }
 
     public static SubscriptionState of(School school, LocalDate today, int graceDays) {
+        if (school.isDemo()) {
+            // The demo school has no plan dates: it never expires, never warns,
+            // never shows a read-only banner (owner, 2026-11-09). Its saves are
+            // refused by the demo rule in ReadOnlyInterceptor instead.
+            return new SubscriptionState(Phase.ACTIVE, null, null, null);
+        }
         SchoolStatus status = school.getStatus();
         if (status == SchoolStatus.SUSPENDED || status == SchoolStatus.CANCELLED) {
             return new SubscriptionState(Phase.SUSPENDED, endOf(school), null, null);

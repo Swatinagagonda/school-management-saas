@@ -26,7 +26,8 @@ public class SubscriptionGate {
         return SubscriptionState.of(school, LocalDate.now(SubscriptionState.zone(school)), settings.current().getGraceDays());
     }
 
+    /** False for the demo school too, so the nightly jobs (late fees, messages) never touch it. */
     public boolean permitsWrites(School school) {
-        return school.getStatus().permitsWrites() && stateOf(school).permitsWrites();
+        return !school.isDemo() && school.getStatus().permitsWrites() && stateOf(school).permitsWrites();
     }
 }

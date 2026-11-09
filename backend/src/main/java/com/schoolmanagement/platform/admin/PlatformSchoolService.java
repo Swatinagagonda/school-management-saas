@@ -100,7 +100,8 @@ public class PlatformSchoolService {
     public PageResponse<SchoolRow> list(String search, SubscriptionState.Phase phase, boolean hideTest, int page, int size) {
         int grace = settings.current().getGraceDays();
         LocalDate today = LocalDate.now(PLATFORM_ZONE);
-        StringBuilder where = new StringBuilder(" where 1 = 1");
+        // The demo school is never listed or counted (owner, 2026-11-09).
+        StringBuilder where = new StringBuilder(" where s.demo = false");
         Map<String, Object> params = new HashMap<>();
         if (hideTest) {
             where.append(" and s.test = false");
@@ -161,7 +162,7 @@ public class PlatformSchoolService {
         int grace = settings.current().getGraceDays();
         LocalDate today = LocalDate.now(PLATFORM_ZONE);
         LocalDate until = today.plusDays(warning);
-        List<School> candidates = em.createQuery("select s from School s join fetch s.plan where s.test = false"
+        List<School> candidates = em.createQuery("select s from School s join fetch s.plan where s.test = false and s.demo = false"
                         + " and ((s.status = 'TRIAL' and s.trialEndsAt >= :from and s.trialEndsAt < :to)"
                         + " or (s.status in ('ACTIVE', 'PAST_DUE') and s.paidUntil >= :today and s.paidUntil <= :until))",
                         School.class)
@@ -286,8 +287,10 @@ public class PlatformSchoolService {
 
     // =====================================================================
 
+    /** A real school; the demo school is not the Super Admin's to see or change, so it is "not found". */
     School find(UUID id) {
-        return schools.findByUuid(id).orElseThrow(() -> ResourceNotFoundException.of("School", id));
+        return schools.findByUuid(id).filter(s -> !s.isDemo())
+                .orElseThrow(() -> ResourceNotFoundException.of("School", id));
     }
 
     void record(School school, String action, String detail) {

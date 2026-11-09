@@ -30,6 +30,7 @@ public class ReadOnlyInterceptor implements HandlerInterceptor {
     /** Parents and students sign in to the portal; they did not buy the plan, so they are not told to renew. */
     private static final Set<String> PORTAL_ROLES = Set.of("PARENT", "STUDENT");
     static final String PORTAL_MESSAGE = "The school's account is temporarily read-only. Please contact the school.";
+    static final String DEMO_MESSAGE = "This is the demo school: you can look around, but not save.";
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
 
     private final CurrentUser currentUser;
@@ -54,6 +55,12 @@ public class ReadOnlyInterceptor implements HandlerInterceptor {
         boolean portalOnly = !principal.get().getRoles().isEmpty()
                 && PORTAL_ROLES.containsAll(principal.get().getRoles());
         schools.findById(principal.get().getSchoolId()).ifPresent(school -> {
+            if (school.isDemo()) {
+                if (!demoExempt(request.getRequestURI())) {
+                    throw new ReadOnlyException(DEMO_MESSAGE);
+                }
+                return;
+            }
             SubscriptionState state = gate.stateOf(school);
             if (state.phase() == SubscriptionState.Phase.READ_ONLY) {
                 if (portalOnly) {
@@ -70,6 +77,15 @@ public class ReadOnlyInterceptor implements HandlerInterceptor {
     /** Signing in and out, and one's own password: never blocked. */
     static boolean exempt(String uri) {
         return uri.startsWith("/api/v1/auth/") || uri.endsWith("/staff-cards/check");
+    }
+
+    /**
+     * The demo school (owner, 2026-11-09): only signing in and out. Its
+     * password cannot be changed or reset, and nothing else is saved.
+     */
+    static boolean demoExempt(String uri) {
+        return uri.equals("/api/v1/auth/logout") || uri.equals("/api/v1/auth/refresh")
+                || uri.equals("/api/v1/auth/login") || uri.equals("/api/v1/auth/demo");
     }
 
     /** 403 with its own code, so the app can say why plainly. */
