@@ -139,3 +139,36 @@ export async function updatePlatformSettings(update: PlatformSettings): Promise<
   const { data } = await apiClient.put<PlatformSettings>('/platform/settings', update)
   return data
 }
+
+// ---- The demo school (2026-11-09)
+
+export interface DemoHistoryEntry {
+  id: number
+  kind: 'REBUILD' | 'CLEANUP'
+  status: 'RUNNING' | 'DONE' | 'FAILED' | 'REFUSED'
+  startedBy: 'NIGHTLY' | 'BY_HAND' | 'TEST'
+  doneBy: string | null
+  startedAt: string
+  finishedAt: string | null
+  demoId: string | null
+  deletedCount: number | null
+  detail: string | null
+}
+
+export interface DemoStatus {
+  liveDemoId: string | null
+  liveReadyAt: string | null
+  running: boolean
+  nightlyOn: boolean
+  history: DemoHistoryEntry[]
+}
+
+export async function fetchDemoStatus(): Promise<DemoStatus> {
+  const { data } = await apiClient.get<DemoStatus>('/platform/demo')
+  return data
+}
+
+export async function startDemoRebuild(): Promise<string> {
+  const { data } = await apiClient.post<{ message: string }>('/platform/demo/rebuild')
+  return data.message
+}

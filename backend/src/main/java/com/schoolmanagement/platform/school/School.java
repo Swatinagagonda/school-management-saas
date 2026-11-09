@@ -114,6 +114,10 @@ public class School extends BaseEntity {
     @Column(name = "demo_number", insertable = false, updatable = false)
     private Long demoNumber;
 
+    /** When this demo copy was fully built (V59). Until then the demo sign-in never opens it. */
+    @Column(name = "demo_ready_at")
+    private Instant demoReadyAt;
+
     @Column(name = "email", length = 255)
     private String email;
 
@@ -246,6 +250,23 @@ public class School extends BaseEntity {
 
     public Long getDemoNumber() {
         return demoNumber;
+    }
+
+    public Instant getDemoReadyAt() {
+        return demoReadyAt;
+    }
+
+    /** The demo copy is complete: from now on the demo sign-in may open it, and it is read-only. */
+    public void markDemoReady(Instant at) {
+        if (!demo) {
+            throw new IllegalStateException("Only a demo school is marked ready");
+        }
+        this.demoReadyAt = at;
+    }
+
+    /** A demo copy still being built: only the builder holds a sign-in for it. */
+    public boolean isDemoBeingBuilt() {
+        return demo && demoReadyAt == null;
     }
 
     /** A new demo school. Only the demo builder makes these; the mark cannot be set later. */

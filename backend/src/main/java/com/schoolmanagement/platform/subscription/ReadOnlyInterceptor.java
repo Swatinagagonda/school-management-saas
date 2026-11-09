@@ -56,6 +56,11 @@ public class ReadOnlyInterceptor implements HandlerInterceptor {
                 && PORTAL_ROLES.containsAll(principal.get().getRoles());
         schools.findById(principal.get().getSchoolId()).ifPresent(school -> {
             if (school.isDemo()) {
+                // While a copy is being built only the builder holds a sign-in for it
+                // (the demo door opens ready copies only), so its saves go through.
+                if (school.isDemoBeingBuilt()) {
+                    return;
+                }
                 if (!demoExempt(request.getRequestURI())) {
                     throw new ReadOnlyException(DEMO_MESSAGE);
                 }

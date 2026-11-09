@@ -18,7 +18,8 @@ import java.util.Set;
  * "Try the demo school" without a password (owner, 2026-11-09).
  *
  * <p>A visitor picks Principal, Teacher or Parent and is signed in to that
- * account of the newest demo school. It can only ever open a demo account:
+ * account of the newest demo copy that is fully built (V59); a copy still
+ * being built is never opened, so a failed build leaves the last one live. It can only ever open a demo account:
  * the school is looked up by its demo mark (which never changes, V58), the
  * account must belong to that school, and both are checked again just before
  * the tokens are made. A real school, Demo Valley included, is never a
@@ -59,7 +60,7 @@ public class DemoSignInService {
     @Transactional(noRollbackFor = AuthService.AuthenticationFailedException.class)
     public LoginResponse signIn(DemoRole role, String ipAddress, String userAgent) {
         School school = em.createQuery("select s from School s where s.demo = true and s.status = 'ACTIVE'"
-                        + " order by s.demoNumber desc", School.class)
+                        + " and s.demoReadyAt is not null order by s.demoReadyAt desc, s.demoNumber desc", School.class)
                 .setMaxResults(1)
                 .getResultList().stream().findFirst()
                 .orElseThrow(DemoNotReadyException::new);
@@ -77,7 +78,7 @@ public class DemoSignInService {
 
         // Checked again, right before signing in: a demo school, and its own account.
         School own = em.find(School.class, user.getSchoolId());
-        if (own == null || !own.isDemo() || !Objects.equals(own.getId(), school.getId()) || user.isPlatformUser()) {
+        if (own == null || !own.isDemo() || own.getDemoReadyAt() == null || !Objects.equals(own.getId(), school.getId()) || user.isPlatformUser()) {
             throw new DemoNotReadyException();
         }
         return auth.completeSignIn(user, ipAddress, userAgent);

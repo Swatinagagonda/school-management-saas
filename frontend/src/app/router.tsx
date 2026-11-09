@@ -124,6 +124,7 @@ const RecordPaymentPage = page(() => import('@/features/platform/RecordPaymentPa
 const PlatformPlansPage = page(() => import('@/features/platform/PlatformPlansPage'), 'PlatformPlansPage')
 const PlatformSettingsPage = page(() => import('@/features/platform/PlatformPlansPage'), 'PlatformSettingsPage')
 const PlatformEndingSoonPage = page(() => import('@/features/platform/PlatformPlansPage'), 'PlatformEndingSoonPage')
+const PlatformDemoPage = page(() => import('@/features/platform/PlatformDemoPage'), 'PlatformDemoPage')
 const ParentAlertsSettingsPage = page(() => import('@/features/messaging/ParentAlertsSettingsPage'), 'ParentAlertsSettingsPage')
 const MessagesPage = page(() => import('@/features/messaging/MessagesPage'), 'MessagesPage')
 const OnlinePaymentsPage = page(() => import('@/features/payments/OnlinePaymentsPage'), 'OnlinePaymentsPage')
@@ -363,6 +364,7 @@ export const router = createBrowserRouter([
       { path: 'platform/payments/record', element: <RecordPaymentPage /> },
       { path: 'platform/plans', element: <PlatformPlansPage /> },
       { path: 'platform/settings', element: <PlatformSettingsPage /> },
+      { path: 'platform/demo', element: <PlatformDemoPage /> },
       { path: 'settings/campuses', element: <CampusesPage /> },
       { path: 'settings/sessions', element: <SessionsPage /> },
       { path: 'settings/parent-alerts', element: <ParentAlertsSettingsPage /> },

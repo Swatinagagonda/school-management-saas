@@ -271,6 +271,7 @@ export const PLATFORM_GROUPS: NavGroup[] = [
       { label: 'Ending soon', to: '/platform/ending-soon', icon: AlarmClock, permission: 'platform:manage' },
       { label: 'Payments', to: '/platform/payments', icon: IndianRupee, permission: 'platform:manage' },
       { label: 'Plans', to: '/platform/plans', icon: Package, permission: 'platform:manage' },
+      { label: 'Demo school', to: '/platform/demo', icon: Building, permission: 'platform:manage' },
       { label: 'Platform settings', to: '/platform/settings', icon: Settings2, permission: 'platform:manage' },
     ],
   },
