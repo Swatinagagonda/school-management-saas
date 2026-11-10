@@ -23,6 +23,7 @@ import { NewMenu } from './NewMenu'
 import { Sidebar } from './Sidebar'
 import { TrialBadge } from './TrialBadge'
 import { PlanBanner } from '@/features/subscription/PlanBanner'
+import { DemoBar } from './DemoBar'
 import { SchoolMark } from './SchoolMark'
 
 const COLLAPSED_KEY = 'sm.sidebarCollapsed'
@@ -212,6 +213,7 @@ export function AppShell() {
 
         {/* The plan ended: read-only for everyone, or the grace days for whoever runs the school (2026-11-07). */}
         {!user?.platformUser && <PlanBanner />}
+        <DemoBar />
 
         {/* On a phone, room at the bottom so the tab bar never covers the end of a page. */}
         <main id="main-content" className="min-w-0 flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:pb-0">

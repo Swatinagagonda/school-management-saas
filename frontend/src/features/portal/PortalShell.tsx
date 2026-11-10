@@ -35,6 +35,7 @@ import { cn } from '@/lib/cn'
 import { SchoolMark } from '@/components/layout/SchoolMark'
 import { readLastChild, rememberChild } from './lastChild'
 import { PortalChildContext, type PortalChild } from './portalChild'
+import { DemoBar } from '@/components/layout/DemoBar'
 
 interface PortalNavItem {
   label: string
@@ -254,6 +255,7 @@ export function PortalShell() {
         </div>
       </header>
 
+      <DemoBar />
       <main id="portal-content">
         <PortalChildContext.Provider value={child}>
           <ErrorBoundary key={location.pathname}>

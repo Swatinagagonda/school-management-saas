@@ -1,10 +1,11 @@
-import { ArrowRight, Check, ChevronDown, Clock3, FileText, LockKeyhole, Mail, Maximize2, Menu as MenuIcon, Phone, ShieldCheck, X } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, Clock3, FileText, LockKeyhole, Mail, Maximize2, Menu as MenuIcon, Phone, ShieldCheck, Sparkles, X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type TouchEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Menu } from '@/components/ui/Menu'
 import { Modal } from '@/components/ui/Modal'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { BookDemoDialog } from './BookDemoDialog'
+import { DemoSchoolDialog } from './DemoSchoolDialog'
 import { DemoVideo } from './DemoVideo'
 import { WhatsAppButton } from './WhatsAppButton'
 import { BrandLockup, BRAND_NAME } from './brand'
@@ -57,17 +58,34 @@ const DOOR_STYLE: Record<string, string> = {
 }
 
 /** The main action, the same everywhere: a clear arrow that moves on hover. */
-function DemoButton({ onClick, tone = 'brand', className = '' }: { onClick: () => void; tone?: 'brand' | 'light'; className?: string }) {
+function DemoButton({ onClick, tone = 'brand', className = '' }: { onClick: () => void; tone?: 'brand' | 'light' | 'outline'; className?: string }) {
   const look = tone === 'light'
     ? 'bg-white text-brand-800 hover:bg-brand-50 shadow-lg shadow-navy-950/20'
-    : 'efs-btn-main text-white'
+    : tone === 'outline'
+      ? 'bg-white text-navy-900 ring-1 ring-ink-300 shadow-sm hover:bg-ink-50'
+      : 'efs-btn-main text-white'
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 text-base font-semibold ${tone === 'light' ? 'efs-btn-lift' : ''} ${look} ${className}`}
+      className={`group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 text-base font-semibold ${tone === 'brand' ? '' : 'efs-btn-lift'} ${look} ${className}`}
     >
       Book a free demo
+      <ArrowRight className="efs-arrow size-5" aria-hidden="true" />
+    </button>
+  )
+}
+
+/** The main button (owner, 2026-11-09, step c): look around the read-only demo school. */
+function TryDemoButton({ onClick, label = 'Try the demo school', className = '' }: { onClick: () => void; label?: string; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`efs-btn-main group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 text-base font-semibold text-white ${className}`}
+    >
+      <Sparkles className="size-4" aria-hidden="true" />
+      {label}
       <ArrowRight className="efs-arrow size-5" aria-hidden="true" />
     </button>
   )
@@ -212,6 +230,7 @@ function Showcase() {
 export function LandingPage() {
   const [demoOpen, setDemoOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [demoSchoolOpen, setDemoSchoolOpen] = useState(false)
   const [enlarged, setEnlarged] = useState<(typeof KEY_SHOTS)[number] | null>(null)
   const openDemo = () => setDemoOpen(true)
   const scrolled = useScrolled()
@@ -335,7 +354,8 @@ export function LandingPage() {
                 made for Indian schools. Set up with you.
               </p>
               <div ref={heroCta} className="mt-8 flex flex-wrap gap-3">
-                <DemoButton onClick={openDemo} />
+                <TryDemoButton onClick={() => setDemoSchoolOpen(true)} />
+                <DemoButton onClick={openDemo} tone="outline" />
               </div>
               <ul className="mt-9 grid max-w-xl gap-3 sm:grid-cols-3">
                 {[
@@ -684,19 +704,30 @@ export function LandingPage() {
         aria-hidden={!showStickyCta}
         data-testid="sticky-demo"
       >
-        <button
-          type="button"
-          onClick={openDemo}
-          tabIndex={showStickyCta ? 0 : -1}
-          className="efs-btn-main flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-base font-semibold text-white"
-        >
-          Book a demo
-          <ArrowRight className="efs-arrow size-5" aria-hidden="true" />
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setDemoSchoolOpen(true)}
+            tabIndex={showStickyCta ? 0 : -1}
+            className="efs-btn-main flex min-h-12 flex-[1.4] items-center justify-center gap-2 rounded-xl text-base font-semibold text-white"
+          >
+            Try demo
+            <ArrowRight className="efs-arrow size-5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={openDemo}
+            tabIndex={showStickyCta ? 0 : -1}
+            className="flex min-h-12 flex-1 items-center justify-center rounded-xl bg-white text-base font-semibold text-navy-900 ring-1 ring-ink-300"
+          >
+            Book demo
+          </button>
+        </div>
       </div>
 
       <WhatsAppButton />
       <BookDemoDialog open={demoOpen} onClose={() => setDemoOpen(false)} />
+      <DemoSchoolDialog open={demoSchoolOpen} onClose={() => setDemoSchoolOpen(false)} />
 
       <Modal open={enlarged !== null} onClose={() => setEnlarged(null)} title={enlarged?.title ?? 'Screenshot'} size="md">
         {enlarged && (

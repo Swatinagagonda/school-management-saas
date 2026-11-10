@@ -91,6 +91,8 @@ export interface AuthenticatedUser {
   schoolLogoUrl?: string | null
   /** Linked to a staff record: someone who works here, with their own leave to ask for. */
   staffMember?: boolean
+  /** Signed in to the read-only demo school (2026-11-09). */
+  demoSchool?: boolean
 }
 
 export interface LoginResponse {

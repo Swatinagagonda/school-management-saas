@@ -399,7 +399,8 @@ public class AuthService {
                 user.isMustChangePassword(),
                 school == null ? null
                         : com.schoolmanagement.common.storage.ImageUpload.apiPath("/settings/school/logo", school.getLogoUrl()),
-                staffMembership.isStaffMember(user));
+                staffMembership.isStaffMember(user),
+                school != null && school.isDemo());
     }
 
     // =====================================================================

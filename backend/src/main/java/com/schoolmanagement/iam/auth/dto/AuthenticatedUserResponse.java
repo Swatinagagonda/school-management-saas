@@ -35,6 +35,11 @@ public record AuthenticatedUserResponse(
          * Linked to a staff record: someone who works here. False for an
          * office-only account, which has no "own" leave to ask for.
          */
-        boolean staffMember
+        boolean staffMember,
+        /**
+         * Signed in to the read-only demo school (2026-11-09): the app shows
+         * "Demo school: look around, nothing is saved" and a way out.
+         */
+        boolean demoSchool
 ) {
 }
