@@ -148,6 +148,7 @@ class DemoSchoolTest {
         LoginResponse response = demoSignIn.signIn(DemoRole.TEACHER, "127.0.0.1", "test");
         assertThat(response.user().schoolId()).isEqualTo(demo.getUuid());
         assertThat(response.user().roles()).contains("TEACHER").doesNotContain("SCHOOL_ADMIN");
+        assertThat(response.user().demoSchool()).isTrue();
         assertThat(response.user().id()).isEqualTo(tx.execute(s -> users.findById(teacher).orElseThrow().getUuid()));
     }
 
@@ -208,6 +209,15 @@ class DemoSchoolTest {
         account(demo.getId(), "TEACHER", email);
         assertThatThrownBy(() -> auth.login(new LoginRequest(email, PASSWORD), "127.0.0.1", "test"))
                 .isInstanceOf(AuthService.AuthenticationFailedException.class);
+    }
+
+    @Test
+    @DisplayName("a real school's account is never told it is in the demo school")
+    void realNotDemo() {
+        School real = realSchool();
+        String email = "head+" + tag() + "@school.test";
+        account(real.getId(), "SCHOOL_ADMIN", email);
+        assertThat(auth.login(new LoginRequest(email, PASSWORD), "127.0.0.1", "test").user().demoSchool()).isFalse();
     }
 
     @Test

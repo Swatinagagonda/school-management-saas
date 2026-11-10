@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/client'
+import * as authApi from '@/api/endpoints/auth'
 import * as demoApi from '@/api/endpoints/demo'
 import { BRAND_NAME } from './brand'
 import { AUDIENCES, AVAILABILITY_LABEL, FAQ, FEATURE_GROUPS, SECURITY_FACTS, STEPS, WHY_POINTS } from './content'
@@ -14,6 +15,9 @@ import { HERO_SHOTS } from './media'
 import { PORTALS } from './portals'
 
 vi.mock('@/api/endpoints/demo', () => ({ bookDemo: vi.fn(), fetchPublicPlans: vi.fn() }))
+vi.mock('@/api/endpoints/auth', () => ({ demoSignIn: vi.fn() }))
+const auth = vi.hoisted(() => ({ acceptSession: vi.fn() }))
+vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => auth }))
 
 const api = vi.mocked(demoApi)
 
@@ -23,6 +27,7 @@ function renderLanding() {
     [
       { path: '/', element: <LandingPage /> },
       { path: '/login', element: <p>Staff door</p> },
+      { path: '/portal', element: <p>Parent portal</p> },
       { path: '/portal/login', element: <p>Family door</p> },
       { path: '/register', element: <p>Register</p> },
       { path: '/privacy', element: <p>Privacy page</p> },
@@ -77,8 +82,10 @@ describe('Homepage: the first screen', () => {
     )).toBeInTheDocument()
     const hero = screen.getByRole('heading', { level: 1 }).closest('section') as HTMLElement
     expect(within(hero).getByRole('button', { name: 'Book a free demo' })).toBeInTheDocument()
-    // "Try the demo school" arrives with step c (owner, 2026-11-09); until then, no placeholder.
-    expect(within(hero).queryByRole('button', { name: /demo school/i })).not.toBeInTheDocument()
+    // Step c (owner, 2026-11-09): "Try the demo school" is the main button, the free demo second.
+    const buttons = within(hero).getAllByRole('button')
+    expect(buttons[0]).toHaveTextContent('Try the demo school')
+    expect(buttons[1]).toHaveTextContent('Book a free demo')
     expect(within(hero).getByText('Made for Indian schools')).toBeInTheDocument()
   })
 
@@ -451,8 +458,9 @@ describe('Homepage: buttons and motion (owner, 2026-11-09)', () => {
   it('gives the main button its gradient, glow and moving arrow, and the plan buttons a lift and an arrow', async () => {
     renderLanding()
     const hero = screen.getByRole('heading', { level: 1 }).closest('section') as HTMLElement
-    const main = within(hero).getByRole('button', { name: 'Book a free demo' })
+    const main = within(hero).getByRole('button', { name: 'Try the demo school' })
     expect(main).toHaveClass('efs-btn-main')
+    expect(within(hero).getByRole('button', { name: 'Book a free demo' })).toHaveClass('efs-btn-lift')
     expect(main.querySelector('svg')).toHaveClass('efs-arrow')
     const ask = await screen.findByRole('button', { name: 'Ask about Free' })
     expect(ask).toHaveClass('efs-btn-lift')
@@ -485,5 +493,60 @@ describe('Homepage: buttons and motion (owner, 2026-11-09)', () => {
     for (const rule of ['.efs-btn-main .efs-arrow', '.reveal-shown [data-rise]', '.efs-btn-main:hover', '.efs-btn-lift:hover']) {
       expect(reduced, rule).toContain(rule)
     }
+  })
+})
+
+describe('Homepage: try the demo school (owner, 2026-11-09, step c)', () => {
+  const session = { accessToken: 'a', refreshToken: 'r', tokenType: 'Bearer', expiresIn: 900, user: {} } as unknown as Awaited<ReturnType<typeof authApi.demoSignIn>>
+
+  it('offers Principal, Teacher and Parent, each saying what it shows, and nothing is saved', async () => {
+    renderLanding()
+    await userEvent.click(screen.getByRole('button', { name: 'Try the demo school' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Try the demo school' })
+    expect(dialog).toHaveTextContent('Nothing you do is saved.')
+    for (const role of ['Principal', 'Teacher', 'Parent']) {
+      expect(within(dialog).getByRole('button', { name: `Open the demo school as ${role}` })).toBeInTheDocument()
+    }
+  })
+
+  it('opens the parent portal as the demo parent', async () => {
+    vi.mocked(authApi).demoSignIn.mockResolvedValue(session)
+    const router = renderLanding()
+    await userEvent.click(screen.getByRole('button', { name: 'Try the demo school' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Open the demo school as Parent' }))
+    expect(vi.mocked(authApi).demoSignIn).toHaveBeenCalledWith('PARENT')
+    expect(auth.acceptSession).toHaveBeenCalledWith(session)
+    expect(await screen.findByText('Parent portal')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/portal')
+  })
+
+  it('opens the school home as the demo principal or teacher', async () => {
+    vi.mocked(authApi).demoSignIn.mockResolvedValue(session)
+    renderLanding()
+    await userEvent.click(screen.getByRole('button', { name: 'Try the demo school' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Open the demo school as Teacher' }))
+    expect(vi.mocked(authApi).demoSignIn).toHaveBeenCalledWith('TEACHER')
+    expect(auth.acceptSession).toHaveBeenCalledWith(session)
+  })
+
+  it('says plainly when the demo is being prepared, or there were too many tries', async () => {
+    vi.mocked(authApi).demoSignIn.mockRejectedValueOnce(new ApiError(503, 'RESOURCE_NOT_FOUND', 'x'))
+    renderLanding()
+    await userEvent.click(screen.getByRole('button', { name: 'Try the demo school' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Open the demo school as Principal' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The demo school is being prepared. Please try again in a few minutes.')
+    expect(auth.acceptSession).not.toHaveBeenCalled()
+
+    vi.mocked(authApi).demoSignIn.mockRejectedValueOnce(new ApiError(429, 'RATE_LIMIT_EXCEEDED', 'x'))
+    await userEvent.click(screen.getByRole('button', { name: 'Open the demo school as Principal' }))
+    expect(await screen.findByText('Too many tries from this connection. Please wait a minute and try again.')).toBeInTheDocument()
+  })
+
+  it('on a phone, the bottom bar puts "Try demo" first and "Book demo" beside it', () => {
+    renderLanding()
+    const bar = screen.getByTestId('sticky-demo')
+    const buttons = within(bar).getAllByRole('button', { hidden: true })
+    expect(buttons.map((b) => b.textContent)).toEqual(['Try demo', 'Book demo'])
+    expect(buttons[0]).toHaveClass('efs-btn-main')
   })
 })
