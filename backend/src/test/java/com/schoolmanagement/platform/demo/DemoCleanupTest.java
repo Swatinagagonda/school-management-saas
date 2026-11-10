@@ -133,6 +133,35 @@ class DemoCleanupTest {
         aged.remove(older.getId());
     }
 
+    @Test
+    @DisplayName("deleteCopy removes a half-built copy completely: the school, its accounts and their roles (2026-11-10 fix)")
+    void halfBuiltDeletedCompletely() {
+        // Regression: the list of tables to empty once failed ("relation schemata does not exist"),
+        // so no copy could be deleted at all. A copy with accounts must now go, all of it.
+        School copy = demo(false);
+        Long user = account(copy.getId());
+        Long otherUser = account(copy.getId());
+
+        cleanup.deleteCopy(copy.getId());
+
+        assertThat(schools.findById(copy.getId())).isEmpty();
+        assertThat(users.findById(user)).isEmpty();
+        assertThat(users.findById(otherUser)).isEmpty();
+        Integer roles = jdbc.queryForObject("SELECT count(*) FROM user_roles WHERE user_id IN (?, ?)", Integer.class, user, otherUser);
+        assertThat(roles).isZero();
+    }
+
+    @Test
+    @DisplayName("the safety checks stand: deleteCopy still refuses a real school and the live copy after the fix")
+    void safetyUnchanged() {
+        School real = realSchool();
+        School live = demo(true);
+        assertThatThrownBy(() -> cleanup.deleteCopy(real.getId())).hasMessageContaining("not a demo copy");
+        assertThatThrownBy(() -> cleanup.deleteCopy(live.getId())).hasMessageContaining("live");
+        assertThat(schools.findById(real.getId())).isPresent();
+        assertThat(schools.findById(live.getId())).isPresent();
+    }
+
     // ------------------------------------------------ counted first, refused when unusual
 
     @Test

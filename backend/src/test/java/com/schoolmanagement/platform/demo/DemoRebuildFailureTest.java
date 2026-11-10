@@ -1,5 +1,8 @@
 package com.schoolmanagement.platform.demo;
 
+import com.schoolmanagement.iam.role.RoleRepository;
+import com.schoolmanagement.iam.user.User;
+import com.schoolmanagement.iam.user.UserRepository;
 import com.schoolmanagement.platform.plan.PlanRepository;
 import com.schoolmanagement.platform.school.School;
 import com.schoolmanagement.platform.school.SchoolRepository;
@@ -7,6 +10,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import com.schoolmanagement.tenant.TenantContext;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -34,6 +39,9 @@ class DemoRebuildFailureTest {
     @Autowired private SchoolRepository schools;
     @Autowired private PlanRepository plans;
     @Autowired private TransactionTemplate tx;
+    @Autowired private UserRepository users;
+    @Autowired private RoleRepository roles;
+    @Autowired private PasswordEncoder passwordEncoder;
 
     @Test
     @DisplayName("the previous copy stays live, the failure is written down, and a new rebuild can start")
@@ -58,6 +66,8 @@ class DemoRebuildFailureTest {
         Long[] made = new Long[1];
         when(builder.build(any(), any())).thenAnswer(call -> {
             made[0] = halfBuiltCopy();
+            // A build that got as far as making accounts, as a real one does.
+            accountIn(made[0]);
             DemoSchoolBuilder.Progress progress = call.getArgument(0);
             progress.started(made[0]);
             throw new IllegalStateException("POST /exams -> 500 test");
@@ -98,6 +108,15 @@ class DemoRebuildFailureTest {
 
         assertThat(schools.findById(live)).isPresent();
         assertThat(schools.findById(real)).isPresent();
+    }
+
+    private void accountIn(Long schoolId) {
+        TenantContext.runAs(schoolId, () -> tx.executeWithoutResult(s -> {
+            User user = new User(schoolId, "office+" + UUID.randomUUID().toString().substring(0, 8) + "@demo.invalid",
+                    passwordEncoder.encode("Irrelevant-2026"), "Office", "Admin");
+            user.addRole(roles.findSystemRoleByCode("SCHOOL_ADMIN").orElseThrow());
+            users.save(user);
+        }));
     }
 
     private Long halfBuiltCopy() {

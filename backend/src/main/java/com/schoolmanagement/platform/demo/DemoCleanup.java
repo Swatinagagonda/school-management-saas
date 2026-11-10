@@ -182,7 +182,7 @@ public class DemoCleanup {
                 + " WHERE k.table_schema = 'public' AND k.column_name = 'school_id' AND t.table_type = 'BASE TABLE'"
                 // Append-only tables (the audit log, online payments, mark corrections) refuse
                 // deletes from the app; their rows go with the school row, below.
-                + " AND has_table_privilege(current_user, quote_ident(k.table_name), 'DELETE')"
+                + " AND has_table_privilege(current_user, format('%I.%I', k.table_schema, k.table_name), 'DELETE')"
                 + " ORDER BY k.table_name")) {
             var rs = ps.executeQuery();
             while (rs.next()) {
