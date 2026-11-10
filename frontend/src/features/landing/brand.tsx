@@ -11,9 +11,10 @@
 export const BRAND_NAME = 'EasyFlowSchool'
 
 /**
- * Two curved strokes on a rounded square: the pages of an open book that also
- * read as a flowing line. Original artwork, decorative (the name sits next to
- * it), so it is hidden from screen readers.
+ * The EasyFlowSchool mark (owner's pick, 2026-11-10: option C): a rounded "E"
+ * whose middle bar is a wave, white on the blue-to-teal tile. Original
+ * artwork. Decorative (the name sits next to it), so hidden from screen
+ * readers. public/favicon.svg, icon.svg and icon-maskable.svg draw the same.
  */
 export function BrandMark({ className = 'size-9' }: { className?: string }) {
   return (
@@ -25,9 +26,9 @@ export function BrandMark({ className = 'size-9' }: { className?: string }) {
         </linearGradient>
       </defs>
       <rect width="40" height="40" rx="11" fill="url(#efs-mark)" />
-      <path d="M9 27c4-5 7.5-5 11 0s7 5 11 0" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
-      <path d="M9 18c4-5 7.5-5 11 0s7 5 11 0" fill="none" stroke="#fff" strokeOpacity="0.7" strokeWidth="3" strokeLinecap="round" />
-      <circle cx="20" cy="11" r="2.4" fill="#fff" />
+      <path d="M27.5 11.5h-11a3.5 3.5 0 0 0-3.5 3.5v10a3.5 3.5 0 0 0 3.5 3.5h11" fill="none" stroke="#fff"
+        strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M13 20c2.4-2.6 4.6-2.6 7 0s4.6 2.6 7 0" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" />
     </svg>
   )
 }

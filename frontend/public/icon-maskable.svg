@@ -1,8 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="School Management">
-  <rect width="64" height="64" fill="#1d4ed8"/>
-  <g transform="translate(32 32) scale(0.8) translate(-32 -32)">
-    <path d="M32 16 8 26l24 10 24-10-24-10Z" fill="#fff"/>
-    <path d="M18 32.5V42c0 3.9 6.3 7 14 7s14-3.1 14-7v-9.5l-14 5.8-14-5.8Z" fill="#bfdbfe"/>
-    <path d="M54 26v13" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" role="img" aria-label="EasyFlowSchool">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1d4ed8"/>
+      <stop offset="1" stop-color="#0d9488"/>
+    </linearGradient>
+  </defs>
+  <!-- Full bleed: the system crops it to its own shape; the E stays in the safe middle 80%. -->
+  <rect width="40" height="40" fill="url(#g)"/>
+  <g transform="translate(20 20) scale(0.8) translate(-20 -20)">
+  <path d="M27.5 11.5h-11a3.5 3.5 0 0 0-3.5 3.5v10a3.5 3.5 0 0 0 3.5 3.5h11" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M13 20c2.4-2.6 4.6-2.6 7 0s4.6 2.6 7 0" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/>
   </g>
 </svg>
