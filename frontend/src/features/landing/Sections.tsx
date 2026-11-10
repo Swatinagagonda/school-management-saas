@@ -110,47 +110,47 @@ interface FeatureCard {
   key: string
   title: string
   icon: LucideIcon
-  /** The card's colour: a soft wash with its border, and a solid icon tile. */
+  /** The card's colour: its top edge and glow, and a bright icon tile (on dark navy). */
   card: string
   tile: string
   points: string[]
 }
 
 const FEATURE_CARDS: FeatureCard[] = [
-  { key: 'students', title: 'Students', icon: GraduationCap, card: 'bg-brand-50 border-brand-200', tile: 'bg-brand-600',
+  { key: 'students', title: 'Students', icon: GraduationCap, card: 'border-t-brand-400 hover:shadow-brand-500/25', tile: 'bg-brand-500',
     points: ['Admission in three steps, with the admission form and receipt', 'Documents received, with a proof to print', 'ID cards for a whole section', 'Admit many at once from Excel'] },
-  { key: 'attendance', title: 'Attendance', icon: ClipboardCheck, card: 'bg-teal-50 border-teal-200', tile: 'bg-teal-600',
+  { key: 'attendance', title: 'Attendance', icon: ClipboardCheck, card: 'border-t-teal-400 hover:shadow-teal-500/25', tile: 'bg-teal-500',
     points: ['Mark the day in a few taps: All present, then the absentees', 'Monthly attendance, downloadable as Excel', 'Staff check in with the QR code on their ID card'] },
-  { key: 'exams', title: 'Exams & results', icon: Award, card: 'bg-orange-50 border-orange-200', tile: 'bg-orange-600',
+  { key: 'exams', title: 'Exams & results', icon: Award, card: 'border-t-orange-400 hover:shadow-orange-500/25', tile: 'bg-orange-500',
     points: ['Exams, papers and marks entry by subject teacher', 'Ranked results and the Result register', 'Marksheets with the class teacher’s remark'] },
-  { key: 'fees', title: 'Fees & receipts', icon: Receipt, card: 'bg-violet-50 border-violet-200', tile: 'bg-violet-600',
+  { key: 'fees', title: 'Fees & receipts', icon: Receipt, card: 'border-t-violet-400 hover:shadow-violet-500/25', tile: 'bg-violet-500',
     points: ['Fee bills for a class in one go', 'Collect fees and print the receipt', 'Daily collection and who still owes'] },
-  { key: 'staff', title: 'Staff & salary', icon: UsersRound, card: 'bg-emerald-50 border-emerald-200', tile: 'bg-emerald-600',
+  { key: 'staff', title: 'Staff & salary', icon: UsersRound, card: 'border-t-emerald-400 hover:shadow-emerald-500/25', tile: 'bg-emerald-500',
     points: ['Add staff in four steps, with their documents', 'Salary slips worked out from attendance', 'Leave requests and approvals'] },
-  { key: 'timetable', title: 'Timetable', icon: CalendarRange, card: 'bg-sky-50 border-sky-200', tile: 'bg-sky-600',
+  { key: 'timetable', title: 'Timetable', icon: CalendarRange, card: 'border-t-sky-400 hover:shadow-sky-500/25', tile: 'bg-sky-500',
     points: ['Class and teacher timetables', 'Your own period timings', 'Exam timetables and admit cards to print'] },
-  { key: 'notices', title: 'Notices & homework', icon: Megaphone, card: 'bg-rose-50 border-rose-200', tile: 'bg-rose-600',
+  { key: 'notices', title: 'Notices & homework', icon: Megaphone, card: 'border-t-rose-400 hover:shadow-rose-500/25', tile: 'bg-rose-500',
     points: ['Notices to staff, parents or one class', 'Homework posted by the teacher', 'Saved as a draft until you publish'] },
-  { key: 'portal', title: 'Parent portal', icon: BookOpenCheck, card: 'bg-indigo-50 border-indigo-200', tile: 'bg-indigo-600',
+  { key: 'portal', title: 'Parent portal', icon: BookOpenCheck, card: 'border-t-indigo-400 hover:shadow-indigo-500/25', tile: 'bg-indigo-500',
     points: ['Attendance, homework and results for their own child', 'Fee bills and receipts', 'Notices from the school'] },
 ]
 
 export function FeatureCards() {
   return (
-    <section aria-labelledby="cards-title" className="bg-white">
+    <section aria-labelledby="cards-title" data-fixed-colors className="efs-dark-band bg-linear-to-br from-navy-950 via-navy-900 to-brand-950 text-white">
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20" data-reveal>
-        <SectionHeading id="cards-title" eyebrow="All in one place" title="Everything your school runs, together" />
+        <SectionHeading id="cards-title" tone="light" eyebrow="All in one place" title="Everything your school runs, together" />
         <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {FEATURE_CARDS.map((f, i) => (
-            <li key={f.key} {...rise(i)} className={`rounded-2xl border p-5 transition-all hover:shadow-lg motion-safe:hover:-translate-y-1 ${f.card}`}>
-              <span className={`flex size-11 items-center justify-center rounded-xl text-white shadow-sm ${f.tile}`}>
+            <li key={f.key} {...rise(i)} className={`rounded-2xl border border-white/10 border-t-4 bg-white/[0.06] p-5 transition-all hover:bg-white/[0.09] hover:shadow-xl motion-safe:hover:-translate-y-1 ${f.card}`}>
+              <span className={`flex size-11 items-center justify-center rounded-xl text-white shadow-md ${f.tile}`}>
                 <f.icon className="size-5" aria-hidden="true" />
               </span>
-              <h3 className="mt-4 text-base font-bold text-ink-950">{f.title}</h3>
+              <h3 className="mt-4 text-base font-bold text-white">{f.title}</h3>
               <ul className="mt-2 space-y-1.5">
                 {f.points.map((p) => (
-                  <li key={p} className="flex gap-2 text-sm leading-snug text-ink-700">
-                    <Check className="mt-0.5 size-3.5 shrink-0 text-ink-500" aria-hidden="true" />
+                  <li key={p} className="flex gap-2 text-sm leading-snug text-ink-200">
+                    <Check className="mt-0.5 size-3.5 shrink-0 text-teal-300" aria-hidden="true" />
                     {p}
                   </li>
                 ))}
@@ -174,7 +174,7 @@ function limit(value: number | null, noun: string): string {
 export function PlansSection({ onBookDemo }: { onBookDemo: () => void }) {
   const query = useQuery({ queryKey: ['public', 'plans'], queryFn: fetchPublicPlans, staleTime: 5 * 60_000 })
   return (
-    <section id="plans" aria-labelledby="plans-title" className="scroll-mt-16 bg-ink-50">
+    <section id="plans" aria-labelledby="plans-title" className="scroll-mt-16 bg-white">
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20" data-reveal>
         <SectionHeading id="plans-title" eyebrow="Plans" title="A plan for every size of school"
           intro="Pay monthly or yearly. Every plan has the whole school system; they differ in size and extras." />

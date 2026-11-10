@@ -16,7 +16,7 @@ export function DemoBar() {
     navigate('/', { replace: true })
   }
   return (
-    <div role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-violet-700 px-4 py-2 text-center text-sm text-white">
+    <div role="status" data-demo-bar className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-violet-700 px-4 py-2 text-center text-sm text-white">
       <span className="inline-flex items-center gap-1.5 font-medium">
         <Sparkles className="size-4" aria-hidden="true" />
         Demo school: look around, nothing is saved

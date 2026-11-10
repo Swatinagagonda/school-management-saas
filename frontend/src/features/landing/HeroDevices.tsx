@@ -38,7 +38,7 @@ function Laptop({ shot }: { shot: Shot }) {
           loading="eager"
           fetchPriority="high"
           decoding="async"
-          className="block h-auto w-full rounded-[0.35rem] bg-white"
+          className="efs-img-wait block h-auto w-full rounded-[0.35rem]"
         />
       </div>
       <div data-fixed-colors aria-hidden="true" className="relative -mx-[4%] h-3 rounded-b-xl bg-linear-to-b from-ink-300 to-ink-400 shadow-md sm:h-4">
@@ -60,7 +60,7 @@ function Phone({ shot }: { shot: Shot }) {
         height={shot.height}
         loading="eager"
         decoding="async"
-        className="block h-auto w-full rounded-[1rem] bg-white sm:rounded-[1.35rem]"
+        className="efs-img-wait block h-auto w-full rounded-[1rem] sm:rounded-[1.35rem]"
       />
     </div>
   )

@@ -21,8 +21,10 @@ import {
   STEPS,
   type Availability,
 } from './content'
-import { BrowserFrame, PhoneFrame, SampleLabel } from './DeviceFrame'
-import { KEY_SHOTS, SHOWCASE, srcSetOf, type Shot } from './media'
+import { BrowserFrame, PhoneFrame } from './DeviceFrame'
+import { SHOWCASE, srcSetOf, TOUR } from './media'
+
+type TourItem = (typeof TOUR)[number]
 import { rise, useReveal, useScrolled } from './motion'
 import { PORTALS } from './portals'
 import { HeroDevices } from './HeroDevices'
@@ -91,40 +93,56 @@ function TryDemoButton({ onClick, label = 'Try the demo school', className = '' 
   )
 }
 
-/** A small screenshot card that opens the picture full size. */
-function ShotCard({ shot, title, onOpen }: { shot: Shot; title: string; onOpen: () => void }) {
+/**
+ * One stop of "See it in action" (owner, 2026-11-10): a large screen from the
+ * demo school beside its title and three true points; every other row the
+ * picture sits on the right. The picture opens full size.
+ */
+function TourRow({ item, index, onOpen }: { item: TourItem; index: number; onOpen: () => void }) {
+  const flip = index % 2 === 1
   return (
-    <li className="min-w-0">
-      <button
-        type="button"
-        onClick={onOpen}
-        className="group flex h-full w-full flex-col overflow-hidden rounded-2xl bg-white text-left shadow-md ring-1 ring-ink-900/10 transition-all hover:shadow-xl motion-safe:hover:-translate-y-1.5"
-      >
-        <span className="relative block aspect-[4/3] overflow-hidden bg-brand-50/50">
-          <img
-            src={shot.src}
-            srcSet={srcSetOf(shot)}
-            sizes="(min-width: 640px) 320px, 92vw"
-            alt={shot.alt}
-            width={shot.width}
-            height={shot.height}
-            loading="lazy"
-            decoding="async"
-            className={`absolute inset-0 size-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03] ${shot.phone ? 'object-top' : 'object-left-top'}`}
-          />
-          <span className="absolute right-2 top-2 rounded-full bg-white/95 p-1.5 text-ink-700 shadow-sm" aria-hidden="true">
+    <li {...rise(index)} className="grid items-center gap-8 lg:grid-cols-2 lg:gap-14">
+      <div className={flip ? 'lg:order-2' : ''}>
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={`Open “${item.title}” larger`}
+          className={`group relative block w-full rounded-2xl transition-transform motion-safe:hover:-translate-y-1 ${item.phone ? 'mx-auto max-w-[17rem]' : ''}`}
+        >
+          <span className={`efs-img-wait block overflow-hidden shadow-[0_30px_60px_-25px_rgb(0_0_0/0.6)] ring-1 ring-white/15 ${item.phone ? 'rounded-[2rem] border-[6px] border-ink-950' : 'rounded-2xl'}`}>
+            <img
+              src={item.src}
+              srcSet={srcSetOf(item)}
+              sizes={item.phone ? '272px' : '(min-width: 1024px) 560px, 92vw'}
+              alt={item.alt}
+              width={item.width}
+              height={item.height}
+              loading="lazy"
+              decoding="async"
+              className="efs-img-wait block h-auto w-full"
+            />
+          </span>
+          <span className="absolute right-3 top-3 rounded-full bg-white/95 p-1.5 text-ink-700 opacity-90 shadow-sm transition-opacity group-hover:opacity-100" aria-hidden="true">
             <Maximize2 className="size-4" />
           </span>
+        </button>
+      </div>
+      <div className={flip ? 'lg:order-1' : ''}>
+        <span className="inline-flex size-9 items-center justify-center rounded-full bg-white/10 text-sm font-bold text-teal-200 ring-1 ring-white/20" aria-hidden="true">
+          {index + 1}
         </span>
-        <span className="flex flex-1 flex-col gap-1.5 p-4">
-          <span className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-semibold text-ink-950">{title}</span>
-            <SampleLabel />
-          </span>
-          <span className="text-sm text-ink-600">{shot.caption}</span>
-          <span className="sr-only">Opens a larger picture</span>
-        </span>
-      </button>
+        <h3 className="mt-3 text-2xl font-bold tracking-tight text-white">{item.title}</h3>
+        <ul className="mt-4 space-y-3">
+          {item.points.map((point) => (
+            <li key={point} className="flex gap-3 text-ink-200">
+              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-teal-400/15 text-teal-200" aria-hidden="true">
+                <Check className="size-4" />
+              </span>
+              {point}
+            </li>
+          ))}
+        </ul>
+      </div>
     </li>
   )
 }
@@ -231,7 +249,7 @@ export function LandingPage() {
   const [demoOpen, setDemoOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [demoSchoolOpen, setDemoSchoolOpen] = useState(false)
-  const [enlarged, setEnlarged] = useState<(typeof KEY_SHOTS)[number] | null>(null)
+  const [enlarged, setEnlarged] = useState<TourItem | null>(null)
   const openDemo = () => setDemoOpen(true)
   const scrolled = useScrolled()
   useReveal()
@@ -391,11 +409,10 @@ export function LandingPage() {
         <FeatureCards />
 
         {/* ---------------------------------------------------------- features */}
-        <section id="features" aria-labelledby="features-title" data-fixed-colors className="scroll-mt-16 bg-linear-to-br from-navy-950 via-navy-900 to-brand-900 text-white">
+        <section id="features" aria-labelledby="features-title" className="scroll-mt-16 bg-white">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20" data-reveal>
             <SectionHeading
               id="features-title"
-              tone="light"
               eyebrow="Features"
               title="Everything a school runs on"
               intro="What is ready today, what is being tested, and what comes next, marked plainly."
@@ -413,7 +430,7 @@ export function LandingPage() {
                   key={group.key}
                   {...rise(i)}
                   aria-labelledby={`group-${group.key}`}
-                  className="rounded-3xl bg-white p-5 text-ink-900 shadow-lg transition-all hover:shadow-2xl motion-safe:hover:-translate-y-1 sm:p-6"
+                  className="rounded-3xl bg-white p-5 text-ink-900 shadow-sm ring-1 ring-ink-200/80 transition-all hover:shadow-xl motion-safe:hover:-translate-y-1 sm:p-6"
                 >
                   <h3 id={`group-${group.key}`} className="flex items-center gap-3 text-lg font-bold text-ink-950">
                     <span className={`flex size-11 shrink-0 items-center justify-center rounded-2xl text-white shadow-md ${group.tint}`}>
@@ -439,12 +456,12 @@ export function LandingPage() {
                 </section>
               ))}
             </div>
-            <p className="mt-6 text-center text-sm text-ink-200">Items without a label are available now.</p>
+            <p className="mt-6 text-center text-sm text-ink-600">Items without a label are available now.</p>
           </div>
         </section>
 
         {/* ------------------------------------------------------- how it works */}
-        <section id="how" aria-labelledby="how-title" className="scroll-mt-16">
+        <section id="how" aria-labelledby="how-title" className="scroll-mt-16 bg-linear-to-b from-brand-50/70 to-brand-50/20">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20" data-reveal>
             <SectionHeading id="how-title" eyebrow="How it works" title="From demo to your first day" intro="Set up with you, not left to you." />
             <div className="mt-10 grid items-center gap-10 lg:grid-cols-[1fr_1.3fr]">
@@ -469,7 +486,7 @@ export function LandingPage() {
         </section>
 
         {/* ---------------------------------------------------------- security */}
-        <section id="security" aria-labelledby="security-title" data-fixed-colors className="scroll-mt-16 bg-linear-to-br from-teal-900 via-navy-900 to-navy-950 text-white">
+        <section id="security" aria-labelledby="security-title" data-fixed-colors className="efs-dark-band scroll-mt-16 bg-linear-to-br from-teal-900 via-navy-900 to-navy-950 text-white">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20" data-reveal>
             <SectionHeading
               id="security-title"
@@ -526,24 +543,26 @@ export function LandingPage() {
         </section>
 
         {/* ------------------------------------------------------- key screens */}
-        <section id="screens" aria-labelledby="screens-title" className="scroll-mt-20">
-          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20" data-reveal>
+        <section id="screens" aria-labelledby="screens-title" data-fixed-colors className="efs-dark-band scroll-mt-20 bg-linear-to-b from-navy-950 via-navy-900 to-navy-950 text-white">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24" data-reveal>
             <SectionHeading
               id="screens-title"
-              eyebrow="Product"
+              tone="light"
+              eyebrow="See it in action"
               title="The real app, not a mock-up"
-              intro="Captured from the app itself, using a made-up Sample School: the names and figures are invented. Open any card to see it full size."
+              intro="Five screens as they are today. Open any picture to see it full size."
             />
-            <ul className="mx-auto mt-10 grid max-w-5xl gap-5 sm:grid-cols-3">
-              {KEY_SHOTS.map((shot) => (
-                <ShotCard key={shot.key} shot={shot} title={shot.title} onOpen={() => setEnlarged(shot)} />
+            <ol className="mt-14 space-y-20 sm:space-y-24">
+              {TOUR.map((item, i) => (
+                <TourRow key={item.key} item={item} index={i} onOpen={() => setEnlarged(item)} />
               ))}
-            </ul>
+            </ol>
+            <p className="mt-14 text-center text-xs font-medium text-ink-300">Screens from our demo school</p>
           </div>
         </section>
 
         {/* ---------------------------------------------------------- showcase */}
-        <section aria-labelledby="showcase-title" className="bg-linear-to-b from-ink-50 to-brand-50/60">
+        <section aria-labelledby="showcase-title" className="bg-white">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20" data-reveal>
             <SectionHeading id="showcase-title" eyebrow="For everyone at school" title="One system, three points of view" />
             <div className="mt-10">
@@ -553,7 +572,7 @@ export function LandingPage() {
         </section>
 
         {/* ----------------------------------------------------------- sign in */}
-        <section id="sign-in" aria-labelledby="sign-in-title" className="scroll-mt-20">
+        <section id="sign-in" aria-labelledby="sign-in-title" className="scroll-mt-20 bg-brand-50/50">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6" data-reveal>
             <SectionHeading id="sign-in-title" eyebrow="Already with us?" title="Sign in to your portal" intro="Use the email and password your school gave you." />
             <ul className="mt-10 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
@@ -585,7 +604,7 @@ export function LandingPage() {
         <PlansSection onBookDemo={openDemo} />
 
         {/* ------------------------------------------------------------- about */}
-        <section id="about" aria-labelledby="about-title" className="scroll-mt-16">
+        <section id="about" aria-labelledby="about-title" className="scroll-mt-16 bg-brand-50/50">
           <div className="mx-auto max-w-3xl px-4 py-16 text-center sm:px-6 sm:py-20" data-reveal>
             <p className="text-sm font-semibold uppercase tracking-wider text-brand-700">About us</p>
             <h2 id="about-title" className="mt-2 text-2xl font-bold tracking-tight text-ink-950 sm:text-3xl">{ABOUT.heading}</h2>
@@ -598,7 +617,7 @@ export function LandingPage() {
         </section>
 
         {/* --------------------------------------------------------------- FAQ */}
-        <section id="faq" aria-labelledby="faq-title" className="scroll-mt-16 bg-ink-50">
+        <section id="faq" aria-labelledby="faq-title" className="scroll-mt-16 bg-white">
           <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-20" data-reveal>
             <SectionHeading id="faq-title" eyebrow="FAQ" title="Questions schools ask" />
             <div className="mt-8 divide-y divide-ink-200/80 rounded-2xl border border-ink-200/80 bg-white">
@@ -737,12 +756,9 @@ export function LandingPage() {
               alt={enlarged.alt}
               width={enlarged.width}
               height={enlarged.height}
-              className={`mx-auto h-auto rounded-lg ring-1 ring-ink-200 ${enlarged.phone ? 'max-h-[70vh] w-auto' : 'w-full'}`}
+              className={`efs-img-wait mx-auto h-auto rounded-lg ring-1 ring-ink-200 ${enlarged.phone ? 'max-h-[70vh] w-auto' : 'w-full'}`}
             />
-            <figcaption className="mt-3 flex flex-wrap items-center gap-2 text-sm text-ink-600">
-              <SampleLabel />
-              {enlarged.caption}
-            </figcaption>
+            <figcaption className="mt-3 text-sm text-ink-600">Screen from our demo school</figcaption>
           </figure>
         )}
       </Modal>

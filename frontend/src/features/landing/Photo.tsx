@@ -27,7 +27,7 @@ export function Photo({ photo, sizes, className, eager = false, decorative = fal
       loading={eager ? 'eager' : 'lazy'}
       decoding="async"
       {...(eager ? { fetchPriority: 'high' as const } : {})}
-      className={cn('efs-photo object-cover', className)}
+      className={cn('efs-photo efs-img-wait object-cover', className)}
     />
   )
 }

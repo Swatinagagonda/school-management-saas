@@ -392,6 +392,22 @@
   html[data-theme="dark"] .efs-photo {
     filter: brightness(0.86);
   }
+/* Every main-page picture's space shows a soft tint until it loads (owner,
+   2026-11-10), so a slow connection never leaves a blank hole. The space is
+   already the picture's size (width and height are set), so nothing jumps. */
+.efs-img-wait {
+  background-color: var(--color-brand-50);
+}
+html[data-theme="dark"] .efs-img-wait {
+  background-color: var(--color-navy-800);
+}
+
+/* The main page's dark sections in dark mode (2026-11-10): a slightly lighter
+   navy and a thin edge, so they still stand apart from the dark page. */
+html[data-theme="dark"] .efs-dark-band {
+  background-image: linear-gradient(to bottom, var(--color-navy-900), var(--color-navy-800) 50%, var(--color-navy-900));
+  border-block: 1px solid rgb(255 255 255 / 0.08);
+}
 
   html[data-theme="dark"] .efs-headline-gradient {
     --tw-gradient-from: oklch(0.80 0.12 260);
