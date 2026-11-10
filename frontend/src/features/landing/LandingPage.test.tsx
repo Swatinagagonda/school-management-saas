@@ -9,7 +9,7 @@ import * as demoApi from '@/api/endpoints/demo'
 import { BRAND_NAME } from './brand'
 import { AUDIENCES, AVAILABILITY_LABEL, FAQ, FEATURE_GROUPS, SECURITY_FACTS, STEPS, WHY_POINTS } from './content'
 import { LandingPage } from './LandingPage'
-import { KEY_SHOTS, SHOWCASE } from './media'
+import { SHOWCASE, TOUR } from './media'
 import { PHOTOS } from './photos'
 import { HERO_SHOTS } from './media'
 import { PORTALS } from './portals'
@@ -156,31 +156,56 @@ describe('Homepage: the first screen', () => {
   })
 })
 
-describe('Homepage: the key screens', () => {
-  it('shows exactly three: the dashboard, a parent’s phone and a fee receipt, each labelled sample', () => {
+describe('Homepage: see it in action (owner, 2026-11-10)', () => {
+  it('shows five large screens from the demo school, each with a title and three points, alternating sides', () => {
     renderLanding()
-    const section = screen.getByRole('heading', { name: 'The real app, not a mock-up' }).closest('section') as HTMLElement
-    const cards = within(section).getAllByRole('listitem')
-    expect(cards).toHaveLength(3)
-    expect(KEY_SHOTS.map((s) => s.key)).toEqual(['dashboard', 'parent', 'receipt'])
-    for (const [i, shot] of KEY_SHOTS.entries()) {
-      const card = cards[i]!
-      const img = within(card).getByRole('img', { name: shot.alt })
-      expect(img).toHaveAttribute('src', shot.src)
+    const section = screen.getByRole('heading', { level: 2, name: 'The real app, not a mock-up' }).closest('section') as HTMLElement
+    expect(TOUR.map((t) => t.key)).toEqual(['dashboard', 'register', 'receipt', 'results', 'parent'])
+    const rows = within(section).getAllByRole('heading', { level: 3 }).map((h) => h.closest('li') as HTMLElement)
+    expect(rows).toHaveLength(5)
+    for (const [i, item] of TOUR.entries()) {
+      const row = rows[i]!
+      expect(within(row).getByRole('heading', { level: 3 })).toHaveTextContent(item.title)
+      expect(item.points).toHaveLength(3)
+      for (const point of item.points) expect(within(row).getByText(point)).toBeInTheDocument()
+      const img = within(row).getByRole('img', { name: item.alt })
+      expect(img).toHaveAttribute('src', item.src)
+      expect(img.getAttribute('src')).toMatch(/^\/home\/screens\/demo-/)
       expect(img).toHaveAttribute('loading', 'lazy')
-      expect(img).toHaveAttribute('width', String(shot.width))
-      expect(img).toHaveAttribute('height', String(shot.height))
-      expect(within(card).getByText('Sample data')).toBeInTheDocument()
-      expect(within(card).getByText(shot.caption)).toBeInTheDocument()
+      expect(img.getAttribute('srcset')).toContain('-sm.webp')
+      // Every other row puts the picture on the right.
+      expect((img.closest('button')!.parentElement as HTMLElement).className.includes('lg:order-2')).toBe(i % 2 === 1)
     }
+    expect(within(section).getByText('Screens from our demo school')).toBeInTheDocument()
+    expect(within(section).queryByText('Sample data')).not.toBeInTheDocument()
   })
 
-  it('opens a card full size, still labelled sample', async () => {
+  it('sits on a dark band, between light sections', () => {
     renderLanding()
-    await userEvent.click(screen.getByRole('button', { name: /A printed fee receipt/ }))
-    const dialog = await screen.findByRole('dialog', { name: 'A printed fee receipt' })
-    expect(within(dialog).getByRole('img', { name: KEY_SHOTS[2]!.alt })).toBeInTheDocument()
-    expect(within(dialog).getByText('Sample data')).toBeInTheDocument()
+    const section = screen.getByRole('heading', { level: 2, name: 'The real app, not a mock-up' }).closest('section') as HTMLElement
+    expect(section).toHaveClass('efs-dark-band')
+    const cards = screen.getByRole('heading', { level: 2, name: 'Everything your school runs, together' }).closest('section') as HTMLElement
+    expect(cards).toHaveClass('efs-dark-band')
+    const features = screen.getByRole('heading', { level: 2, name: 'Everything a school runs on' }).closest('section') as HTMLElement
+    expect(features).not.toHaveClass('efs-dark-band')
+  })
+
+  it('opens a screen full size, saying it is from the demo school', async () => {
+    renderLanding()
+    await userEvent.click(screen.getByRole('button', { name: 'Open “A receipt for every fee” larger' }))
+    const dialog = await screen.findByRole('dialog', { name: 'A receipt for every fee' })
+    expect(within(dialog).getByRole('img', { name: TOUR[2]!.alt })).toBeInTheDocument()
+    expect(within(dialog).getByText('Screen from our demo school')).toBeInTheDocument()
+  })
+
+  it('keeps the video box exactly as it was', () => {
+    renderLanding()
+    expect(screen.getByRole('heading', { level: 2, name: 'See it in 2 minutes' })).toBeInTheDocument()
+  })
+
+  it('shows no "Sample data" label anywhere: every screen is from the demo school', () => {
+    renderLanding()
+    expect(screen.queryByText('Sample data')).not.toBeInTheDocument()
   })
 })
 
@@ -418,12 +443,12 @@ describe('Homepage: why, who, the feature cards and plans (owner, 2026-11-09)', 
     expect(within(section).getByRole('img', { name: PHOTOS.teacherReading.alt }).getAttribute('src')).toContain('teacher-reading')
   })
 
-  it('replaces the school drawing with eight colourful cards, each with its own colour and icon', () => {
+  it('replaces the school drawing with eight colourful cards on dark navy, each with its own colour and icon', () => {
     renderLanding()
     const section = screen.getByRole('heading', { level: 2, name: 'Everything your school runs, together' }).closest('section') as HTMLElement
     const cards = within(section).getAllByRole('heading', { level: 3 }).map((h) => h.closest('li') as HTMLElement)
     expect(cards).toHaveLength(8)
-    const colours = cards.map((c) => c.className.match(/bg-([a-z]+)-50/)?.[1])
+    const colours = cards.map((c) => c.className.match(/border-t-([a-z]+)-400/)?.[1])
     expect(new Set(colours).size).toBe(8)
     for (const card of cards) expect(card.querySelector('svg')).not.toBeNull()
   })
@@ -548,5 +573,31 @@ describe('Homepage: try the demo school (owner, 2026-11-09, step c)', () => {
     const buttons = within(bar).getAllByRole('button', { hidden: true })
     expect(buttons.map((b) => b.textContent)).toEqual(['Try demo', 'Book demo'])
     expect(buttons[0]).toHaveClass('efs-btn-main')
+  })
+})
+
+describe('Homepage: pictures on a slow connection (owner, 2026-11-10)', () => {
+  it('gives every picture a soft tint while it loads, and reserves its size, so there is never a blank hole', () => {
+    renderLanding()
+    const imgs = [...document.querySelectorAll<HTMLImageElement>('main img')]
+    expect(imgs.length).toBeGreaterThan(10)
+    for (const img of imgs) {
+      expect(img.className, img.alt).toContain('efs-img-wait')
+      expect(img.getAttribute('width'), img.alt).toBeTruthy()
+      expect(img.getAttribute('height'), img.alt).toBeTruthy()
+    }
+  })
+
+  it('tints the full-size view too', async () => {
+    renderLanding()
+    await userEvent.click(screen.getByRole('button', { name: 'Open “A receipt for every fee” larger' }))
+    const dialog = await screen.findByRole('dialog', { name: 'A receipt for every fee' })
+    expect(within(dialog).getByRole('img')).toHaveClass('efs-img-wait')
+  })
+
+  it('defines the tint for light and dark', async () => {
+    const css = (await import('@/index.css?raw')).default as string
+    expect(css).toMatch(/\.efs-img-wait \{\s*background-color: var\(--color-brand-50\)/)
+    expect(css).toMatch(/html\[data-theme="dark"\] \.efs-img-wait \{\s*background-color: var\(--color-navy-800\)/)
   })
 })
