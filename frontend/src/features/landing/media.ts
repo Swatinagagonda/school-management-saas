@@ -143,3 +143,26 @@ export const SHOWCASE: {
     shot: KEY_SHOTS[1]!,
   },
 ]
+
+/**
+ * The hero's two screens (owner, 2026-11-09): the real app, captured from the
+ * demo school (Sunrise Public School, every name and number invented) by
+ * scratchpad tools/demo-capture.mjs. Shown under "Screens from our demo school".
+ */
+export const HERO_SHOTS: { laptop: Shot; phone: Shot } = {
+  laptop: {
+    src: '/home/screens/demo-dashboard.webp',
+    alt: 'The principal’s dashboard of the demo school: students, parents and staff counted, 60 of 72 students present today, fees collected this month, charts of students and staff present today, and what needs attention.',
+    caption: '',
+    width: 1440,
+    height: 900,
+  },
+  phone: {
+    src: '/home/screens/demo-phone-parent.webp',
+    alt: 'The parent portal of the demo school on a phone: a welcome for the parent, their child’s homework, today’s timetable and the school’s notices.',
+    caption: '',
+    width: 640,
+    height: 1385,
+    phone: true,
+  },
+}

@@ -12,3 +12,19 @@ export async function bookDemo(payload: DemoRequestPayload): Promise<DemoRequest
   const { data } = await apiClient.post<DemoRequestResult>('/public/demo-requests', payload)
   return data
 }
+
+/** One plan as the main page shows it (2026-11-09). A null limit means none is set. No prices yet. */
+export interface PublicPlan {
+  code: string
+  name: string
+  maxStudents: number | null
+  maxStaff: number | null
+  maxCampuses: number
+  features: string[]
+}
+
+/** The active plans, in order, exactly as the Super Admin set them. */
+export async function fetchPublicPlans(): Promise<PublicPlan[]> {
+  const { data } = await apiClient.get<PublicPlan[]>('/public/plans')
+  return data
+}

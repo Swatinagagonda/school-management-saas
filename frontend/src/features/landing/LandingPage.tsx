@@ -1,4 +1,4 @@
-import { ArrowRight, Check, ChevronDown, Clock3, FileText, LockKeyhole, Mail, Maximize2, Phone, ShieldCheck, Sparkles } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, Clock3, FileText, LockKeyhole, Mail, Maximize2, Menu as MenuIcon, Phone, ShieldCheck, X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type TouchEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Menu } from '@/components/ui/Menu'
@@ -22,19 +22,24 @@ import {
 } from './content'
 import { BrowserFrame, PhoneFrame, SampleLabel } from './DeviceFrame'
 import { KEY_SHOTS, SHOWCASE, srcSetOf, type Shot } from './media'
-import { useCountUp, useReveal, useScrolled, useSeen } from './motion'
+import { rise, useReveal, useScrolled } from './motion'
 import { PORTALS } from './portals'
-import { SchoolHub } from './SchoolHub'
+import { HeroDevices } from './HeroDevices'
+import { SectionHeading } from './SectionHeading'
+import { FeatureCards, PlansSection, WhoItsFor, WhyChooseUs } from './Sections'
 import { Photo } from './Photo'
-import { PHOTO_CREDITS, PHOTOS } from './photos'
+import { PHOTOS } from './photos'
 
+/**
+ * The top menu (owner, 2026-11-09): Features, How it works, Plans, About,
+ * Contact, in the page's own order.
+ */
 const NAV = [
-  { href: '#screens', label: 'Product' },
   { href: '#features', label: 'Features' },
   { href: '#how', label: 'How it works' },
-  { href: '#security', label: 'Security' },
+  { href: '#plans', label: 'Plans' },
   { href: '#about', label: 'About' },
-  { href: '#faq', label: 'FAQ' },
+  { href: '#contact', label: 'Contact' },
 ]
 
 const STATUS_STYLE: Record<Availability, string> = {
@@ -55,67 +60,16 @@ const DOOR_STYLE: Record<string, string> = {
 function DemoButton({ onClick, tone = 'brand', className = '' }: { onClick: () => void; tone?: 'brand' | 'light'; className?: string }) {
   const look = tone === 'light'
     ? 'bg-white text-brand-800 hover:bg-brand-50 shadow-lg shadow-navy-950/20'
-    : 'bg-linear-to-r from-brand-700 to-brand-600 text-white shadow-lg shadow-brand-700/30 hover:from-brand-800 hover:to-brand-700'
+    : 'efs-btn-main text-white'
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 text-base font-semibold transition-all motion-safe:hover:-translate-y-0.5 ${look} ${className}`}
+      className={`group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 text-base font-semibold ${tone === 'light' ? 'efs-btn-lift' : ''} ${look} ${className}`}
     >
       Book a free demo
-      <ArrowRight className="size-5 transition-transform motion-safe:group-hover:translate-x-1" aria-hidden="true" />
+      <ArrowRight className="efs-arrow size-5" aria-hidden="true" />
     </button>
-  )
-}
-
-/** The end of each section: the main action again, never more than a glance away. */
-
-function SectionHeading({ eyebrow, title, intro, id, tone = 'dark' }: { eyebrow: string; title: string; intro?: string; id: string; tone?: 'dark' | 'light' }) {
-  return (
-    <div className="mx-auto max-w-2xl text-center">
-      <p className={`text-sm font-semibold uppercase tracking-wider ${tone === 'light' ? 'text-teal-200' : 'text-brand-700'}`}>{eyebrow}</p>
-      <h2 id={id} className={`mt-2 text-2xl font-bold tracking-tight sm:text-3xl ${tone === 'light' ? 'text-white' : 'text-ink-950'}`}>{title}</h2>
-      {intro && <p className={`mt-3 ${tone === 'light' ? 'text-ink-200' : 'text-ink-600'}`}>{intro}</p>}
-    </div>
-  )
-}
-
-
-/** An illustration from media.ts: the drawing, or an image if one has been swapped in. */
-
-/**
- * The preview cards on the hero: a ring and a counter that run once, on
- * figures from the Sample School, labelled as such.
- */
-function PreviewCards() {
-  const [ref, seen] = useSeen<HTMLDivElement>()
-  const present = useCountUp(83, seen)
-  const collected = useCountUp(206450, seen, 1500)
-  const ring = 2 * Math.PI * 26
-  return (
-    <div ref={ref} role="group" aria-label="Sample figures from the Sample School">
-      <div className="absolute -bottom-8 left-0 z-10 w-44 rounded-2xl bg-white p-3 shadow-xl ring-1 ring-ink-900/5 motion-safe:animate-float sm:-left-2 sm:w-52">
-        <div className="flex items-center gap-3">
-          <svg viewBox="0 0 64 64" className="size-12 shrink-0" aria-hidden="true">
-            <circle cx="32" cy="32" r="26" fill="none" stroke="#ccfbf1" strokeWidth="8" />
-            <circle
-              cx="32" cy="32" r="26" fill="none" stroke="#0f766e" strokeWidth="8" strokeLinecap="round"
-              strokeDasharray={ring} strokeDashoffset={ring * (1 - present / 100)} transform="rotate(-90 32 32)"
-            />
-          </svg>
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-ink-600">Present today</p>
-            <p className="text-2xl font-bold tabular-nums text-ink-950">{present}%</p>
-          </div>
-        </div>
-        <SampleLabel className="mt-2 inline-block" />
-      </div>
-      <div className="absolute -top-4 right-0 z-10 w-44 rounded-2xl bg-white p-3 shadow-xl ring-1 ring-ink-900/5 motion-safe:animate-float-slow sm:-right-2 sm:w-52">
-        <p className="text-xs font-medium text-ink-600">Fees collected this month</p>
-        <p className="mt-0.5 text-xl font-bold tabular-nums text-brand-800 sm:text-2xl">₹{collected.toLocaleString('en-IN')}</p>
-        <SampleLabel className="mt-2 inline-block" />
-      </div>
-    </div>
   )
 }
 
@@ -157,11 +111,11 @@ function ShotCard({ shot, title, onOpen }: { shot: Shot; title: string; onOpen: 
   )
 }
 
-/** A small photo crop on each sign-in card (2026-11-09); the student card reuses a crop. */
-const DOOR_PHOTO = { principal: PHOTOS.principal, staff: PHOTOS.teacher, parent: PHOTOS.parent, student: PHOTOS.hands } as const
-
-/** A real photo beside each tab's heading (2026-11-09). */
-const ROLE_PHOTO = { principal: PHOTOS.principal, teacher: PHOTOS.teacher, parent: PHOTOS.parent } as const
+/**
+ * A real photo beside each tab's heading (2026-11-09). The principal's tab
+ * shows the woman at her laptop, not the man on the owners' card above.
+ */
+const ROLE_PHOTO = { principal: PHOTOS.officeHero, teacher: PHOTOS.teacher, parent: PHOTOS.parent } as const
 
 /** Principal, Teacher, Parent: one tab at a time. Arrow keys move between tabs; a swipe does on a phone. */
 function Showcase() {
@@ -257,7 +211,7 @@ function Showcase() {
  */
 export function LandingPage() {
   const [demoOpen, setDemoOpen] = useState(false)
-  const [demoSchoolOpen, setDemoSchoolOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const [enlarged, setEnlarged] = useState<(typeof KEY_SHOTS)[number] | null>(null)
   const openDemo = () => setDemoOpen(true)
   const scrolled = useScrolled()
@@ -297,7 +251,18 @@ export function LandingPage() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
-            <ThemeToggle />
+            {/* On a phone the bar is full: light and dark move into the menu. */}
+            <div className="hidden sm:block"><ThemeToggle /></div>
+            <button
+              type="button"
+              aria-expanded={menuOpen}
+              aria-controls="section-menu"
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              onClick={() => setMenuOpen((open) => !open)}
+              className="inline-flex size-11 items-center justify-center rounded-lg text-ink-700 transition-colors hover:bg-ink-100 lg:hidden"
+            >
+              {menuOpen ? <X className="size-5" aria-hidden="true" /> : <MenuIcon className="size-5" aria-hidden="true" />}
+            </button>
             <button
               type="button"
               onClick={openDemo}
@@ -307,7 +272,7 @@ export function LandingPage() {
             </button>
             <Menu
               label="Sign in"
-              triggerClassName="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-navy-900 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-navy-800"
+              triggerClassName="efs-btn-lift inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-linear-to-r from-navy-950 to-navy-800 px-4 text-sm font-semibold text-white shadow-sm"
               trigger={
                 <>
                   Sign in
@@ -323,6 +288,26 @@ export function LandingPage() {
             />
           </div>
         </div>
+        {/* Phones and tablets: the same sections, sliding down under the bar. */}
+        {menuOpen && (
+          <nav id="section-menu" aria-label="Sections" onKeyDown={(e) => { if (e.key === 'Escape') setMenuOpen(false) }}
+            className="border-t border-ink-200 bg-white px-4 pb-4 pt-2 shadow-lg motion-safe:animate-[efs-drop_180ms_ease-out] lg:hidden">
+            <ul className="mx-auto max-w-6xl">
+              {NAV.map((item) => (
+                <li key={item.href}>
+                  <a href={item.href} onClick={() => setMenuOpen(false)}
+                    className="flex min-h-12 items-center rounded-lg px-3 text-base font-medium text-ink-800 hover:bg-ink-100">
+                    {item.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <div className="mx-auto mt-1 flex max-w-6xl items-center justify-between border-t border-ink-200 px-3 pt-3 sm:hidden">
+              <span className="text-sm font-medium text-ink-700">Light or dark</span>
+              <ThemeToggle />
+            </div>
+          </nav>
+        )}
       </header>
 
       <main id="main" tabIndex={-1} className="outline-none">
@@ -351,14 +336,6 @@ export function LandingPage() {
               </p>
               <div ref={heroCta} className="mt-8 flex flex-wrap gap-3">
                 <DemoButton onClick={openDemo} />
-                <button
-                  type="button"
-                  onClick={() => setDemoSchoolOpen(true)}
-                  className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-6 text-base font-semibold text-navy-900 shadow-sm ring-1 ring-ink-300 transition-all hover:bg-ink-50 motion-safe:hover:-translate-y-0.5"
-                >
-                  <Sparkles className="size-4 text-violet-700" aria-hidden="true" />
-                  Try demo school
-                </button>
               </div>
               <ul className="mt-9 grid max-w-xl gap-3 sm:grid-cols-3">
                 {[
@@ -374,11 +351,9 @@ export function LandingPage() {
               </ul>
             </div>
 
-            <div className="relative min-w-0 px-2 pt-6 sm:px-6">
-              {/* A real photo (owner, 2026-11-09): the school office, where the work starts. */}
-              <Photo photo={PHOTOS.officeHero} eager sizes="(min-width: 1024px) 460px, 90vw"
-                className="mx-auto block aspect-[4/5] h-auto w-full max-w-md rounded-3xl shadow-xl ring-1 ring-ink-200/70" />
-              <PreviewCards />
+            <div className="relative min-w-0 pt-4 sm:px-4">
+              {/* The real app (owner, 2026-11-09): a laptop and a phone, from the demo school. */}
+              <HeroDevices />
             </div>
           </div>
         </section>
@@ -386,67 +361,14 @@ export function LandingPage() {
         {/* ------------------------------------------------------- demo video */}
         <DemoVideo />
 
-        {/* ------------------------------------------- everything in one place */}
-        <SchoolHub />
+        {/* --------------------------------------------- why schools choose us */}
+        <WhyChooseUs />
 
-        {/* ------------------------------------------------------- key screens */}
-        <section id="screens" aria-labelledby="screens-title" className="scroll-mt-20">
-          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20" data-reveal>
-            <SectionHeading
-              id="screens-title"
-              eyebrow="Product"
-              title="The real app, not a mock-up"
-              intro="Captured from the app itself, using a made-up Sample School: the names and figures are invented. Open any card to see it full size."
-            />
-            <ul className="mx-auto mt-10 grid max-w-5xl gap-5 sm:grid-cols-3">
-              {KEY_SHOTS.map((shot) => (
-                <ShotCard key={shot.key} shot={shot} title={shot.title} onOpen={() => setEnlarged(shot)} />
-              ))}
-            </ul>
-          </div>
-        </section>
+        {/* ---------------------------------------------------- who it is for */}
+        <WhoItsFor />
 
-        {/* ---------------------------------------------------------- showcase */}
-        <section aria-labelledby="showcase-title" className="bg-linear-to-b from-ink-50 to-brand-50/60">
-          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20" data-reveal>
-            <SectionHeading id="showcase-title" eyebrow="For everyone at school" title="One system, three points of view" />
-            <div className="mt-10">
-              <Showcase />
-            </div>
-          </div>
-        </section>
-
-        {/* ----------------------------------------------------------- sign in */}
-        <section id="sign-in" aria-labelledby="sign-in-title" className="scroll-mt-20">
-          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6" data-reveal>
-            <SectionHeading id="sign-in-title" eyebrow="Already with us?" title="Sign in to your portal" intro="Use the email and password your school gave you." />
-            <ul className="mt-10 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-              {PORTALS.map((portal) => (
-                <li key={portal.key}>
-                  <Link
-                    to={`${portal.door}?as=${portal.key}`}
-                    aria-label={`Sign in as ${portal.title}`}
-                    aria-describedby={`door-${portal.key}`}
-                    className={`group relative flex h-full min-h-44 flex-col overflow-hidden rounded-3xl bg-linear-to-br p-5 text-white shadow-lg transition-all hover:shadow-2xl motion-safe:hover:-translate-y-1.5 sm:p-6 ${DOOR_STYLE[portal.key]}`}
-                  >
-                    {/* A small photo crop for that portal (2026-11-09). */}
-                    <Photo photo={DOOR_PHOTO[portal.key]} decorative sizes="64px"
-                      className="pointer-events-none absolute right-4 top-4 size-12 rounded-2xl ring-2 ring-white/40 sm:size-16" />
-                    <span className="flex size-12 items-center justify-center rounded-2xl bg-white/15">
-                      <portal.icon className="size-6" aria-hidden="true" />
-                    </span>
-                    <span className="mt-4 text-lg font-bold sm:text-xl">{portal.title}</span>
-                    <span id={`door-${portal.key}`} className="mt-1 flex-1 text-sm leading-snug text-white/90">{portal.blurb}</span>
-                    <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold">
-                      Sign in
-                      <ArrowRight className="size-4 transition-transform motion-safe:group-hover:translate-x-1" aria-hidden="true" />
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
+        {/* ---------------------------------------- everything in one place */}
+        <FeatureCards />
 
         {/* ---------------------------------------------------------- features */}
         <section id="features" aria-labelledby="features-title" data-fixed-colors className="scroll-mt-16 bg-linear-to-br from-navy-950 via-navy-900 to-brand-900 text-white">
@@ -466,9 +388,10 @@ export function LandingPage() {
               ))}
             </ul>
             <div className="mt-10 grid gap-5 md:grid-cols-2">
-              {FEATURE_GROUPS.map((group) => (
+              {FEATURE_GROUPS.map((group, i) => (
                 <section
                   key={group.key}
+                  {...rise(i)}
                   aria-labelledby={`group-${group.key}`}
                   className="rounded-3xl bg-white p-5 text-ink-900 shadow-lg transition-all hover:shadow-2xl motion-safe:hover:-translate-y-1 sm:p-6"
                 >
@@ -505,11 +428,11 @@ export function LandingPage() {
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20" data-reveal>
             <SectionHeading id="how-title" eyebrow="How it works" title="From demo to your first day" intro="Set up with you, not left to you." />
             <div className="mt-10 grid items-center gap-10 lg:grid-cols-[1fr_1.3fr]">
-              <Photo photo={PHOTOS.setupTogether} sizes="(min-width: 1024px) 420px, 90vw"
-                className="mx-auto block aspect-[4/5] h-auto w-full max-w-sm rounded-3xl shadow-lg ring-1 ring-ink-200/70" />
+              <Photo photo={PHOTOS.setupLaptop} sizes="(min-width: 1024px) 440px, 90vw"
+                className="mx-auto block aspect-[3/2] h-auto w-full max-w-lg rounded-3xl shadow-lg ring-1 ring-ink-200/70" />
               <ol className="grid gap-4 sm:grid-cols-2">
                 {STEPS.map((step, i) => (
-                  <li key={step.title} className="rounded-2xl border border-ink-200/80 bg-white p-5 transition-all hover:shadow-lg motion-safe:hover:-translate-y-1">
+                  <li key={step.title} {...rise(i)} className="rounded-2xl border border-ink-200/80 bg-white p-5 transition-all hover:shadow-lg motion-safe:hover:-translate-y-1">
                     <span className={`flex size-10 items-center justify-center rounded-full text-base font-bold text-white ${['bg-brand-700', 'bg-teal-700', 'bg-orange-700', 'bg-violet-700'][i]}`} aria-hidden="true">
                       {i + 1}
                     </span>
@@ -536,8 +459,8 @@ export function LandingPage() {
               intro="What is in place today. We list nothing we have not built and tested."
             />
             <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {SECURITY_FACTS.map((fact) => (
-                <li key={fact.title} className="rounded-2xl bg-white/[0.07] p-5 ring-1 ring-white/15 transition-colors hover:bg-white/[0.11]">
+              {SECURITY_FACTS.map((fact, i) => (
+                <li key={fact.title} {...rise(i)} className="rounded-2xl bg-white/[0.07] p-5 ring-1 ring-white/15 transition-colors hover:bg-white/[0.11]">
                   <h3 className="flex items-center gap-2 font-semibold">
                     <ShieldCheck className="size-5 shrink-0 text-teal-200" aria-hidden="true" />
                     {fact.title}
@@ -581,6 +504,65 @@ export function LandingPage() {
             </div>
           </div>
         </section>
+
+        {/* ------------------------------------------------------- key screens */}
+        <section id="screens" aria-labelledby="screens-title" className="scroll-mt-20">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20" data-reveal>
+            <SectionHeading
+              id="screens-title"
+              eyebrow="Product"
+              title="The real app, not a mock-up"
+              intro="Captured from the app itself, using a made-up Sample School: the names and figures are invented. Open any card to see it full size."
+            />
+            <ul className="mx-auto mt-10 grid max-w-5xl gap-5 sm:grid-cols-3">
+              {KEY_SHOTS.map((shot) => (
+                <ShotCard key={shot.key} shot={shot} title={shot.title} onOpen={() => setEnlarged(shot)} />
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* ---------------------------------------------------------- showcase */}
+        <section aria-labelledby="showcase-title" className="bg-linear-to-b from-ink-50 to-brand-50/60">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20" data-reveal>
+            <SectionHeading id="showcase-title" eyebrow="For everyone at school" title="One system, three points of view" />
+            <div className="mt-10">
+              <Showcase />
+            </div>
+          </div>
+        </section>
+
+        {/* ----------------------------------------------------------- sign in */}
+        <section id="sign-in" aria-labelledby="sign-in-title" className="scroll-mt-20">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6" data-reveal>
+            <SectionHeading id="sign-in-title" eyebrow="Already with us?" title="Sign in to your portal" intro="Use the email and password your school gave you." />
+            <ul className="mt-10 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+              {PORTALS.map((portal, i) => (
+                <li key={portal.key} {...rise(i)}>
+                  <Link
+                    to={`${portal.door}?as=${portal.key}`}
+                    aria-label={`Sign in as ${portal.title}`}
+                    aria-describedby={`door-${portal.key}`}
+                    className={`group relative flex h-full min-h-44 flex-col overflow-hidden rounded-3xl bg-linear-to-br p-5 text-white shadow-lg transition-all hover:shadow-2xl motion-safe:hover:-translate-y-1.5 sm:p-6 ${DOOR_STYLE[portal.key]}`}
+                  >
+                    <span className="flex size-12 items-center justify-center rounded-2xl bg-white/15">
+                      <portal.icon className="size-6" aria-hidden="true" />
+                    </span>
+                    <span className="mt-4 text-lg font-bold sm:text-xl">{portal.title}</span>
+                    <span id={`door-${portal.key}`} className="mt-1 flex-1 text-sm leading-snug text-white/90">{portal.blurb}</span>
+                    <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold">
+                      Sign in
+                      <ArrowRight className="size-4 transition-transform motion-safe:group-hover:translate-x-1" aria-hidden="true" />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------------- plans */}
+        <PlansSection onBookDemo={openDemo} />
 
         {/* ------------------------------------------------------------- about */}
         <section id="about" aria-labelledby="about-title" className="scroll-mt-16">
@@ -688,11 +670,6 @@ export function LandingPage() {
         </div>
         <div className="relative border-t border-ink-200/70 py-5 text-center text-xs text-ink-600">
           <p>© {new Date().getFullYear()} {BRAND_NAME}</p>
-          <p className="mt-1 px-12">
-            Photos: {PHOTO_CREDITS.join(', ')} on{' '}
-            <a href="https://www.pexels.com" target="_blank" rel="noopener noreferrer" className="underline hover:text-ink-900">Pexels</a>.
-            {' '}Photos are for illustration.
-          </p>
           {/* The platform operator's door (owner, 2026-11-07): a lock only, no words. */}
           <Link to="/platform/sign-in" aria-label="Platform sign-in" title="Platform sign-in"
             className="absolute bottom-4 right-4 rounded-md p-1.5 text-ink-300 hover:bg-ink-100 hover:text-ink-600 sm:right-6">
@@ -711,46 +688,15 @@ export function LandingPage() {
           type="button"
           onClick={openDemo}
           tabIndex={showStickyCta ? 0 : -1}
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-linear-to-r from-brand-700 to-brand-600 text-base font-semibold text-white shadow-lg shadow-brand-700/30"
+          className="efs-btn-main flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-base font-semibold text-white"
         >
           Book a demo
-          <ArrowRight className="size-5" aria-hidden="true" />
+          <ArrowRight className="efs-arrow size-5" aria-hidden="true" />
         </button>
       </div>
 
       <WhatsAppButton />
       <BookDemoDialog open={demoOpen} onClose={() => setDemoOpen(false)} />
-
-      <Modal
-        open={demoSchoolOpen}
-        onClose={() => setDemoSchoolOpen(false)}
-        title="The demo school is being prepared"
-        description="A school you can sign into and click around, with sample data in it."
-      >
-        <p className="text-sm text-ink-700">
-          It is not open yet. Until it is, see the real screens below, or book a free demo and we will show you the
-          app on a call with classes and fees like yours.
-        </p>
-        <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <a
-            href="#screens"
-            onClick={() => setDemoSchoolOpen(false)}
-            className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold text-brand-800 hover:bg-brand-50"
-          >
-            See the screens
-          </a>
-          <button
-            type="button"
-            onClick={() => {
-              setDemoSchoolOpen(false)
-              setDemoOpen(true)
-            }}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"
-          >
-            Book a free demo
-          </button>
-        </div>
-      </Modal>
 
       <Modal open={enlarged !== null} onClose={() => setEnlarged(null)} title={enlarged?.title ?? 'Screenshot'} size="md">
         {enlarged && (

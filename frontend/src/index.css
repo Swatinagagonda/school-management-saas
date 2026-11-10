@@ -282,6 +282,11 @@
     0%, 100% { transform: scale(1); }
     50% { transform: scale(1.08); }
   }
+  /* The main page's phone menu slides down (only where motion is welcome). */
+  @keyframes efs-drop {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: none; }
+  }
 
   /* Scroll-in: useReveal adds .reveal-armed only to sections still below the
      screen, and only where motion is welcome, then .reveal-shown as each one
@@ -297,14 +302,78 @@
     transition: opacity 400ms var(--ease-out-soft), transform 400ms var(--ease-out-soft);
   }
 
+  /* Main-page buttons (owner, 2026-11-09). The main one: a gradient that
+     shifts on hover, a soft glow, a small lift, and an arrow that nudges now
+     and then. The others: a lift and an arrow that slides on hover. */
+  .efs-btn-main {
+    background-image: linear-gradient(110deg, var(--color-brand-700), var(--color-brand-600) 45%, var(--color-violet-600));
+    background-size: 180% 100%;
+    background-position: 0% 50%;
+    box-shadow: 0 10px 28px -10px color-mix(in oklab, var(--color-brand-600) 70%, transparent),
+      0 0 0 1px color-mix(in oklab, var(--color-brand-700) 40%, transparent);
+    transition: background-position 500ms var(--ease-out-soft), box-shadow 300ms var(--ease-out-soft),
+      transform 200ms var(--ease-out-soft);
+  }
+  .efs-btn-main:hover {
+    background-position: 100% 50%;
+    box-shadow: 0 16px 36px -10px color-mix(in oklab, var(--color-violet-600) 65%, transparent),
+      0 0 24px 2px color-mix(in oklab, var(--color-brand-500) 35%, transparent);
+    transform: translateY(-2px);
+  }
+  .efs-btn-main .efs-arrow {
+    animation: efs-nudge 3.2s var(--ease-out-soft) 1.2s infinite;
+  }
+  .efs-btn-main:hover .efs-arrow,
+  .efs-btn-lift:hover .efs-arrow {
+    animation: none;
+    transform: translateX(4px);
+  }
+  .efs-arrow {
+    transition: transform 200ms var(--ease-out-soft);
+  }
+  .efs-btn-lift {
+    transition: transform 200ms var(--ease-out-soft), box-shadow 200ms var(--ease-out-soft),
+      background-color 200ms, color 200ms;
+  }
+  .efs-btn-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px -12px rgb(15 23 42 / 0.45);
+  }
+  @keyframes efs-nudge {
+    0%, 70%, 100% { transform: translateX(0); }
+    80% { transform: translateX(4px); }
+    90% { transform: translateX(0); }
+  }
+
+  /* Cards rise one after another as their section scrolls in. Only inside a
+     section useReveal armed, so never above the fold, never without motion. */
+  .reveal-shown [data-rise] {
+    animation: efs-rise 520ms var(--ease-out-soft) backwards;
+    animation-delay: calc(var(--rise-i, 0) * 70ms + 80ms);
+  }
+  @keyframes efs-rise {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: none; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .efs-float,
-    .efs-pulse {
+    .efs-pulse,
+    .efs-btn-main .efs-arrow,
+    .reveal-shown [data-rise] {
       animation: none;
     }
     .reveal-armed {
       opacity: 1;
       transform: none;
+    }
+    .efs-btn-main,
+    .efs-btn-main:hover,
+    .efs-btn-lift:hover,
+    .efs-btn-main:hover .efs-arrow,
+    .efs-btn-lift:hover .efs-arrow {
+      transform: none;
+      transition: none;
     }
   }
 }

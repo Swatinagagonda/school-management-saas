@@ -1,0 +1,225 @@
+import { useQuery } from '@tanstack/react-query'
+import {
+  ArrowRight,
+  Award,
+  BookOpenCheck,
+  CalendarRange,
+  Check,
+  ClipboardCheck,
+  GraduationCap,
+  HandHelping,
+  IndianRupee,
+  Lock,
+  Megaphone,
+  Receipt,
+  Smartphone,
+  UsersRound,
+  WalletCards,
+  type LucideIcon,
+} from 'lucide-react'
+import { fetchPublicPlans, type PublicPlan } from '@/api/endpoints/demo'
+import { AUDIENCES, WHY_POINTS } from './content'
+import { rise } from './motion'
+import { Photo } from './Photo'
+import { PHOTOS, type LandingPhoto } from './photos'
+import { SectionHeading } from './SectionHeading'
+
+/*
+ * The main page's newer sections (owner, 2026-11-09). Everything said here is
+ * true today: no numbers, customers or testimonials are invented. Sections
+ * rise gently as they scroll in (data-reveal), and not at all with reduced
+ * motion.
+ */
+
+// ---------------------------------------------------------------------------
+// Why schools choose us
+// ---------------------------------------------------------------------------
+
+const WHY_ICON: Record<(typeof WHY_POINTS)[number]['key'], { icon: LucideIcon; tone: string }> = {
+  india: { icon: IndianRupee, tone: 'bg-orange-100 text-orange-700' },
+  phone: { icon: Smartphone, tone: 'bg-brand-100 text-brand-700' },
+  parents: { icon: UsersRound, tone: 'bg-teal-100 text-teal-700' },
+  private: { icon: Lock, tone: 'bg-violet-100 text-violet-700' },
+  together: { icon: HandHelping, tone: 'bg-emerald-100 text-emerald-700' },
+  pay: { icon: WalletCards, tone: 'bg-rose-100 text-rose-700' },
+}
+
+export function WhyChooseUs() {
+  return (
+    <section id="why" aria-labelledby="why-title" className="scroll-mt-16">
+      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20" data-reveal>
+        <SectionHeading id="why-title" eyebrow="Why schools choose us" title="Simple for the office, clear for every family" />
+        <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {WHY_POINTS.map((point, i) => {
+            const { icon: Icon, tone } = WHY_ICON[point.key]
+            return (
+              <li key={point.key} {...rise(i)} className="rounded-2xl border border-ink-200/80 bg-white p-6 transition-all hover:shadow-lg motion-safe:hover:-translate-y-1">
+                <span className={`flex size-12 items-center justify-center rounded-2xl ${tone}`}>
+                  <Icon className="size-6" aria-hidden="true" />
+                </span>
+                <h3 className="mt-4 text-lg font-bold text-ink-950">{point.title}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-ink-600">{point.blurb}</p>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    </section>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Who it's for
+// ---------------------------------------------------------------------------
+
+/** Each card's photo. The teacher's is a wider crop than her round role-tab picture. */
+const AUDIENCE_PHOTO: Record<(typeof AUDIENCES)[number]['key'], LandingPhoto> = {
+  owners: PHOTOS.principal,
+  office: PHOTOS.officeStaff,
+  teachers: PHOTOS.teacherReading,
+  parents: PHOTOS.parentPhone,
+}
+
+export function WhoItsFor() {
+  return (
+    <section id="who" aria-labelledby="who-title" className="scroll-mt-16 bg-linear-to-b from-brand-50/60 to-white">
+      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20" data-reveal>
+        <SectionHeading id="who-title" eyebrow="Who it’s for" title="Everyone at school, each with their own view" />
+        <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {AUDIENCES.map((who, i) => (
+            <li key={who.key} {...rise(i)} className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-ink-200/70 transition-all hover:shadow-lg motion-safe:hover:-translate-y-1">
+              <Photo photo={AUDIENCE_PHOTO[who.key]} sizes="(min-width: 1024px) 270px, (min-width: 640px) 45vw, 92vw"
+                className="block aspect-[4/3] h-auto w-full object-cover" />
+              <div className="p-5">
+                <h3 className="text-lg font-bold text-ink-950">{who.title}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-ink-600">{who.blurb}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Everything in one place: colourful cards, one colour and icon each
+// ---------------------------------------------------------------------------
+
+interface FeatureCard {
+  key: string
+  title: string
+  icon: LucideIcon
+  /** The card's colour: a soft wash with its border, and a solid icon tile. */
+  card: string
+  tile: string
+  points: string[]
+}
+
+const FEATURE_CARDS: FeatureCard[] = [
+  { key: 'students', title: 'Students', icon: GraduationCap, card: 'bg-brand-50 border-brand-200', tile: 'bg-brand-600',
+    points: ['Admission in three steps, with the admission form and receipt', 'Documents received, with a proof to print', 'ID cards for a whole section', 'Admit many at once from Excel'] },
+  { key: 'attendance', title: 'Attendance', icon: ClipboardCheck, card: 'bg-teal-50 border-teal-200', tile: 'bg-teal-600',
+    points: ['Mark the day in a few taps: All present, then the absentees', 'Monthly attendance, downloadable as Excel', 'Staff check in with the QR code on their ID card'] },
+  { key: 'exams', title: 'Exams & results', icon: Award, card: 'bg-orange-50 border-orange-200', tile: 'bg-orange-600',
+    points: ['Exams, papers and marks entry by subject teacher', 'Ranked results and the Result register', 'Marksheets with the class teacher’s remark'] },
+  { key: 'fees', title: 'Fees & receipts', icon: Receipt, card: 'bg-violet-50 border-violet-200', tile: 'bg-violet-600',
+    points: ['Fee bills for a class in one go', 'Collect fees and print the receipt', 'Daily collection and who still owes'] },
+  { key: 'staff', title: 'Staff & salary', icon: UsersRound, card: 'bg-emerald-50 border-emerald-200', tile: 'bg-emerald-600',
+    points: ['Add staff in four steps, with their documents', 'Salary slips worked out from attendance', 'Leave requests and approvals'] },
+  { key: 'timetable', title: 'Timetable', icon: CalendarRange, card: 'bg-sky-50 border-sky-200', tile: 'bg-sky-600',
+    points: ['Class and teacher timetables', 'Your own period timings', 'Exam timetables and admit cards to print'] },
+  { key: 'notices', title: 'Notices & homework', icon: Megaphone, card: 'bg-rose-50 border-rose-200', tile: 'bg-rose-600',
+    points: ['Notices to staff, parents or one class', 'Homework posted by the teacher', 'Saved as a draft until you publish'] },
+  { key: 'portal', title: 'Parent portal', icon: BookOpenCheck, card: 'bg-indigo-50 border-indigo-200', tile: 'bg-indigo-600',
+    points: ['Attendance, homework and results for their own child', 'Fee bills and receipts', 'Notices from the school'] },
+]
+
+export function FeatureCards() {
+  return (
+    <section aria-labelledby="cards-title" className="bg-white">
+      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20" data-reveal>
+        <SectionHeading id="cards-title" eyebrow="All in one place" title="Everything your school runs, together" />
+        <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {FEATURE_CARDS.map((f, i) => (
+            <li key={f.key} {...rise(i)} className={`rounded-2xl border p-5 transition-all hover:shadow-lg motion-safe:hover:-translate-y-1 ${f.card}`}>
+              <span className={`flex size-11 items-center justify-center rounded-xl text-white shadow-sm ${f.tile}`}>
+                <f.icon className="size-5" aria-hidden="true" />
+              </span>
+              <h3 className="mt-4 text-base font-bold text-ink-950">{f.title}</h3>
+              <ul className="mt-2 space-y-1.5">
+                {f.points.map((p) => (
+                  <li key={p} className="flex gap-2 text-sm leading-snug text-ink-700">
+                    <Check className="mt-0.5 size-3.5 shrink-0 text-ink-500" aria-hidden="true" />
+                    {p}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Plans: the real limits and features, "Price coming soon"
+// ---------------------------------------------------------------------------
+
+function limit(value: number | null, noun: string): string {
+  return value == null ? `No set limit on ${noun}` : `Up to ${value.toLocaleString('en-IN')} ${noun}`
+}
+
+export function PlansSection({ onBookDemo }: { onBookDemo: () => void }) {
+  const query = useQuery({ queryKey: ['public', 'plans'], queryFn: fetchPublicPlans, staleTime: 5 * 60_000 })
+  return (
+    <section id="plans" aria-labelledby="plans-title" className="scroll-mt-16 bg-ink-50">
+      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20" data-reveal>
+        <SectionHeading id="plans-title" eyebrow="Plans" title="A plan for every size of school"
+          intro="Pay monthly or yearly. Every plan has the whole school system; they differ in size and extras." />
+        {query.isPending ? (
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4" aria-busy="true" aria-label="Loading plans">
+            {[0, 1, 2, 3].map((i) => <div key={i} className="h-64 animate-pulse rounded-3xl bg-white ring-1 ring-ink-200/70" />)}
+          </div>
+        ) : query.isError || query.data.length === 0 ? (
+          <p className="mx-auto mt-10 max-w-xl text-center text-ink-700">
+            The plans could not be loaded just now. Book a free demo and we will go through them with you.
+          </p>
+        ) : (
+          <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {query.data.map((plan, i) => <PlanCard key={plan.code} index={i} plan={plan} onBookDemo={onBookDemo} />)}
+          </ul>
+        )}
+      </div>
+    </section>
+  )
+}
+
+function PlanCard({ plan, index, onBookDemo }: { plan: PublicPlan; index: number; onBookDemo: () => void }) {
+  const lines = [
+    limit(plan.maxStudents, 'students'),
+    limit(plan.maxStaff, 'staff'),
+    plan.maxCampuses === 1 ? 'One campus' : `Up to ${plan.maxCampuses} campuses`,
+    ...plan.features,
+  ]
+  return (
+    <li {...rise(index)} className="flex flex-col rounded-3xl bg-white p-6 shadow-sm ring-1 ring-ink-200/70 transition-all hover:shadow-lg motion-safe:hover:-translate-y-1">
+      <h3 className="text-lg font-bold text-ink-950">{plan.name}</h3>
+      <p className="mt-2 text-sm font-semibold text-brand-700">Price coming soon</p>
+      <ul className="mt-4 flex-1 space-y-2">
+        {lines.map((line) => (
+          <li key={line} className="flex gap-2 text-sm text-ink-700">
+            <Check className="mt-0.5 size-4 shrink-0 text-teal-700" aria-hidden="true" />
+            {line}
+          </li>
+        ))}
+      </ul>
+      <button type="button" onClick={onBookDemo}
+        className="efs-btn-lift mt-6 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-white px-4 text-sm font-semibold text-brand-800 ring-1 ring-brand-200 hover:bg-brand-50">
+        Ask about {plan.name}
+        <ArrowRight className="efs-arrow size-4" aria-hidden="true" />
+      </button>
+    </li>
+  )
+}
