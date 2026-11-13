@@ -340,7 +340,8 @@ class FeeServiceTest {
         @Test
         @DisplayName("the fee bill check: fees due by the fee setup's frequency, and whether bills exist")
         void billingCheck() {
-            java.time.YearMonth thisMonth = java.time.YearMonth.from(clock.today());
+            // "Today" is the school's own day, so it is asked inside the school (2026-11-13).
+            java.time.YearMonth thisMonth = java.time.YearMonth.from(as(() -> clock.today()));
             java.time.YearMonth lastMonth = thisMonth.minusMonths(1);
             // The check looks at last month and this month inside the school year, so it needs both inside it.
             org.junit.jupiter.api.Assumptions.assumeTrue(
