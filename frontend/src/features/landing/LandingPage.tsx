@@ -264,6 +264,15 @@ export function LandingPage() {
   const scrolled = useScrolled()
   useReveal()
 
+  // Escape closes the phone menu wherever focus is (2026-11-13): right after the menu button is
+  // tapped, focus is still on the button, outside the menu's own key handler.
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false) }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [menuOpen])
+
   // The phone's sticky "Book a demo" shows once the hero's own buttons have scrolled away.
   const heroCta = useRef<HTMLDivElement>(null)
   const [showStickyCta, setShowStickyCta] = useState(false)
