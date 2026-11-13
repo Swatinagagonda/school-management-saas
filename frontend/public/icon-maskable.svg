@@ -1,14 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" role="img" aria-label="EasyFlowSchool">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1d4ed8"/>
-      <stop offset="1" stop-color="#0d9488"/>
-    </linearGradient>
-  </defs>
-  <!-- Full bleed: the system crops it to its own shape; the E stays in the safe middle 80%. -->
-  <rect width="40" height="40" fill="url(#g)"/>
-  <g transform="translate(20 20) scale(0.8) translate(-20 -20)">
-  <path d="M27.5 11.5h-11a3.5 3.5 0 0 0-3.5 3.5v10a3.5 3.5 0 0 0 3.5 3.5h11" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M13 20c2.4-2.6 4.6-2.6 7 0s4.6 2.6 7 0" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="EasyFlowSchool">
+  <!-- Full bleed: the system crops it to its own shape; the mark stays in the safe middle 80%. -->
+  <rect width="64" height="64" fill="#fff"/>
+  <g transform="translate(32 33) scale(0.76) translate(-32 -33)">
+    <path d="M32 50.5C30.6 45 30.3 39.5 31.3 34.5 31.9 31.5 32 28.5 32 25" fill="none" stroke="#7a4a21" stroke-width="4.4" stroke-linecap="round"/>
+    <path d="M31.6 36C29 33 26 31.6 22.5 31" fill="none" stroke="#7a4a21" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M31.9 33C34.6 30.3 37.6 29.2 41.4 29" fill="none" stroke="#7a4a21" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M0 0C2.2-3.6 6.6-4.4 10 0 6.6 4.4 2.2 3.6 0 0Z" fill="#7dbb2e" transform="translate(28.0 24.0) rotate(-180) scale(1.75)"/>
+    <path d="M0 0C2.2-3.6 6.6-4.4 10 0 6.6 4.4 2.2 3.6 0 0Z" fill="#3f8f2a" transform="translate(29.17 21.17) rotate(-135) scale(1.75)"/>
+    <path d="M0 0C2.2-3.6 6.6-4.4 10 0 6.6 4.4 2.2 3.6 0 0Z" fill="#7dbb2e" transform="translate(32.0 20.0) rotate(-90) scale(1.75)"/>
+    <path d="M0 0C2.2-3.6 6.6-4.4 10 0 6.6 4.4 2.2 3.6 0 0Z" fill="#3f8f2a" transform="translate(34.83 21.17) rotate(-45) scale(1.75)"/>
+    <path d="M0 0C2.2-3.6 6.6-4.4 10 0 6.6 4.4 2.2 3.6 0 0Z" fill="#7dbb2e" transform="translate(36.0 24.0) rotate(0) scale(1.75)"/>
+    <path d="M31 51C25.5 46 16.5 44.4 7 45.2" fill="none" stroke="#1e3a6e" stroke-width="3.8" stroke-linecap="round"/>
+    <path d="M33 51C38.5 46 47.5 44.4 57 45.2" fill="none" stroke="#1e3a6e" stroke-width="3.8" stroke-linecap="round"/>
+    <path d="M32 59C26 54.5 16.5 53.3 7.5 54M32 59C38 54.5 47.5 53.3 56.5 54" fill="none" stroke="#1e3a6e" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 </svg>

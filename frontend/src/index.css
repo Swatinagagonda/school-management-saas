@@ -392,6 +392,14 @@
   html[data-theme="dark"] .efs-photo {
     filter: brightness(0.86);
   }
+/* The logo's book in dark mode (2026-11-10): navy pages would vanish on a
+   dark background, so they turn light blue and the gold a little brighter. */
+html[data-theme="dark"] .efs-logo,
+.efs-on-dark .efs-logo {
+  --efs-logo-book: #c7d7f5;
+  --efs-logo-gold: #f0c050;
+}
+
 /* Every main-page picture's space shows a soft tint until it loads (owner,
    2026-11-10), so a slow connection never leaves a blank hole. The space is
    already the picture's size (width and height are set), so nothing jumps. */
