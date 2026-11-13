@@ -45,9 +45,13 @@ public class ReadOnlyInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        if (READS.contains(request.getMethod()) || exempt(request.getRequestURI())) {
+        if (READS.contains(request.getMethod())) {
             return true;
         }
+        // The demo check comes before the sign-in and QR exemptions below
+        // (2026-11-13): those let a demo visitor change the demo principal's
+        // password and record a QR check-in. In the demo only signing in,
+        // signing out and refreshing pass (demoExempt).
         Optional<UserPrincipal> principal = currentUser.principal();
         if (principal.isEmpty() || principal.get().isPlatformUser() || principal.get().getSchoolId() == null) {
             return true;
@@ -64,6 +68,9 @@ public class ReadOnlyInterceptor implements HandlerInterceptor {
                 if (!demoExempt(request.getRequestURI())) {
                     throw new ReadOnlyException(DEMO_MESSAGE);
                 }
+                return;
+            }
+            if (exempt(request.getRequestURI())) {
                 return;
             }
             SubscriptionState state = gate.stateOf(school);
