@@ -138,9 +138,13 @@ describe('Printing a timetable', () => {
     renderAt('/print/timetable?sectionId=s1', <TimetablePrintPage />)
     const table = await screen.findByRole('table')
     expect(table).toHaveAttribute('data-font-pt', '9')
-    // One A4 landscape page with a 12 mm margin on all four sides: 273 x 186 mm inside it.
+    // One A4 landscape page with a 12 mm white edge on all four sides: 273 x 186 mm inside it.
     expect(screen.getByTestId('print-sheet').style.height).toBe('186mm')
     expect(screen.getByTestId('print-sheet').style.width).toBe('273mm')
-    expect(document.querySelector('style')!.textContent).toContain('size: A4 landscape; margin: 12mm;')
+    // Since 2026-11-06 the page itself has no margin (so the browser prints no date or address);
+    // a clear 12 mm border on the paper keeps the white edge.
+    const css = document.querySelector('style')!.textContent
+    expect(css).toContain('size: A4 landscape; margin: 0;')
+    expect(css).toContain('border: 12mm solid transparent')
   })
 })

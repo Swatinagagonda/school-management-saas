@@ -1,10 +1,14 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { BrandLockup, BrandMark, BRAND_NAME } from './brand'
-import css from '@/index.css?raw'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import favicon from '../../../public/favicon.svg?raw'
 import icon from '../../../public/icon.svg?raw'
 import maskable from '../../../public/icon-maskable.svg?raw'
+
+// Read from disk: tests run with css: false, so a ?raw import of CSS comes back empty (2026-11-13).
+const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf-8')
 
 /** The logo (owner's pick, 2026-11-10): a leafy tree growing from an open book. */
 const TRUNK = '#7a4a21'
@@ -31,7 +35,8 @@ describe('The EasyFlowSchool logo', () => {
   })
 
   it('lightens the book in dark mode so it never vanishes on a dark background', () => {
-    expect(css).toMatch(/html\[data-theme="dark"\] \.efs-logo \{\s*--efs-logo-book: #c7d7f5;\s*--efs-logo-gold: #f0c050;/)
+    // Shared with dark panels (.efs-on-dark) since 2026-11-11.
+    expect(css).toMatch(/html\[data-theme="dark"\] \.efs-logo,\s*\.efs-on-dark \.efs-logo \{\s*--efs-logo-book: #c7d7f5;\s*--efs-logo-gold: #f0c050;/)
   })
 
   it('keeps the name EasyFlowSchool beside it', () => {

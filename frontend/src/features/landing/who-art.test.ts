@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
@@ -7,7 +8,8 @@ import { describe, expect, it } from 'vitest'
  * shape, with nothing loaded from elsewhere and no invented numbers.
  */
 const FILES = ['who-owners', 'who-office', 'who-teachers', 'who-parents']
-const read = (name: string) => readFileSync(new URL(`../../../public/landing/art/${name}.svg`, import.meta.url), 'utf-8')
+// From the frontend folder: under jsdom, import.meta.url is not a file address (2026-11-13).
+const read = (name: string) => readFileSync(resolve(process.cwd(), `public/landing/art/${name}.svg`), 'utf-8')
 
 describe('Who it’s for drawings', () => {
   it.each(FILES)('%s is a small 4:3 SVG that loads nothing else', (name) => {
@@ -17,7 +19,8 @@ describe('Who it’s for drawings', () => {
     expect(svg).not.toMatch(/<image|href=|<script|url\(/)
     // No numbers written in the picture.
     const words = [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1])
-    for (const w of words) expect(w).not.toMatch(/\d/)
+    // Character codes like &#8377; (the rupee sign) are not numbers in the picture.
+    for (const w of words) expect((w ?? '').replace(/&#\d+;/g, '')).not.toMatch(/\d/)
   })
 
   it('each drawing shows its card’s work', () => {

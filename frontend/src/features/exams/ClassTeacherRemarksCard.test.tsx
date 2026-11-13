@@ -38,14 +38,15 @@ describe("Class teacher's remarks", () => {
     expect(await screen.findByText(/1 of 2 written/)).toBeInTheDocument()
     const save = screen.getByRole('button', { name: 'Save remark for Ananya Sharma' })
     expect(save).toBeDisabled()
-    await user.type(screen.getByLabelText(/Ananya Sharma/), 'Does well in Mathematics.')
+    // The Save button's label names the student too, so ask for the text box itself.
+    await user.type(screen.getByRole('textbox', { name: /Ananya Sharma/ }), 'Does well in Mathematics.')
     await user.click(save)
     await waitFor(() => expect(exams.saveRemark).toHaveBeenCalledWith('e1', 's1', 'Does well in Mathematics.'))
   })
 
   it('shows the saved remark, and offers no AI', async () => {
     renderCard()
-    expect(await screen.findByLabelText(/Ravi Kumar/)).toHaveValue('Works hard.')
+    expect(await screen.findByRole('textbox', { name: /Ravi Kumar/ })).toHaveValue('Works hard.')
     expect(screen.queryByRole('button', { name: /AI/ })).not.toBeInTheDocument()
   })
 

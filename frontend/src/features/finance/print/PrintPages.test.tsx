@@ -168,7 +168,9 @@ describe('printouts', () => {
     expect(screen.getByText(/not the total in the drawer/)).toBeInTheDocument()
     // One signature column, on the cash table rather than the collectors.
     expect(screen.getAllByText('Signature')).toHaveLength(1)
-    const vikram = screen.getAllByRole('row').find((row) => within(row).queryByText('Vikram Shetty') && within(row).queryByText('-₹1,000.00'))
+    // The amount can show more than once in a row (given out and the net), so count, don't single out.
+    const vikram = screen.getAllByRole('row').find((row) => within(row).queryAllByText('Vikram Shetty').length > 0
+      && within(row).queryAllByText('-₹1,000.00').length > 0)
     expect(vikram).toBeDefined()
     expect(screen.getByText('₹800.00')).toBeInTheDocument()
     expect(api.fetchDayCash).toHaveBeenCalledWith('2026-09-29', undefined)

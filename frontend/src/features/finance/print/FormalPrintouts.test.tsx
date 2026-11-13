@@ -15,6 +15,11 @@ vi.mock('@/api/client', async (importOriginal) => ({
 vi.mock('@/features/auth/AuthProvider', () => ({
   useAuth: () => ({ user: { firstName: 'Meena', lastName: 'Rao' } }),
 }))
+// "Printed by" reads the optional sign-in since 2026-11-10 (no conditional hook in printFrame).
+vi.mock('@/features/auth/authContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/auth/authContext')>()),
+  useOptionalAuth: () => ({ user: { firstName: 'Meena', lastName: 'Rao' } }),
+}))
 
 const api = vi.mocked(printApi)
 

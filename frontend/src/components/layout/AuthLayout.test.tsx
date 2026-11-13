@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import css from '@/index.css?raw'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { AuthLayout } from './AuthLayout'
 
 const art = () => document.querySelectorAll('[data-illustration]')
@@ -83,6 +84,8 @@ describe('AuthLayout plain panel', () => {
 
 describe('Logo on a dark panel', () => {
   it('lightens the book wherever efs-on-dark is set', () => {
+    // Read from disk: tests run with css: false, so a ?raw import of CSS comes back empty (2026-11-13).
+    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf-8')
     expect(css).toMatch(/\.efs-on-dark \.efs-logo\s*\{\s*--efs-logo-book: #c7d7f5;/)
   })
 })

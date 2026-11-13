@@ -147,6 +147,9 @@ beforeEach(() => {
   vi.clearAllMocks()
   signInAs(parentUser())
   api.fetchProfile.mockResolvedValue(profile)
+  // The shell picks the child from the dashboard: every test starts from the normal one, so none
+  // inherits another test's "no children" (2026-11-13).
+  api.fetchPortalDashboard.mockResolvedValue(dashboard)
 })
 
 /* ------------------------------------------------------------------ tests */

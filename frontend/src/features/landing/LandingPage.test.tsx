@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -302,7 +304,9 @@ describe('Homepage: features and the rest, honestly labelled', () => {
 
   it('shows the steps, the security facts, every question, and the office and parent drawings', async () => {
     renderLanding()
-    for (const step of STEPS) expect(screen.getByRole('heading', { level: 3, name: new RegExp(step.title) })).toBeInTheDocument()
+    // "Set up together" is also one of the six reasons, so look inside How it works.
+    const how = screen.getByRole('heading', { level: 2, name: 'From demo to your first day' }).closest('section') as HTMLElement
+    for (const step of STEPS) expect(within(how).getByRole('heading', { level: 3, name: new RegExp(step.title) })).toBeInTheDocument()
     for (const fact of SECURITY_FACTS) expect(screen.getByRole('heading', { level: 3, name: fact.title })).toBeInTheDocument()
     for (const item of FAQ) expect(screen.getByText(item.q)).toBeInTheDocument()
     expect(screen.getByRole('img', { name: PHOTOS.setupLaptop.alt })).toBeInTheDocument()
@@ -337,7 +341,9 @@ describe('Homepage: features and the rest, honestly labelled', () => {
   it('gives every picture a description, and every image a size so nothing jumps', () => {
     renderLanding()
     for (const img of document.querySelectorAll('img')) {
-      expect(img.getAttribute('alt'), img.getAttribute('src') ?? '').toBeTruthy()
+      // The hero's corridor photo is decoration under the words: an empty alt on purpose.
+      if (img.getAttribute('src')?.includes('school-corridor')) expect(img).toHaveAttribute('alt', '')
+      else expect(img.getAttribute('alt'), img.getAttribute('src') ?? '').toBeTruthy()
       expect(img.getAttribute('width')).toBeTruthy()
       expect(img.getAttribute('height')).toBeTruthy()
     }
@@ -435,7 +441,8 @@ describe('Book a free demo', () => {
       expect(img.getAttribute('srcset')).toContain('.webp')
     }
     const footer = screen.getByRole('contentinfo')
-    expect(footer).not.toHaveTextContent(/Pexels|Photos|illustration/i)
+    // Nothing about the photos (owner, 2026-11-09). The line about the screens and drawings stays.
+    expect(footer).not.toHaveTextContent(/Pexels|photo/i)
     // The Super Admin lock is still a lock with no words.
     expect(within(footer).getByRole('link', { name: 'Platform sign-in' })).toHaveTextContent('')
   })
@@ -517,7 +524,8 @@ describe('Homepage: buttons and motion (owner, 2026-11-09)', () => {
     const main = within(hero).getByRole('button', { name: 'Try the demo school' })
     expect(main).toHaveClass('efs-btn-main')
     expect(within(hero).getByRole('button', { name: 'Book a free demo' })).toHaveClass('efs-btn-lift')
-    expect(main.querySelector('svg')).toHaveClass('efs-arrow')
+    // The sparkle comes first; the moving arrow is the last icon.
+    expect([...main.querySelectorAll('svg')].at(-1)).toHaveClass('efs-arrow')
     const ask = await screen.findByRole('button', { name: 'Ask about Free' })
     expect(ask).toHaveClass('efs-btn-lift')
     expect(ask.querySelector('svg')).toHaveClass('efs-arrow')
@@ -543,8 +551,9 @@ describe('Homepage: buttons and motion (owner, 2026-11-09)', () => {
     expect(document.querySelectorAll('.reveal-armed')).toHaveLength(0)
   })
 
-  it('turns every button and card motion off in the reduced-motion styles', async () => {
-    const css = (await import('@/index.css?raw')).default as string
+  it('turns every button and card motion off in the reduced-motion styles', () => {
+    // Read from disk: tests run with css: false, so a ?raw import of CSS comes back empty (2026-11-13).
+    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf-8')
     const reduced = css.slice(css.lastIndexOf('@media (prefers-reduced-motion: reduce)'))
     for (const rule of ['.efs-btn-main .efs-arrow', '.reveal-shown [data-rise]', '.efs-btn-main:hover', '.efs-btn-lift:hover']) {
       expect(reduced, rule).toContain(rule)
@@ -626,8 +635,8 @@ describe('Homepage: pictures on a slow connection (owner, 2026-11-10)', () => {
     expect(within(dialog).getByRole('img')).toHaveClass('efs-img-wait')
   })
 
-  it('defines the tint for light and dark', async () => {
-    const css = (await import('@/index.css?raw')).default as string
+  it('defines the tint for light and dark', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf-8')
     expect(css).toMatch(/\.efs-img-wait \{\s*background-color: var\(--color-brand-50\)/)
     expect(css).toMatch(/html\[data-theme="dark"\] \.efs-img-wait \{\s*background-color: var\(--color-navy-800\)/)
   })

@@ -8,6 +8,7 @@ import * as api from '@/api/endpoints/enquiries'
 import * as schoolApi from '@/api/endpoints/schoolAdmin'
 import * as studentsApi from '@/api/endpoints/students'
 import type { Enquiry, EnquiryCounts, PageResponse, SchoolClassResponse, StudentDetail } from '@/api/types'
+import { ConfirmProvider } from '@/components/ui/ConfirmProvider'
 import { ToastProvider } from '@/components/ui/ToastProvider'
 import { StudentFormPage } from '@/features/students/StudentFormPage'
 import { EnquiriesPage } from './EnquiriesPage'
@@ -65,6 +66,8 @@ function renderAt(path: string) {
   render(
     <QueryClientProvider client={client}>
       <ToastProvider>
+        {/* The admission form asks before leaving with unsaved changes. */}
+        <ConfirmProvider>
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route path="/enquiries" element={<EnquiriesPage />} />
@@ -73,6 +76,7 @@ function renderAt(path: string) {
             <Route path="/students/admit/:id/documents" element={<Where />} />
           </Routes>
         </MemoryRouter>
+        </ConfirmProvider>
       </ToastProvider>
     </QueryClientProvider>,
   )
