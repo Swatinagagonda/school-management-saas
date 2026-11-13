@@ -37,6 +37,10 @@ public class PlanGuard {
         return currentPlan().hasFeature(feature);
     }
 
+    // Read-only transaction (2026-11-13): the plan's name, features and limits
+    // load lazily, so outside one a caller with no transaction of its own got a
+    // LazyInitializationException (a 500) instead of this polite refusal.
+    @Transactional(readOnly = true)
     public void requireFeature(PlanFeature feature) {
         Plan plan = currentPlan();
         if (!plan.hasFeature(feature)) {
@@ -46,6 +50,7 @@ public class PlanGuard {
     }
 
     /** @param countAfter active staff once this one is added */
+    @Transactional(readOnly = true)
     public void requireStaffRoom(long countAfter) {
         Plan plan = currentPlan();
         if (!plan.allowsStaffCount(countAfter)) {
