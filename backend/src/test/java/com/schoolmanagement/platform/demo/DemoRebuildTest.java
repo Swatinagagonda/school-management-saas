@@ -5,6 +5,7 @@ import com.schoolmanagement.iam.auth.DemoSignInService.DemoRole;
 import com.schoolmanagement.iam.auth.dto.LoginResponse;
 import com.schoolmanagement.platform.school.School;
 import com.schoolmanagement.platform.school.SchoolRepository;
+import com.schoolmanagement.tenant.TenantContext;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,19 +53,28 @@ class DemoRebuildTest {
         }
 
         Long id = copy.getId();
-        assertThat(count("SELECT count(*) FROM students WHERE school_id = ?", id)).isEqualTo(72);
-        assertThat(count("SELECT count(*) FROM users WHERE school_id = ? AND email NOT LIKE '%.invalid'", id)).isZero();
-        assertThat(count("SELECT count(*) FROM users WHERE school_id = ? AND must_change_password", id)).isZero();
-        assertThat(count("SELECT count(*) FROM guardians WHERE school_id = ? AND phone NOT LIKE '+91 50000%'", id)).isZero();
-        assertThat(count("SELECT count(*) FROM staff WHERE school_id = ? AND phone NOT LIKE '+91 50000%'", id)).isZero();
-        assertThat(count("SELECT count(*) FROM students WHERE school_id = ? AND photo_url IS NOT NULL", id)).isZero();
-        assertThat(count("SELECT count(*) FROM staff WHERE school_id = ? AND photo_url IS NOT NULL", id)).isZero();
+        assertThat(countInCopy("SELECT count(*) FROM students WHERE school_id = ?", id)).isEqualTo(72);
+        assertThat(countInCopy("SELECT count(*) FROM users WHERE school_id = ? AND email NOT LIKE '%.invalid'", id)).isZero();
+        assertThat(countInCopy("SELECT count(*) FROM users WHERE school_id = ? AND must_change_password", id)).isZero();
+        assertThat(countInCopy("SELECT count(*) FROM guardians WHERE school_id = ? AND phone NOT LIKE '+91 50000%'", id)).isZero();
+        assertThat(countInCopy("SELECT count(*) FROM staff WHERE school_id = ? AND phone NOT LIKE '+91 50000%'", id)).isZero();
+        assertThat(countInCopy("SELECT count(*) FROM students WHERE school_id = ? AND photo_url IS NOT NULL", id)).isZero();
+        assertThat(countInCopy("SELECT count(*) FROM staff WHERE school_id = ? AND photo_url IS NOT NULL", id)).isZero();
 
         assertThat(jdbc.queryForObject("SELECT status FROM demo_builds WHERE kind = 'REBUILD' AND school_id = ?"
                 + " ORDER BY id DESC LIMIT 1", String.class, id)).isEqualTo("DONE");
         assertThat(count("SELECT count(*) FROM demo_builds WHERE status = 'RUNNING' AND school_id = ?", id)).isZero();
     }
 
+    /**
+     * Counts inside the copy, signed in as it (2026-11-13): the school tables
+     * show a school's rows only to that school, so counting from outside saw 0.
+     */
+    private long countInCopy(String sql, Long id) {
+        return TenantContext.runAs(id, () -> tx.execute(s -> count(sql, id)));
+    }
+
+    /** Counts from outside any school: the platform's demo_builds is readable only there (V60). */
     private long count(String sql, Long id) {
         Long n = jdbc.queryForObject(sql, Long.class, id);
         return n == null ? 0 : n;
