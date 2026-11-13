@@ -162,3 +162,24 @@ describe('A door opened from a landing card', () => {
     expect(screen.queryByRole('link', { name: /Back to all portals/ })).not.toBeInTheDocument()
   })
 })
+
+/** The principal's and the staff's doors point to each other (owner, 2026-11-13). */
+describe('Principal and staff doors', () => {
+  it('the principal door links to the staff sign-in', () => {
+    renderAt('/login?as=principal')
+    expect(screen.getByRole('link', { name: 'Go to the staff sign-in' })).toHaveAttribute('href', '/login?as=staff')
+    expect(screen.queryByRole('link', { name: 'Go to the principal sign-in' })).toBeNull()
+  })
+
+  it('the staff door links to the principal sign-in', () => {
+    renderAt('/login?as=staff')
+    expect(screen.getByRole('link', { name: 'Go to the principal sign-in' })).toHaveAttribute('href', '/login?as=principal')
+    expect(screen.queryByRole('link', { name: 'Go to the staff sign-in' })).toBeNull()
+  })
+
+  it('the plain staff page shows neither', () => {
+    renderAt('/login')
+    expect(screen.queryByRole('link', { name: 'Go to the staff sign-in' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Go to the principal sign-in' })).toBeNull()
+  })
+})
