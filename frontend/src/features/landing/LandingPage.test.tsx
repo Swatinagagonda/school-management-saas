@@ -11,7 +11,6 @@ import { AUDIENCES, AVAILABILITY_LABEL, FAQ, FEATURE_GROUPS, SECURITY_FACTS, STE
 import { LandingPage } from './LandingPage'
 import { SHOWCASE, TOUR } from './media'
 import { PHOTOS } from './photos'
-import { HERO_SHOTS } from './media'
 import { PORTALS } from './portals'
 
 vi.mock('@/api/endpoints/demo', () => ({ bookDemo: vi.fn(), fetchPublicPlans: vi.fn() }))
@@ -45,6 +44,7 @@ function renderLanding() {
 
 /** The page's order (owner, 2026-11-09): the menu's order, and repeated people kept apart. */
 const SECTIONS = [
+  'What we offer',
   'See it in 2 minutes',
   'Simple for the office, clear for every family',
   'Everyone at school, each with their own view',
@@ -89,18 +89,32 @@ describe('Homepage: the first screen', () => {
     expect(within(hero).getByText('Made for Indian schools')).toBeInTheDocument()
   })
 
-  it('shows the real app in a laptop and a phone, from the demo school, with no sample cards or photo', () => {
+  it('sets the words over a full-width school photo with a soft dark veil, loaded first (owner, 2026-11-10)', () => {
     renderLanding()
     const hero = screen.getByRole('heading', { level: 1 }).closest('section') as HTMLElement
-    const laptop = within(hero).getByRole('img', { name: HERO_SHOTS.laptop.alt })
-    expect(laptop).toHaveAttribute('src', '/home/screens/demo-dashboard.webp')
-    expect(laptop).toHaveAttribute('loading', 'eager')
-    expect(laptop).toHaveAttribute('fetchpriority', 'high')
-    expect(within(hero).getByRole('img', { name: HERO_SHOTS.phone.alt })).toHaveAttribute('src', '/home/screens/demo-phone-parent.webp')
-    expect(within(hero).getByText('Screens from our demo school')).toBeInTheDocument()
+    const photo = hero.querySelector('img') as HTMLImageElement
+    expect(photo).toHaveAttribute('src', '/landing/photos/school-corridor-1920.webp')
+    expect(photo.getAttribute('srcset')).toContain('school-corridor-960.webp 960w')
+    expect(photo).toHaveAttribute('alt', '')
+    expect(photo).toHaveAttribute('loading', 'eager')
+    expect(photo).toHaveAttribute('fetchpriority', 'high')
+    expect(photo).toHaveAttribute('sizes', '100vw')
+    expect(photo).toHaveClass('efs-img-wait')
+    expect(hero.querySelector('[aria-hidden="true"].-z-10')).not.toBeNull()
+    expect(hero).toHaveAttribute('data-fixed-colors')
+    expect(within(hero).queryByText('Screens from our demo school')).not.toBeInTheDocument()
     expect(within(hero).queryByText('Sample data')).not.toBeInTheDocument()
-    expect(within(hero).queryByRole('group', { name: /Sample figures/ })).not.toBeInTheDocument()
-    expect(within(hero).queryByRole('img', { name: PHOTOS.officeHero.alt })).not.toBeInTheDocument()
+    expect(within(hero).getByRole('button', { name: 'Book a free demo' }).className).toContain('bg-white/10')
+  })
+
+  it('shows "What we offer" on a frosted card: five things the app does today, no made-up numbers', () => {
+    renderLanding()
+    const card = screen.getByRole('heading', { level: 2, name: 'What we offer' }).closest('aside') as HTMLElement
+    const items = within(card).getAllByRole('listitem')
+    expect(items.map((li) => li.querySelector('span span')?.textContent)).toEqual([
+      'Students and admissions', 'Attendance', 'Fees and receipts', 'Exams and results', 'Parent portal',
+    ])
+    expect(card.textContent).not.toMatch(/\d+\+|years|customers|schools trust/i)
   })
 
   it('has a top menu of Features, How it works, Plans, About and Contact, each going to its section', () => {
@@ -142,7 +156,7 @@ describe('Homepage: the first screen', () => {
     // Header, top and contact section; the phone's bottom bar joins once the top has scrolled away.
     expect(screen.getAllByRole('button', { name: 'Book a free demo' })).toHaveLength(3)
     for (const title of SECTIONS) {
-      if (title === 'Less paperwork starts with one call') continue
+      if (title === 'Less paperwork starts with one call' || title === 'What we offer') continue
       const section = screen.getByRole('heading', { level: 2, name: title }).closest('section') as HTMLElement
       expect(within(section).queryByRole('button', { name: 'Book a free demo' }), title).not.toBeInTheDocument()
     }
@@ -414,7 +428,7 @@ describe('Book a free demo', () => {
 
   it('real photos load late, all with alt text, and nothing about photos in the footer', () => {
     renderLanding()
-    for (const photo of [PHOTOS.setupLaptop, PHOTOS.principal, PHOTOS.officeStaff, PHOTOS.parentPhone]) {
+    for (const photo of [PHOTOS.setupLaptop]) {
       const img = screen.getByRole('img', { name: photo.alt })
       expect(img).toHaveAttribute('loading', 'lazy')
       expect(img).toHaveAttribute('width', String(photo.width))
@@ -435,12 +449,30 @@ describe('Homepage: why, who, the feature cards and plans (owner, 2026-11-09)', 
     expect(within(section).getByRole('heading', { level: 3, name: 'Pay monthly or yearly' })).toBeInTheDocument()
   })
 
-  it('shows who it is for, each with a photo; the teacher is a different crop from her role tab', () => {
+  it('shows who it is for, each card with its own drawing of that person at the work it describes (owner, 2026-11-13)', () => {
     renderLanding()
     const section = screen.getByRole('heading', { level: 2, name: 'Everyone at school, each with their own view' }).closest('section') as HTMLElement
     for (const who of AUDIENCES) expect(within(section).getByRole('heading', { level: 3, name: who.title })).toBeInTheDocument()
-    expect(within(section).getAllByRole('img')).toHaveLength(4)
-    expect(within(section).getByRole('img', { name: PHOTOS.teacherReading.alt }).getAttribute('src')).toContain('teacher-reading')
+    const imgs = within(section).getAllByRole('img')
+    expect(imgs).toHaveLength(4)
+    expect(imgs.map((img) => img.getAttribute('src'))).toEqual([
+      '/landing/art/who-owners.svg',
+      '/landing/art/who-office.svg',
+      '/landing/art/who-teachers.svg',
+      '/landing/art/who-parents.svg',
+    ])
+    for (const img of imgs) {
+      // Says what it shows, loads late, keeps its 4:3 space with a soft tint until then.
+      expect(img.getAttribute('alt')).toMatch(/^Drawing: /)
+      expect(img).toHaveAttribute('loading', 'lazy')
+      expect(img).toHaveAttribute('width', '320')
+      expect(img).toHaveAttribute('height', '240')
+      expect(img).toHaveClass('efs-img-wait')
+    }
+    expect(within(section).getByRole('img', { name: /teacher .* register on a phone/ })).toBeInTheDocument()
+    expect(within(section).getByRole('img', { name: /receipt prints/ })).toBeInTheDocument()
+    // No photos left in these cards.
+    expect(section.innerHTML).not.toMatch(/\.webp|teacher-reading|office-staff|teacher-phone|office-desk|parent-phone|principal-/)
   })
 
   it('replaces the school drawing with eight colourful cards on dark navy, each with its own colour and icon', () => {
@@ -471,9 +503,8 @@ describe('Homepage: why, who, the feature cards and plans (owner, 2026-11-09)', 
     expect(await screen.findByText(/The plans could not be loaded just now/)).toBeInTheDocument()
   })
 
-  it('keeps the same person apart: the owners card and the principal tab use different photos, the sign-in cards none', () => {
+  it('keeps the sign-in cards free of pictures', () => {
     renderLanding()
-    expect(screen.getAllByRole('img', { name: PHOTOS.principal.alt })).toHaveLength(1)
     const signIn = screen.getByRole('heading', { level: 2, name: 'Sign in to your portal' }).closest('section') as HTMLElement
     expect(signIn.querySelector('img')).toBeNull()
   })
