@@ -1,4 +1,4 @@
-import { ArrowRight, Check, ChevronDown, Clock3, FileText, LockKeyhole, Mail, Maximize2, Menu as MenuIcon, Phone, ShieldCheck, Sparkles, X } from 'lucide-react'
+import { ArrowRight, Award, BookOpenCheck, Check, ChevronDown, ClipboardCheck, Clock3, FileText, LockKeyhole, GraduationCap, Mail, Maximize2, Menu as MenuIcon, Phone, Receipt, ShieldCheck, Sparkles, X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type TouchEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Menu } from '@/components/ui/Menu'
@@ -27,7 +27,6 @@ import { SHOWCASE, srcSetOf, TOUR } from './media'
 type TourItem = (typeof TOUR)[number]
 import { rise, useReveal, useScrolled } from './motion'
 import { PORTALS } from './portals'
-import { HeroDevices } from './HeroDevices'
 import { SectionHeading } from './SectionHeading'
 import { FeatureCards, PlansSection, WhoItsFor, WhyChooseUs } from './Sections'
 import { Photo } from './Photo'
@@ -60,12 +59,14 @@ const DOOR_STYLE: Record<string, string> = {
 }
 
 /** The main action, the same everywhere: a clear arrow that moves on hover. */
-function DemoButton({ onClick, tone = 'brand', className = '' }: { onClick: () => void; tone?: 'brand' | 'light' | 'outline'; className?: string }) {
+function DemoButton({ onClick, tone = 'brand', className = '' }: { onClick: () => void; tone?: 'brand' | 'light' | 'outline' | 'glass'; className?: string }) {
   const look = tone === 'light'
     ? 'bg-white text-brand-800 hover:bg-brand-50 shadow-lg shadow-navy-950/20'
     : tone === 'outline'
       ? 'bg-white text-navy-900 ring-1 ring-ink-300 shadow-sm hover:bg-ink-50'
-      : 'efs-btn-main text-white'
+      : tone === 'glass'
+        ? 'bg-white/10 text-white ring-1 ring-white/40 backdrop-blur hover:bg-white/20'
+        : 'efs-btn-main text-white'
   return (
     <button
       type="button"
@@ -77,6 +78,15 @@ function DemoButton({ onClick, tone = 'brand', className = '' }: { onClick: () =
     </button>
   )
 }
+
+/** What we offer, on the hero's frosted card (owner, 2026-11-10): each available today. */
+const OFFER = [
+  { title: 'Students and admissions', blurb: 'Admit in three steps, with the form, receipt and ID cards.', icon: GraduationCap, tile: 'bg-brand-600' },
+  { title: 'Attendance', blurb: 'Take the register from a phone in a few taps.', icon: ClipboardCheck, tile: 'bg-teal-600' },
+  { title: 'Fees and receipts', blurb: 'Fee bills for a class at once, and a receipt for every payment.', icon: Receipt, tile: 'bg-violet-600' },
+  { title: 'Exams and results', blurb: 'Marks entry, ranked results and marksheets to print.', icon: Award, tile: 'bg-orange-600' },
+  { title: 'Parent portal', blurb: 'Attendance, homework, results and fees on a parent’s phone.', icon: BookOpenCheck, tile: 'bg-indigo-600' },
+] as const
 
 /** The main button (owner, 2026-11-09, step c): look around the read-only demo school. */
 function TryDemoButton({ onClick, label = 'Try the demo school', className = '' }: { onClick: () => void; label?: string; className?: string }) {
@@ -349,31 +359,33 @@ export function LandingPage() {
 
       <main id="main" tabIndex={-1} className="outline-none">
         {/* -------------------------------------------------------------- hero */}
-        <section aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-linear-to-br from-brand-50 via-white to-teal-50">
-          <div aria-hidden="true" className="pointer-events-none absolute -left-24 -top-24 -z-10 size-80 rounded-full bg-brand-200/50 blur-3xl" />
-          <div aria-hidden="true" className="pointer-events-none absolute -right-20 top-40 -z-10 size-72 rounded-full bg-teal-200/50 blur-3xl" />
-          <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-1/3 -z-10 size-64 rounded-full bg-violet-200/40 blur-3xl" />
+        <section aria-labelledby="hero-title" data-fixed-colors className="relative isolate overflow-hidden bg-navy-950 text-white">
+          {/* A full-width real photo (owner, 2026-11-10): a bright school corridor, no people, no names. */}
+          <Photo photo={PHOTOS.schoolCorridor} eager decorative sizes="100vw"
+            className="absolute inset-0 -z-20 size-full object-cover object-[35%_50%]" />
+          {/* A soft dark veil keeps the words easy to read: even on a phone, stronger on the left of a laptop. */}
+          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-navy-950/60 lg:bg-linear-to-r lg:from-navy-950/85 lg:via-navy-950/40 lg:to-navy-950/5" />
 
-          <div className="relative mx-auto grid max-w-6xl items-center gap-16 px-4 pb-20 pt-10 sm:px-6 sm:pt-14 lg:grid-cols-[1.12fr_1fr] lg:gap-10 lg:pb-24 lg:pt-20">
+          <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-16 pt-12 sm:px-6 sm:pt-16 lg:grid-cols-[1.2fr_0.8fr] lg:gap-10 lg:pb-24 lg:pt-24">
             <div className="min-w-0">
-              <p className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-navy-900 shadow-sm ring-1 ring-brand-100">
+              <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white ring-1 ring-white/25 backdrop-blur">
                 <span className="relative flex size-2.5" aria-hidden="true">
                   <span className="absolute inline-flex size-full rounded-full bg-orange-400 opacity-75 motion-safe:animate-ping" />
                   <span className="relative inline-flex size-2.5 rounded-full bg-orange-500" />
                 </span>
                 Made for Indian schools
               </p>
-              <h1 id="hero-title" className="mt-5 text-[2.6rem] font-extrabold leading-[1.04] tracking-tight text-navy-950 sm:text-6xl lg:text-[3.7rem]">
+              <h1 id="hero-title" className="mt-5 text-[2.6rem] font-extrabold leading-[1.04] tracking-tight text-white sm:text-6xl lg:text-[3.7rem]">
                 Less paperwork.{' '}
-                <span className="efs-headline-gradient bg-linear-to-r from-brand-700 via-brand-600 to-teal-700 bg-clip-text text-transparent">More teaching.</span>
+                <span className="bg-linear-to-r from-sky-300 via-teal-200 to-emerald-200 bg-clip-text text-transparent">More teaching.</span>
               </h1>
-              <p className="mt-5 max-w-xl text-lg leading-relaxed text-ink-700">
+              <p className="mt-5 max-w-xl text-lg leading-relaxed text-ink-100">
                 Run your whole school from one simple place: admissions, attendance, fees, exams and parent messages,
                 made for Indian schools. Set up with you.
               </p>
               <div ref={heroCta} className="mt-8 flex flex-wrap gap-3">
                 <TryDemoButton onClick={() => setDemoSchoolOpen(true)} />
-                <DemoButton onClick={openDemo} tone="outline" />
+                <DemoButton onClick={openDemo} tone="glass" />
               </div>
               <ul className="mt-9 grid max-w-xl gap-3 sm:grid-cols-3">
                 {[
@@ -381,18 +393,31 @@ export function LandingPage() {
                   ['Nothing to install', 'it works in any phone’s browser'],
                   ['Each school apart', 'its data separated by the database itself'],
                 ].map(([strong, rest]) => (
-                  <li key={strong} className="rounded-2xl bg-white/85 p-3.5 text-sm text-ink-700 shadow-sm ring-1 ring-ink-200/70">
-                    <span className="block font-bold text-navy-950">{strong}</span>
+                  <li key={strong} className="rounded-2xl bg-white/10 p-3.5 text-sm text-ink-100 ring-1 ring-white/20 backdrop-blur">
+                    <span className="block font-bold text-white">{strong}</span>
                     {rest}
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div className="relative min-w-0 pt-4 sm:px-4">
-              {/* The real app (owner, 2026-11-09): a laptop and a phone, from the demo school. */}
-              <HeroDevices />
-            </div>
+            {/* What we offer: a frosted card over the photo, what the app does today. */}
+            <aside aria-labelledby="offer-title" className="min-w-0 rounded-3xl bg-white/10 p-6 ring-1 ring-white/20 backdrop-blur-md">
+              <h2 id="offer-title" className="text-lg font-bold text-white">What we offer</h2>
+              <ul className="mt-4 space-y-4">
+                {OFFER.map((item) => (
+                  <li key={item.title} className="flex gap-3">
+                    <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl text-white shadow-md ${item.tile}`}>
+                      <item.icon className="size-5" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block font-semibold text-white">{item.title}</span>
+                      <span className="block text-sm leading-snug text-ink-200">{item.blurb}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </aside>
           </div>
         </section>
 

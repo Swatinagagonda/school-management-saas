@@ -20,8 +20,6 @@ import {
 import { fetchPublicPlans, type PublicPlan } from '@/api/endpoints/demo'
 import { AUDIENCES, WHY_POINTS } from './content'
 import { rise } from './motion'
-import { Photo } from './Photo'
-import { PHOTOS, type LandingPhoto } from './photos'
 import { SectionHeading } from './SectionHeading'
 
 /*
@@ -72,12 +70,16 @@ export function WhyChooseUs() {
 // Who it's for
 // ---------------------------------------------------------------------------
 
-/** Each card's photo. The teacher's is a wider crop than her round role-tab picture. */
-const AUDIENCE_PHOTO: Record<(typeof AUDIENCES)[number]['key'], LandingPhoto> = {
-  owners: PHOTOS.principal,
-  office: PHOTOS.officeStaff,
-  teachers: PHOTOS.teacherReading,
-  parents: PHOTOS.parentPhone,
+/**
+ * Each card's drawing shows that person doing what the card says (owner,
+ * 2026-11-13): original flat illustrations in the site's colours, in
+ * public/landing/art. Adults only, no logos, no names, no numbers.
+ */
+const AUDIENCE_ART: Record<(typeof AUDIENCES)[number]['key'], { src: string; alt: string }> = {
+  owners: { src: '/landing/art/who-owners.svg', alt: 'Drawing: a principal pointing at the school dashboard, with attendance, charts and fees' },
+  office: { src: '/landing/art/who-office.svg', alt: 'Drawing: an office worker at her computer while a fee receipt prints' },
+  teachers: { src: '/landing/art/who-teachers.svg', alt: 'Drawing: a teacher by the blackboard taking the register on a phone' },
+  parents: { src: '/landing/art/who-parents.svg', alt: 'Drawing: a father on the sofa seeing his child marked present on his phone' },
 }
 
 export function WhoItsFor() {
@@ -88,8 +90,8 @@ export function WhoItsFor() {
         <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {AUDIENCES.map((who, i) => (
             <li key={who.key} {...rise(i)} className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-ink-200/70 transition-all hover:shadow-lg motion-safe:hover:-translate-y-1">
-              <Photo photo={AUDIENCE_PHOTO[who.key]} sizes="(min-width: 1024px) 270px, (min-width: 640px) 45vw, 92vw"
-                className="block aspect-[4/3] h-auto w-full object-cover" />
+              <img src={AUDIENCE_ART[who.key].src} alt={AUDIENCE_ART[who.key].alt} width={320} height={240}
+                loading="lazy" decoding="async" className="efs-img-wait block aspect-[4/3] h-auto w-full object-cover" />
               <div className="p-5">
                 <h3 className="text-lg font-bold text-ink-950">{who.title}</h3>
                 <p className="mt-1 text-sm leading-relaxed text-ink-600">{who.blurb}</p>

@@ -197,13 +197,3 @@ export const SHOWCASE: {
     shot: { ...PHONE_PARENT, caption: 'Homework, notices, attendance and results for their child, on any phone.' },
   },
 ]
-
-/**
- * The hero's two screens (owner, 2026-11-09): the real app, captured from the
- * demo school (Sunrise Public School, every name and number invented) by
- * scratchpad tools/demo-capture.mjs. Shown under "Screens from our demo school".
- */
-export const HERO_SHOTS: { laptop: Shot; phone: Shot } = {
-  laptop: DASHBOARD,
-  phone: PHONE_PARENT,
-}
