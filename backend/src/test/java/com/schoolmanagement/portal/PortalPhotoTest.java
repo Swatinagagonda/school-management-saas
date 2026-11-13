@@ -121,8 +121,8 @@ class PortalPhotoTest {
         assertThat(mine.getResponse().getStatus()).isEqualTo(200);
         assertThat(mine.getResponse().getContentType()).startsWith("image/");
         raw("/api/v1/me/photo", student, 200);
-        // A parent has no staff or student photo of their own.
-        raw("/api/v1/me/photo", mother, 404);
+        // A parent has no staff or student photo of their own: "no content", not an error (2026-11-13).
+        raw("/api/v1/me/photo", mother, 204);
         // Signed out: refused.
         SecurityContextHolder.clearContext();
         assertThat(mvc.perform(get("/api/v1/me/photo")).andReturn().getResponse().getStatus()).isEqualTo(401);
