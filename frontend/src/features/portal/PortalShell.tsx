@@ -228,9 +228,10 @@ export function PortalShell() {
           </div>
         )}
 
-        {/* One row on every screen; on a phone it scrolls sideways. */}
+        {/* On a phone one row that scrolls sideways. From a tablet up the tabs wrap onto a second line
+            when they do not fit (2026-11-13): eleven tabs ran past a laptop's edge, My alerts cut off. */}
         <nav aria-label="Portal">
-          <ul className="scroll-thin mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 py-2 sm:px-6 lg:px-8">
+          <ul data-testid="portal-tabs" className="scroll-thin mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 py-2 sm:flex-wrap sm:overflow-x-visible sm:px-6 lg:px-8">
             {items.map((item) => (
               <li key={item.to}>
                 <NavLink
