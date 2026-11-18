@@ -48,6 +48,12 @@ export async function fetchSectionTimetable(
   return data
 }
 
+/** The signed-in teacher's own week this school year, found by the server from the account (2026-11-18). */
+export async function fetchMyTimetable(): Promise<TimetableGridResponse> {
+  const { data } = await apiClient.get<TimetableGridResponse>('/timetable/mine')
+  return data
+}
+
 export async function fetchTeacherTimetable(
   staffId: string,
 ): Promise<TimetableGridResponse> {

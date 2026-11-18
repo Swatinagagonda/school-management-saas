@@ -3,7 +3,7 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { fetchTeachers } from '@/api/endpoints/staff'
-import { fetchTeacherTimetable } from '@/api/endpoints/timetable'
+import { fetchMyTimetable, fetchTeacherTimetable } from '@/api/endpoints/timetable'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { Card, CardBody } from '@/components/ui/Card'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
@@ -27,10 +27,14 @@ export function TeacherTimetablePage() {
   const { can } = useAuth()
   const teachersQuery = useQuery({ queryKey: ['staff', 'teachers'], queryFn: fetchTeachers, enabled: can('staff:read') })
 
+  // Someone who may not read the staff list (a teacher) sees their own week (owner, 2026-11-18):
+  // the server finds it from the account, so no teacher id is ever sent.
+  const mine = !can('staff:read')
+  const showing = mine || Boolean(staffId)
   const gridQuery = useQuery({
-    queryKey: ['timetable', 'teacher', staffId],
-    queryFn: () => fetchTeacherTimetable(staffId),
-    enabled: Boolean(staffId),
+    queryKey: mine ? ['timetable', 'mine'] : ['timetable', 'teacher', staffId],
+    queryFn: () => (mine ? fetchMyTimetable() : fetchTeacherTimetable(staffId)),
+    enabled: showing,
   })
 
   const grid = gridQuery.data
@@ -38,11 +42,16 @@ export function TeacherTimetablePage() {
   return (
     <PageContainer width="wide">
       <PageHeader
-        title="Teacher timetable"
-        description="Where a teacher is, hour by hour, across every class they teach."
-        action={staffId ? <PrintLink to={`/print/timetable?staffId=${staffId}`} label="Print" /> : undefined}
+        title={mine ? 'My timetable' : 'Teacher timetable'}
+        description={mine
+          ? 'Your week this school year, hour by hour, across every class you teach.'
+          : 'Where a teacher is, hour by hour, across every class they teach.'}
+        action={mine
+          ? <PrintLink to="/print/timetable?mine=1" label="Print" />
+          : staffId ? <PrintLink to={`/print/timetable?staffId=${staffId}`} label="Print" /> : undefined}
       />
 
+      {!mine && (
       <Card className="mb-6">
         <CardBody>
           <label htmlFor="teacher" className="mb-1.5 block text-sm font-medium text-ink-700">
@@ -63,8 +72,9 @@ export function TeacherTimetablePage() {
           </select>
         </CardBody>
       </Card>
+      )}
 
-      {!staffId && (
+      {!showing && (
         <Card>
           <CardBody>
             <EmptyState
@@ -76,7 +86,7 @@ export function TeacherTimetablePage() {
         </Card>
       )}
 
-      {staffId && gridQuery.isPending && (
+      {showing && gridQuery.isPending && (
         <Card>
           <CardBody>
             <TableSkeleton rows={5} columns={4} />
@@ -84,7 +94,7 @@ export function TeacherTimetablePage() {
         </Card>
       )}
 
-      {staffId && gridQuery.isError && (
+      {showing && gridQuery.isError && (
         <Card>
           <CardBody>
             <ErrorState
