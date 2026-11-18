@@ -80,6 +80,11 @@ export interface NavPage {
    * administrator made when the school registered) has no "own" leave.
    */
   staffMemberOnly?: boolean
+  /**
+   * Another label for a caller WITHOUT this permission (2026-11-19): a teacher has no staff:read, so
+   * the Teacher timetable tab shows them their own week and reads "My timetable".
+   */
+  labelWithout?: { permission: string; label: string }
 }
 
 export interface NavItem extends NavPage {
@@ -174,7 +179,8 @@ export const NAV_GROUPS: NavGroup[] = [
       ]),
       tabbed('Timetable', CalendarClock, [
         { label: 'Class timetable', to: '/timetable', icon: CalendarRange, permission: 'timetable:read' },
-        { label: 'Teacher timetable', to: '/timetable/teacher', icon: UserRound, permission: 'timetable:read' },
+        { label: 'Teacher timetable', to: '/timetable/teacher', icon: UserRound, permission: 'timetable:read',
+          labelWithout: { permission: 'staff:read', label: 'My timetable' } },
         { label: 'Period timings', to: '/timetable/periods', icon: Clock, permission: 'timetable:manage' },
       ]),
       tabbed('Exams', FileCheck2, [
@@ -250,7 +256,9 @@ function allowed(page: NavPage, can: (permission: string) => boolean, staffMembe
 
 /** The tabs of an item this caller may see; empty for an item without tabs. */
 export function visibleTabs(item: NavItem, can: (permission: string) => boolean, staffMember = false): NavPage[] {
-  return (item.tabs ?? []).filter((tab) => allowed(tab, can, staffMember))
+  return (item.tabs ?? [])
+    .filter((tab) => allowed(tab, can, staffMember))
+    .map((tab) => (tab.labelWithout && !can(tab.labelWithout.permission) ? { ...tab, label: tab.labelWithout.label } : tab))
 }
 
 /**

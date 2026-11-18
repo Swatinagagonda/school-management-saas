@@ -1,4 +1,5 @@
 import { lazy, Suspense, type ComponentType } from 'react'
+import { RoleOnly } from '@/components/layout/RoleOnly'
 import { createBrowserRouter, Outlet } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
 import { NotFoundPage } from '@/components/layout/NotFoundPage'
@@ -295,7 +296,7 @@ export const router = createBrowserRouter([
       { path: 'staff/join/:id/documents', element: <JoiningDocumentsStep /> },
       { path: 'staff/join/:id/classes', element: <JoiningClassesStep /> },
       { path: 'staff/join/:id/done', element: <JoiningDonePage /> },
-      { path: 'staff/attendance', element: <StaffAttendancePage /> },
+      { path: 'staff/attendance', element: <RoleOnly permission="staff_attendance:read"><StaffAttendancePage /></RoleOnly> },
       // Staff attendance across a month, like the students' (owner, 2026-11-06).
       { path: 'staff/attendance/monthly', element: <StaffMonthlyPage /> },
       { path: 'staff/:id', element: <StaffDetailPage /> },
@@ -324,7 +325,7 @@ export const router = createBrowserRouter([
       { path: 'fees/setup', element: <FeeSetupPage /> },
       { path: 'fees/receipts', element: <ReceiptsPage /> },
       { path: 'fees/daily', element: <DailyCollectionsPage /> },
-      { path: 'payroll', element: <SalaryPage /> },
+      { path: 'payroll', element: <RoleOnly permission="payroll:read"><SalaryPage /></RoleOnly> },
       // Leave: your own, and the requests whoever decides works through.
       { path: 'leave/mine', element: <MyLeavePage /> },
       { path: 'my/salary-slips', element: <MySalarySlipsPage /> },
@@ -345,7 +346,7 @@ export const router = createBrowserRouter([
       { path: 'timetable/periods', element: <PeriodSlotsPage /> },
 
       // Homework: teachers post for their own class and subject; families read it in the portal.
-      { path: 'homework', element: <HomeworkPage /> },
+      { path: 'homework', element: <RoleOnly anyPermission={['homework:read', 'homework:post']}><HomeworkPage /></RoleOnly> },
 
       // Reports: one hub for every report, driven by the server catalogue.
       { path: 'reports', element: <ReportsPage /> },
@@ -356,8 +357,8 @@ export const router = createBrowserRouter([
       { path: 'notices/manage', element: <NoticesPage /> },
       { path: 'notifications', element: <InboxPage /> },
 
-      { path: 'settings/school', element: <SchoolProfilePage /> },
-      { path: 'settings/id-card-design', element: <IdCardDesignPage /> },
+      { path: 'settings/school', element: <RoleOnly permission="school:read"><SchoolProfilePage /></RoleOnly> },
+      { path: 'settings/id-card-design', element: <RoleOnly permission="school:configure"><IdCardDesignPage /></RoleOnly> },
       { path: 'settings/documents', element: <DocumentsSettingsPage /> },
       { path: 'help', element: <HelpPage /> },
       // Super Admin (2026-11-07): a platform account only; the server checks platform:manage on every call.
@@ -369,11 +370,11 @@ export const router = createBrowserRouter([
       { path: 'platform/plans', element: <PlatformPlansPage /> },
       { path: 'platform/settings', element: <PlatformSettingsPage /> },
       { path: 'platform/demo', element: <PlatformDemoPage /> },
-      { path: 'settings/campuses', element: <CampusesPage /> },
+      { path: 'settings/campuses', element: <RoleOnly permission="school:read"><CampusesPage /></RoleOnly> },
       { path: 'settings/sessions', element: <SessionsPage /> },
-      { path: 'settings/parent-alerts', element: <ParentAlertsSettingsPage /> },
-      { path: 'messages', element: <MessagesPage /> },
-      { path: 'settings/online-payments', element: <OnlinePaymentsPage /> },
+      { path: 'settings/parent-alerts', element: <RoleOnly permission="messaging:manage"><ParentAlertsSettingsPage /></RoleOnly> },
+      { path: 'messages', element: <RoleOnly permission="messaging:manage"><MessagesPage /></RoleOnly> },
+      { path: 'settings/online-payments', element: <RoleOnly permission="payment_gateway:manage"><OnlinePaymentsPage /></RoleOnly> },
 
       { path: '*', element: <NotFoundPage /> },
     ],
