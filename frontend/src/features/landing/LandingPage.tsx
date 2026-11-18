@@ -499,7 +499,7 @@ export function LandingPage() {
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20" data-reveal>
             <SectionHeading id="how-title" eyebrow="How it works" title="From demo to your first day" intro="Set up with you, not left to you." />
             <div className="mt-10 grid items-center gap-10 lg:grid-cols-[1fr_1.3fr]">
-              <Photo photo={PHOTOS.setupLaptop} sizes="(min-width: 1024px) 440px, 90vw"
+              <Photo photo={PHOTOS.setupMeeting} sizes="(min-width: 1024px) 440px, 90vw"
                 className="mx-auto block aspect-[3/2] h-auto w-full max-w-lg rounded-3xl shadow-lg ring-1 ring-ink-200/70" />
               <ol className="grid gap-4 sm:grid-cols-2">
                 {STEPS.map((step, i) => (

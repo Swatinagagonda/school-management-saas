@@ -27,8 +27,9 @@ export const PHOTOS = {
     alt: 'A teacher reading a book' },
   parent: { base: `${DIR}/parent`, widths: [160, 320], width: 320, height: 320,
     alt: 'A parent checking his phone at home' },
-  // How it works (owner, 2026-11-09): Ketut Subiyanto. The Who it's for cards use drawings
-  // since 2026-11-13 (public/landing/art), not photos.
-  setupLaptop: { base: `${DIR}/setup-laptop`, widths: [480, 960], width: 960, height: 640,
-    alt: 'Two people setting up on a laptop together, smiling' },
+  // How it works (owner, 2026-11-13): Kindel Media, Pexels 7651733 -- three
+  // colleagues going through papers and a laptop together, for "Set up
+  // together". The Who it's for cards use drawings (public/landing/art).
+  setupMeeting: { base: `${DIR}/setup-meeting`, widths: [480, 960], width: 960, height: 640,
+    alt: 'Three colleagues going through papers and a laptop together at a table' },
 } satisfies Record<string, LandingPhoto>
