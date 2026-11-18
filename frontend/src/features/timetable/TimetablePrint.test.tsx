@@ -21,7 +21,7 @@ vi.mock('@/features/auth/AuthProvider', () => ({
 vi.mock('@/api/endpoints/academics', () => ({ fetchSections: vi.fn(), fetchCurriculum: vi.fn(), fetchSectionAssignments: vi.fn() }))
 vi.mock('@/api/endpoints/staff', () => ({ fetchTeachers: vi.fn() }))
 vi.mock('@/api/endpoints/timetable', () => ({
-  fetchSectionTimetable: vi.fn(), fetchTeacherTimetable: vi.fn(),
+  fetchSectionTimetable: vi.fn(), fetchTeacherTimetable: vi.fn(), fetchMyTimetable: vi.fn(),
   createTimetableEntry: vi.fn(), updateTimetableEntry: vi.fn(), deleteTimetableEntry: vi.fn(),
 }))
 
@@ -114,10 +114,25 @@ describe('Printing a timetable', () => {
     expect(screen.queryByRole('button', { name: 'Add lesson' })).not.toBeInTheDocument()
   })
 
-  it('someone who may not read the staff list is never asked for it (2026-11-18)', async () => {
+  it('a teacher (no staff list) sees My timetable, their own week, with no teacher to choose (2026-11-18)', async () => {
+    vi.mocked(timetable.fetchMyTimetable).mockResolvedValue({ ...TEACHER, scopeName: 'Kavitha Rao' })
     renderAt('/timetable/teacher', <TeacherTimetablePage />)
-    await screen.findByLabelText('Teacher')
+    expect(await screen.findByRole('heading', { name: 'My timetable' })).toBeInTheDocument()
+    await screen.findByRole('table')
+    expect(timetable.fetchMyTimetable).toHaveBeenCalledTimes(1)
+    // Never another teacher's: no id is sent, no picker, and the staff list is never asked for.
+    expect(timetable.fetchTeacherTimetable).not.toHaveBeenCalled()
     expect(staff.fetchTeachers).not.toHaveBeenCalled()
+    expect(screen.queryByLabelText('Teacher')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Print/ })).toHaveAttribute('href', '/print/timetable?mine=1')
+  })
+
+  it('prints my own week from ?mine=1, asking the server for "mine", never by id', async () => {
+    vi.mocked(timetable.fetchMyTimetable).mockResolvedValue({ ...TEACHER, scopeName: 'Kavitha Rao' })
+    renderAt('/print/timetable?mine=1', <TimetablePrintPage />)
+    await screen.findByRole('table')
+    expect(timetable.fetchMyTimetable).toHaveBeenCalledTimes(1)
+    expect(timetable.fetchTeacherTimetable).not.toHaveBeenCalled()
   })
 
   it('the Print button on the teacher timetable appears once a teacher is chosen', async () => {

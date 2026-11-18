@@ -89,6 +89,8 @@ class TimetableServiceTest {
     @Autowired private RoleRepository roleRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private TransactionTemplate transactionTemplate;
+    @Autowired private TimetableController controller;
+    @Autowired private com.schoolmanagement.people.staff.StaffRepository staffRepository;
 
     @PersistenceContext private EntityManager entityManager;
 
@@ -460,6 +462,77 @@ class TimetableServiceTest {
     // =====================================================================
     // Grids (TTB-4)
     // =====================================================================
+
+    /**
+     * My timetable (owner, 2026-11-18): the signed-in teacher's own week, found from their account,
+     * read-only, with the existing timetable:read permission. A parent or student is refused.
+     */
+    @Nested
+    @DisplayName("My timetable")
+    class MyTimetable {
+
+        @Test
+        @DisplayName("a teacher sees only their own periods, never another teacher's")
+        void ownPeriodsOnly() {
+            PeriodSlotResponse first = slot(1, "08:00", "08:40");
+            PeriodSlotResponse second = slot(2, "08:45", "09:25");
+            UUID ada = teacher("Ada");
+            UUID ben = teacher("Ben");
+            assign(ada, sectionA, maths);
+            assign(ben, sectionB, science);
+            schedule(sectionA, MONDAY, first, maths, ada);
+            schedule(sectionB, MONDAY, second, science, ben);
+
+            signInAsUser(accountOf(ada));
+            TimetableGridResponse mine = TenantContext.runAs(schoolId, () -> controller.mine(currentPrincipal()).getBody());
+
+            assertThat(mine.scope()).isEqualTo(TimetableGridResponse.Scope.TEACHER);
+            assertThat(mine.scopeName()).isEqualTo("Ada Teacher");
+            assertThat(mine.sessionName()).isEqualTo("2026-2027");
+            assertThat(mine.entries()).extracting(TimetableEntryResponse::sectionName).containsExactly("Grade 5 - A");
+            assertThat(mine.entries()).extracting(TimetableEntryResponse::subjectName).doesNotContain("Science");
+
+            // Ben, signed in, gets his own and nothing of Ada's: there is no id to ask for hers.
+            signInAsUser(accountOf(ben));
+            TimetableGridResponse bens = TenantContext.runAs(schoolId, () -> controller.mine(currentPrincipal()).getBody());
+            assertThat(bens.scopeName()).isEqualTo("Ben Teacher");
+            assertThat(bens.entries()).extracting(TimetableEntryResponse::sectionName).containsExactly("Grade 5 - B");
+        }
+
+        @Test
+        @DisplayName("a parent and a student are refused")
+        void parentAndStudentRefused() {
+            for (String role : new String[] {"PARENT", "STUDENT"}) {
+                signInAs(role, role.toLowerCase());
+                assertThatThrownBy(() -> TenantContext.runAs(schoolId, () -> controller.mine(currentPrincipal())))
+                        .as(role)
+                        .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+            }
+        }
+
+        @Test
+        @DisplayName("someone allowed to read timetables but with no staff record gets 'not found'")
+        void noStaffRecord() {
+            signInAs("SCHOOL_ADMIN", "office");
+            assertThatThrownBy(() -> TenantContext.runAs(schoolId, () -> controller.mine(currentPrincipal())))
+                    .isInstanceOf(com.schoolmanagement.common.error.ResourceNotFoundException.class);
+        }
+
+        /** The login made when the teacher was hired, through their staff record. */
+        private Long accountOf(UUID staffId) {
+            return as(() -> staffRepository.findByUuid(staffId).orElseThrow().getUser().getId());
+        }
+
+        private void signInAsUser(Long userId) {
+            UserPrincipal principal = UserPrincipal.from(as(() -> userRepository.findByIdWithRolesAndPermissions(userId).orElseThrow()));
+            SecurityContextHolder.getContext().setAuthentication(
+                    new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+        }
+
+        private UserPrincipal currentPrincipal() {
+            return (UserPrincipal) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        }
+    }
 
     @Nested
     @DisplayName("Grids")
