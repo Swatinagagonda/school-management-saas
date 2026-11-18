@@ -106,6 +106,31 @@ describe('ReportsPage', () => {
 
   }, 20_000)
 
+  it('the CSV button asks for the required month first instead of spinning with no file (2026-11-18)', async () => {
+    vi.mocked(api).fetchReportCatalogue.mockResolvedValue([
+      {
+        id: 'expenses', name: 'Expenses', description: 'Every expense.', category: 'FINANCIAL', permission: 'report:financial',
+        parameters: [{ name: 'month', label: 'Month', kind: 'MONTH', required: true, help: null }],
+      },
+    ])
+    vi.mocked(api).downloadReport.mockResolvedValue()
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: /Expenses/ }))
+    const csv = screen.getByRole('button', { name: 'CSV (for accounting software)' })
+    // Whatever the page filled in, the month is left empty here.
+    fireEvent.change(screen.getByLabelText(/Month/), { target: { value: '' } })
+
+    await user.click(csv)
+    expect(api.downloadReport).not.toHaveBeenCalled()
+    expect(screen.getByLabelText(/Month/)).toBeInvalid()
+
+    fireEvent.change(screen.getByLabelText(/Month/), { target: { value: '2026-06' } })
+    await user.click(csv)
+    // The page remembers earlier choices (the category from the test above): only the month matters here.
+    await waitFor(() => expect(api.downloadReport).toHaveBeenCalledWith('expenses', expect.objectContaining({ month: '2026-06' })))
+  }, 20_000)
+
   it('says print and PDF hold only the rows on screen when the report was cut short; Excel has every row', async () => {
     vi.mocked(api).fetchReportCatalogue.mockResolvedValue([
       { id: 'expenses', name: 'Expenses', description: 'Every expense.', category: 'FINANCIAL', permission: 'report:financial', parameters: [] },
