@@ -113,8 +113,10 @@ public class TimetableController {
     }
 
     /** TTB-4, teacher view. The same data from the other direction. */
+    // Any teacher by id: the office only, admin and principal (owner, 2026-11-19). Both existing
+    // permissions are needed; a teacher has no staff:read and uses /mine for their own week.
     @GetMapping("/teacher/{staffId}")
-    @PreAuthorize("hasAuthority('timetable:read')")
+    @PreAuthorize("hasAuthority('timetable:read') and hasAuthority('staff:read')")
     @Operation(summary = "One teacher's week, across every class they teach")
     public ResponseEntity<TimetableGridResponse> forTeacher(@PathVariable UUID staffId) {
         return ResponseEntity.ok(timetableService.forTeacher(staffId));
