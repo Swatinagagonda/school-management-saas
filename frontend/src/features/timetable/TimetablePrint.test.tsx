@@ -114,8 +114,16 @@ describe('Printing a timetable', () => {
     expect(screen.queryByRole('button', { name: 'Add lesson' })).not.toBeInTheDocument()
   })
 
+  it('someone who may not read the staff list is never asked for it (2026-11-18)', async () => {
+    renderAt('/timetable/teacher', <TeacherTimetablePage />)
+    await screen.findByLabelText('Teacher')
+    expect(staff.fetchTeachers).not.toHaveBeenCalled()
+  })
+
   it('the Print button on the teacher timetable appears once a teacher is chosen', async () => {
     const user = userEvent.setup()
+    // Choosing among teachers needs the staff list (staff:read), as the office has (2026-11-18).
+    auth.permissions = ['timetable:read', 'staff:read']
     renderAt('/timetable/teacher', <TeacherTimetablePage />)
     await screen.findByRole('option', { name: 'Deepa Menon' })
     expect(screen.queryByRole('link', { name: /Print/ })).not.toBeInTheDocument()
