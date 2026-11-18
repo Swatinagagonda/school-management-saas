@@ -59,8 +59,9 @@ describe('ReceiptsPage', () => {
 
     expect((await screen.findAllByText('Lakshmi Iyer')).length).toBeGreaterThan(0)
     expect(screen.getAllByText('-₹50,000.00').length).toBeGreaterThan(0)
+    // Opens on this month so far (2026-11-13), not only today.
     const today = localToday()
-    expect(api.fetchPayments).toHaveBeenCalledWith(0, 25, expect.objectContaining({ from: today, to: today }))
+    expect(api.fetchPayments).toHaveBeenCalledWith(0, 25, expect.objectContaining({ from: `${today.slice(0, 7)}-01`, to: today }))
     // Every receipt can be reprinted, in a new tab.
     const print = screen.getAllByRole('link', { name: 'Print receipt RCP-2026-000001' })[0]
     expect(print).toHaveAttribute('href', '/print/receipt/p1')
