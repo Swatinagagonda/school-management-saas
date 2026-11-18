@@ -117,8 +117,12 @@ public class DemoSchoolBuilder {
         DemoStart start = registration.registerDemo(SCHOOL_NAME, "office" + DOMAIN);
         progress.schoolId = start.schoolId();
         Api api = new Api(start);
-        new Run(api, step).all();
+        Run run = new Run(api, step);
+        run.all();
         lockAccounts(start.schoolId());
+        // Homework comes from the teachers themselves, so only once their accounts are locked: until then
+        // each still has "change your temporary password" waiting, and the app refuses them (2026-11-18).
+        run.homework();
         return start.schoolId();
     }
 
@@ -151,7 +155,20 @@ public class DemoSchoolBuilder {
 
         JsonNode call(HttpMethod method, String uri, Object body) {
             // A fresh token for each call: cheap, and never expires halfway through a long build.
-            String token = jwt.issueAccessToken(start.adminId(), start.adminUuid(), start.schoolId(), Set.of("SCHOOL_ADMIN"));
+            return call(method, uri, body, jwt.issueAccessToken(start.adminId(), start.adminUuid(), start.schoolId(), Set.of("SCHOOL_ADMIN")));
+        }
+
+        /**
+         * Posts as one of the copy's own staff, found by their demo email (2026-11-18): homework comes
+         * from the teacher who sets it, never from the office.
+         */
+        JsonNode postAs(String email, String role, String uri, Object body) {
+            User user = tx.execute(s -> users.findByEmailAndSchoolId(email, start.schoolId())).orElseThrow(
+                    () -> new IllegalStateException("No demo account " + email));
+            return call(HttpMethod.POST, uri, body, jwt.issueAccessToken(user.getId(), user.getUuid(), start.schoolId(), Set.of(role)));
+        }
+
+        private JsonNode call(HttpMethod method, String uri, Object body, String token) {
             try {
                 var request = client.method(method).uri(uri).header("Authorization", "Bearer " + token);
                 if (body != null) {
@@ -393,17 +410,37 @@ public class DemoSchoolBuilder {
                     teaching.add(slot);
                 }
             }
+            // Hour by hour across every class, the first class in turn changing each hour, and the next
+            // subject when a subject's teacher is busy (2026-11-18). Filling one class at a time gave some
+            // classes the same subject as an earlier one in every period: they ended with no lessons at all.
+            record Seat(Grade grade, int index) { }
+            List<Seat> seats = new ArrayList<>();
             for (Grade g : grades) {
                 for (int si = 0; si < g.sections().size(); si++) {
-                    for (int day = 1; day <= 6; day++) {
-                        for (int pi = 0; pi < teaching.size(); pi++) {
-                            int k = (day + pi + si * 2 + g.level()) % subjects.size();
+                    seats.add(new Seat(g, si));
+                }
+            }
+            for (int day = 1; day <= 6; day++) {
+                for (int pi = 0; pi < teaching.size(); pi++) {
+                    int turn = (day * teaching.size() + pi) % seats.size();
+                    for (int n = 0; n < seats.size(); n++) {
+                        Seat seat = seats.get((turn + n) % seats.size());
+                        Grade g = seat.grade();
+                        int si = seat.index();
+                        int first = (day + pi + si * 2 + g.level()) % subjects.size();
+                        for (int tryNo = 0; tryNo < subjects.size(); tryNo++) {
+                            int k = (first + tryNo) % subjects.size();
                             try {
                                 api.post("/timetable/entries", map("sectionId", g.sections().get(si), "dayOfWeek", day,
                                         "periodSlotId", teaching.get(pi), "subjectId", subjects.get(k),
                                         "staffId", teacherFor.get(SUBJECTS[k][0]), "room", g.level() + (si == 0 ? "A" : "B")));
-                            } catch (IllegalStateException busy) {
-                                // That teacher is in another section then: the period stays free.
+                                break;
+                            } catch (IllegalStateException refused) {
+                                // Only "that teacher is in another class then" (409) moves on to the next
+                                // subject. Anything else is a real fault: it used to be swallowed here.
+                                if (!refused.getMessage().contains(" -> 409 ")) {
+                                    throw refused;
+                                }
                             }
                         }
                     }
@@ -582,6 +619,37 @@ public class DemoSchoolBuilder {
             LocalDate earliest = sessionStart.plusDays(earliestAfterStart);
             LocalDate start = wanted.isBefore(earliest) ? earliest : wanted;
             return start.getDayOfWeek() == DayOfWeek.SUNDAY ? start.plusDays(1) : start;
+        }
+
+        /**
+         * Three pieces of homework for every class, each from the teacher of that subject, due over the
+         * next few school days (2026-11-18): the parent's and the teacher's Homework pages were empty.
+         */
+        void homework() {
+            String[][] tasks = {
+                    {"Read the next chapter and write five new words with their meanings.", "Write a short paragraph about your favourite festival."},
+                    {"Learn the poem by heart for recitation on Friday.", "Write ten sentences using the new words from the lesson."},
+                    {"Exercise 4.2, questions 1 to 10, in your notebook.", "Practise the multiplication tables of 12 to 15."},
+                    {"Draw and label the parts of a plant cell.", "Write down three examples of solids, liquids and gases at home."},
+                    {"Mark the rivers of India on the outline map.", "Read pages 40 to 44 and answer the questions at the end."}};
+            List<LocalDate> due = new ArrayList<>();
+            for (LocalDate d = today.plusDays(1); due.size() < 3; d = d.plusDays(1)) {
+                if (d.getDayOfWeek() != java.time.DayOfWeek.SUNDAY) {
+                    due.add(d);
+                }
+            }
+            for (Grade g : grades) {
+                for (int si = 0; si < g.sections().size(); si++) {
+                    for (int n = 0; n < 3; n++) {
+                        int k = (g.level() + si + n * 2) % subjects.size();
+                        Object[] teacher = STAFF[3 + k];
+                        String email = (teacher[0] + "." + teacher[1]).toLowerCase() + DOMAIN;
+                        api.postAs(email, "TEACHER", "/homework", map("sectionIds", List.of(g.sections().get(si)),
+                                "subjectId", subjects.get(k), "body", tasks[k][(n + si) % 2], "dueOn", due.get(n).toString()));
+                    }
+                }
+            }
+            step.accept("homework");
         }
 
         void notices() {
