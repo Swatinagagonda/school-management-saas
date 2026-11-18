@@ -60,6 +60,12 @@ class DemoRebuildTest {
         assertThat(countInCopy("SELECT count(*) FROM staff WHERE school_id = ? AND phone NOT LIKE '+91 50000%'", id)).isZero();
         assertThat(countInCopy("SELECT count(*) FROM students WHERE school_id = ? AND photo_url IS NOT NULL", id)).isZero();
         assertThat(countInCopy("SELECT count(*) FROM staff WHERE school_id = ? AND photo_url IS NOT NULL", id)).isZero();
+        // Every class has lessons on its timetable (2026-11-18: none had any).
+        assertThat(countInCopy("SELECT count(*) FROM sections s WHERE s.school_id = ? AND NOT EXISTS"
+                + " (SELECT 1 FROM timetable_entries e WHERE e.section_id = s.id)", id)).isZero();
+        // And at least two pieces of homework, posted by a teacher, not the office.
+        assertThat(countInCopy("SELECT count(*) FROM sections s WHERE s.school_id = ? AND"
+                + " (SELECT count(*) FROM homework_sections h WHERE h.section_id = s.id) < 2", id)).isZero();
 
         assertThat(jdbc.queryForObject("SELECT status FROM demo_builds WHERE kind = 'REBUILD' AND school_id = ?"
                 + " ORDER BY id DESC LIMIT 1", String.class, id)).isEqualTo("DONE");
