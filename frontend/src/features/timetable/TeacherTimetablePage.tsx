@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useAuth } from '@/features/auth/AuthProvider'
 import { UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { fetchTeachers } from '@/api/endpoints/staff'
@@ -22,7 +23,9 @@ import { TimetableGrid } from './TimetableGrid'
 export function TeacherTimetablePage() {
   const [staffId, setStaffId] = useState('')
 
-  const teachersQuery = useQuery({ queryKey: ['staff', 'teachers'], queryFn: fetchTeachers })
+  // The teacher list is staff records (staff:read): not asked for by someone who may not read them (2026-11-18).
+  const { can } = useAuth()
+  const teachersQuery = useQuery({ queryKey: ['staff', 'teachers'], queryFn: fetchTeachers, enabled: can('staff:read') })
 
   const gridQuery = useQuery({
     queryKey: ['timetable', 'teacher', staffId],

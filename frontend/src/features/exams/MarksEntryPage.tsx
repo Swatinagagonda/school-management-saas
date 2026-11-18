@@ -61,7 +61,8 @@ export function MarksEntryPage() {
   const [saved, setSaved] = useState<string | null>(null)
   const { user, can } = useAuth()
   // A teacher's own papers, one click each (owner, 2026-11-01). Only someone with a staff record has any.
-  const myPapers = usePapersToMark(user?.staffMember === true)
+  // Only someone who enters marks has papers of their own; the principal reading results does not (2026-11-18).
+  const myPapers = usePapersToMark(can('marks:enter') && user?.staffMember === true)
   // What the page had to go on when it opened: no exam in the address, and the reader's last choice.
   const [openedEmpty] = useState(() => !params.get('examId'))
   const [lastChoice] = useState(() => readExamChoice(user?.id))
