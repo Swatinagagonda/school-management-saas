@@ -16,7 +16,7 @@ import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useCampusScope } from '@/features/scope/useCampusScope'
 import { cn } from '@/lib/cn'
 import { compareMoney, formatMoney } from './money'
-import { localToday, showDate } from '@/lib/dates'
+import { localMonth, localToday, showDate } from '@/lib/dates'
 import { PrintLink } from './print/PrintLink'
 
 function methodLabel(method: string): string {
@@ -26,6 +26,14 @@ function methodLabel(method: string): string {
 
 function today(): string {
   return localToday()
+}
+
+/**
+ * The first of this month (2026-11-13): the page opens on this month so far,
+ * not only today, so it is never empty first thing in the morning.
+ */
+function monthStart(): string {
+  return `${localMonth()}-01`
 }
 
 const COLUMNS: DataColumn<PaymentResponse>[] = [
@@ -102,7 +110,7 @@ const COLUMNS: DataColumn<PaymentResponse>[] = [
 export function ReceiptsPage() {
   const { campusId, campuses } = useCampusScope()
   const [classFilter, setClassFilter] = useState<ClassFilter>(NO_CLASS_FILTER)
-  const [from, setFrom] = useState(today())
+  const [from, setFrom] = useState(monthStart())
   const [to, setTo] = useState(today())
   const [pageSize, setPageSize] = usePageSize('receipts')
 
@@ -154,10 +162,10 @@ export function ReceiptsPage() {
         value={classFilter}
         onChange={setClassFilter}
         onClear={() => {
-          setFrom(today())
+          setFrom(monthStart())
           setTo(today())
         }}
-        hasOtherFilters={from !== today() || to !== today()}
+        hasOtherFilters={from !== monthStart() || to !== today()}
       >
         <div className="min-w-36 flex-1 sm:flex-none">
           <label htmlFor="receipts-from" className="mb-1 block text-xs font-medium text-ink-600">From</label>
