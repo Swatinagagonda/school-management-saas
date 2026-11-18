@@ -309,7 +309,10 @@ describe('Homepage: features and the rest, honestly labelled', () => {
     for (const step of STEPS) expect(within(how).getByRole('heading', { level: 3, name: new RegExp(step.title) })).toBeInTheDocument()
     for (const fact of SECURITY_FACTS) expect(screen.getByRole('heading', { level: 3, name: fact.title })).toBeInTheDocument()
     for (const item of FAQ) expect(screen.getByText(item.q)).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: PHOTOS.setupLaptop.alt })).toBeInTheDocument()
+    // Set up together (owner, 2026-11-13): the meeting photo, not the old pair at a laptop.
+    const setup = screen.getByRole('img', { name: PHOTOS.setupMeeting.alt })
+    expect(setup.getAttribute('src')).toContain('setup-meeting')
+    expect(document.body.innerHTML).not.toContain('setup-laptop')
     expect(FAQ.length).toBeGreaterThanOrEqual(14)
     await userEvent.click(screen.getByText('How much does it cost?'))
     expect(screen.getByText(/Prices are coming soon/)).toBeVisible()
@@ -434,7 +437,7 @@ describe('Book a free demo', () => {
 
   it('real photos load late, all with alt text, and nothing about photos in the footer', () => {
     renderLanding()
-    for (const photo of [PHOTOS.setupLaptop]) {
+    for (const photo of [PHOTOS.setupMeeting]) {
       const img = screen.getByRole('img', { name: photo.alt })
       expect(img).toHaveAttribute('loading', 'lazy')
       expect(img).toHaveAttribute('width', String(photo.width))
