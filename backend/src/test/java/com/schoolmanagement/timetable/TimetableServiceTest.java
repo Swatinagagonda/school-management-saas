@@ -500,6 +500,19 @@ class TimetableServiceTest {
         }
 
         @Test
+        @DisplayName("another teacher's week by id: the office reads it, a teacher is refused")
+        void byIdIsForTheOffice() {
+            UUID ben = teacher("Ben");
+            signInAs("PRINCIPAL", "head");
+            assertThat(TenantContext.runAs(schoolId, () -> controller.forTeacher(ben).getBody()).scopeName()).isEqualTo("Ben Teacher");
+            signInAs("SCHOOL_ADMIN", "office");
+            assertThat(TenantContext.runAs(schoolId, () -> controller.forTeacher(ben).getBody()).scopeName()).isEqualTo("Ben Teacher");
+            signInAsUser(accountOf(teacher("Ada")));
+            assertThatThrownBy(() -> TenantContext.runAs(schoolId, () -> controller.forTeacher(ben)))
+                    .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        }
+
+        @Test
         @DisplayName("a parent and a student are refused")
         void parentAndStudentRefused() {
             for (String role : new String[] {"PARENT", "STUDENT"}) {
