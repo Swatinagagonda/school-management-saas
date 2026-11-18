@@ -23,4 +23,10 @@ public interface SalarySlipRepository extends JpaRepository<SalarySlip, Long> {
             + "AND s.payPeriod = :period "
             + "AND s.status <> com.schoolmanagement.payroll.SalarySlipStatus.CANCELLED")
     Optional<SalarySlip> findLive(@Param("staffId") Long staffId, @Param("period") String period);
+
+    /** One person's issued and paid slips, newest month first (2026-11-18: My salary slips). */
+    @Query("SELECT s FROM SalarySlip s WHERE s.staff.id = :staffId "
+            + "AND s.status IN (com.schoolmanagement.payroll.SalarySlipStatus.ISSUED, com.schoolmanagement.payroll.SalarySlipStatus.PAID) "
+            + "ORDER BY s.payPeriod DESC, s.id DESC")
+    List<SalarySlip> findIssuedForStaff(@Param("staffId") Long staffId);
 }

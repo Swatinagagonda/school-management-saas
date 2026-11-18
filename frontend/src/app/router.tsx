@@ -79,8 +79,10 @@ const StaffAttendancePage = page(() => import('@/features/staffAttendance/StaffA
 const StaffMonthlyPage = page(() => import('@/features/staffAttendance/StaffMonthlyPage'), 'StaffMonthlyPage')
 const SalaryPage = page(() => import('@/features/payroll/SalaryPage'), 'SalaryPage')
 const MyLeavePage = page(() => import('@/features/leave/MyLeavePage'), 'MyLeavePage')
+const MySalarySlipsPage = page(() => import('@/features/payroll/MySalarySlipsPage'), 'MySalarySlipsPage')
 const LeaveRequestsPage = page(() => import('@/features/leave/LeaveRequestsPage'), 'LeaveRequestsPage')
 const SalarySlipPrintPage = page(() => import('@/features/payroll/print/SalarySlipPrintPage'), 'SalarySlipPrintPage')
+const MySalarySlipPrintPage = page(() => import('@/features/payroll/print/SalarySlipPrintPage'), 'MySalarySlipPrintPage')
 const ScanAttendancePage = page(() => import('@/features/staffAttendance/ScanAttendancePage'), 'ScanAttendancePage')
 const VerifyStaffCardPage = page(() => import('@/features/staff/VerifyStaffCardPage'), 'VerifyStaffCardPage')
 const DailyCollectionsPage = page(() => import('@/features/finance/DailyCollectionsPage'), 'DailyCollectionsPage')
@@ -236,6 +238,7 @@ export const router = createBrowserRouter([
       { path: 'vouchers', element: <VoucherPrintPage /> },
       { path: 'daily', element: <DailySheetPrintPage /> },
       { path: 'salary-slip/:id', element: <SalarySlipPrintPage /> },
+      { path: 'my-salary-slip/:id', element: <MySalarySlipPrintPage /> },
       { path: 'salary-slips/:period', element: <SalarySlipPrintPage /> },
       { path: 'exam-timetable/:examId', element: <ExamTimetablePrintPage /> },
       { path: 'timetable', element: <TimetablePrintPage /> },
@@ -324,6 +327,7 @@ export const router = createBrowserRouter([
       { path: 'payroll', element: <SalaryPage /> },
       // Leave: your own, and the requests whoever decides works through.
       { path: 'leave/mine', element: <MyLeavePage /> },
+      { path: 'my/salary-slips', element: <MySalarySlipsPage /> },
       { path: 'leave/requests', element: <LeaveRequestsPage /> },
       { path: 'fees/defaulters', element: <DefaultersPage /> },
       { path: 'finance', element: <FinanceOverviewPage /> },

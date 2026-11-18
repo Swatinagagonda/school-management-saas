@@ -468,6 +468,25 @@ public class PayrollService {
         return sheet(List.of(slip));
     }
 
+    /**
+     * The signed-in person's own issued and paid slips (2026-11-18). Drafts and cancelled slips are the
+     * office's working copies and are never shown to the person.
+     */
+    @Transactional(readOnly = true)
+    public List<SalarySlipResponse> mySlips(Long myStaffId) {
+        return slips.findIssuedForStaff(myStaffId).stream().map(this::toResponse).toList();
+    }
+
+    /** One of the person's own issued or paid slips to print; anyone else's, or a draft, is "not found". */
+    @Transactional(readOnly = true)
+    public SalarySlipSheet printMine(UUID slipId, Long myStaffId) {
+        SalarySlip slip = slips.findByUuidWithLines(slipId)
+                .filter(found -> found.getStaff().getId().equals(myStaffId))
+                .filter(found -> found.getStatus() == SalarySlipStatus.ISSUED || found.getStatus() == SalarySlipStatus.PAID)
+                .orElseThrow(() -> ResourceNotFoundException.of("Salary slip", slipId));
+        return sheet(List.of(slip));
+    }
+
     /** Every issued and paid slip for a month, one to a page. */
     @Transactional(readOnly = true)
     public SalarySlipSheet printMonth(String period) {

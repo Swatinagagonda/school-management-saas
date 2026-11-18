@@ -24,6 +24,10 @@ import { Sidebar } from './Sidebar'
 import { TrialBadge } from './TrialBadge'
 import { PlanBanner } from '@/features/subscription/PlanBanner'
 import { DemoBar } from './DemoBar'
+import { myStaffItems } from './myStaffItems'
+import { fetchMyIdCard } from '@/api/endpoints/studentPdfs'
+import { saveBlob } from '@/api/endpoints/reports'
+import { useToast } from '@/components/ui/ToastProvider'
 import { SchoolMark } from './SchoolMark'
 
 const COLLAPSED_KEY = 'sm.sidebarCollapsed'
@@ -86,8 +90,20 @@ export function AppShell() {
     })
   }
 
+  const toast = useToast()
+  // My ID card: the PDF straight to the device; a plain message if it cannot be made (no photo, left).
+  async function downloadMyIdCard() {
+    try {
+      const file = await fetchMyIdCard()
+      saveBlob(file.blob, file.fileName)
+    } catch {
+      toast.error('Your ID card could not be made just now. The office can print it for you.')
+    }
+  }
+
   const accountItems: MenuItem[] = [
     { kind: 'link', label: 'Change password', to: '/change-password', icon: <KeyRound className="size-4" /> },
+    ...myStaffItems(user, () => void downloadMyIdCard()),
     ...(hasPortal(user)
       ? [{ kind: 'link' as const, label: 'Open Parent Portal', to: '/portal', icon: <UsersRound className="size-4" /> }]
       : []),

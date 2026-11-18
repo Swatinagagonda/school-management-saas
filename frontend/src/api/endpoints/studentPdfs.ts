@@ -67,6 +67,11 @@ export function fetchSectionIdCardsPreview(sectionId: string): Promise<IdCardPre
   return fetchPreview(`/academics/sections/${sectionId}/id-cards/preview`)
 }
 
+/** The signed-in staff member's own card (2026-11-18). */
+export function fetchMyIdCard(): Promise<PdfFile> {
+  return fetchPdf('/me/id-card', 'my-id-card.pdf')
+}
+
 /** One staff member's card. */
 export function fetchStaffIdCard(staffId: string): Promise<PdfFile> {
   return fetchPdf(`/staff/${staffId}/id-card`, 'staff-id-card.pdf')
