@@ -40,6 +40,18 @@ class SystemControllerTest {
     @MockitoBean
     private AuthenticatedUserLoader authenticatedUserLoader;
 
+    // ReadOnlyInterceptor is a web interceptor, so the slice builds it, but its
+    // helpers are not web beans (2026-11-13). Unmocked, the context would not
+    // start. With nobody signed in it lets every request through.
+    @MockitoBean
+    private com.schoolmanagement.security.CurrentUser currentUser;
+
+    @MockitoBean
+    private com.schoolmanagement.platform.school.SchoolRepository schoolRepository;
+
+    @MockitoBean
+    private com.schoolmanagement.platform.subscription.SubscriptionGate subscriptionGate;
+
     @Test
     @DisplayName("returns service metadata")
     void returnsServiceMetadata() throws Exception {

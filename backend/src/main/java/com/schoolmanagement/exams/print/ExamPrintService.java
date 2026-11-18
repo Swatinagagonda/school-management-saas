@@ -10,6 +10,7 @@ import com.schoolmanagement.attendance.AttendanceSettings;
 import com.schoolmanagement.attendance.AttendanceStatus;
 import com.schoolmanagement.common.error.BusinessRuleException;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
+import com.schoolmanagement.exams.ClassTeacherRemarkService;
 import com.schoolmanagement.exams.Exam;
 import com.schoolmanagement.exams.ExamSchedule;
 import com.schoolmanagement.exams.ExamScheduleRepository;
@@ -71,12 +72,13 @@ public class ExamPrintService {
     private final AttendanceCalendarService calendar;
     private final SchoolRepository schools;
     private final SchoolClock clock;
+    private final ClassTeacherRemarkService remarks;
 
     public ExamPrintService(ExamService exams, ResultService results, ExamScheduleRepository schedules,
                             ExamSettingsRepository settingsRepository, AcademicStructureService academics,
                             SectionRepository sections, EnrollmentRepository enrollments,
                             AttendanceRecordRepository attendance, AttendanceCalendarService calendar,
-                            SchoolRepository schools, SchoolClock clock) {
+                            SchoolRepository schools, SchoolClock clock, ClassTeacherRemarkService remarks) {
         this.exams = exams;
         this.results = results;
         this.schedules = schedules;
@@ -88,6 +90,7 @@ public class ExamPrintService {
         this.calendar = calendar;
         this.schools = schools;
         this.clock = clock;
+        this.remarks = remarks;
     }
 
     // =====================================================================
@@ -198,6 +201,8 @@ public class ExamPrintService {
         LocalDate from = session.getStartDate();
         LocalDate to = attendanceEnd(exam, section);
         Attendance register = attendance(from, to);
+        // The class teacher's remark (owner, 2026-11-07), printed under the marks.
+        Map<UUID, String> remarkFor = remarks.byStudent(exam);
 
         List<ExamPrints.Marksheet> sheets = new ArrayList<>();
         for (StudentResultResponse r : cls.results()) {
@@ -209,7 +214,8 @@ public class ExamPrintService {
             Attendance.Line line = register.of(e);
             sheets.add(new ExamPrints.Marksheet(shown, e == null ? null : e.getRollNumber(),
                     e == null ? null : photoPath(e.getStudent()),
-                    line.attended(), line.workingDays(), line.recordedDays(), line.countedFrom()));
+                    line.attended(), line.workingDays(), line.recordedDays(), line.countedFrom(),
+                    remarkFor.get(r.studentId())));
         }
         if (studentId != null && sheets.isEmpty()) {
             throw new ResourceNotFoundException("That student is not in this section");

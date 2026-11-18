@@ -24,6 +24,7 @@ export function LoginPage() {
     <AuthLayout
       illustrated
       audience="staff"
+      role={portal?.key}
       title={portal?.heading ?? 'Welcome back'}
       description={portal?.subheading ?? 'Sign in to your school workspace.'}
       icon={portal ? <portal.icon className="size-6" aria-hidden="true" /> : undefined}
@@ -38,6 +39,23 @@ export function LoginPage() {
       }
       footer={
         <div className="space-y-3">
+          {/* The principal's and the staff's doors point to each other (owner, 2026-11-13). Same check behind both. */}
+          {portal?.key === 'principal' && (
+            <p>
+              Teacher or office staff?{' '}
+              <Link to="/login?as=staff" className="font-medium text-brand-700 hover:text-brand-800">
+                Go to the staff sign-in
+              </Link>
+            </p>
+          )}
+          {portal?.key === 'staff' && (
+            <p>
+              Principal?{' '}
+              <Link to="/login?as=principal" className="font-medium text-brand-700 hover:text-brand-800">
+                Go to the principal sign-in
+              </Link>
+            </p>
+          )}
           <p>
             Parent or student?{' '}
             <Link to="/portal/login" className="font-medium text-brand-700 hover:text-brand-800">

@@ -1,11 +1,14 @@
 import { lazy, Suspense, type ComponentType } from 'react'
+import { RoleOnly } from '@/components/layout/RoleOnly'
 import { createBrowserRouter, Outlet } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
 import { NotFoundPage } from '@/components/layout/NotFoundPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { PortalLoginPage } from '@/features/auth/PortalLoginPage'
+import { PlatformLoginPage } from '@/features/auth/PlatformLoginPage'
 import { CHANGE_PASSWORD_PATH, ProtectedRoute } from '@/features/auth/ProtectedRoute'
 import { portalRoute } from '@/features/portal/routes'
+import { SchoolOrPlatformHome } from '@/features/platform/PlatformHome'
 import { PageSkeleton } from '@/components/ui/States'
 
 /**
@@ -77,8 +80,10 @@ const StaffAttendancePage = page(() => import('@/features/staffAttendance/StaffA
 const StaffMonthlyPage = page(() => import('@/features/staffAttendance/StaffMonthlyPage'), 'StaffMonthlyPage')
 const SalaryPage = page(() => import('@/features/payroll/SalaryPage'), 'SalaryPage')
 const MyLeavePage = page(() => import('@/features/leave/MyLeavePage'), 'MyLeavePage')
+const MySalarySlipsPage = page(() => import('@/features/payroll/MySalarySlipsPage'), 'MySalarySlipsPage')
 const LeaveRequestsPage = page(() => import('@/features/leave/LeaveRequestsPage'), 'LeaveRequestsPage')
 const SalarySlipPrintPage = page(() => import('@/features/payroll/print/SalarySlipPrintPage'), 'SalarySlipPrintPage')
+const MySalarySlipPrintPage = page(() => import('@/features/payroll/print/SalarySlipPrintPage'), 'MySalarySlipPrintPage')
 const ScanAttendancePage = page(() => import('@/features/staffAttendance/ScanAttendancePage'), 'ScanAttendancePage')
 const VerifyStaffCardPage = page(() => import('@/features/staff/VerifyStaffCardPage'), 'VerifyStaffCardPage')
 const DailyCollectionsPage = page(() => import('@/features/finance/DailyCollectionsPage'), 'DailyCollectionsPage')
@@ -114,6 +119,15 @@ const CampusesPage = page(() => import('@/features/settings/CampusesPage'), 'Cam
 const SessionsPage = page(() => import('@/features/settings/SessionsPage'), 'SessionsPage')
 const IdCardDesignPage = page(() => import('@/features/settings/IdCardDesignPage'), 'IdCardDesignPage')
 const DocumentsSettingsPage = page(() => import('@/features/settings/DocumentsSettingsPage'), 'DocumentsSettingsPage')
+const HelpPage = page(() => import('@/features/help/HelpPage'), 'HelpPage')
+const PlatformSchoolsPage = page(() => import('@/features/platform/PlatformSchoolsPage'), 'PlatformSchoolsPage')
+const PlatformSchoolPage = page(() => import('@/features/platform/PlatformSchoolPage'), 'PlatformSchoolPage')
+const PlatformPaymentsPage = page(() => import('@/features/platform/PlatformPaymentsPage'), 'PlatformPaymentsPage')
+const RecordPaymentPage = page(() => import('@/features/platform/RecordPaymentPage'), 'RecordPaymentPage')
+const PlatformPlansPage = page(() => import('@/features/platform/PlatformPlansPage'), 'PlatformPlansPage')
+const PlatformSettingsPage = page(() => import('@/features/platform/PlatformPlansPage'), 'PlatformSettingsPage')
+const PlatformEndingSoonPage = page(() => import('@/features/platform/PlatformPlansPage'), 'PlatformEndingSoonPage')
+const PlatformDemoPage = page(() => import('@/features/platform/PlatformDemoPage'), 'PlatformDemoPage')
 const ParentAlertsSettingsPage = page(() => import('@/features/messaging/ParentAlertsSettingsPage'), 'ParentAlertsSettingsPage')
 const MessagesPage = page(() => import('@/features/messaging/MessagesPage'), 'MessagesPage')
 const OnlinePaymentsPage = page(() => import('@/features/payments/OnlinePaymentsPage'), 'OnlinePaymentsPage')
@@ -139,6 +153,8 @@ export const router = createBrowserRouter([
   // other's accounts.
   { path: '/login', element: <LoginPage /> },
   { path: '/portal/login', element: <PortalLoginPage /> },
+  // The Super Admin's own door, from the lock on the main portal page (2026-11-07).
+  { path: '/platform/sign-in', element: <PlatformLoginPage /> },
   // The privacy notice and terms (drafts): public, plain background, outside the shell.
   { path: '/privacy', element: <Suspense fallback={<PageSkeleton />}><PrivacyPage /></Suspense> },
   { path: '/terms', element: <Suspense fallback={<PageSkeleton />}><TermsPage /></Suspense> },
@@ -223,6 +239,7 @@ export const router = createBrowserRouter([
       { path: 'vouchers', element: <VoucherPrintPage /> },
       { path: 'daily', element: <DailySheetPrintPage /> },
       { path: 'salary-slip/:id', element: <SalarySlipPrintPage /> },
+      { path: 'my-salary-slip/:id', element: <MySalarySlipPrintPage /> },
       { path: 'salary-slips/:period', element: <SalarySlipPrintPage /> },
       { path: 'exam-timetable/:examId', element: <ExamTimetablePrintPage /> },
       { path: 'timetable', element: <TimetablePrintPage /> },
@@ -256,7 +273,7 @@ export const router = createBrowserRouter([
       </ProtectedRoute>
     ),
     children: [
-      { index: true, element: <DashboardPage /> },
+      { index: true, element: <SchoolOrPlatformHome><DashboardPage /></SchoolOrPlatformHome> },
 
       // Students. ProtectedRoute wraps the shell, so these are guarded;
       // per-permission checks live on the endpoints they call.
@@ -279,7 +296,7 @@ export const router = createBrowserRouter([
       { path: 'staff/join/:id/documents', element: <JoiningDocumentsStep /> },
       { path: 'staff/join/:id/classes', element: <JoiningClassesStep /> },
       { path: 'staff/join/:id/done', element: <JoiningDonePage /> },
-      { path: 'staff/attendance', element: <StaffAttendancePage /> },
+      { path: 'staff/attendance', element: <RoleOnly permission="staff_attendance:read"><StaffAttendancePage /></RoleOnly> },
       // Staff attendance across a month, like the students' (owner, 2026-11-06).
       { path: 'staff/attendance/monthly', element: <StaffMonthlyPage /> },
       { path: 'staff/:id', element: <StaffDetailPage /> },
@@ -308,9 +325,10 @@ export const router = createBrowserRouter([
       { path: 'fees/setup', element: <FeeSetupPage /> },
       { path: 'fees/receipts', element: <ReceiptsPage /> },
       { path: 'fees/daily', element: <DailyCollectionsPage /> },
-      { path: 'payroll', element: <SalaryPage /> },
+      { path: 'payroll', element: <RoleOnly permission="payroll:read"><SalaryPage /></RoleOnly> },
       // Leave: your own, and the requests whoever decides works through.
       { path: 'leave/mine', element: <MyLeavePage /> },
+      { path: 'my/salary-slips', element: <MySalarySlipsPage /> },
       { path: 'leave/requests', element: <LeaveRequestsPage /> },
       { path: 'fees/defaulters', element: <DefaultersPage /> },
       { path: 'finance', element: <FinanceOverviewPage /> },
@@ -328,7 +346,7 @@ export const router = createBrowserRouter([
       { path: 'timetable/periods', element: <PeriodSlotsPage /> },
 
       // Homework: teachers post for their own class and subject; families read it in the portal.
-      { path: 'homework', element: <HomeworkPage /> },
+      { path: 'homework', element: <RoleOnly anyPermission={['homework:read', 'homework:post']}><HomeworkPage /></RoleOnly> },
 
       // Reports: one hub for every report, driven by the server catalogue.
       { path: 'reports', element: <ReportsPage /> },
@@ -339,14 +357,24 @@ export const router = createBrowserRouter([
       { path: 'notices/manage', element: <NoticesPage /> },
       { path: 'notifications', element: <InboxPage /> },
 
-      { path: 'settings/school', element: <SchoolProfilePage /> },
-      { path: 'settings/id-card-design', element: <IdCardDesignPage /> },
+      { path: 'settings/school', element: <RoleOnly permission="school:read"><SchoolProfilePage /></RoleOnly> },
+      { path: 'settings/id-card-design', element: <RoleOnly permission="school:configure"><IdCardDesignPage /></RoleOnly> },
       { path: 'settings/documents', element: <DocumentsSettingsPage /> },
-      { path: 'settings/campuses', element: <CampusesPage /> },
+      { path: 'help', element: <HelpPage /> },
+      // Super Admin (2026-11-07): a platform account only; the server checks platform:manage on every call.
+      { path: 'platform/schools', element: <PlatformSchoolsPage /> },
+      { path: 'platform/schools/:id', element: <PlatformSchoolPage /> },
+      { path: 'platform/ending-soon', element: <PlatformEndingSoonPage /> },
+      { path: 'platform/payments', element: <PlatformPaymentsPage /> },
+      { path: 'platform/payments/record', element: <RecordPaymentPage /> },
+      { path: 'platform/plans', element: <PlatformPlansPage /> },
+      { path: 'platform/settings', element: <PlatformSettingsPage /> },
+      { path: 'platform/demo', element: <PlatformDemoPage /> },
+      { path: 'settings/campuses', element: <RoleOnly permission="school:read"><CampusesPage /></RoleOnly> },
       { path: 'settings/sessions', element: <SessionsPage /> },
-      { path: 'settings/parent-alerts', element: <ParentAlertsSettingsPage /> },
-      { path: 'messages', element: <MessagesPage /> },
-      { path: 'settings/online-payments', element: <OnlinePaymentsPage /> },
+      { path: 'settings/parent-alerts', element: <RoleOnly permission="messaging:manage"><ParentAlertsSettingsPage /></RoleOnly> },
+      { path: 'messages', element: <RoleOnly permission="messaging:manage"><MessagesPage /></RoleOnly> },
+      { path: 'settings/online-payments', element: <RoleOnly permission="payment_gateway:manage"><OnlinePaymentsPage /></RoleOnly> },
 
       { path: '*', element: <NotFoundPage /> },
     ],

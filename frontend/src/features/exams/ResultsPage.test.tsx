@@ -23,6 +23,8 @@ vi.mock('@/api/endpoints/exams', () => ({
   fetchExamSchedules: vi.fn(),
   correctMark: vi.fn(),
   publishExam: vi.fn(),
+  fetchRemarks: vi.fn(),
+  saveRemark: vi.fn(),
 }))
 
 function row(id: string, name: string, over: Partial<StudentResultResponse> = {}): StudentResultResponse {
@@ -75,6 +77,7 @@ beforeEach(() => {
   vi.mocked(academicsApi.fetchSections).mockResolvedValue([])
   vi.mocked(examsApi.fetchClassResults).mockResolvedValue(RESULTS)
   vi.mocked(examsApi.fetchCorrections).mockResolvedValue([])
+  vi.mocked(examsApi.fetchRemarks).mockResolvedValue({ canEdit: false, classTeacher: null, rows: [] })
   vi.mocked(examsApi.fetchExamSchedules).mockResolvedValue([
     { id: 'paper-maths', classId: 'c5', className: 'Grade 5', subjectId: 'maths', subjectName: 'Mathematics',
       subjectCode: 'MATH', examDate: '2026-09-01', startTime: null, endTime: null, maxMarks: '100.00',

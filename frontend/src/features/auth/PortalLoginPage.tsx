@@ -36,6 +36,7 @@ export function PortalLoginPage() {
     <AuthLayout
       illustrated
       audience="family"
+      role={portal?.key}
       icon={
         portal
           ? <portal.icon className="size-6" aria-hidden="true" />

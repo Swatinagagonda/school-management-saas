@@ -226,6 +226,8 @@ export async function fetchImage(path: string): Promise<Blob> {
  */
 export async function fetchImageDataUrl(path: string): Promise<string> {
   const blob = await fetchImage(path)
+  // An empty answer (204: no picture) gives '', which shows as "no picture" (2026-11-13).
+  if (!blob || blob.size === 0) return ''
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(String(reader.result))

@@ -22,6 +22,12 @@ import { BottomBar } from './BottomBar'
 import { NewMenu } from './NewMenu'
 import { Sidebar } from './Sidebar'
 import { TrialBadge } from './TrialBadge'
+import { PlanBanner } from '@/features/subscription/PlanBanner'
+import { DemoBar } from './DemoBar'
+import { myStaffItems } from './myStaffItems'
+import { fetchMyIdCard } from '@/api/endpoints/studentPdfs'
+import { saveBlob } from '@/api/endpoints/reports'
+import { useToast } from '@/components/ui/ToastProvider'
 import { SchoolMark } from './SchoolMark'
 
 const COLLAPSED_KEY = 'sm.sidebarCollapsed'
@@ -84,8 +90,20 @@ export function AppShell() {
     })
   }
 
+  const toast = useToast()
+  // My ID card: the PDF straight to the device; a plain message if it cannot be made (no photo, left).
+  async function downloadMyIdCard() {
+    try {
+      const file = await fetchMyIdCard()
+      saveBlob(file.blob, file.fileName)
+    } catch {
+      toast.error('Your ID card could not be made just now. The office can print it for you.')
+    }
+  }
+
   const accountItems: MenuItem[] = [
     { kind: 'link', label: 'Change password', to: '/change-password', icon: <KeyRound className="size-4" /> },
+    ...myStaffItems(user, () => void downloadMyIdCard()),
     ...(hasPortal(user)
       ? [{ kind: 'link' as const, label: 'Open Parent Portal', to: '/portal', icon: <UsersRound className="size-4" /> }]
       : []),
@@ -162,19 +180,20 @@ export function AppShell() {
 
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
             {(can('student:read') || can('staff:read')) && <GlobalSearch />}
-            <HeaderCampusPicker />
-            <HeaderSessionPicker />
+            {/* A Super Admin belongs to no school: no campus, year, trial or alerts of its own (2026-11-07). */}
+            {!user?.platformUser && <HeaderCampusPicker />}
+            {!user?.platformUser && <HeaderSessionPicker />}
             {/* Beside the session, where the rest of "which school, which
                 year" already lives. */}
-            <TrialBadge />
+            {!user?.platformUser && <TrialBadge />}
             {/* The Portal is in the account menu (Step B). The theme: a sun/moon button opening Light,
                 Dark and Match device (owner, 2026-11-01). From tablet width up: a phone's bar is full,
                 and its menu drawer has the same button. */}
             <span className="hidden sm:contents"><ThemeMenu /></span>
-            <NotificationBell />
+            {!user?.platformUser && <NotificationBell />}
 
             {/* Starting a job should never require going home first. */}
-            <NewMenu />
+            {!user?.platformUser && <NewMenu />}
 
             <span className="mx-1 hidden h-6 w-px bg-ink-200 sm:block" aria-hidden="true" />
 
@@ -207,6 +226,10 @@ export function AppShell() {
             />
           </div>
         </header>
+
+        {/* The plan ended: read-only for everyone, or the grace days for whoever runs the school (2026-11-07). */}
+        {!user?.platformUser && <PlanBanner />}
+        <DemoBar />
 
         {/* On a phone, room at the bottom so the tab bar never covers the end of a page. */}
         <main id="main-content" className="min-w-0 flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:pb-0">

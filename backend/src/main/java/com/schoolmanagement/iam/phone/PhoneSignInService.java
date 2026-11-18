@@ -174,7 +174,7 @@ public class PhoneSignInService {
                 .filter(u -> !u.isPlatformUser())
                 .filter(u -> !u.roleCodes().isEmpty() && PORTAL_ROLES.containsAll(u.roleCodes()))
                 .filter(u -> u.getStatus().permitsLogin())
-                .filter(u -> schools.findById(u.getSchoolId()).map(School::permitsLogin).orElse(false))
+                .filter(u -> schools.findById(u.getSchoolId()).map(s -> s.permitsLogin() && !s.isDemo()).orElse(false))
                 .filter(studentAccountStanding::permitsInOwnTransaction)
                 .toList();
     }

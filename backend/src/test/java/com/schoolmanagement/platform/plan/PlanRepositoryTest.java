@@ -28,8 +28,11 @@ class PlanRepositoryTest {
     void seedsFourPlans() {
         List<Plan> plans = planRepository.findAllByActiveTrueOrderByDisplayOrderAsc();
 
+        // Other tests add throw-away plans coded "T" + 8 hex (PlanGuardTest);
+        // they share this database, so they are left out here (2026-11-13).
         assertThat(plans)
                 .extracting(Plan::getCode)
+                .filteredOn(code -> !code.matches("T[0-9a-f]{8}"))
                 .containsExactly("FREE", "STARTER", "STANDARD", "PREMIUM");
     }
 
@@ -40,7 +43,8 @@ class PlanRepositoryTest {
 
         // Rs. 3,000/month == 300000 paisa. An integer, so it cannot drift.
         assertThat(starter.getPriceMinor()).isEqualTo(300_000L);
-        assertThat(starter.getCurrency()).isEqualTo("PKR");
+        // Rupees since the plans were re-priced for India.
+        assertThat(starter.getCurrency()).isEqualTo("INR");
     }
 
     @Test

@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { fetchImageDataUrl } from '@/api/client'
 import { fetchSections } from '@/api/endpoints/academics'
-import { fetchSectionTimetable, fetchTeacherTimetable } from '@/api/endpoints/timetable'
+import { fetchMyTimetable, fetchSectionTimetable, fetchTeacherTimetable } from '@/api/endpoints/timetable'
 import type { TimetableGridResponse } from '@/api/types'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { Paper, PrintShell } from '@/features/finance/print/PrintShell'
@@ -59,11 +59,13 @@ export function TimetablePrintPage() {
   const [params] = useSearchParams()
   const sectionId = params.get('sectionId')
   const staffId = params.get('staffId')
+  // ?mine=1: the signed-in teacher's own week, found by the server from the account (2026-11-18).
+  const mine = params.get('mine') === '1'
   const { user } = useAuth()
   const query = useQuery({
-    queryKey: ['timetable', 'print', sectionId, staffId],
-    queryFn: () => (sectionId ? fetchSectionTimetable(sectionId) : fetchTeacherTimetable(staffId!)),
-    enabled: Boolean(sectionId || staffId),
+    queryKey: ['timetable', 'print', sectionId, staffId, mine],
+    queryFn: () => (sectionId ? fetchSectionTimetable(sectionId) : mine ? fetchMyTimetable() : fetchTeacherTimetable(staffId!)),
+    enabled: Boolean(sectionId || staffId || mine),
   })
   const grid = query.data
   // The section's class teacher, for its sheet. The same list the timetable page reads; if it cannot be
@@ -84,8 +86,8 @@ export function TimetablePrintPage() {
       title={grid ? `Timetable · ${grid.scopeName}` : 'Timetable'}
       orientation="landscape"
       marginMm={MARGIN_MM}
-      isLoading={Boolean(sectionId || staffId) && query.isPending}
-      error={sectionId || staffId ? query.error : new Error('Choose a class or a teacher first.')}
+      isLoading={Boolean(sectionId || staffId || mine) && query.isPending}
+      error={sectionId || staffId || mine ? query.error : new Error('Choose a class or a teacher first.')}
     >
       {grid && (
         // On screen the paper shows the same 12 mm margin round the sheet; on paper the @page margin gives it.

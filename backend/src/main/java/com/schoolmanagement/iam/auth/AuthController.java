@@ -2,6 +2,7 @@ package com.schoolmanagement.iam.auth;
 
 import com.schoolmanagement.iam.auth.dto.AuthenticatedUserResponse;
 import com.schoolmanagement.iam.auth.dto.ChangePasswordRequest;
+import com.schoolmanagement.iam.auth.dto.DemoSignInRequest;
 import com.schoolmanagement.iam.auth.dto.ForgotPasswordRequest;
 import com.schoolmanagement.iam.auth.dto.LoginRequest;
 import com.schoolmanagement.iam.auth.dto.LoginResponse;
@@ -46,12 +47,14 @@ public class AuthController {
     private final AuthService authService;
     private final PasswordResetService passwordResetService;
     private final SignInLimits limits;
+    private final DemoSignInService demoSignIn;
 
     public AuthController(AuthService authService, PasswordResetService passwordResetService,
-                          SignInLimits limits) {
+                          SignInLimits limits, DemoSignInService demoSignIn) {
         this.authService = authService;
         this.passwordResetService = passwordResetService;
         this.limits = limits;
+        this.demoSignIn = demoSignIn;
     }
 
     @PostMapping("/login")
@@ -62,6 +65,25 @@ public class AuthController {
                 request, clientIp(httpRequest), httpRequest.getHeader(HttpHeaders.USER_AGENT)));
 
         return noStore().body(response);
+    }
+
+    @PostMapping("/platform/login")
+    @Operation(summary = "Super Admin sign-in: platform accounts only; school accounts sign in at /login")
+    public ResponseEntity<LoginResponse> platformLogin(@Valid @RequestBody LoginRequest request,
+                                                       HttpServletRequest httpRequest) {
+        LoginResponse response = limits.failuresLimited("login-failed", httpRequest, () -> authService.login(
+                request, clientIp(httpRequest), httpRequest.getHeader(HttpHeaders.USER_AGENT), true));
+
+        return noStore().body(response);
+    }
+
+    @PostMapping("/demo")
+    @Operation(summary = "Open the read-only demo school as its Principal, a Teacher or a Parent; no password")
+    public ResponseEntity<LoginResponse> demo(@Valid @RequestBody DemoSignInRequest request,
+                                              HttpServletRequest httpRequest) {
+        limits.demoSignIn(httpRequest);
+        return noStore().body(demoSignIn.signIn(request.role(), clientIp(httpRequest),
+                httpRequest.getHeader(HttpHeaders.USER_AGENT)));
     }
 
     @PostMapping("/refresh")

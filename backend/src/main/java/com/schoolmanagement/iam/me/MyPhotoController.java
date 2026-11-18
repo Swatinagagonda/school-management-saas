@@ -70,6 +70,8 @@ public class MyPhotoController {
                         .cacheControl(CacheControl.noCache().cachePrivate())
                         .header("X-Content-Type-Options", "nosniff")
                         .body(p.content()))
-                .orElseGet(() -> ResponseEntity.notFound().build());
+                // No photo is the usual answer (parents, the Super Admin, the demo school's staff):
+                // 204, not 404, so the browser logs no error on every page (2026-11-13).
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 }

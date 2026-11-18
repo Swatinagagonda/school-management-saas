@@ -24,7 +24,10 @@ const signInSchema = z.object({
   email: z
     .string()
     .min(1, 'Email is required')
-    .email('Enter a valid email address')
+    // Only the shape something@something: the platform operator signs in as
+    // admin@localhost, which the stricter check refused before the server
+    // ever saw it (2026-11-07). Whether the account exists is the server's call.
+    .regex(/^[^\s@]+@[^\s@]+$/, 'Enter a valid email address')
     .max(255, 'Email must be at most 255 characters'),
   password: z.string().min(1, 'Password is required'),
 })
@@ -46,7 +49,10 @@ export function SignInForm({
   emailPlaceholder = 'you@school.edu',
   submitLabel = 'Sign in',
   submitClassName,
+  platform = false,
 }: {
+  /** The platform sign-in page: the Super Admin's door, and straight to its home after. */
+  platform?: boolean
   emailLabel?: string
   emailPlaceholder?: string
   submitLabel?: string
@@ -75,8 +81,8 @@ export function SignInForm({
   async function onSubmit(values: SignInValues) {
     setFormError(null)
     try {
-      await signIn(values.email, values.password)
-      navigate(from, { replace: true })
+      await signIn(values.email, values.password, platform)
+      navigate(platform ? '/platform/schools' : from, { replace: true })
     } catch (error) {
       // The server's message is shown as-is. It is deliberately generic for
       // credential failures and specific for lockout or suspension.

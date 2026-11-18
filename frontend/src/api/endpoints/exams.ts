@@ -1,6 +1,5 @@
 import { apiClient } from '../client'
 import type {
-  StudentExamResult,
   ClassResultResponse,
   ExamRequest,
   ExamResponse,
@@ -15,8 +14,11 @@ import type {
   MarkCorrectionRequest,
   MarksSheetResponse,
   PaperToMark,
+  RemarkRow,
+  RemarksSheet,
   SaveMarksRequest,
   SaveMarksResponse,
+  StudentExamResult,
   StudentResultResponse,
 } from '../types'
 
@@ -183,5 +185,17 @@ export async function fetchStudentResult(
 /** The signed-in teacher's own papers still taking marks, with how many students have a mark. */
 export async function fetchMyPapers(): Promise<PaperToMark[]> {
   const { data } = await apiClient.get<PaperToMark[]>('/results/my-papers')
+  return data
+}
+
+/** The class teacher's remarks for a section in an exam (2026-11-07), and whether you may write them. */
+export async function fetchRemarks(examId: string, sectionId: string): Promise<RemarksSheet> {
+  const { data } = await apiClient.get<RemarksSheet>(`/results/exams/${examId}/sections/${sectionId}/remarks`)
+  return data
+}
+
+/** Saves one student's remark; an empty one removes it. */
+export async function saveRemark(examId: string, studentId: string, remark: string): Promise<RemarkRow> {
+  const { data } = await apiClient.put<RemarkRow>(`/results/exams/${examId}/students/${studentId}/remark`, { remark })
   return data
 }

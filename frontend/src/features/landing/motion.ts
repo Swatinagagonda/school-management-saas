@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 
 /**
  * Small motion helpers for the homepage. No library: IntersectionObserver
@@ -30,55 +30,13 @@ export function useReveal() {
         entry.target.classList.remove('reveal-armed')
         observer.unobserve(entry.target)
       }
-    }, { rootMargin: '0px 0px -8% 0px' })
+    }, { rootMargin: '0px 0px 25% 0px' })
     for (const el of targets) {
       el.classList.add('reveal-armed')
       observer.observe(el)
     }
     return () => observer.disconnect()
   }, [])
-}
-
-/** True once the element has been on screen. Immediately true with reduced motion. */
-export function useSeen<T extends Element>() {
-  const ref = useRef<T>(null)
-  const [seen, setSeen] = useState(() => prefersReducedMotion() || typeof IntersectionObserver === 'undefined')
-  useEffect(() => {
-    if (seen || !ref.current) return
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting) {
-        setSeen(true)
-        observer.disconnect()
-      }
-    }, { threshold: 0.4 })
-    observer.observe(ref.current)
-    return () => observer.disconnect()
-  }, [seen])
-  return [ref, seen] as const
-}
-
-/** Counts from 0 to `target` over `ms` once `run` is true; jumps straight there with reduced motion. */
-export function useCountUp(target: number, run: boolean, ms = 1200) {
-  const [value, setValue] = useState(() => (prefersReducedMotion() ? target : 0))
-  useEffect(() => {
-    if (!run) return
-    if (prefersReducedMotion()) {
-      setValue(target)
-      return
-    }
-    let frame = 0
-    const start = performance.now()
-    // performance.now() each frame, not the frame's own timestamp: some
-    // browsers (and test environments) time that from a different origin.
-    const tick = () => {
-      const t = Math.min(1, (performance.now() - start) / ms)
-      setValue(Math.round(target * (1 - Math.pow(1 - t, 3))))
-      if (t < 1) frame = requestAnimationFrame(tick)
-    }
-    frame = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(frame)
-  }, [run, target, ms])
-  return value
 }
 
 /** True once the page has scrolled past `offset` px, for the header's shadow. */
@@ -91,4 +49,12 @@ export function useScrolled(offset = 8) {
     return () => window.removeEventListener('scroll', update)
   }, [offset])
   return scrolled
+}
+
+/**
+ * Marks a card to rise as its section scrolls in, the i-th a moment after the
+ * one before (index.css: [data-rise]). Nothing moves with reduced motion.
+ */
+export function rise(i: number): { 'data-rise': string; style: CSSProperties } {
+  return { 'data-rise': '', style: { '--rise-i': Math.min(i, 8) } as CSSProperties }
 }

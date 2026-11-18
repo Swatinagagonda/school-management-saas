@@ -9,6 +9,7 @@ import type { MarkCorrectionEntry, StudentResultResponse } from '@/api/types'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
+import { ClassTeacherRemarksCard } from './ClassTeacherRemarksCard'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { useToast } from '@/components/ui/ToastProvider'
@@ -457,6 +458,7 @@ export function ResultsPage() {
               <Link to="/exams/grading" className="font-medium underline">Grading scale</Link>.
             </p>
           )}
+          <ClassTeacherRemarksCard examId={examId} sectionId={sectionId} />
           <p className="mt-4 text-xs text-ink-500">
             Fail in any one subject is a Fail overall. Absent papers are left out of the total, not counted as
             zero. {INCOMPLETE_NOTE} Students with no marks have no position.

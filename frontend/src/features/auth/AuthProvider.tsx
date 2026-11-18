@@ -1,5 +1,4 @@
 import {
-  createContext,
   useCallback,
   useContext,
   useEffect,
@@ -11,27 +10,11 @@ import { setSessionExpiredHandler } from '@/api/client'
 import * as authApi from '@/api/endpoints/auth'
 import { tokenStore } from '@/api/tokenStore'
 import type { AuthenticatedUser, LoginResponse } from '@/api/types'
+import { AuthContext, type AuthContextValue } from './authContext'
 import { rememberAccount } from './recentAccounts'
 import { setMoneyCurrency } from '@/features/finance/money'
 import { forgetExamChoices } from '@/lib/examChoice'
 
-interface AuthContextValue {
-  user: AuthenticatedUser | null
-  /** True until the initial session restore finishes. */
-  isInitialising: boolean
-  isAuthenticated: boolean
-  signIn: (email: string, password: string) => Promise<void>
-  /** Starts a session someone has already signed in to another way: a code sent to their phone. */
-  acceptSession: (session: LoginResponse) => void
-  signOut: () => Promise<void>
-  /** Permission check. Mirrors, but never replaces, the backend check. */
-  can: (permission: string) => boolean
-  hasRole: (role: string) => boolean
-  /** Reads the signed-in user again, after a change to them or their school (a new logo). */
-  refreshUser: () => Promise<void>
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null)
 
 /**
  * The page-load refresh, shared by every run of the restore effect.
@@ -108,8 +91,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(session.user)
   }, [])
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    acceptSession(await authApi.login({ email, password }))
+  const signIn = useCallback(async (email: string, password: string, platform = false) => {
+    acceptSession(await (platform ? authApi.platformLogin({ email, password }) : authApi.login({ email, password })))
   }, [acceptSession])
 
   const signOut = useCallback(async () => {

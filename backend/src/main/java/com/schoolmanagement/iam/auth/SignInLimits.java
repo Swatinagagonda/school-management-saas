@@ -31,19 +31,25 @@ public class SignInLimits {
     private final int registrationsPerMinute;
     private final int registrationsPerDay;
     private final int phoneCodesPerMinute;
+    private final int demoPerMinute;
+    private final int demoPerDay;
 
     public SignInLimits(PublicRateLimiter limiter,
                         @Value("${app.security.rate-limits.sign-in-failures-per-minute:10}") int failuresPerMinute,
                         @Value("${app.security.rate-limits.password-reset-per-minute:5}") int resetsPerMinute,
                         @Value("${app.security.rate-limits.register-school-per-minute:3}") int registrationsPerMinute,
                         @Value("${app.security.rate-limits.register-school-per-day:10}") int registrationsPerDay,
-                        @Value("${app.security.rate-limits.phone-codes-per-minute:5}") int phoneCodesPerMinute) {
+                        @Value("${app.security.rate-limits.phone-codes-per-minute:5}") int phoneCodesPerMinute,
+                        @Value("${app.security.rate-limits.demo-sign-in-per-minute:10}") int demoPerMinute,
+                        @Value("${app.security.rate-limits.demo-sign-in-per-day:60}") int demoPerDay) {
         this.limiter = limiter;
         this.failuresPerMinute = failuresPerMinute;
         this.resetsPerMinute = resetsPerMinute;
         this.registrationsPerMinute = registrationsPerMinute;
         this.registrationsPerDay = registrationsPerDay;
         this.phoneCodesPerMinute = phoneCodesPerMinute;
+        this.demoPerMinute = demoPerMinute;
+        this.demoPerDay = demoPerDay;
     }
 
     /**
@@ -81,6 +87,14 @@ public class SignInLimits {
         count("register-school", request, registrationsPerMinute);
         if (!limiter.allowToday("register-school", request.getRemoteAddr(), registrationsPerDay)) {
             throw new TooManyRequestsException("Too many schools registered from this connection today. Please try again tomorrow.");
+        }
+    }
+
+    /** The passwordless demo door (owner, 2026-11-09): every call counts, per connection, a minute and a day. */
+    public void demoSignIn(HttpServletRequest request) {
+        count("demo-sign-in", request, demoPerMinute);
+        if (!limiter.allowToday("demo-sign-in", request.getRemoteAddr(), demoPerDay)) {
+            throw new TooManyRequestsException("Too many demo sign-ins from this connection today. Please try again tomorrow.");
         }
     }
 

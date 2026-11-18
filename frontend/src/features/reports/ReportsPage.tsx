@@ -77,6 +77,8 @@ export function ReportsPage() {
 
   const exportMutation = useMutation({
     mutationFn: () => downloadReport(selectedId, values),
+    // Said out loud, like the Excel button (2026-11-18): it used to fail with no word at all.
+    onError: () => toast.error('The CSV file could not be made. Try again.'),
   })
 
   // Sent here with a report chosen: run it once the list is in, so Print, PDF and Excel are one click away.
@@ -258,7 +260,13 @@ export function ReportsPage() {
                           type="button"
                           variant="tertiary"
                           isLoading={exportMutation.isPending}
-                          onClick={() => exportMutation.mutate()}
+                          onClick={(event) => {
+                            // The same check as Run report: the dates it needs first, said on the field
+                            // itself (2026-11-18). Before, it spun with nothing filled in and no file came.
+                            const form = event.currentTarget.form
+                            if (form && !form.reportValidity()) return
+                            exportMutation.mutate()
+                          }}
                           leftIcon={<Download className="size-4" aria-hidden="true" />}
                         >
                           CSV (for accounting software)

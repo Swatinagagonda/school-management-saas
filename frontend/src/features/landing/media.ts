@@ -14,8 +14,10 @@ import { HeroIllustration, OfficeIllustration, ParentIllustration } from './illu
  *   the Sample School that seed.mjs builds.
  *
  * Rules the page relies on:
- * - Every screenshot is of the made-up Sample School and is labelled
- *   "Sample data". None is presented as a real school.
+ * - Every screenshot is of the demo school (Sunrise Public School (Demo),
+ *   every name and number invented), captured by scratchpad
+ *   tools/tour-capture.mjs, and the page says "Screens from our demo school".
+ *   None is presented as a real school.
  * - Every picture has alt text that says what it shows.
  */
 
@@ -51,6 +53,8 @@ export interface Shot {
   height: number
   /** A phone-width capture: drawn in a phone frame. */
   phone?: boolean
+  /** The -sm.webp copy's width, when it is not the usual 720 (480 for a phone). */
+  smallWidth?: number
 }
 
 /**
@@ -59,38 +63,95 @@ export interface Shot {
  * screen at its pixel density, so a phone never downloads the big one.
  */
 export function srcSetOf(shot: Shot): string {
-  return `${shot.src.replace(/\.webp$/, '-sm.webp')} ${shot.phone ? 480 : 720}w, ${shot.src} ${shot.width}w`
+  return `${shot.src.replace(/\.webp$/, '-sm.webp')} ${shot.smallWidth ?? (shot.phone ? 480 : 720)}w, ${shot.src} ${shot.width}w`
 }
 
-/** The three key screens, shown as small cards that open larger. */
-export const KEY_SHOTS: (Shot & { key: string; title: string })[] = [
+const DASHBOARD: Shot = {
+  src: '/home/screens/demo-dashboard.webp',
+  alt: 'The principal’s dashboard in the demo school: 72 students, 144 parents and 11 staff; 60 of 72 students present today; fees collected this month; charts of students and staff present today; leave requests, money still owed, enquiries and the notice board.',
+  caption: '',
+  width: 1600,
+  height: 1000,
+  smallWidth: 800,
+}
+
+const PHONE_REGISTER: Shot = {
+  src: '/home/screens/demo-phone-attendance.webp',
+  alt: 'Taking the register on a phone for Grade 5 A in the demo school: the section and date chosen, an All present button, and each student with buttons for present, absent, late, half day and excused.',
+  caption: '',
+  width: 720,
+  height: 1558,
+  phone: true,
+}
+
+const PHONE_PARENT: Shot = {
+  src: '/home/screens/demo-phone-parent.webp',
+  alt: 'The parent portal on a phone in the demo school: the child’s name and class, tabs for home, attendance and results, homework, today’s timetable and the school’s notices.',
+  caption: '',
+  width: 720,
+  height: 1558,
+  phone: true,
+}
+
+/**
+ * "See it in action" (owner, 2026-11-10): five large screens from the demo
+ * school, each with three points that are true of the app today.
+ */
+export const TOUR: (Shot & { key: string; title: string; points: string[] })[] = [
   {
-    key: 'dashboard',
-    title: 'The office dashboard',
-    src: '/home/screens/dashboard.webp',
-    alt: 'The school dashboard: counts of students, parents and staff; how many students are present today; fees collected this month; charts of students and staff present today; and quick links to mark attendance, collect a fee and admit a student.',
-    caption: 'Today’s attendance, money and what needs attention, at a glance.',
-    width: 1440,
-    height: 900,
+    key: 'dashboard', title: 'The whole school on one screen',
+    points: [
+      'Students and staff present today, with the registers still to take.',
+      'Fees collected this month, and how much is still owed.',
+      'Leave requests, enquiries and the notice board, in one place.',
+    ],
+    ...DASHBOARD,
   },
   {
-    key: 'parent',
-    title: 'A parent’s phone',
-    src: '/home/screens/phone-parent.webp',
-    alt: 'The parent portal on a phone: a welcome for the parent, and their child’s card showing attendance percentage, published results and the fee balance due, with buttons for attendance, results, timetable and fees.',
-    caption: 'Attendance, results and fees for their child, on any phone.',
-    width: 640,
-    height: 1385,
-    phone: true,
+    key: 'register', title: 'The register, taken on a phone',
+    points: [
+      'Choose the section and the date, then mark each student present, absent, late, half day or excused.',
+      'All present in one tap, then change the few who are away.',
+      'Saving again updates the day; it never makes a duplicate.',
+    ],
+    ...PHONE_REGISTER,
   },
   {
-    key: 'receipt',
-    title: 'A printed fee receipt',
-    src: '/home/screens/receipt.webp',
-    alt: 'A fee receipt ready to print, with a parent copy and a school copy: the school’s name and address, receipt number, date, student, class, the fee bill paid, the amount in figures and in words, how it was paid and who received it.',
-    caption: 'A parent copy and a school copy, with the amount in words.',
-    width: 900,
-    height: 900,
+    key: 'receipt', title: 'A receipt for every fee',
+    points: [
+      'A parent copy and a school copy on one sheet.',
+      'The amount in figures and in words, with the fee bill it pays.',
+      'How it was paid, the reference, and who received it.',
+    ],
+    src: '/home/screens/demo-receipt.webp',
+    alt: 'A printed fee receipt from the demo school: a parent copy and a school copy, each with the school’s name and address, receipt number and date, the student and class, the fee bill paid, the total in figures and in words, how it was paid and who received it.',
+    caption: '',
+    width: 1200,
+    height: 1200,
+    smallWidth: 700,
+  },
+  {
+    key: 'results', title: 'Results, ranked and ready to print',
+    points: [
+      'Every student’s marks by subject, with the total, percentage and grade.',
+      'Pass or fail and each student’s position, with the top three listed.',
+      'Lines for the class teacher and the principal to sign.',
+    ],
+    src: '/home/screens/demo-result-register.webp',
+    alt: 'The result register for the Half-Yearly Examination, Grade 7 A, in the demo school: each student’s marks in five subjects, total, percentage, grade, result and position, the class average, and the three position holders.',
+    caption: '',
+    width: 1600,
+    height: 1000,
+    smallWidth: 800,
+  },
+  {
+    key: 'parent', title: 'Every family, on their own phone',
+    points: [
+      'Homework, today’s timetable and the school’s notices on the first screen.',
+      'Their child’s attendance and results, a tap away.',
+      'Nothing to install: it opens in the phone’s browser.',
+    ],
+    ...PHONE_PARENT,
   },
 ]
 
@@ -111,7 +172,7 @@ export const SHOWCASE: {
       'Fees collected this month, what is still owed, and the day’s cash.',
       'Results, staff attendance and salary, without asking the office.',
     ],
-    shot: KEY_SHOTS[0]!,
+    shot: { ...DASHBOARD, caption: 'Today’s attendance, money and what needs attention, at a glance.' },
   },
   {
     key: 'teacher',
@@ -122,14 +183,7 @@ export const SHOWCASE: {
       'Enter marks for your own classes; results follow the school’s grading scale.',
       'Your own timetable for the week, always up to date.',
     ],
-    shot: {
-      src: '/home/screens/phone-attendance.webp',
-      alt: 'Taking attendance on a phone for Grade 5 A: each student with buttons for present, absent, late, half day and excused, one marked absent.',
-      caption: 'A teacher marks the register on a phone.',
-      width: 640,
-      height: 1385,
-      phone: true,
-    },
+    shot: { ...PHONE_REGISTER, caption: 'A teacher marks the register on a phone.' },
   },
   {
     key: 'parent',
@@ -140,6 +194,6 @@ export const SHOWCASE: {
       'Nothing to install: it opens in the phone’s browser.',
       'A parent sees only their own children.',
     ],
-    shot: KEY_SHOTS[1]!,
+    shot: { ...PHONE_PARENT, caption: 'Homework, notices, attendance and results for their child, on any phone.' },
   },
 ]

@@ -21,7 +21,7 @@ vi.mock('@/features/auth/AuthProvider', () => ({
 vi.mock('@/api/endpoints/academics', () => ({ fetchSections: vi.fn(), fetchCurriculum: vi.fn(), fetchSectionAssignments: vi.fn() }))
 vi.mock('@/api/endpoints/staff', () => ({ fetchTeachers: vi.fn() }))
 vi.mock('@/api/endpoints/timetable', () => ({
-  fetchSectionTimetable: vi.fn(), fetchTeacherTimetable: vi.fn(),
+  fetchSectionTimetable: vi.fn(), fetchTeacherTimetable: vi.fn(), fetchMyTimetable: vi.fn(),
   createTimetableEntry: vi.fn(), updateTimetableEntry: vi.fn(), deleteTimetableEntry: vi.fn(),
 }))
 
@@ -114,8 +114,31 @@ describe('Printing a timetable', () => {
     expect(screen.queryByRole('button', { name: 'Add lesson' })).not.toBeInTheDocument()
   })
 
+  it('a teacher (no staff list) sees My timetable, their own week, with no teacher to choose (2026-11-18)', async () => {
+    vi.mocked(timetable.fetchMyTimetable).mockResolvedValue({ ...TEACHER, scopeName: 'Kavitha Rao' })
+    renderAt('/timetable/teacher', <TeacherTimetablePage />)
+    expect(await screen.findByRole('heading', { name: 'My timetable' })).toBeInTheDocument()
+    await screen.findByRole('table')
+    expect(timetable.fetchMyTimetable).toHaveBeenCalledTimes(1)
+    // Never another teacher's: no id is sent, no picker, and the staff list is never asked for.
+    expect(timetable.fetchTeacherTimetable).not.toHaveBeenCalled()
+    expect(staff.fetchTeachers).not.toHaveBeenCalled()
+    expect(screen.queryByLabelText('Teacher')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Print/ })).toHaveAttribute('href', '/print/timetable?mine=1')
+  })
+
+  it('prints my own week from ?mine=1, asking the server for "mine", never by id', async () => {
+    vi.mocked(timetable.fetchMyTimetable).mockResolvedValue({ ...TEACHER, scopeName: 'Kavitha Rao' })
+    renderAt('/print/timetable?mine=1', <TimetablePrintPage />)
+    await screen.findByRole('table')
+    expect(timetable.fetchMyTimetable).toHaveBeenCalledTimes(1)
+    expect(timetable.fetchTeacherTimetable).not.toHaveBeenCalled()
+  })
+
   it('the Print button on the teacher timetable appears once a teacher is chosen', async () => {
     const user = userEvent.setup()
+    // Choosing among teachers needs the staff list (staff:read), as the office has (2026-11-18).
+    auth.permissions = ['timetable:read', 'staff:read']
     renderAt('/timetable/teacher', <TeacherTimetablePage />)
     await screen.findByRole('option', { name: 'Deepa Menon' })
     expect(screen.queryByRole('link', { name: /Print/ })).not.toBeInTheDocument()
@@ -138,9 +161,13 @@ describe('Printing a timetable', () => {
     renderAt('/print/timetable?sectionId=s1', <TimetablePrintPage />)
     const table = await screen.findByRole('table')
     expect(table).toHaveAttribute('data-font-pt', '9')
-    // One A4 landscape page with a 12 mm margin on all four sides: 273 x 186 mm inside it.
+    // One A4 landscape page with a 12 mm white edge on all four sides: 273 x 186 mm inside it.
     expect(screen.getByTestId('print-sheet').style.height).toBe('186mm')
     expect(screen.getByTestId('print-sheet').style.width).toBe('273mm')
-    expect(document.querySelector('style')!.textContent).toContain('size: A4 landscape; margin: 12mm;')
+    // Since 2026-11-06 the page itself has no margin (so the browser prints no date or address);
+    // a clear 12 mm border on the paper keeps the white edge.
+    const css = document.querySelector('style')!.textContent
+    expect(css).toContain('size: A4 landscape; margin: 0;')
+    expect(css).toContain('border: 12mm solid transparent')
   })
 })

@@ -147,6 +147,9 @@ beforeEach(() => {
   vi.clearAllMocks()
   signInAs(parentUser())
   api.fetchProfile.mockResolvedValue(profile)
+  // The shell picks the child from the dashboard: every test starts from the normal one, so none
+  // inherits another test's "no children" (2026-11-13).
+  api.fetchPortalDashboard.mockResolvedValue(dashboard)
 })
 
 /* ------------------------------------------------------------------ tests */
@@ -227,6 +230,13 @@ describe('A child', () => {
     expect(await tabs.findByRole('link', { name: 'Fees' })).toBeInTheDocument()
     expect(tabs.getByRole('link', { name: 'Payments' })).toBeInTheDocument()
     expect(api.fetchProfile).toHaveBeenCalledWith({ kind: 'child', childId: CHILD })
+  })
+
+  it('lets the tabs wrap from a tablet up, so none runs past a laptop’s edge; a phone scrolls sideways', async () => {
+    renderPortal(`/portal/children/${CHILD}`)
+    const tabs = (await screen.findAllByTestId('portal-tabs'))[0]!
+    expect(tabs).toHaveClass('overflow-x-auto', 'sm:flex-wrap', 'sm:overflow-x-visible')
+    expect(await within(tabs).findByRole('link', { name: 'My alerts' })).toBeInTheDocument()
   })
 
   it('says "not available" for a 404, and asks the server for nothing else', async () => {

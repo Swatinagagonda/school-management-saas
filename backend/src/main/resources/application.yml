@@ -118,6 +118,12 @@ management:
 
 # Application-specific settings (bound by typed @ConfigurationProperties).
 app:
+  # The public demo school (owner, 2026-11-09): rebuilt nightly at 3 am India
+  # time only when DEMO_NIGHTLY_REBUILD=true in .env. Off by default; the
+  # Super Admin can always rebuild it by hand.
+  demo:
+    nightly-rebuild: ${DEMO_NIGHTLY_REBUILD:false}
+    rebuild-cron: ${DEMO_REBUILD_CRON:0 0 3 * * *}
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
 

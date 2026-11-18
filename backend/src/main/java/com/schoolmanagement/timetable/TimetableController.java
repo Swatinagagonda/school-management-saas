@@ -1,5 +1,6 @@
 package com.schoolmanagement.timetable;
 
+import com.schoolmanagement.security.UserPrincipal;
 import com.schoolmanagement.timetable.dto.PeriodSlotRequest;
 import com.schoolmanagement.timetable.dto.PeriodSlotResponse;
 import com.schoolmanagement.timetable.dto.TimetableEntryRequest;
@@ -10,6 +11,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -99,9 +101,22 @@ public class TimetableController {
         return ResponseEntity.ok(timetableService.forSection(sectionId));
     }
 
-    /** TTB-4, teacher view. The same data from the other direction. */
-    @GetMapping("/teacher/{staffId}")
+    /**
+     * My timetable (owner, 2026-11-18): the signed-in teacher's own week this school year, read-only,
+     * found from their account. Before "/teacher/{staffId}" so "mine" is never read as an id.
+     */
+    @GetMapping("/mine")
     @PreAuthorize("hasAuthority('timetable:read')")
+    @Operation(summary = "My own week as a teacher, this school year")
+    public ResponseEntity<TimetableGridResponse> mine(@AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(timetableService.forSignedInTeacher(principal.getId()));
+    }
+
+    /** TTB-4, teacher view. The same data from the other direction. */
+    // Any teacher by id: the office only, admin and principal (owner, 2026-11-19). Both existing
+    // permissions are needed; a teacher has no staff:read and uses /mine for their own week.
+    @GetMapping("/teacher/{staffId}")
+    @PreAuthorize("hasAuthority('timetable:read') and hasAuthority('staff:read')")
     @Operation(summary = "One teacher's week, across every class they teach")
     public ResponseEntity<TimetableGridResponse> forTeacher(@PathVariable UUID staffId) {
         return ResponseEntity.ok(timetableService.forTeacher(staffId));

@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { ToastProvider } from '@/components/ui/ToastProvider'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -33,9 +34,12 @@ function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
-        <AttendanceRegisterPage />
-      </MemoryRouter>
+      {/* The page shows toasts (its Excel download): the app wraps every page in this. */}
+      <ToastProvider>
+        <MemoryRouter>
+          <AttendanceRegisterPage />
+        </MemoryRouter>
+      </ToastProvider>
     </QueryClientProvider>,
   )
 }
@@ -50,6 +54,8 @@ describe('Monthly attendance', () => {
     register.fetchRegister.mockResolvedValue(response(['2026-11-02', '2026-11-03'], false))
     const user = userEvent.setup()
     renderPage()
+    // The sections load after the dropdown shows: wait for the option, then choose it.
+    await screen.findByRole('option', { name: 'Class 2 - A' })
     await user.selectOptions(await screen.findByLabelText(/Section/), 's')
 
     expect((await screen.findAllByText(/Not marked|—/)).length).toBeGreaterThan(0)
@@ -60,6 +66,8 @@ describe('Monthly attendance', () => {
     register.fetchRegister.mockResolvedValue(response(['2099-12-01', '2099-12-02'], false))
     const user = userEvent.setup()
     renderPage()
+    // The sections load after the dropdown shows: wait for the option, then choose it.
+    await screen.findByRole('option', { name: 'Class 2 - A' })
     await user.selectOptions(await screen.findByLabelText(/Section/), 's')
 
     expect(await screen.findByText(/This month has not started yet/)).toBeInTheDocument()

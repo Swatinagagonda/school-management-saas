@@ -1,17 +1,24 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/client'
+import * as authApi from '@/api/endpoints/auth'
 import * as demoApi from '@/api/endpoints/demo'
 import { BRAND_NAME } from './brand'
-import { AVAILABILITY_LABEL, FAQ, FEATURE_GROUPS, SECURITY_FACTS, STEPS } from './content'
+import { AUDIENCES, AVAILABILITY_LABEL, FAQ, FEATURE_GROUPS, SECURITY_FACTS, STEPS, WHY_POINTS } from './content'
 import { LandingPage } from './LandingPage'
-import { ILLUSTRATIONS, KEY_SHOTS, SHOWCASE } from './media'
+import { SHOWCASE, TOUR } from './media'
+import { PHOTOS } from './photos'
 import { PORTALS } from './portals'
 
-vi.mock('@/api/endpoints/demo', () => ({ bookDemo: vi.fn() }))
+vi.mock('@/api/endpoints/demo', () => ({ bookDemo: vi.fn(), fetchPublicPlans: vi.fn() }))
+vi.mock('@/api/endpoints/auth', () => ({ demoSignIn: vi.fn() }))
+const auth = vi.hoisted(() => ({ acceptSession: vi.fn() }))
+vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => auth }))
 
 const api = vi.mocked(demoApi)
 
@@ -21,6 +28,7 @@ function renderLanding() {
     [
       { path: '/', element: <LandingPage /> },
       { path: '/login', element: <p>Staff door</p> },
+      { path: '/portal', element: <p>Parent portal</p> },
       { path: '/portal/login', element: <p>Family door</p> },
       { path: '/register', element: <p>Register</p> },
       { path: '/privacy', element: <p>Privacy page</p> },
@@ -36,20 +44,35 @@ function renderLanding() {
   return router
 }
 
+/** The page's order (owner, 2026-11-09): the menu's order, and repeated people kept apart. */
 const SECTIONS = [
-  'The real app, not a mock-up',
-  'One system, three points of view',
-  'Sign in to your portal',
+  'What we offer',
+  'See it in 2 minutes',
+  'Simple for the office, clear for every family',
+  'Everyone at school, each with their own view',
+  'Everything your school runs, together',
   'Everything a school runs on',
   'From demo to your first day',
   'Built to keep children’s records safe',
   'Children’s data, handled with care',
-  'Made for the way Indian schools work',
+  'The real app, not a mock-up',
+  'One system, three points of view',
+  'Sign in to your portal',
+  'A plan for every size of school',
+  'About EasyFlowSchool',
   'Questions schools ask',
   'Less paperwork starts with one call',
 ]
 
-beforeEach(() => vi.clearAllMocks())
+const PLANS: demoApi.PublicPlan[] = [
+  { code: 'FREE', name: 'Free', maxStudents: 100, maxStaff: 25, maxCampuses: 1, features: ['Online fee payments', 'Parent and student portal'] },
+  { code: 'PREMIUM', name: 'Premium', maxStudents: null, maxStaff: null, maxCampuses: 5, features: ['Parent and student portal'] },
+]
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(demoApi).fetchPublicPlans.mockResolvedValue(PLANS)
+})
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Homepage: the first screen', () => {
@@ -61,37 +84,65 @@ describe('Homepage: the first screen', () => {
     )).toBeInTheDocument()
     const hero = screen.getByRole('heading', { level: 1 }).closest('section') as HTMLElement
     expect(within(hero).getByRole('button', { name: 'Book a free demo' })).toBeInTheDocument()
-    expect(within(hero).getByRole('button', { name: 'Try demo school' })).toBeInTheDocument()
+    // Step c (owner, 2026-11-09): "Try the demo school" is the main button, the free demo second.
+    const buttons = within(hero).getAllByRole('button')
+    expect(buttons[0]).toHaveTextContent('Try the demo school')
+    expect(buttons[1]).toHaveTextContent('Book a free demo')
     expect(within(hero).getByText('Made for Indian schools')).toBeInTheDocument()
   })
 
-  it('draws the hero illustration with its description, and the preview figures marked as sample', async () => {
+  it('sets the words over a full-width school photo with a soft dark veil, loaded first (owner, 2026-11-10)', () => {
     renderLanding()
-    expect(screen.getByRole('img', { name: ILLUSTRATIONS.hero.alt })).toBeInTheDocument()
-    const preview = screen.getByRole('group', { name: 'Sample figures from the Sample School' })
-    expect(within(preview).getAllByText('Sample data')).toHaveLength(2)
-    // The ring and the counter run up to the sample figures.
-    expect(await within(preview).findByText('83%', {}, { timeout: 3000 })).toBeInTheDocument()
-    expect(await within(preview).findByText('₹2,06,450', {}, { timeout: 3000 })).toBeInTheDocument()
+    const hero = screen.getByRole('heading', { level: 1 }).closest('section') as HTMLElement
+    const photo = hero.querySelector('img') as HTMLImageElement
+    expect(photo).toHaveAttribute('src', '/landing/photos/school-corridor-1920.webp')
+    expect(photo.getAttribute('srcset')).toContain('school-corridor-960.webp 960w')
+    expect(photo).toHaveAttribute('alt', '')
+    expect(photo).toHaveAttribute('loading', 'eager')
+    expect(photo).toHaveAttribute('fetchpriority', 'high')
+    expect(photo).toHaveAttribute('sizes', '100vw')
+    expect(photo).toHaveClass('efs-img-wait')
+    expect(hero.querySelector('[aria-hidden="true"].-z-10')).not.toBeNull()
+    expect(hero).toHaveAttribute('data-fixed-colors')
+    expect(within(hero).queryByText('Screens from our demo school')).not.toBeInTheDocument()
+    expect(within(hero).queryByText('Sample data')).not.toBeInTheDocument()
+    expect(within(hero).getByRole('button', { name: 'Book a free demo' }).className).toContain('bg-white/10')
   })
 
-  it('with reduced motion asked for, shows the final figures at once', () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query.includes('reduce'), media: query, addEventListener: () => {}, removeEventListener: () => {},
-    }))
+  it('shows "What we offer" on a frosted card: five things the app does today, no made-up numbers', () => {
     renderLanding()
-    const preview = screen.getByRole('group', { name: 'Sample figures from the Sample School' })
-    expect(within(preview).getByText('83%')).toBeInTheDocument()
-    expect(within(preview).getByText('₹2,06,450')).toBeInTheDocument()
+    const card = screen.getByRole('heading', { level: 2, name: 'What we offer' }).closest('aside') as HTMLElement
+    const items = within(card).getAllByRole('listitem')
+    expect(items.map((li) => li.querySelector('span span')?.textContent)).toEqual([
+      'Students and admissions', 'Attendance', 'Fees and receipts', 'Exams and results', 'Parent portal',
+    ])
+    expect(card.textContent).not.toMatch(/\d+\+|years|customers|schools trust/i)
   })
 
-  it('says the demo school is being prepared, and offers the screens or a demo', async () => {
+  it('has a top menu of Features, How it works, Plans, About and Contact, each going to its section', () => {
     renderLanding()
-    await userEvent.click(screen.getByRole('button', { name: 'Try demo school' }))
-    const dialog = await screen.findByRole('dialog', { name: 'The demo school is being prepared' })
-    expect(within(dialog).getByRole('link', { name: 'See the screens' })).toHaveAttribute('href', '#screens')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Book a free demo' }))
-    expect(await screen.findByLabelText('Your name')).toBeInTheDocument()
+    const bar = screen.getByRole('banner')
+    const links = within(within(bar).getAllByRole('navigation', { name: 'Sections' })[0]!).getAllByRole('link')
+    expect(links.map((l) => l.textContent)).toEqual(['Features', 'How it works', 'Plans', 'About', 'Contact'])
+    for (const link of links) {
+      const id = link.getAttribute('href')!.slice(1)
+      expect(document.getElementById(id), id).not.toBeNull()
+    }
+  })
+
+  it('on phones, the menu button opens the sections and closes on a choice or Escape', async () => {
+    renderLanding()
+    const toggle = screen.getByRole('button', { name: 'Open menu' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(toggle)
+    expect(screen.getByRole('button', { name: 'Close menu' })).toHaveAttribute('aria-expanded', 'true')
+    const panel = document.getElementById('section-menu') as HTMLElement
+    await userEvent.click(within(panel).getByRole('link', { name: 'About' }))
+    expect(document.getElementById('section-menu')).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+    await userEvent.keyboard('{Escape}')
+    expect(document.getElementById('section-menu')).toBeNull()
   })
 
   it('has one h1 and its sections in order, each with an h2, and a skip link', () => {
@@ -102,41 +153,75 @@ describe('Homepage: the first screen', () => {
     expect(screen.getByRole('link', { name: `${BRAND_NAME}, home` })).toHaveAttribute('href', '/')
   })
 
-  it('ends every section with "Book a free demo"', () => {
+  it('offers "Book a free demo" only in the header (tablet and up), the top, the phone bar and the contact section (owner, 2026-11-09)', () => {
     renderLanding()
+    // Header, top and contact section; the phone's bottom bar joins once the top has scrolled away.
+    expect(screen.getAllByRole('button', { name: 'Book a free demo' })).toHaveLength(3)
     for (const title of SECTIONS) {
+      if (title === 'Less paperwork starts with one call' || title === 'What we offer') continue
       const section = screen.getByRole('heading', { level: 2, name: title }).closest('section') as HTMLElement
-      const buttons = within(section).getAllByRole('button', { name: 'Book a free demo' })
-      expect(buttons.length, title).toBeGreaterThanOrEqual(1)
+      expect(within(section).queryByRole('button', { name: 'Book a free demo' }), title).not.toBeInTheDocument()
     }
+  })
+
+  it('keeps a spot for the demo video, and hides WhatsApp until a number is set', () => {
+    renderLanding()
+    expect(screen.getByRole('heading', { level: 2, name: 'See it in 2 minutes' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Demo video coming soon' })).toBeDisabled()
+    expect(screen.queryByRole('link', { name: 'Chat with us on WhatsApp' })).not.toBeInTheDocument()
   })
 })
 
-describe('Homepage: the key screens', () => {
-  it('shows exactly three: the dashboard, a parent’s phone and a fee receipt, each labelled sample', () => {
+describe('Homepage: see it in action (owner, 2026-11-10)', () => {
+  it('shows five large screens from the demo school, each with a title and three points, alternating sides', () => {
     renderLanding()
-    const section = screen.getByRole('heading', { name: 'The real app, not a mock-up' }).closest('section') as HTMLElement
-    const cards = within(section).getAllByRole('listitem')
-    expect(cards).toHaveLength(3)
-    expect(KEY_SHOTS.map((s) => s.key)).toEqual(['dashboard', 'parent', 'receipt'])
-    for (const [i, shot] of KEY_SHOTS.entries()) {
-      const card = cards[i]!
-      const img = within(card).getByRole('img', { name: shot.alt })
-      expect(img).toHaveAttribute('src', shot.src)
+    const section = screen.getByRole('heading', { level: 2, name: 'The real app, not a mock-up' }).closest('section') as HTMLElement
+    expect(TOUR.map((t) => t.key)).toEqual(['dashboard', 'register', 'receipt', 'results', 'parent'])
+    const rows = within(section).getAllByRole('heading', { level: 3 }).map((h) => h.closest('li') as HTMLElement)
+    expect(rows).toHaveLength(5)
+    for (const [i, item] of TOUR.entries()) {
+      const row = rows[i]!
+      expect(within(row).getByRole('heading', { level: 3 })).toHaveTextContent(item.title)
+      expect(item.points).toHaveLength(3)
+      for (const point of item.points) expect(within(row).getByText(point)).toBeInTheDocument()
+      const img = within(row).getByRole('img', { name: item.alt })
+      expect(img).toHaveAttribute('src', item.src)
+      expect(img.getAttribute('src')).toMatch(/^\/home\/screens\/demo-/)
       expect(img).toHaveAttribute('loading', 'lazy')
-      expect(img).toHaveAttribute('width', String(shot.width))
-      expect(img).toHaveAttribute('height', String(shot.height))
-      expect(within(card).getByText('Sample data')).toBeInTheDocument()
-      expect(within(card).getByText(shot.caption)).toBeInTheDocument()
+      expect(img.getAttribute('srcset')).toContain('-sm.webp')
+      // Every other row puts the picture on the right.
+      expect((img.closest('button')!.parentElement as HTMLElement).className.includes('lg:order-2')).toBe(i % 2 === 1)
     }
+    expect(within(section).getByText('Screens from our demo school')).toBeInTheDocument()
+    expect(within(section).queryByText('Sample data')).not.toBeInTheDocument()
   })
 
-  it('opens a card full size, still labelled sample', async () => {
+  it('sits on a dark band, between light sections', () => {
     renderLanding()
-    await userEvent.click(screen.getByRole('button', { name: /A printed fee receipt/ }))
-    const dialog = await screen.findByRole('dialog', { name: 'A printed fee receipt' })
-    expect(within(dialog).getByRole('img', { name: KEY_SHOTS[2]!.alt })).toBeInTheDocument()
-    expect(within(dialog).getByText('Sample data')).toBeInTheDocument()
+    const section = screen.getByRole('heading', { level: 2, name: 'The real app, not a mock-up' }).closest('section') as HTMLElement
+    expect(section).toHaveClass('efs-dark-band')
+    const cards = screen.getByRole('heading', { level: 2, name: 'Everything your school runs, together' }).closest('section') as HTMLElement
+    expect(cards).toHaveClass('efs-dark-band')
+    const features = screen.getByRole('heading', { level: 2, name: 'Everything a school runs on' }).closest('section') as HTMLElement
+    expect(features).not.toHaveClass('efs-dark-band')
+  })
+
+  it('opens a screen full size, saying it is from the demo school', async () => {
+    renderLanding()
+    await userEvent.click(screen.getByRole('button', { name: 'Open “A receipt for every fee” larger' }))
+    const dialog = await screen.findByRole('dialog', { name: 'A receipt for every fee' })
+    expect(within(dialog).getByRole('img', { name: TOUR[2]!.alt })).toBeInTheDocument()
+    expect(within(dialog).getByText('Screen from our demo school')).toBeInTheDocument()
+  })
+
+  it('keeps the video box exactly as it was', () => {
+    renderLanding()
+    expect(screen.getByRole('heading', { level: 2, name: 'See it in 2 minutes' })).toBeInTheDocument()
+  })
+
+  it('shows no "Sample data" label anywhere: every screen is from the demo school', () => {
+    renderLanding()
+    expect(screen.queryByText('Sample data')).not.toBeInTheDocument()
   })
 })
 
@@ -219,13 +304,18 @@ describe('Homepage: features and the rest, honestly labelled', () => {
 
   it('shows the steps, the security facts, every question, and the office and parent drawings', async () => {
     renderLanding()
-    for (const step of STEPS) expect(screen.getByRole('heading', { level: 3, name: new RegExp(step.title) })).toBeInTheDocument()
+    // "Set up together" is also one of the six reasons, so look inside How it works.
+    const how = screen.getByRole('heading', { level: 2, name: 'From demo to your first day' }).closest('section') as HTMLElement
+    for (const step of STEPS) expect(within(how).getByRole('heading', { level: 3, name: new RegExp(step.title) })).toBeInTheDocument()
     for (const fact of SECURITY_FACTS) expect(screen.getByRole('heading', { level: 3, name: fact.title })).toBeInTheDocument()
     for (const item of FAQ) expect(screen.getByText(item.q)).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: ILLUSTRATIONS.office.alt })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: ILLUSTRATIONS.parent.alt })).toBeInTheDocument()
+    // Set up together (owner, 2026-11-13): the meeting photo, not the old pair at a laptop.
+    const setup = screen.getByRole('img', { name: PHOTOS.setupMeeting.alt })
+    expect(setup.getAttribute('src')).toContain('setup-meeting')
+    expect(document.body.innerHTML).not.toContain('setup-laptop')
+    expect(FAQ.length).toBeGreaterThanOrEqual(14)
     await userEvent.click(screen.getByText('How much does it cost?'))
-    expect(screen.getByText(/We share pricing on the demo call/)).toBeVisible()
+    expect(screen.getByText(/Prices are coming soon/)).toBeVisible()
   })
 
   it('makes no testimonial, customer, award, AI or backup claims, and uses no photo', () => {
@@ -235,12 +325,16 @@ describe('Homepage: features and the rest, honestly labelled', () => {
     expect(text).not.toMatch(/\d[\d,]*\+?\s*(schools|users|teachers|parents|students|customers)\b/i)
     expect(text).not.toMatch(/backup/i)
     expect(text).not.toMatch(/Unsplash|Photo:/)
-    expect(document.querySelectorAll('img[src*="/photos/"]')).toHaveLength(0)
+    // Our own WebP photos only, each with alt text (2026-11-09).
+    for (const img of document.querySelectorAll('img[src*="/photos/"]')) {
+      expect(img.getAttribute('src')).toMatch(/^\/landing\/photos\/[a-z-]+-\d+\.webp$/)
+    }
   })
 
-  it('says the About text and the contact details are placeholders, and links the drafts', () => {
+  it('About is factual, the contact details say they are placeholders, and the drafts are linked', () => {
     renderLanding()
-    expect(screen.getByText('Placeholder text, to be replaced with our own story')).toBeInTheDocument()
+    expect(screen.queryByText('Placeholder text, to be replaced with our own story')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'About EasyFlowSchool' })).toBeInTheDocument()
     expect(screen.getByText('Placeholder details, to be replaced')).toBeInTheDocument()
     const footer = screen.getByRole('navigation', { name: 'Legal and contact' })
     expect(within(footer).getByRole('link', { name: 'Privacy notice (draft)' })).toHaveAttribute('href', '/privacy')
@@ -250,7 +344,9 @@ describe('Homepage: features and the rest, honestly labelled', () => {
   it('gives every picture a description, and every image a size so nothing jumps', () => {
     renderLanding()
     for (const img of document.querySelectorAll('img')) {
-      expect(img.getAttribute('alt'), img.getAttribute('src') ?? '').toBeTruthy()
+      // The hero's corridor photo is decoration under the words: an empty alt on purpose.
+      if (img.getAttribute('src')?.includes('school-corridor')) expect(img).toHaveAttribute('alt', '')
+      else expect(img.getAttribute('alt'), img.getAttribute('src') ?? '').toBeTruthy()
       expect(img.getAttribute('width')).toBeTruthy()
       expect(img.getAttribute('height')).toBeTruthy()
     }
@@ -337,5 +433,214 @@ describe('Book a free demo', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Request a demo' }))
     expect(await screen.findByText('Enter a valid email address')).toBeInTheDocument()
     expect(api.bookDemo).not.toHaveBeenCalled()
+  })
+
+  it('real photos load late, all with alt text, and nothing about photos in the footer', () => {
+    renderLanding()
+    for (const photo of [PHOTOS.setupMeeting]) {
+      const img = screen.getByRole('img', { name: photo.alt })
+      expect(img).toHaveAttribute('loading', 'lazy')
+      expect(img).toHaveAttribute('width', String(photo.width))
+      expect(img.getAttribute('srcset')).toContain('.webp')
+    }
+    const footer = screen.getByRole('contentinfo')
+    // Nothing about the photos (owner, 2026-11-09). The line about the screens and drawings stays.
+    expect(footer).not.toHaveTextContent(/Pexels|photo/i)
+    // The Super Admin lock is still a lock with no words.
+    expect(within(footer).getByRole('link', { name: 'Platform sign-in' })).toHaveTextContent('')
+  })
+})
+
+describe('Homepage: why, who, the feature cards and plans (owner, 2026-11-09)', () => {
+  it('gives six true reasons schools choose it, including paying monthly or yearly', () => {
+    renderLanding()
+    const section = screen.getByRole('heading', { level: 2, name: 'Simple for the office, clear for every family' }).closest('section') as HTMLElement
+    for (const point of WHY_POINTS) expect(within(section).getByRole('heading', { level: 3, name: point.title })).toBeInTheDocument()
+    expect(within(section).getByRole('heading', { level: 3, name: 'Pay monthly or yearly' })).toBeInTheDocument()
+  })
+
+  it('shows who it is for, each card with its own drawing of that person at the work it describes (owner, 2026-11-13)', () => {
+    renderLanding()
+    const section = screen.getByRole('heading', { level: 2, name: 'Everyone at school, each with their own view' }).closest('section') as HTMLElement
+    for (const who of AUDIENCES) expect(within(section).getByRole('heading', { level: 3, name: who.title })).toBeInTheDocument()
+    const imgs = within(section).getAllByRole('img')
+    expect(imgs).toHaveLength(4)
+    expect(imgs.map((img) => img.getAttribute('src'))).toEqual([
+      '/landing/art/who-owners.svg',
+      '/landing/art/who-office.svg',
+      '/landing/art/who-teachers.svg',
+      '/landing/art/who-parents.svg',
+    ])
+    for (const img of imgs) {
+      // Says what it shows, loads late, keeps its 4:3 space with a soft tint until then.
+      expect(img.getAttribute('alt')).toMatch(/^Drawing: /)
+      expect(img).toHaveAttribute('loading', 'lazy')
+      expect(img).toHaveAttribute('width', '320')
+      expect(img).toHaveAttribute('height', '240')
+      expect(img).toHaveClass('efs-img-wait')
+    }
+    expect(within(section).getByRole('img', { name: /teacher .* register on a phone/ })).toBeInTheDocument()
+    expect(within(section).getByRole('img', { name: /receipt prints/ })).toBeInTheDocument()
+    // No photos left in these cards.
+    expect(section.innerHTML).not.toMatch(/\.webp|teacher-reading|office-staff|teacher-phone|office-desk|parent-phone|principal-/)
+  })
+
+  it('replaces the school drawing with eight colourful cards on dark navy, each with its own colour and icon', () => {
+    renderLanding()
+    const section = screen.getByRole('heading', { level: 2, name: 'Everything your school runs, together' }).closest('section') as HTMLElement
+    const cards = within(section).getAllByRole('heading', { level: 3 }).map((h) => h.closest('li') as HTMLElement)
+    expect(cards).toHaveLength(8)
+    const colours = cards.map((c) => c.className.match(/border-t-([a-z]+)-400/)?.[1])
+    expect(new Set(colours).size).toBe(8)
+    for (const card of cards) expect(card.querySelector('svg')).not.toBeNull()
+  })
+
+  it('shows the real plans with their limits, "Price coming soon", and a way to ask', async () => {
+    renderLanding()
+    const section = screen.getByRole('heading', { level: 2, name: 'A plan for every size of school' }).closest('section') as HTMLElement
+    expect(await within(section).findByRole('heading', { level: 3, name: 'Free' })).toBeInTheDocument()
+    expect(within(section).getAllByText('Price coming soon')).toHaveLength(2)
+    expect(within(section).getByText('Up to 100 students')).toBeInTheDocument()
+    expect(within(section).getByText('No set limit on students')).toBeInTheDocument()
+    expect(within(section).queryByText(/₹/)).not.toBeInTheDocument()
+    await userEvent.click(within(section).getByRole('button', { name: 'Ask about Premium' }))
+    expect(await screen.findByLabelText('Your name')).toBeInTheDocument()
+  })
+
+  it('if the plans cannot be loaded, says so plainly and offers the demo', async () => {
+    vi.mocked(demoApi).fetchPublicPlans.mockRejectedValue(new Error('down'))
+    renderLanding()
+    expect(await screen.findByText(/The plans could not be loaded just now/)).toBeInTheDocument()
+  })
+
+  it('keeps the sign-in cards free of pictures', () => {
+    renderLanding()
+    const signIn = screen.getByRole('heading', { level: 2, name: 'Sign in to your portal' }).closest('section') as HTMLElement
+    expect(signIn.querySelector('img')).toBeNull()
+  })
+})
+
+describe('Homepage: buttons and motion (owner, 2026-11-09)', () => {
+  it('gives the main button its gradient, glow and moving arrow, and the plan buttons a lift and an arrow', async () => {
+    renderLanding()
+    const hero = screen.getByRole('heading', { level: 1 }).closest('section') as HTMLElement
+    const main = within(hero).getByRole('button', { name: 'Try the demo school' })
+    expect(main).toHaveClass('efs-btn-main')
+    expect(within(hero).getByRole('button', { name: 'Book a free demo' })).toHaveClass('efs-btn-lift')
+    // The sparkle comes first; the moving arrow is the last icon.
+    expect([...main.querySelectorAll('svg')].at(-1)).toHaveClass('efs-arrow')
+    const ask = await screen.findByRole('button', { name: 'Ask about Free' })
+    expect(ask).toHaveClass('efs-btn-lift')
+    expect(ask.querySelector('svg')).toHaveClass('efs-arrow')
+  })
+
+  it('marks the cards to rise one after another as their section scrolls in', async () => {
+    renderLanding()
+    const cards = screen.getByRole('heading', { level: 2, name: 'Everything your school runs, together' }).closest('section') as HTMLElement
+    const items = [...cards.querySelectorAll<HTMLElement>('[data-rise]')]
+    expect(items).toHaveLength(8)
+    expect(items.map((el) => el.style.getPropertyValue('--rise-i'))).toEqual(['0', '1', '2', '3', '4', '5', '6', '7'])
+    for (const name of ['Simple for the office, clear for every family', 'Everyone at school, each with their own view', 'From demo to your first day']) {
+      const section = screen.getByRole('heading', { level: 2, name }).closest('section') as HTMLElement
+      expect(section.querySelectorAll('[data-rise]').length, name).toBeGreaterThan(0)
+    }
+  })
+
+  it('with reduced motion asked for, arms nothing to hide or move', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('reduce'), media: query, addEventListener: () => {}, removeEventListener: () => {},
+    }))
+    renderLanding()
+    expect(document.querySelectorAll('.reveal-armed')).toHaveLength(0)
+  })
+
+  it('turns every button and card motion off in the reduced-motion styles', () => {
+    // Read from disk: tests run with css: false, so a ?raw import of CSS comes back empty (2026-11-13).
+    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf-8')
+    const reduced = css.slice(css.lastIndexOf('@media (prefers-reduced-motion: reduce)'))
+    for (const rule of ['.efs-btn-main .efs-arrow', '.reveal-shown [data-rise]', '.efs-btn-main:hover', '.efs-btn-lift:hover']) {
+      expect(reduced, rule).toContain(rule)
+    }
+  })
+})
+
+describe('Homepage: try the demo school (owner, 2026-11-09, step c)', () => {
+  const session = { accessToken: 'a', refreshToken: 'r', tokenType: 'Bearer', expiresIn: 900, user: {} } as unknown as Awaited<ReturnType<typeof authApi.demoSignIn>>
+
+  it('offers Principal, Teacher and Parent, each saying what it shows, and nothing is saved', async () => {
+    renderLanding()
+    await userEvent.click(screen.getByRole('button', { name: 'Try the demo school' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Try the demo school' })
+    expect(dialog).toHaveTextContent('Nothing you do is saved.')
+    for (const role of ['Principal', 'Teacher', 'Parent']) {
+      expect(within(dialog).getByRole('button', { name: `Open the demo school as ${role}` })).toBeInTheDocument()
+    }
+  })
+
+  it('opens the parent portal as the demo parent', async () => {
+    vi.mocked(authApi).demoSignIn.mockResolvedValue(session)
+    const router = renderLanding()
+    await userEvent.click(screen.getByRole('button', { name: 'Try the demo school' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Open the demo school as Parent' }))
+    expect(vi.mocked(authApi).demoSignIn).toHaveBeenCalledWith('PARENT')
+    expect(auth.acceptSession).toHaveBeenCalledWith(session)
+    expect(await screen.findByText('Parent portal')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/portal')
+  })
+
+  it('opens the school home as the demo principal or teacher', async () => {
+    vi.mocked(authApi).demoSignIn.mockResolvedValue(session)
+    renderLanding()
+    await userEvent.click(screen.getByRole('button', { name: 'Try the demo school' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Open the demo school as Teacher' }))
+    expect(vi.mocked(authApi).demoSignIn).toHaveBeenCalledWith('TEACHER')
+    expect(auth.acceptSession).toHaveBeenCalledWith(session)
+  })
+
+  it('says plainly when the demo is being prepared, or there were too many tries', async () => {
+    vi.mocked(authApi).demoSignIn.mockRejectedValueOnce(new ApiError(503, 'RESOURCE_NOT_FOUND', 'x'))
+    renderLanding()
+    await userEvent.click(screen.getByRole('button', { name: 'Try the demo school' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Open the demo school as Principal' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The demo school is being prepared. Please try again in a few minutes.')
+    expect(auth.acceptSession).not.toHaveBeenCalled()
+
+    vi.mocked(authApi).demoSignIn.mockRejectedValueOnce(new ApiError(429, 'RATE_LIMIT_EXCEEDED', 'x'))
+    await userEvent.click(screen.getByRole('button', { name: 'Open the demo school as Principal' }))
+    expect(await screen.findByText('Too many tries from this connection. Please wait a minute and try again.')).toBeInTheDocument()
+  })
+
+  it('on a phone, the bottom bar puts "Try demo" first and "Book demo" beside it', () => {
+    renderLanding()
+    const bar = screen.getByTestId('sticky-demo')
+    const buttons = within(bar).getAllByRole('button', { hidden: true })
+    expect(buttons.map((b) => b.textContent)).toEqual(['Try demo', 'Book demo'])
+    expect(buttons[0]).toHaveClass('efs-btn-main')
+  })
+})
+
+describe('Homepage: pictures on a slow connection (owner, 2026-11-10)', () => {
+  it('gives every picture a soft tint while it loads, and reserves its size, so there is never a blank hole', () => {
+    renderLanding()
+    const imgs = [...document.querySelectorAll<HTMLImageElement>('main img')]
+    expect(imgs.length).toBeGreaterThan(10)
+    for (const img of imgs) {
+      expect(img.className, img.alt).toContain('efs-img-wait')
+      expect(img.getAttribute('width'), img.alt).toBeTruthy()
+      expect(img.getAttribute('height'), img.alt).toBeTruthy()
+    }
+  })
+
+  it('tints the full-size view too', async () => {
+    renderLanding()
+    await userEvent.click(screen.getByRole('button', { name: 'Open “A receipt for every fee” larger' }))
+    const dialog = await screen.findByRole('dialog', { name: 'A receipt for every fee' })
+    expect(within(dialog).getByRole('img')).toHaveClass('efs-img-wait')
+  })
+
+  it('defines the tint for light and dark', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf-8')
+    expect(css).toMatch(/\.efs-img-wait \{\s*background-color: var\(--color-brand-50\)/)
+    expect(css).toMatch(/html\[data-theme="dark"\] \.efs-img-wait \{\s*background-color: var\(--color-navy-800\)/)
   })
 })

@@ -24,6 +24,7 @@ import {
   Inbox,
   IndianRupee,
   Layers,
+  LifeBuoy,
   LayoutDashboard,
   Library,
   Megaphone,
@@ -46,6 +47,10 @@ import {
   UsersRound,
   Wallet,
   type LucideIcon,
+  AlarmClock,
+  Building,
+  Package,
+  Settings2,
 } from 'lucide-react'
 
 /**
@@ -75,6 +80,11 @@ export interface NavPage {
    * administrator made when the school registered) has no "own" leave.
    */
   staffMemberOnly?: boolean
+  /**
+   * Another label for a caller WITHOUT this permission (2026-11-19): a teacher has no staff:read, so
+   * the Teacher timetable tab shows them their own week and reads "My timetable".
+   */
+  labelWithout?: { permission: string; label: string }
 }
 
 export interface NavItem extends NavPage {
@@ -124,6 +134,8 @@ export const NAV_GROUPS: NavGroup[] = [
       // Staff leave for whoever decides it; student leave for class teachers (and the principal while one is away).
       { label: 'Leave requests', to: '/leave/requests', icon: CalendarOff, anyPermission: ['leave:approve', 'attendance:mark'], count: 'pendingLeave' },
       { label: 'My leave', to: '/leave/mine', icon: CalendarPlus, permission: 'leave:request', staffMemberOnly: true },
+      // The app's own guide, for everyone (owner, 2026-11-07).
+      { label: 'Help', to: '/help', icon: LifeBuoy },
     ],
   },
   {
@@ -167,7 +179,8 @@ export const NAV_GROUPS: NavGroup[] = [
       ]),
       tabbed('Timetable', CalendarClock, [
         { label: 'Class timetable', to: '/timetable', icon: CalendarRange, permission: 'timetable:read' },
-        { label: 'Teacher timetable', to: '/timetable/teacher', icon: UserRound, permission: 'timetable:read' },
+        { label: 'Teacher timetable', to: '/timetable/teacher', icon: UserRound, permission: 'timetable:read',
+          labelWithout: { permission: 'staff:read', label: 'My timetable' } },
         { label: 'Period timings', to: '/timetable/periods', icon: Clock, permission: 'timetable:manage' },
       ]),
       tabbed('Exams', FileCheck2, [
@@ -243,13 +256,35 @@ function allowed(page: NavPage, can: (permission: string) => boolean, staffMembe
 
 /** The tabs of an item this caller may see; empty for an item without tabs. */
 export function visibleTabs(item: NavItem, can: (permission: string) => boolean, staffMember = false): NavPage[] {
-  return (item.tabs ?? []).filter((tab) => allowed(tab, can, staffMember))
+  return (item.tabs ?? [])
+    .filter((tab) => allowed(tab, can, staffMember))
+    .map((tab) => (tab.labelWithout && !can(tab.labelWithout.permission) ? { ...tab, label: tab.labelWithout.label } : tab))
 }
 
 /**
  * The groups and items this caller may see. An item made of tabs is shown
  * when any of its tabs is, opens the first of those, and carries only those.
  */
+/**
+ * The Super Admin's menu (owner, 2026-11-07), shown instead of the school menu
+ * to an account that belongs to no school. Every page behind it checks
+ * platform:manage on the server.
+ */
+export const PLATFORM_GROUPS: NavGroup[] = [
+  {
+    label: 'Super Admin',
+    icon: Building,
+    items: [
+      { label: 'Schools', to: '/platform/schools', icon: Building, permission: 'platform:manage' },
+      { label: 'Ending soon', to: '/platform/ending-soon', icon: AlarmClock, permission: 'platform:manage' },
+      { label: 'Payments', to: '/platform/payments', icon: IndianRupee, permission: 'platform:manage' },
+      { label: 'Plans', to: '/platform/plans', icon: Package, permission: 'platform:manage' },
+      { label: 'Demo school', to: '/platform/demo', icon: Building, permission: 'platform:manage' },
+      { label: 'Platform settings', to: '/platform/settings', icon: Settings2, permission: 'platform:manage' },
+    ],
+  },
+]
+
 export function visibleGroups(can: (permission: string) => boolean, staffMember = false): NavGroup[] {
   return NAV_GROUPS.map((group) => ({
     ...group,
@@ -269,7 +304,8 @@ export function visibleGroups(can: (permission: string) => boolean, staffMember 
  */
 export function locate(pathname: string): { group: string; item: NavPage; parent: NavItem } | null {
   let best: { group: string; item: NavPage; parent: NavItem } | null = null
-  for (const group of NAV_GROUPS) {
+  // The Super Admin's pages too, so their group opens and their link lights up (2026-11-07).
+  for (const group of [...NAV_GROUPS, ...PLATFORM_GROUPS]) {
     for (const parent of group.items) {
       for (const page of parent.tabs ?? [parent]) {
         const hit = page.to === '/' ? pathname === '/' : pathname === page.to || pathname.startsWith(page.to + '/')

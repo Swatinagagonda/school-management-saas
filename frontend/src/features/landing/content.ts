@@ -135,6 +135,24 @@ export const AVAILABILITY_LABEL: Record<Availability, string> = {
   next: 'Coming next',
 }
 
+/** Why schools choose us (owner, 2026-11-09): six things that are true today. */
+export const WHY_POINTS = [
+  { key: 'india', title: 'Made for Indian schools', blurb: 'Rupees, dates written the Indian way, CBSE-style grading, and printouts that follow the forms schools already use.' },
+  { key: 'phone', title: 'Works on any phone', blurb: 'Nothing to install. Teachers, parents and the office use it in the browser of the phones and computers they already have.' },
+  { key: 'parents', title: 'Parents stay in the loop', blurb: 'Attendance, homework, results, fee bills and receipts for their own child, in one place.' },
+  { key: 'private', title: 'Your data stays private', blurb: 'Each school’s data is kept apart by the database itself, and each person sees only what their role needs.' },
+  { key: 'together', title: 'Set up together', blurb: 'We set up your classes, fees and student list with you. You are not left to work it out alone.' },
+  { key: 'pay', title: 'Pay monthly or yearly', blurb: 'Choose the plan that fits your school’s size, and pay monthly or yearly.' },
+] as const
+
+/** Who it is for (owner, 2026-11-09): what each person does with it, all available now. */
+export const AUDIENCES = [
+  { key: 'owners', title: 'Owners and principals', blurb: 'The whole school at a glance: who is present, fees collected and owed, results and staff.' },
+  { key: 'office', title: 'Office and accounts', blurb: 'Admissions, fee bills, receipts, salary slips and the day’s collection, without registers.' },
+  { key: 'teachers', title: 'Teachers', blurb: 'Take the register, enter marks and post homework from a phone, and see their own timetable.' },
+  { key: 'parents', title: 'Parents', blurb: 'Their child’s attendance, homework, results and fees, and the school’s notices, on their phone.' },
+] as const
+
 export const STEPS = [
   { title: 'Book a demo', blurb: 'Tell us about your school. We call to find a time and show you the system with classes and fees like yours.' },
   { title: 'Set up together', blurb: 'We set up your classes, sections, subjects and fees with you, and bring in your student list from Excel.' },
@@ -164,12 +182,18 @@ export const PRIVACY_POINTS = [
 
 export const FAQ = [
   { q: 'Do parents need to install an app?', a: 'No. Parents and students sign in from their phone’s browser with the email and password the school gives them.' },
+  { q: 'Does it work on a phone?', a: 'Yes. Every part works in a phone’s browser, so a teacher can take the register in class and a parent can check fees at home. The office can use a computer.' },
   { q: 'Can we bring in our existing student list?', a: 'Yes. Fill in the sample Excel file and upload it. Every problem is shown before anything is saved.' },
+  { q: 'Can we print receipts, ID cards and marksheets?', a: 'Yes. Fee receipts, admission forms and receipts, ID cards, admit cards, marksheets and the result register print with your school’s name, logo and signature.' },
   { q: 'Can parents pay fees online?', a: 'Online payment by UPI, through your school’s own Razorpay account, is built and in testing. Until it is live, fees are taken at the counter and every payment gets a receipt.' },
   { q: 'Do SMS and WhatsApp messages go out?', a: 'The alerts are built and in testing. They go live once a messaging provider is connected for your school.' },
+  { q: 'Does it handle staff attendance and salary?', a: 'Yes. Staff can check in with the QR code on their ID card, and salary slips are worked out from attendance.' },
   { q: 'Who can see what?', a: 'Each school’s data is kept apart. Inside a school, each person sees only what their role needs, and a parent sees only their own children.' },
   { q: 'Can we take our data out?', a: 'Yes. Student lists and reports export to Excel at any time.' },
-  { q: 'How much does it cost?', a: 'We share pricing on the demo call, once we know your school’s size and what you need.' },
+  { q: 'Can we try it first?', a: 'Yes. Book a free demo to see it with classes and fees like yours. A new school then starts on a free trial while we set it up with you.' },
+  { q: 'How much does it cost?', a: 'Prices are coming soon. Each plan’s limits and features are listed in Plans above, and you can pay monthly or yearly.' },
+  { q: 'What happens if a plan ends?', a: 'You are told before it ends. After a short grace period the school becomes read-only: everyone can still sign in, see and download everything, and nothing is deleted.' },
+  { q: 'Do you help us set it up?', a: 'Yes. We set up your classes, sections, subjects and fees with you, and bring in your student list from Excel.' },
   { q: 'How do we start?', a: 'Book a demo. We show you the system with classes and fees like yours, then set it up with you.' },
 ]
 
@@ -178,13 +202,14 @@ export const FAQ = [
  * with the real story. Even here: no customers, numbers, awards or
  * testimonials. While this is true the page says so beside the text.
  */
-export const ABOUT_IS_PLACEHOLDER = true
+/** About us (owner, 2026-11-09): what the product is and does. No claims about a team, customers or numbers. */
 export const ABOUT = {
-  heading: 'Made for the way Indian schools work',
+  heading: 'About EasyFlowSchool',
   paragraphs: [
-    'EasyFlowSchool is built by a small team in India who spent time in school offices, staff rooms and fee counters before writing a line of code.',
-    'We saw registers kept in three places, receipts written by hand and parents calling to ask about marks. So we built one system the office, the teachers and the families share — in rupees, with Indian dates, CBSE-style grades and the forms schools already use.',
-    'We would rather show you than tell you: book a demo and see it with classes and fees like yours.',
+    'EasyFlowSchool is school management software for Indian schools: one place for admissions, attendance, timetables, exams and results, fees and receipts, staff and salary, and notices and homework for families.',
+    'It works in the browser on a phone or a computer, with nothing to install. Amounts are in rupees, dates are written the Indian way, and printouts follow the forms schools already use.',
+    'Some parts are still being built. The Features section marks each one as available now, in testing or planned.',
+    'To see it with your own classes and fees, book a free demo or write to us from the Contact section.',
   ],
 }
 

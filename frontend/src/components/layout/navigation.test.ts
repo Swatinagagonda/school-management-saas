@@ -15,6 +15,8 @@ type Rule = Pick<NavPage, 'permission' | 'anyPermission' | 'staffMemberOnly'>
 const BEFORE: ({ label: string; to: string } & Rule)[] = [
   { label: 'Dashboard', to: '/' },
   { label: 'My leave', to: '/leave/mine', permission: 'leave:request', staffMemberOnly: true },
+  // Added 2026-11-07 (owner): the app's own guide, for everyone.
+  { label: 'Help', to: '/help' },
   { label: 'Students', to: '/students', permission: 'student:read' },
   // Added 2026-11-06 (owner): students who have left, for everyone who can see students.
   { label: 'Past students', to: '/students/former', permission: 'student:read' },
@@ -101,10 +103,10 @@ describe('The shorter menu loses nothing', () => {
     }
   }
 
-  it('is shorter: 38 menu links became 19, and the admin sees 18 (20 with Homework, 2026-11-06; the admin has none)', () => {
-    expect(NAV_GROUPS.flatMap((g) => g.items)).toHaveLength(20)
+  it('is shorter: 38 menu links became 19, and the admin sees 18 (20 with Homework, 2026-11-06; the admin has none; 21 and 19 with Help, 2026-11-07)', () => {
+    expect(NAV_GROUPS.flatMap((g) => g.items)).toHaveLength(21)
     const admin = (p: string) => ROLES.SCHOOL_ADMIN!.includes(p)
-    expect(visibleGroups(admin, false).flatMap((g) => g.items)).toHaveLength(18)
+    expect(visibleGroups(admin, false).flatMap((g) => g.items)).toHaveLength(19)
   })
 
   it('a menu link made of tabs opens the first tab the caller may see', () => {

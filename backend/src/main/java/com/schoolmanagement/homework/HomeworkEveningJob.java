@@ -3,6 +3,7 @@ package com.schoolmanagement.homework;
 import com.schoolmanagement.platform.school.School;
 import com.schoolmanagement.platform.school.SchoolClock;
 import com.schoolmanagement.platform.school.SchoolRepository;
+import com.schoolmanagement.platform.subscription.SubscriptionGate;
 import com.schoolmanagement.tenant.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,10 +26,12 @@ public class HomeworkEveningJob {
     private final SchoolRepository schools;
     private final HomeworkAlertService alerts;
     private final SchoolClock clock;
+    private final SubscriptionGate subscriptionGate;
     private final TransactionTemplate transaction;
 
     public HomeworkEveningJob(SchoolRepository schools, HomeworkAlertService alerts, SchoolClock clock,
-                              TransactionTemplate transaction) {
+                              TransactionTemplate transaction, SubscriptionGate subscriptionGate) {
+        this.subscriptionGate = subscriptionGate;
         this.schools = schools;
         this.alerts = alerts;
         this.clock = clock;
@@ -38,7 +41,7 @@ public class HomeworkEveningJob {
     @Scheduled(cron = "${app.homework.evening-cron:0 */5 * * * *}")
     public void evening() {
         for (School school : schools.findAll()) {
-            if (!school.getStatus().permitsWrites()) {
+            if (!subscriptionGate.permitsWrites(school)) {
                 continue;
             }
             try {

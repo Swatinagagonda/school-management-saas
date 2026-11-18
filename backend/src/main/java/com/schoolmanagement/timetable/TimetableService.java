@@ -96,6 +96,18 @@ public class TimetableService {
                 section.getUuid().toString(), section.displayName(), session, found);
     }
 
+    /**
+     * The signed-in teacher's own week this school year (owner, 2026-11-18), found from their account,
+     * never from an id the browser sends. Someone with no staff record gets "not found".
+     */
+    @Transactional(readOnly = true)
+    public TimetableGridResponse forSignedInTeacher(Long userId) {
+        Staff me = staffRepository.findByUserId(userId)
+                .filter(candidate -> !candidate.isDeleted())
+                .orElseThrow(() -> ResourceNotFoundException.of("Staff member", "me"));
+        return forTeacher(me.getUuid());
+    }
+
     @Transactional(readOnly = true)
     public TimetableGridResponse forTeacher(UUID staffId) {
         Staff teacher = staffRepository.findByUuid(staffId)

@@ -24,6 +24,8 @@ export type ApiErrorCode =
   /** Signed in, but still holding a password the school set (D4). */
   | 'PASSWORD_CHANGE_REQUIRED'
   | 'PLAN_LIMIT_EXCEEDED'
+  /** The school's plan ended and the grace days passed: view and download only (2026-11-07). */
+  | 'SCHOOL_READ_ONLY'
   | 'RATE_LIMIT_EXCEEDED'
   | 'INTERNAL_ERROR'
 
@@ -89,6 +91,8 @@ export interface AuthenticatedUser {
   schoolLogoUrl?: string | null
   /** Linked to a staff record: someone who works here, with their own leave to ask for. */
   staffMember?: boolean
+  /** Signed in to the read-only demo school (2026-11-09). */
+  demoSchool?: boolean
 }
 
 export interface LoginResponse {
@@ -150,6 +154,8 @@ export interface SchoolSettings {
 
 export interface School {
   id: string
+  /** The permanent school ID, e.g. SCH001 (2026-11-07). Quote it when contacting us. */
+  schoolId: string
   name: string
   code: string
   subdomain: string
@@ -170,7 +176,7 @@ export interface School {
 }
 
 export type UpdateSchoolRequest = Omit<
-  School, 'id' | 'code' | 'subdomain' | 'status' | 'trialEndsAt' | 'logoUrl'
+  School, 'id' | 'schoolId' | 'code' | 'subdomain' | 'status' | 'trialEndsAt' | 'logoUrl'
 >
 
 export interface Campus {
@@ -1630,6 +1636,8 @@ export interface MarksheetPrint {
   recordedDays: number
   /** The session's start, or the day the student was admitted if later. */
   countedFrom: string
+  /** The class teacher's remark for this exam (2026-11-07), when written. */
+  classTeacherRemark?: string | null
 }
 
 export interface MarksheetsPrint {
@@ -2892,4 +2900,181 @@ export interface StaffMonthRow {
   countedDays: number
   /** Null when nothing is marked yet. */
   percentage: string | null
+}
+
+// ---- Class teacher's remarks (2026-11-07)
+
+export interface RemarkRow {
+  studentId: string
+  studentName: string
+  rollNumber: string | null
+  remark: string | null
+  writtenBy: string | null
+}
+
+export interface RemarksSheet {
+  /** The class teacher of the section, or someone who manages exams. */
+  canEdit: boolean
+  classTeacher: string | null
+  rows: RemarkRow[]
+}
+
+// ---- Help (2026-11-07)
+
+export interface GuideEntry {
+  id: string
+  title: string
+  /** Where it is in the menu. */
+  area: string
+  text: string
+  keywords: string[]
+}
+
+// ---- Super Admin (2026-11-07)
+
+/** Worked out from the dates on the server: Expired is past the end, Read-only past the grace days too. */
+export type SubscriptionPhase = 'TRIAL' | 'ACTIVE' | 'EXPIRED' | 'READ_ONLY' | 'SUSPENDED'
+export type PlanFeatureCode = 'ONLINE_PAYMENTS' | 'PARENT_PORTAL'
+
+export interface PlatformSchoolRow {
+  id: string
+  schoolId: string
+  name: string
+  adminEmail: string | null
+  planCode: string
+  planName: string
+  phase: SubscriptionPhase
+  trialEndsOn: string | null
+  paidUntil: string | null
+  daysLeft: number | null
+  students: number
+  lastLogin: string | null
+  test: boolean
+}
+
+export interface PlatformHistoryEntry {
+  action: string
+  detail: string
+  doneBy: string | null
+  doneAt: string
+}
+
+export interface PlatformPaymentRow {
+  id: string
+  paidOn: string
+  schoolUuid: string
+  schoolId: string
+  schoolName: string
+  planName: string | null
+  periodMonths: number
+  amount: string
+  currency: string
+  method: 'UPI' | 'BANK'
+  reference: string
+  paidUntil: string
+  recordedBy: string | null
+}
+
+export interface PlatformSchoolDetail {
+  school: PlatformSchoolRow
+  phone: string | null
+  city: string | null
+  registeredAt: string
+  notes: string | null
+  readOnlyFrom: string | null
+  history: PlatformHistoryEntry[]
+  payments: PlatformPaymentRow[]
+}
+
+export interface EndingSoon {
+  school: PlatformSchoolRow
+  endsOn: string
+  daysLeft: number
+  what: string
+}
+
+export interface PaymentTotals {
+  total: string
+  thisMonth: string
+  thisYear: string
+  count: number
+}
+
+export interface PaymentPage {
+  totals: PaymentTotals
+  rows: PlatformPaymentRow[]
+  totalElements: number
+  page: number
+  size: number
+}
+
+export interface SchoolTotal {
+  schoolUuid: string
+  schoolId: string
+  schoolName: string
+  total: string
+  payments: number
+  lastPaidOn: string | null
+  paidUntil: string | null
+}
+
+export interface PaymentPreview {
+  schoolUuid: string
+  schoolId: string
+  schoolName: string
+  planCode: string
+  planName: string
+  currentEnd: string | null
+  newPaidUntil: string
+  /** The plan's price for the period, to start the amount box with. */
+  suggestedAmount: string
+}
+
+export interface RecordSubscriptionPayment {
+  schoolUuid: string
+  planCode: string
+  periodMonths: number
+  amount: string
+  method: 'UPI' | 'BANK'
+  reference: string
+  paidOn?: string
+}
+
+export interface PlatformPlan {
+  code: string
+  name: string
+  priceMinor: number
+  currency: string
+  maxStudents: number | null
+  maxStaff: number | null
+  maxCampuses: number
+  features: PlanFeatureCode[]
+  active: boolean
+}
+
+export interface PlatformPlanUpdate {
+  name: string
+  priceMinor: number
+  maxStudents: number | null
+  maxStaff: number | null
+  maxCampuses: number
+  features: PlanFeatureCode[]
+}
+
+export interface PlatformSettings {
+  defaultTrialDays: number
+  graceDays: number
+  warningDays: number
+}
+
+/** This school's own plan status (2026-11-07). */
+export interface SchoolSubscription {
+  phase: SubscriptionPhase
+  planName: string
+  /** The last day of the trial or of the paid period; null when there is none. */
+  endsOn: string | null
+  daysLeft: number | null
+  readOnlyFrom: string | null
+  /** Show "Your plan ends in N days": within the warning days, or ended and in its grace days. */
+  warn: boolean
 }

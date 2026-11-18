@@ -10,10 +10,12 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.Generated;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 /**
@@ -77,6 +79,44 @@ public class School extends BaseEntity {
 
     @Column(name = "trial_ends_at")
     private Instant trialEndsAt;
+
+    /**
+     * The running number behind the school ID (SCH001), given by the database
+     * on insert and never changed (owner, 2026-11-07; a trigger refuses it).
+     */
+    @Generated
+    @Column(name = "school_number", insertable = false, updatable = false)
+    private Long schoolNumber;
+
+    /** The last day a paying school is covered; null before its first payment. */
+    @Column(name = "paid_until")
+    private LocalDate paidUntil;
+
+    /** The Super Admin's notes on this school. Never shown to the school. */
+    @Column(name = "platform_notes", columnDefinition = "text")
+    private String platformNotes;
+
+    /** One of the many schools the automated tests made; hidden from the Super Admin's list by default (V54). */
+    @Column(name = "is_test", nullable = false)
+    private boolean test;
+
+    /**
+     * The public demo school (owner, 2026-11-09, V58): marked when it is made,
+     * never changed after (a trigger refuses it), so cleaning up demo schools
+     * can never reach a real one. Read-only for visitors, no plan dates, no
+     * payments, and left out of everything the Super Admin counts.
+     */
+    @Column(name = "is_demo", nullable = false, updatable = false)
+    private boolean demo;
+
+    /** The running number behind a demo school's ID (DEMO-001); the database gives it. Null for real schools. */
+    @Generated
+    @Column(name = "demo_number", insertable = false, updatable = false)
+    private Long demoNumber;
+
+    /** When this demo copy was fully built (V59). Until then the demo sign-in never opens it. */
+    @Column(name = "demo_ready_at")
+    private Instant demoReadyAt;
 
     @Column(name = "email", length = 255)
     private String email;
@@ -193,6 +233,72 @@ public class School extends BaseEntity {
 
     public void setTrialEndsAt(Instant trialEndsAt) {
         this.trialEndsAt = trialEndsAt;
+    }
+
+    public Long getSchoolNumber() {
+        return schoolNumber;
+    }
+
+    /** The school ID people see and quote: SCH001, SCH002, ... SCH1000; a demo school's is DEMO-001. */
+    public String getSchoolId() {
+        return demo ? SchoolIds.formatDemo(demoNumber) : SchoolIds.format(schoolNumber);
+    }
+
+    public boolean isDemo() {
+        return demo;
+    }
+
+    public Long getDemoNumber() {
+        return demoNumber;
+    }
+
+    public Instant getDemoReadyAt() {
+        return demoReadyAt;
+    }
+
+    /** The demo copy is complete: from now on the demo sign-in may open it, and it is read-only. */
+    public void markDemoReady(Instant at) {
+        if (!demo) {
+            throw new IllegalStateException("Only a demo school is marked ready");
+        }
+        this.demoReadyAt = at;
+    }
+
+    /** A demo copy still being built: only the builder holds a sign-in for it. */
+    public boolean isDemoBeingBuilt() {
+        return demo && demoReadyAt == null;
+    }
+
+    /** A new demo school. Only the demo builder makes these; the mark cannot be set later. */
+    public static School demo(String name, String code, String subdomain, Plan plan) {
+        School school = new School(name, code, subdomain, plan);
+        school.demo = true;
+        school.status = SchoolStatus.ACTIVE;
+        return school;
+    }
+
+    public LocalDate getPaidUntil() {
+        return paidUntil;
+    }
+
+    public void setPaidUntil(LocalDate paidUntil) {
+        this.paidUntil = paidUntil;
+    }
+
+    public boolean isTest() {
+        return test;
+    }
+
+    public void setTest(boolean test) {
+        this.test = test;
+    }
+
+    public String getPlatformNotes() {
+        return platformNotes;
+    }
+
+    public void setPlatformNotes(String platformNotes) {
+        this.platformNotes = platformNotes;
     }
 
     public String getEmail() {

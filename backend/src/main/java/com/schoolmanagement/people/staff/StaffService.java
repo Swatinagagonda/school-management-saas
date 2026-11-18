@@ -19,6 +19,8 @@ import com.schoolmanagement.people.staff.dto.UpdateStaffStatusRequest;
 import com.schoolmanagement.people.student.Gender;
 import com.schoolmanagement.platform.campus.Campus;
 import com.schoolmanagement.platform.campus.CampusRepository;
+import com.schoolmanagement.platform.plan.PlanFeature;
+import com.schoolmanagement.platform.plan.PlanGuard;
 import com.schoolmanagement.tenant.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,6 +65,7 @@ public class StaffService {
     private final FileStorage fileStorage;
     private final StoredFiles storedFiles;
     private final StaffCardLinks cardLinks;
+    private final PlanGuard planGuard;
 
     public StaffService(StaffRepository staffRepository,
                         CampusRepository campusRepository,
@@ -74,8 +77,10 @@ public class StaffService {
                         PasswordResetService passwordResetService,
                         FileStorage fileStorage,
                         StoredFiles storedFiles,
-                        StaffCardLinks cardLinks) {
+                        StaffCardLinks cardLinks,
+                        PlanGuard planGuard) {
         this.cardLinks = cardLinks;
+        this.planGuard = planGuard;
         this.passwordResetService = passwordResetService;
         this.fileStorage = fileStorage;
         this.storedFiles = storedFiles;
@@ -142,6 +147,8 @@ public class StaffService {
     @Transactional
     public StaffDetail hire(StaffRequest request) {
         validateDates(request);
+        // The plan's staff limit (owner, 2026-11-07).
+        planGuard.requireStaffRoom(staffRepository.countByStatusAndDeletedAtIsNull(StaffStatus.ACTIVE) + 1);
 
         String employeeNumber = numberSequenceService.next(NumberSequenceService.EMPLOYEE, "EMP");
 

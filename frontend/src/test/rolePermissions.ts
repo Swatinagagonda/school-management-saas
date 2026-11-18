@@ -1,4 +1,4 @@
-/** Each system role's permissions, as the database seeds them (read 2026-10-31; teachers' homework added by V45 and V46, 2026-11-06), and a custom scan-only role. */
+/** Each system role's permissions, as the database seeds them (read 2026-10-31; teachers' homework added by V45 and V46, 2026-11-06, and a custom scan-only role. */
 export const ROLE_PERMISSIONS: Record<string, string[]> = {
   SCHOOL_ADMIN: ['academics:manage', 'academics:read', 'attendance:mark', 'attendance:read', 'dashboard:admin',
     'dashboard:finance', 'dashboard:teacher', 'enquiry:manage', 'enquiry:read', 'exam:manage', 'expense:manage',

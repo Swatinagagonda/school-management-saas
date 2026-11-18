@@ -15,6 +15,8 @@ import java.util.UUID;
  */
 public record SchoolResponse(
         UUID id,
+        /** The permanent school ID, SCH001 (owner, 2026-11-07). */
+        String schoolId,
         String name,
         String code,
         String subdomain,
@@ -35,7 +37,7 @@ public record SchoolResponse(
 ) {
     public static SchoolResponse from(School school) {
         return new SchoolResponse(
-                school.getUuid(), school.getName(), school.getCode(), school.getSubdomain(),
+                school.getUuid(), school.getSchoolId(), school.getName(), school.getCode(), school.getSubdomain(),
                 school.getStatus(), school.getTrialEndsAt(), school.getEmail(), school.getPhone(),
                 school.getAddress(), school.getCity(), school.getCountry(), logoPath(school.getLogoUrl()),
                 com.schoolmanagement.common.storage.ImageUpload.apiPath("/settings/school/signature",

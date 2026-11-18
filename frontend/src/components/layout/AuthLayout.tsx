@@ -1,20 +1,26 @@
 import {
+  Award,
   BellRing,
+  BookOpenCheck,
   CalendarCheck2,
+  CalendarRange,
+  ClipboardCheck,
   GraduationCap,
   ReceiptText,
   ShieldCheck,
-  UsersRound,
   Wallet,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { BrandMark, BRAND_NAME } from '@/features/landing/brand'
+import { Photo } from '@/features/landing/Photo'
+import { PHOTOS } from '@/features/landing/photos'
+import type { PortalKey } from '@/features/landing/portals'
 import { cn } from '@/lib/cn'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
-import { BookStack, DeskLamp, PaperBackdrop, SubjectNetwork } from './SchoolScene'
 
 /**
- * What the side panel says, per audience.
+ * What the side panel says, per audience: three clear points each (owner,
+ * 2026-11-11), only things the app does today.
  *
  * <p>The office is sold a system to run; a family is reassured about their own
  * child. Promising "defaulter tracking" to a parent signing in to check a
@@ -26,8 +32,7 @@ const PANELS = {
     note: 'Staff, parents and students each see only what is theirs.',
     features: [
       { icon: CalendarCheck2, text: 'Attendance, timetables and exam results in one place' },
-      { icon: ReceiptText, text: 'Fee bills, receipts and defaulter tracking' },
-      { icon: UsersRound, text: 'A Parent Portal and Student Portal for every family' },
+      { icon: ReceiptText, text: 'Fee bills, receipts and who still owes' },
       { icon: ShieldCheck, text: "Each school's data kept strictly separate" },
     ],
   },
@@ -37,13 +42,55 @@ const PANELS = {
     features: [
       { icon: CalendarCheck2, text: 'Attendance day by day, and the month at a glance' },
       { icon: GraduationCap, text: 'Exam results and report cards as soon as they are released' },
-      { icon: Wallet, text: 'Fee bills, receipts and online payment' },
-      { icon: BellRing, text: 'Notices and messages from the school' },
+      { icon: BellRing, text: 'Fee bills, receipts and notices from the school' },
     ],
   },
 } as const
 
 export type AuthAudience = keyof typeof PANELS
+
+/**
+ * What each portal's own sign-in page promises (owner, 2026-11-07): that
+ * person's own work, and only things the app really does.
+ */
+const ROLE_PANELS: Record<PortalKey, { headline: string; note: string; features: { icon: typeof Award; text: string }[] }> = {
+  principal: {
+    headline: 'Your whole school, at a glance.',
+    note: 'Sign in with the email your school gave you.',
+    features: [
+      { icon: CalendarCheck2, text: "Every class's attendance today, and the month" },
+      { icon: Wallet, text: 'Fees collected, and who still owes' },
+      { icon: Award, text: 'Results and the Result register' },
+    ],
+  },
+  staff: {
+    headline: "Your day's work, in a few taps.",
+    note: 'Teachers, accountants and the office each see what is theirs.',
+    features: [
+      { icon: ClipboardCheck, text: 'Mark attendance, enter marks and post homework' },
+      { icon: ReceiptText, text: 'Collect fees and print receipts' },
+      { icon: CalendarRange, text: 'Your timetable, and leave in a few taps' },
+    ],
+  },
+  parent: {
+    headline: 'Your child’s school day, on your phone.',
+    note: 'You see your own children and nobody else’s.',
+    features: [
+      { icon: CalendarCheck2, text: 'Attendance day by day' },
+      { icon: BookOpenCheck, text: 'Homework and results' },
+      { icon: Wallet, text: 'Fee bills, receipts and notices from the school' },
+    ],
+  },
+  student: {
+    headline: 'Your school week, in one place.',
+    note: 'Sign in with the details your school gave you.',
+    features: [
+      { icon: CalendarRange, text: 'Your timetable' },
+      { icon: CalendarCheck2, text: 'Your attendance' },
+      { icon: GraduationCap, text: 'Your results' },
+    ],
+  },
+}
 
 /**
  * The frame for signing in, registering and replacing a password.
@@ -68,6 +115,7 @@ export function AuthLayout({
   back,
   iconClassName,
   illustrated = false,
+  role,
 }: {
   title: ReactNode
   description?: ReactNode
@@ -85,13 +133,15 @@ export function AuthLayout({
   iconClassName?: string
   /** The landing page's artwork in the side panel. Public pages only. */
   illustrated?: boolean
+  /** The portal card that opened this page: its own words and drawing in the side panel. */
+  role?: PortalKey
 }) {
   const panel = PANELS[audience]
   return (
     <div className="flex min-h-dvh bg-canvas">
       {/* Paper and drawings on the public doors; otherwise deep navy, slowly drifting lights, a faint grid. */}
-      {illustrated ? <IllustratedPanel audience={audience} /> : (
-        <aside data-fixed-colors className="relative isolate hidden w-[44%] max-w-xl shrink-0 overflow-hidden bg-navy-950 px-12 py-12 text-white lg:flex lg:flex-col">
+      {illustrated ? <IllustratedPanel audience={audience} role={role} /> : (
+        <aside data-fixed-colors className="efs-on-dark relative isolate hidden w-[44%] max-w-xl shrink-0 overflow-hidden bg-navy-950 px-12 py-12 text-white lg:flex lg:flex-col">
           <div className="pointer-events-none absolute -left-24 -top-24 -z-10 size-96 rounded-full bg-brand-600/45 blur-[110px] motion-safe:animate-drift" aria-hidden="true" />
           <div className="pointer-events-none absolute -right-24 top-1/3 -z-10 size-80 rounded-full bg-teal-500/30 blur-[110px] motion-safe:animate-drift [animation-delay:-6s]" aria-hidden="true" />
           <div className="pointer-events-none absolute -bottom-32 left-1/4 -z-10 size-96 rounded-full bg-violet-600/35 blur-[110px] motion-safe:animate-drift [animation-delay:-12s]" aria-hidden="true" />
@@ -132,9 +182,16 @@ export function AuthLayout({
         <ThemeToggle className="absolute right-3 top-3 sm:right-5 sm:top-5" />
         <div className={cn('w-full rounded-3xl bg-white p-6 shadow-[0_24px_60px_-20px_rgb(15_23_42/0.25)] ring-1 ring-ink-200/60 sm:p-8', wide ? 'max-w-xl' : 'max-w-md')}>
           <div className="mb-8 animate-rise-in">
+            {/* Phone and tablet: the side panel is hidden, so the tree logo and the name sit here, on every page (owner, 2026-11-13). */}
+            <div data-testid="auth-card-brand" className="mb-6 flex items-center gap-2.5 lg:hidden">
+              <BrandMark className="size-11" />
+              <span className="text-lg font-semibold tracking-tight text-ink-950">
+                {BRAND_NAME}{audience === 'family' && <span className="text-ink-500"> · Portal</span>}
+              </span>
+            </div>
             {back && <div className="mb-5">{back}</div>}
-            {/* One icon tile at every size, in the colour of the card that opened the page. */}
-            {icon ? (
+            {/* The page's own icon tile, in the colour of the card that opened it. */}
+            {icon && (
               <div
                 className={cn(
                   'mb-5 flex size-12 items-center justify-center rounded-full',
@@ -142,10 +199,6 @@ export function AuthLayout({
                 )}
               >
                 {icon}
-              </div>
-            ) : (
-              <div className="mb-5 flex size-12 items-center justify-center rounded-full bg-linear-to-br from-brand-500 to-teal-500 text-white shadow-[0_8px_20px_-6px_rgb(20_184_166/0.5)] lg:hidden">
-                <GraduationCap className="size-6" aria-hidden="true" />
               </div>
             )}
             <h1 className="text-2xl font-semibold tracking-tight text-ink-950">{title}</h1>
@@ -162,38 +215,38 @@ export function AuthLayout({
 }
 
 /**
- * The side panel on paper: the same words, among the landing page's drawings.
- * In dark mode the paper and the drawings turn dark with the form beside them.
+ * The side panel on the public doors (owner, 2026-11-11): the main page's
+ * corridor photo under a dark veil, the tree logo and three clear points --
+ * the same look as the main page's top, so the door feels like the same
+ * product. Same picture and words in light and dark mode. The photo loads
+ * lazily, so a phone (where the panel is hidden) never downloads it.
  */
-function IllustratedPanel({ audience }: { audience: AuthAudience }) {
-  const panel = PANELS[audience]
+function IllustratedPanel({ audience, role }: { audience: AuthAudience; role?: PortalKey }) {
+  const panel = role ? ROLE_PANELS[role] : PANELS[audience]
   return (
-    <aside data-testid="auth-artwork" className="relative isolate hidden w-[44%] max-w-xl shrink-0 overflow-hidden px-12 py-12 text-ink-900 lg:flex lg:flex-col">
-      {/* A flatter oval than the landing page's, so the blue stays in the far corners, clear of the words. */}
-      <PaperBackdrop shape="h-[118%] w-[195%] rotate-[24deg]" />
-      <SubjectNetwork className="opacity-40" />
-      {/* Clean paper behind the words, so they read easily over the bubbles. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_70%_45%_at_40%_50%,var(--efs-scene-paper,#f4f5f8)_60%,transparent_100%)]"
-      />
-      <DeskLamp className="absolute right-6 top-0 -z-10 w-20" />
-      <BookStack className="absolute -right-6 bottom-10 -z-10 w-28" />
+    <aside data-testid="auth-artwork" data-fixed-colors className="efs-on-dark relative isolate hidden w-[44%] max-w-xl shrink-0 overflow-hidden bg-navy-950 px-12 py-12 text-white lg:flex lg:flex-col">
+      <div aria-hidden="true" data-illustration="" className="absolute inset-0 -z-20">
+        <Photo photo={PHOTOS.schoolCorridor} decorative sizes="44vw" className="size-full object-cover object-[30%_50%]" />
+      </div>
+      {/* A dark veil, strongest where the words sit, so they always read easily. */}
+      <div aria-hidden="true" data-illustration="" className="absolute inset-0 -z-10 bg-linear-to-b from-navy-950/80 via-navy-950/70 to-navy-950/90" />
 
       <div className="relative flex items-center gap-3">
-        <BrandMark className="size-10" />
-        <span className="text-base font-semibold tracking-tight text-ink-950">
-          {BRAND_NAME}{audience === 'family' && <span className="text-ink-600"> · Portal</span>}
+        <span className="flex size-12 items-center justify-center rounded-2xl bg-white/95 shadow-lg ring-1 ring-white/40">
+          <BrandMark className="size-10" />
+        </span>
+        <span className="text-lg font-semibold tracking-tight">
+          {BRAND_NAME}{audience === 'family' && <span className="text-white/70"> · Portal</span>}
         </span>
       </div>
 
-      <div className="relative my-auto max-w-sm py-12">
-        <h2 className="text-3xl font-semibold leading-tight tracking-tight text-ink-950">{panel.headline}</h2>
-        <ul className="mt-8 space-y-4">
-          {panel.features.map((feature) => (
-            <li key={feature.text} className="flex items-center gap-3 text-sm font-medium text-ink-700">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-brand-100">
-                <feature.icon className="size-4 text-brand-600" aria-hidden="true" />
+      <div className="relative my-auto max-w-md py-12">
+        <h2 className="text-[2.1rem] font-extrabold leading-tight tracking-tight">{panel.headline}</h2>
+        <ul className="mt-8 space-y-3">
+          {panel.features.map((feature, i) => (
+            <li key={feature.text} className="flex items-center gap-3 rounded-2xl bg-white/10 p-3 text-[0.95rem] font-medium text-white ring-1 ring-white/20 backdrop-blur">
+              <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl text-white shadow-md', POINT_TILES[i % POINT_TILES.length])}>
+                <feature.icon className="size-5" aria-hidden="true" />
               </span>
               {feature.text}
             </li>
@@ -201,7 +254,10 @@ function IllustratedPanel({ audience }: { audience: AuthAudience }) {
         </ul>
       </div>
 
-      <p className="relative text-xs font-medium text-ink-600">{panel.note}</p>
+      <p className="relative text-sm text-white/75">{panel.note}</p>
     </aside>
   )
 }
+
+/** The three points' tiles, in the main page's colours. */
+const POINT_TILES = ['bg-brand-600', 'bg-teal-600', 'bg-violet-600'] as const

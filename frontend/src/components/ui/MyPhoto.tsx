@@ -17,7 +17,7 @@ export function MyPhoto({ name, size = 'md', tone }: {
   size?: keyof typeof SIZES
   tone?: 'brand' | 'light'
 }) {
-  // Not found is the usual answer for a parent: no retry, no error shown.
+  // No photo (204, an empty answer) is the usual answer for a parent: no retry, no error shown.
   const photo = useQuery({
     queryKey: MY_PHOTO_KEY,
     queryFn: () => fetchImageDataUrl('/me/photo'),

@@ -1,6 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="School Management">
-  <rect width="64" height="64" rx="14" fill="#1d4ed8"/>
-  <path d="M32 16 8 26l24 10 24-10-24-10Z" fill="#fff"/>
-  <path d="M18 32.5V42c0 3.9 6.3 7 14 7s14-3.1 14-7v-9.5l-14 5.8-14-5.8Z" fill="#bfdbfe"/>
-  <path d="M54 26v13" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="EasyFlowSchool">
+  <!-- A leafy tree growing from an open book, simplified for small sizes, on a white tile. -->
+  <rect x="1" y="1" width="62" height="62" rx="15" fill="#fff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <g transform="translate(32 33) scale(0.95) translate(-32 -33)">
+    <path d="M32 50.5C30.6 45 30.3 39.5 31.3 34.5 31.9 31.5 32 28.5 32 25" fill="none" stroke="#7a4a21" stroke-width="4.4" stroke-linecap="round"/>
+    <path d="M31.6 36C29 33 26 31.6 22.5 31" fill="none" stroke="#7a4a21" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M31.9 33C34.6 30.3 37.6 29.2 41.4 29" fill="none" stroke="#7a4a21" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M0 0C2.2-3.6 6.6-4.4 10 0 6.6 4.4 2.2 3.6 0 0Z" fill="#7dbb2e" transform="translate(28.0 24.0) rotate(-180) scale(1.75)"/>
+    <path d="M0 0C2.2-3.6 6.6-4.4 10 0 6.6 4.4 2.2 3.6 0 0Z" fill="#3f8f2a" transform="translate(29.17 21.17) rotate(-135) scale(1.75)"/>
+    <path d="M0 0C2.2-3.6 6.6-4.4 10 0 6.6 4.4 2.2 3.6 0 0Z" fill="#7dbb2e" transform="translate(32.0 20.0) rotate(-90) scale(1.75)"/>
+    <path d="M0 0C2.2-3.6 6.6-4.4 10 0 6.6 4.4 2.2 3.6 0 0Z" fill="#3f8f2a" transform="translate(34.83 21.17) rotate(-45) scale(1.75)"/>
+    <path d="M0 0C2.2-3.6 6.6-4.4 10 0 6.6 4.4 2.2 3.6 0 0Z" fill="#7dbb2e" transform="translate(36.0 24.0) rotate(0) scale(1.75)"/>
+    <path d="M31 51C25.5 46 16.5 44.4 7 45.2" fill="none" stroke="#1e3a6e" stroke-width="3.8" stroke-linecap="round"/>
+    <path d="M33 51C38.5 46 47.5 44.4 57 45.2" fill="none" stroke="#1e3a6e" stroke-width="3.8" stroke-linecap="round"/>
+    <path d="M32 59C26 54.5 16.5 53.3 7.5 54M32 59C38 54.5 47.5 53.3 56.5 54" fill="none" stroke="#1e3a6e" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 </svg>

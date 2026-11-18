@@ -4,6 +4,13 @@ import com.schoolmanagement.common.audit.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * A subscription tier we sell.
@@ -45,6 +52,15 @@ public class Plan extends BaseEntity {
 
     @Column(name = "max_campuses", nullable = false)
     private int maxCampuses;
+
+    /** Active staff allowed; null means no limit (V53, owner 2026-11-07). */
+    @Column(name = "max_staff")
+    private Integer maxStaff;
+
+    /** The switched-on features, by {@link PlanFeature} name (V53). */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "features", nullable = false, columnDefinition = "jsonb")
+    private List<String> features = new ArrayList<>();
 
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
@@ -124,6 +140,38 @@ public class Plan extends BaseEntity {
 
     public void setMaxCampuses(int maxCampuses) {
         this.maxCampuses = maxCampuses;
+    }
+
+    public Integer getMaxStaff() {
+        return maxStaff;
+    }
+
+    public void setMaxStaff(Integer maxStaff) {
+        this.maxStaff = maxStaff;
+    }
+
+    /** Whether one more active staff member fits: {@code count} is the total after adding. */
+    public boolean allowsStaffCount(long count) {
+        return maxStaff == null || count <= maxStaff;
+    }
+
+    public boolean hasFeature(PlanFeature feature) {
+        return features != null && features.contains(feature.name());
+    }
+
+    /** The switched-on features; names no longer known are left out. */
+    public Set<PlanFeature> getFeatures() {
+        Set<PlanFeature> out = EnumSet.noneOf(PlanFeature.class);
+        for (PlanFeature f : PlanFeature.values()) {
+            if (hasFeature(f)) {
+                out.add(f);
+            }
+        }
+        return out;
+    }
+
+    public void setFeatures(Set<PlanFeature> on) {
+        this.features = new ArrayList<>(on.stream().map(Enum::name).sorted().toList());
     }
 
     public boolean isActive() {

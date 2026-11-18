@@ -70,6 +70,18 @@ export async function fetchSlipPrint(slipId: string): Promise<SalarySlipSheet> {
   return data
 }
 
+/** The signed-in staff member's own issued and paid slips, newest first (2026-11-18). */
+export async function fetchMySalarySlips(): Promise<SalarySlip[]> {
+  const { data } = await apiClient.get<SalarySlip[]>('/me/salary-slips')
+  return data
+}
+
+/** One of the signed-in staff member's own slips, to print. */
+export async function fetchMySlipPrint(slipId: string): Promise<SalarySlipSheet> {
+  const { data } = await apiClient.get<SalarySlipSheet>(`/me/salary-slips/${slipId}/print`)
+  return data
+}
+
 export async function fetchMonthPrint(period: string): Promise<SalarySlipSheet> {
   const { data } = await apiClient.get<SalarySlipSheet>(`/payroll/months/${period}/print`)
   return data

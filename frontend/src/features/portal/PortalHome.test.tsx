@@ -84,7 +84,8 @@ describe('Portal home', () => {
   it('shows homework first, soonest due, leaving out what is past; then today, notices and the figures', async () => {
     renderPortal('/portal')
     const homeworkBlock = (await screen.findByRole('heading', { name: 'Homework' })).closest('div')!.parentElement!
-    const subjects = within(homeworkBlock).getAllByText(/Mathematics|English|Hindi/).map((el) => el.textContent)
+    // The heading shows before the list loads: wait for the list (2026-11-13).
+    const subjects = (await within(homeworkBlock).findAllByText(/Mathematics|English|Hindi/)).map((el) => el.textContent)
     expect(subjects).toEqual(['Mathematics', 'English'])
     expect(within(homeworkBlock).getByText('Due tomorrow')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /All homework/ })).toHaveAttribute('href', '/portal/children/c-asha/homework')
@@ -117,7 +118,8 @@ describe('Portal home', () => {
     api.fetchPortalDashboard.mockResolvedValue({ viewer: 'STUDENT', notices: 0, children: [card('me', 'Aarav Sharma', false)] })
     renderPortal('/portal')
 
-    expect(await screen.findByRole('status')).toHaveTextContent(/You are not placed in a class for this school year yet/)
+    // More than one status region can be on the page (loading, the demo bar): look for the sentence itself.
+    expect(await screen.findByText(/You are not placed in a class for this school year yet/)).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Homework' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: "Today's timetable" })).not.toBeInTheDocument()
     expect(screen.queryByText('No records yet')).not.toBeInTheDocument()

@@ -14,6 +14,21 @@ export async function login(payload: LoginRequest): Promise<LoginResponse> {
   return data
 }
 
+/** The Super Admin's own door (2026-11-07): platform accounts only. */
+export async function platformLogin(payload: LoginRequest): Promise<LoginResponse> {
+  const { data } = await apiClient.post<LoginResponse>('/auth/platform/login', payload)
+  return data
+}
+
+/** The demo school (2026-11-09): which account to open. */
+export type DemoRole = 'PRINCIPAL' | 'TEACHER' | 'PARENT'
+
+/** Opens the read-only demo school as its Principal, a Teacher or a Parent. No password; rate-limited. */
+export async function demoSignIn(role: DemoRole): Promise<LoginResponse> {
+  const { data } = await apiClient.post<LoginResponse>('/auth/demo', { role })
+  return data
+}
+
 /** Sends a 6-digit code to the number; the answer is the same whether or not it has a login. */
 export async function sendPhoneCode(phone: string): Promise<SendPhoneCodeResponse> {
   const { data } = await apiClient.post<SendPhoneCodeResponse>('/auth/phone/send-code', { phone })

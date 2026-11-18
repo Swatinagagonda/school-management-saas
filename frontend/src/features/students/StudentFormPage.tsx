@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useAuth } from '@/features/auth/AuthProvider'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, Inbox, Trash2, UserPlus } from 'lucide-react'
 import { useEffect, useRef } from 'react'
@@ -101,9 +102,12 @@ export function StudentFormPage() {
   const queryClient = useQueryClient()
   const [formError, setFormError] = useState<string | null>(null)
 
+  // The campus list is school settings (school:read): the principal admits without it (2026-11-18).
+  const { can } = useAuth()
   const { data: campuses } = useQuery({
     queryKey: ['settings', 'campuses'],
     queryFn: fetchCampuses,
+    enabled: can('school:read'),
   })
 
   const { data: classes } = useQuery({

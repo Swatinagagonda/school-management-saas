@@ -9,7 +9,14 @@ import * as exams from '@/api/endpoints/exams'
 import { forgetExamChoices, readExamChoice } from '@/lib/examChoice'
 import { MarksEntryPage } from './MarksEntryPage'
 
-vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 'u1' }, can: () => true }) }))
+// Who is signed in: by default someone who may do everything and is not on the staff list.
+const who = vi.hoisted(() => ({ staffMember: false, permissions: null as string[] | null }))
+vi.mock('@/features/auth/AuthProvider', () => ({
+  useAuth: () => ({
+    user: { id: 'u1', staffMember: who.staffMember },
+    can: (p: string) => (who.permissions ? who.permissions.includes(p) : true),
+  }),
+}))
 vi.mock('@/api/endpoints/academics', () => ({ fetchSections: vi.fn() }))
 vi.mock('@/api/endpoints/exams', () => ({
   fetchExams: vi.fn(), fetchExamSchedules: vi.fn(), fetchMarksSheet: vi.fn(), saveMarks: vi.fn(), fetchMyPapers: vi.fn(),
@@ -50,6 +57,8 @@ function renderAt(search = '') {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  who.staffMember = false
+  who.permissions = null
   forgetExamChoices()
   vi.mocked(exams.fetchExams).mockResolvedValue([exam('x1', 'Half Yearly'), exam('x0', 'Unit Test 1', true)])
   vi.mocked(exams.fetchExamSchedules).mockResolvedValue([paper('en', 'English'), paper('hi', 'Hindi'), paper('g6', 'Maths', 'c6', 'Grade 6')])
@@ -136,5 +145,24 @@ describe('Entering marks with the fewest clicks', () => {
     renderAt('?examId=x1&scheduleId=en&sectionId=a5')
     await screen.findByTestId('entered-count')
     expect(screen.getByRole('link', { name: /Next step: Release results/ })).toHaveAttribute('href', '/exams/results?examId=x1&sectionId=a5')
+  })
+})
+
+/** "My papers" belong to someone who enters marks (2026-11-18): the principal reading results is never asked. */
+describe('My papers on the marks page', () => {
+  it('a teacher who enters marks gets their own papers', async () => {
+    who.staffMember = true
+    who.permissions = ['marks:enter', 'result:read']
+    vi.mocked(exams.fetchMyPapers).mockResolvedValue([])
+    renderAt()
+    await vi.waitFor(() => expect(exams.fetchMyPapers).toHaveBeenCalled())
+  })
+
+  it('a principal on the staff list who does not enter marks is not asked for them', async () => {
+    who.staffMember = true
+    who.permissions = ['result:read', 'exam:read']
+    renderAt()
+    await screen.findByLabelText('Exam')
+    expect(exams.fetchMyPapers).not.toHaveBeenCalled()
   })
 })

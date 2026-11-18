@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
-import { fetchMonthPrint, fetchSlipPrint } from '@/api/endpoints/payroll'
+import { fetchMonthPrint, fetchMySlipPrint, fetchSlipPrint } from '@/api/endpoints/payroll'
 import type { Letterhead, SalarySlip } from '@/api/types'
 import { PersonPhoto } from '@/components/ui/PersonPhoto'
 import { formatMoney, isPositive } from '@/features/finance/money'
@@ -11,12 +11,18 @@ import { cutExplanation } from '../labels'
 /**
  * Salary slips on A4, one to a page: a single slip (/print/salary-slip/:id)
  * or every issued and paid slip for a month (/print/salary-slips/:period).
+ * {@code mine}: one of the signed-in person's own slips (/print/my-salary-slip/:id, 2026-11-18).
  */
-export function SalarySlipPrintPage() {
+/** One of the signed-in person's own slips (/print/my-salary-slip/:id, 2026-11-18). */
+export function MySalarySlipPrintPage() {
+  return <SalarySlipPrintPage mine />
+}
+
+export function SalarySlipPrintPage({ mine = false }: { mine?: boolean }) {
   const { id, period } = useParams()
   const query = useQuery({
-    queryKey: ['payroll', 'print', id ?? period],
-    queryFn: () => (id ? fetchSlipPrint(id) : fetchMonthPrint(period!)),
+    queryKey: ['payroll', 'print', mine ? 'mine' : 'office', id ?? period],
+    queryFn: () => (id ? (mine ? fetchMySlipPrint(id) : fetchSlipPrint(id)) : fetchMonthPrint(period!)),
     enabled: Boolean(id || period),
   })
 

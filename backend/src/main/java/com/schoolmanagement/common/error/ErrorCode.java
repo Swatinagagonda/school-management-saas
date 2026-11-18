@@ -29,6 +29,8 @@ public enum ErrorCode {
      */
     PASSWORD_CHANGE_REQUIRED,
     PLAN_LIMIT_EXCEEDED,
+    /** The school's plan ended and the grace days passed: it can read and download, not change (2026-11-07). */
+    SCHOOL_READ_ONLY,
     RATE_LIMIT_EXCEEDED,
 
     INTERNAL_ERROR

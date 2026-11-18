@@ -2,6 +2,7 @@ package com.schoolmanagement.finance.online;
 
 import com.schoolmanagement.platform.school.School;
 import com.schoolmanagement.platform.school.SchoolRepository;
+import com.schoolmanagement.platform.subscription.SubscriptionGate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -19,9 +20,11 @@ public class OnlinePaymentJob {
     private static final Logger log = LoggerFactory.getLogger(OnlinePaymentJob.class);
 
     private final SchoolRepository schools;
+    private final SubscriptionGate subscriptionGate;
     private final OnlinePaymentService payments;
 
-    public OnlinePaymentJob(SchoolRepository schools, OnlinePaymentService payments) {
+    public OnlinePaymentJob(SchoolRepository schools, OnlinePaymentService payments, SubscriptionGate subscriptionGate) {
+        this.subscriptionGate = subscriptionGate;
         this.schools = schools;
         this.payments = payments;
     }
@@ -29,7 +32,7 @@ public class OnlinePaymentJob {
     @Scheduled(cron = "${app.payments.reconcile-cron:0 */10 * * * *}")
     public void reconcile() {
         for (School school : schools.findAll()) {
-            if (!school.getStatus().permitsWrites()) {
+            if (!subscriptionGate.permitsWrites(school)) {
                 continue;
             }
             try {
