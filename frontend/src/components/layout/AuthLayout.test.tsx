@@ -41,10 +41,10 @@ describe('AuthLayout photo panel', () => {
     expect(img).toHaveAttribute('alt', '')
     expect(img.closest('[aria-hidden="true"]')).not.toBeNull()
     expect(panel().querySelector('[class*="bg-linear-to-b"][class*="from-navy-950"]')).not.toBeNull()
-    // Same look in dark mode, and the logo's book turns light on the dark panel.
+    // Same look in dark mode, and the logo gets a soft light edge on the dark panel.
     expect(panel()).toHaveAttribute('data-fixed-colors')
     expect(panel()).toHaveClass('efs-on-dark')
-    expect(panel().querySelector('svg.efs-logo')).not.toBeNull()
+    expect(panel().querySelector('img.efs-logo')).not.toBeNull()
   })
 
   it('no longer draws the lamp, the books or the role drawings', () => {
@@ -83,10 +83,10 @@ describe('AuthLayout plain panel', () => {
 })
 
 describe('Logo on a dark panel', () => {
-  it('lightens the book wherever efs-on-dark is set', () => {
+  it('gives the logo a soft light edge wherever efs-on-dark is set (2026-11-19: the owner’s picture)', () => {
     // Read from disk: tests run with css: false, so a ?raw import of CSS comes back empty (2026-11-13).
     const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf-8')
-    expect(css).toMatch(/\.efs-on-dark \.efs-logo\s*\{\s*--efs-logo-book: #c7d7f5;/)
+    expect(css).toMatch(/\.efs-on-dark \.efs-logo\s*\{\s*filter: drop-shadow\(/)
   })
 })
 
@@ -95,13 +95,13 @@ describe('AuthLayout on a phone or tablet', () => {
     render(<AuthLayout illustrated audience="family" title="Parent & Student Portal">form</AuthLayout>)
     const brand = screen.getByTestId('auth-card-brand')
     expect(brand).toHaveClass('lg:hidden')
-    expect(brand.querySelector('svg.efs-logo')).not.toBeNull()
+    expect(brand.querySelector('img.efs-logo')).not.toBeNull()
     expect(brand).toHaveTextContent('EasyFlowSchool · Portal')
   })
 
   it('keeps the logo even when the page has its own icon', () => {
     render(<AuthLayout title="Platform sign-in" icon={<svg data-testid="own-icon" />}>form</AuthLayout>)
-    expect(screen.getByTestId('auth-card-brand').querySelector('svg.efs-logo')).not.toBeNull()
+    expect(screen.getByTestId('auth-card-brand').querySelector('img.efs-logo')).not.toBeNull()
     expect(screen.getByTestId('own-icon')).toBeInTheDocument()
     expect(document.querySelector('.lucide-graduation-cap')).toBeNull()
   })

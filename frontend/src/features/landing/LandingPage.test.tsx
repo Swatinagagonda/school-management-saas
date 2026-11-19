@@ -345,7 +345,8 @@ describe('Homepage: features and the rest, honestly labelled', () => {
     renderLanding()
     for (const img of document.querySelectorAll('img')) {
       // The hero's corridor photo is decoration under the words: an empty alt on purpose.
-      if (img.getAttribute('src')?.includes('school-corridor')) expect(img).toHaveAttribute('alt', '')
+      // The logo too: the name EasyFlowSchool sits right beside it (2026-11-19).
+      if (img.getAttribute('src')?.includes('school-corridor') || img.classList.contains('efs-logo')) expect(img).toHaveAttribute('alt', '')
       else expect(img.getAttribute('alt'), img.getAttribute('src') ?? '').toBeTruthy()
       expect(img.getAttribute('width')).toBeTruthy()
       expect(img.getAttribute('height')).toBeTruthy()
