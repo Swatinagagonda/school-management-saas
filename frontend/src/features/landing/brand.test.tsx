@@ -10,8 +10,8 @@ import maskable from '../../../public/icon-maskable.svg?raw'
 // Read from disk: tests run with css: false, so a ?raw import of CSS comes back empty (2026-11-13).
 const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf-8')
 
-/** The logo (owner's picture, 2026-11-19): a leafy tree growing from an open book under a gold arc. */
-const SIZES = [48, 96, 144]
+/** The logo (owner, 2026-11-19): two students form the trunk of a leafy tree, on an open book under a gold arc. */
+const LOGO = resolve(process.cwd(), 'public/brand/logo-students.svg')
 const GREENS = ['#3f8f2a', '#7dbb2e']
 const TRUNK = '#7a4a21'
 const ARC = '#e8a838'
@@ -21,33 +21,36 @@ const LEAF = 'M0 0C2.2-3.6 6.6-4.4 10 0 6.6 4.4 2.2 3.6 0 0Z'
 const OLD_MARKS = ['M19.3 23.2c-3.3-1.9-7-2.3-10.8-1.3', 'M13 20c2.4-2.6 4.6-2.6 7 0', 'efs-mark', 'M32 50.5C30.6 45 30.3 39.5']
 
 describe('The EasyFlowSchool logo', () => {
-  it("is the owner's picture, sharp on every screen, hidden from screen readers", () => {
+  it('is the two-students drawing, a vector, hidden from screen readers', () => {
     const { container } = render(<BrandMark />)
     const img = container.querySelector('img')!
-    expect(container.querySelector('svg')).toBeNull()
     expect(img).toHaveClass('efs-logo')
     expect(img).toHaveAttribute('alt', '')
     expect(img).toHaveAttribute('aria-hidden', 'true')
-    expect(img.getAttribute('src')).toBe('/brand/logo-tree-96.webp')
-    expect(img.getAttribute('srcset')).toBe(SIZES.map((h, i) => `/brand/logo-tree-${h}.webp ${i + 1}x`).join(', '))
-    // Its own shape, a little wider than tall, so nothing jumps while it loads.
-    expect(img).toHaveAttribute('width', '58')
-    expect(img).toHaveAttribute('height', '48')
+    expect(img.getAttribute('src')).toBe('/brand/logo-students.svg')
+    expect(img).toHaveAttribute('width', '128')
+    expect(img).toHaveAttribute('height', '128')
   })
 
-  it('is sized by height and keeps its shape: size-10 becomes h-10 w-auto', () => {
+  it('is square, so the size the caller asks for (size-10) fits it as it is', () => {
     const { container } = render(<BrandMark className="size-10" />)
-    const img = container.querySelector('img')!
-    expect(img).toHaveClass('h-10', 'w-auto')
-    expect(img).not.toHaveClass('size-10')
+    expect(container.querySelector('img')).toHaveClass('size-10')
   })
 
-  it('has its three picture files, each small', () => {
-    for (const h of SIZES) {
-      const file = resolve(process.cwd(), `public/brand/logo-tree-${h}.webp`)
-      expect(existsSync(file), file).toBe(true)
-      expect(statSync(file).size, file).toBeLessThan(40_000)
-    }
+  it('draws two students as the trunk, a leafy crown, the gold arc and the book; small and self-contained', () => {
+    expect(existsSync(LOGO)).toBe(true)
+    const svg = readFileSync(LOGO, 'utf-8')
+    expect(statSync(LOGO).size).toBeLessThan(20_000)
+    expect(svg).not.toMatch(/<image|href=|<script|<text/)
+    // Two heads, side by side.
+    expect(svg.match(/<circle [^>]*fill="#7a4a21"/g)).toHaveLength(2)
+    expect(svg.split(LEAF).length - 1).toBeGreaterThanOrEqual(20)
+    for (const green of GREENS) expect(svg).toContain(green)
+    for (const colour of [ARC, NAVY, TRUNK]) expect(svg).toContain(colour)
+  })
+
+  it('no longer uses the earlier picture files', () => {
+    for (const h of [48, 96, 144]) expect(existsSync(resolve(process.cwd(), `public/brand/logo-tree-${h}.webp`))).toBe(false)
   })
 
   it('gets a soft light edge on a dark background, so the navy book never vanishes', () => {
