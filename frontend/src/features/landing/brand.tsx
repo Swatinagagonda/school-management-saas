@@ -11,28 +11,25 @@
 export const BRAND_NAME = 'EasyFlowSchool'
 
 /**
- * The EasyFlowSchool mark (owner's picture, 2026-11-19): a leafy tree growing from an open book under
- * a gold arc. The owner's own artwork, used as it is: public/brand/logo-tree-{48,96,144}.webp, cut to
- * the drawing with its see-through background, sharp on any screen (1x, 2x, 3x).
+ * The EasyFlowSchool mark (owner, 2026-11-19): two students side by side form the trunk of a leafy
+ * tree, their raised arms its branches; they stand on an open book under a gold arc. Original
+ * artwork, drawn as a vector (public/brand/logo-students.svg), so it is sharp at every size.
  *
- * <p>Sized by height and keeps its own shape (a little wider than tall): a "size-10" from the caller
- * becomes "h-10 w-auto". On a dark background (dark mode, or a dark panel marked efs-on-dark) a soft
- * light edge keeps the navy book visible (index.css). Decorative (the name sits beside it), so hidden
- * from screen readers. The tab and app icons (public/favicon.svg, icon.svg, icon-maskable.svg) are a
- * simple drawn version that stays readable at 16 px.
+ * <p>Square, so the caller's "size-10" fits it as it is. On a dark background (dark
+ * mode, or a dark panel marked efs-on-dark) a soft light edge keeps the navy book visible
+ * (index.css). Decorative (the name sits beside it), so hidden from screen readers. The tab and app
+ * icons (public/favicon.svg, icon.svg, icon-maskable.svg) are a simple tree that stays readable at 16 px.
  */
 export function BrandMark({ className = 'size-9' }: { className?: string }) {
-  const sized = className.replace(/\bsize-(\S+)/, 'h-$1 w-auto')
   return (
     <img
-      src="/brand/logo-tree-96.webp"
-      srcSet="/brand/logo-tree-48.webp 1x, /brand/logo-tree-96.webp 2x, /brand/logo-tree-144.webp 3x"
-      width={58}
-      height={48}
+      src="/brand/logo-students.svg"
+      width={128}
+      height={128}
       alt=""
       aria-hidden="true"
       draggable={false}
-      className={`efs-logo shrink-0 object-contain ${sized}`}
+      className={`efs-logo shrink-0 object-contain ${className}`}
     />
   )
 }
