@@ -11,21 +11,23 @@
 export const BRAND_NAME = 'EasyFlowSchool'
 
 /**
- * The EasyFlowSchool mark (owner, 2026-11-19): two students side by side form the trunk of a leafy
- * tree, their raised arms its branches; they stand on an open book under a gold arc. Original
- * artwork, drawn as a vector (public/brand/logo-students.svg), so it is sharp at every size.
+ * The EasyFlowSchool mark (owner's picture, 2026-11-19): two students form the trunk of a leafy tree,
+ * their raised arms its branches, standing on an open book under a gold arc. The owner's own artwork,
+ * used as it is: public/brand/logo-{48,96,144}.webp, square, its white background made see-through,
+ * sharp on any screen (1x, 2x, 3x).
  *
- * <p>Square, so the caller's "size-10" fits it as it is. On a dark background (dark
- * mode, or a dark panel marked efs-on-dark) a soft light edge keeps the navy book visible
- * (index.css). Decorative (the name sits beside it), so hidden from screen readers. The tab and app
- * icons (public/favicon.svg, icon.svg, icon-maskable.svg) are a simple tree that stays readable at 16 px.
+ * <p>Square, so the caller's "size-10" fits it as it is. On a dark background (dark mode, or a dark
+ * panel marked efs-on-dark) a soft light edge keeps the navy book visible (index.css). Decorative (the
+ * name sits beside it), so hidden from screen readers. The tab and app icons (public/favicon.svg,
+ * icon.svg, icon-maskable.svg) are a simple tree that stays readable at 16 px.
  */
 export function BrandMark({ className = 'size-9' }: { className?: string }) {
   return (
     <img
-      src="/brand/logo-students.svg"
-      width={128}
-      height={128}
+      src="/brand/logo-96.webp"
+      srcSet="/brand/logo-48.webp 1x, /brand/logo-96.webp 2x, /brand/logo-144.webp 3x"
+      width={48}
+      height={48}
       alt=""
       aria-hidden="true"
       draggable={false}
