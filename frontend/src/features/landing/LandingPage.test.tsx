@@ -59,7 +59,7 @@ const SECTIONS = [
   'One system, three points of view',
   'Sign in to your portal',
   'A plan for every size of school',
-  'About EasyFlowSchool',
+  'School management that keeps the office calm',
   'Questions schools ask',
   'Less paperwork starts with one call',
 ]
@@ -362,10 +362,34 @@ describe('Homepage: features and the rest, honestly labelled', () => {
     }
   })
 
+  it('About: an opening line, four small cards and the closing line, with no button of its own (owner, 2026-11-20)', () => {
+    renderLanding()
+    const about = screen.getByRole('heading', { level: 2, name: 'School management that keeps the office calm' }).closest('section') as HTMLElement
+    expect(within(about).getByText('About us')).toBeInTheDocument()
+    expect(within(about).getByText(/^EasyFlowSchool brings a school’s daily work into one system: admissions, attendance, timetables, homework, exams and report cards/)).toBeInTheDocument()
+    expect(within(about).getByText(/It works in the browser on any phone or computer, with nothing to install\.$/)).toBeInTheDocument()
+    const cards = within(about).getAllByRole('listitem')
+    expect(cards.map((c) => within(c).getByRole('heading', { level: 3 }).textContent)).toEqual([
+      'Built for Indian schools', 'Simple for every role', 'Private by design', 'Set up with you',
+    ])
+    for (const card of cards) expect(card.querySelector('svg')).not.toBeNull()
+    expect(within(cards[0]!).getByText(/Rupee amounts, Indian dates, CBSE-style grading/)).toBeInTheDocument()
+    expect(within(cards[1]!).getByText(/each see only what their work needs/)).toBeInTheDocument()
+    expect(within(cards[2]!).getByText('Each school’s data is kept apart by the database itself.')).toBeInTheDocument()
+    expect(within(cards[3]!).getByText('We set up your classes, fees and student list with you.')).toBeInTheDocument()
+    // Four in a row on a laptop, two on a tablet, one on a phone.
+    expect(cards[0]!.parentElement).toHaveClass('sm:grid-cols-2', 'lg:grid-cols-4')
+    expect(within(about).getByText(/^Some parts are still being built\. .* book a free demo\.$/)).toBeInTheDocument()
+    // No customer numbers, founding year or claims about the team.
+    expect(about.textContent).not.toMatch(/\d{2,}\+? (schools|students|customers)|founded|since \d{4}|our team|years of experience/i)
+    // The four-place rule stands: About has no "Book a free demo" button.
+    expect(within(about).queryByRole('button', { name: 'Book a free demo' })).not.toBeInTheDocument()
+  })
+
   it('About is factual, the contact details say they are placeholders, and the drafts are linked', () => {
     renderLanding()
     expect(screen.queryByText('Placeholder text, to be replaced with our own story')).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'About EasyFlowSchool' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'School management that keeps the office calm' })).toBeInTheDocument()
     expect(screen.getByText('Placeholder details, to be replaced')).toBeInTheDocument()
     const footer = screen.getByRole('navigation', { name: 'Legal and contact' })
     expect(within(footer).getByRole('link', { name: 'Privacy notice (draft)' })).toHaveAttribute('href', '/privacy')
