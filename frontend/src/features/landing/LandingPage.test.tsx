@@ -9,7 +9,7 @@ import { ApiError } from '@/api/client'
 import * as authApi from '@/api/endpoints/auth'
 import * as demoApi from '@/api/endpoints/demo'
 import { BRAND_NAME } from './brand'
-import { AUDIENCES, AVAILABILITY_LABEL, FAQ, FEATURE_GROUPS, SECURITY_FACTS, STEPS, WHY_POINTS } from './content'
+import { AUDIENCES, AVAILABILITY_LABEL, FAQ, FEATURE_GROUPS, SECURITY_FACTS, STEPS, WHY_POINTS, PRIVACY_POINTS } from './content'
 import { LandingPage } from './LandingPage'
 import { SHOWCASE, TOUR } from './media'
 import { PHOTOS } from './photos'
@@ -299,7 +299,38 @@ describe('Homepage: features and the rest, honestly labelled', () => {
     }
     const status = (title: string) => (screen.getByText(title).closest('li') as HTMLElement).textContent
     expect(status('Online payment by UPI')).toContain('In testing')
-    expect(status('SMS and WhatsApp alerts')).toContain('In testing')
+    expect(status('Parent alerts')).toContain('In testing')
+  })
+
+  it('matches what the app does today (owner, 2026-11-20)', () => {
+    renderLanding()
+    const status = (title: string) => (screen.getByText(title).closest('li') as HTMLElement).textContent
+    // Built and available now.
+    for (const title of ['ID cards', 'Documents received', 'Promotion to the next session', 'Former and passed-out students',
+      'Report cards', 'Staff joining', 'Staff QR check-in', 'Homework', 'Formal printouts']) {
+      expect(status(title), title).not.toMatch(/In testing|Coming next/)
+    }
+    expect(status('Documents received')).toMatch(/originals given back/)
+    expect(status('Staff QR check-in')).toMatch(/For staff only/)
+    expect(status('Homework')).toMatch(/parents and students/)
+    expect(status('Formal printouts')).toMatch(/letterhead/)
+    expect(status('Fee reminders')).toContain('In testing')
+    // Kept as planned; the Certificates card is gone.
+    expect(status('Stock and inventory')).toContain('Coming next')
+    expect(screen.queryByText('Certificates')).not.toBeInTheDocument()
+    expect(screen.queryByText('SMS and WhatsApp alerts')).not.toBeInTheDocument()
+  })
+
+  it('names the School ID, the demo school and DPDP support, and nothing the app does not have', () => {
+    renderLanding()
+    expect(screen.getByText(/Each school gets its own School ID\./)).toBeInTheDocument()
+    expect(FAQ.find((f) => f.q === 'Can we try it first?')!.a).toMatch(/demo school/)
+    expect(PRIVACY_POINTS.join(' ')).toMatch(/Built to support India’s Digital Personal Data Protection Act, 2023 and the DPDP Rules, 2025/)
+    const text = document.body.textContent ?? ''
+    expect(text).not.toMatch(/\bcompliant\b|compliance/i)
+    expect(text).not.toMatch(/\bAI\b|artificial intelligence|biometric|barcode|transport|bus route|website builder|card designer/i)
+    // A free trial, with no number of days (the length is a Super Admin setting).
+    expect(text).not.toMatch(/\d+-day trial/)
   })
 
   it('shows the steps, the security facts, every question, and the office and parent drawings', async () => {
