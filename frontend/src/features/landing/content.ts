@@ -208,14 +208,17 @@ export const FAQ = [
  */
 /** About us (owner, 2026-11-09): what the product is and does. No claims about a team, customers or numbers. */
 export const ABOUT = {
-  heading: 'About EasyFlowSchool',
-  paragraphs: [
-    'EasyFlowSchool is school management software for Indian schools: one place for admissions, attendance, timetables, homework, exams and report cards, fees and receipts, staff and salary, and notices and alerts for families.',
-    'It works in the browser on a phone or a computer, with nothing to install. Amounts are in rupees, dates are written the Indian way, and printouts follow the forms schools already use.',
-    'Some parts are still being built. The Features section marks each one as available now, in testing or planned.',
-    'To see it with your own classes and fees, book a free demo or write to us from the Contact section.',
+  heading: 'School management that keeps the office calm',
+  opening: 'EasyFlowSchool brings a school’s daily work into one system: admissions, attendance, timetables, homework, exams and report cards, fees and receipts, staff and salary, and notices for families. It works in the browser on any phone or computer, with nothing to install.',
+  /** Four small cards (owner, 2026-11-20): what the school gets, each in one line. No numbers or claims about the team. */
+  cards: [
+    { key: 'india', title: 'Built for Indian schools', line: 'Rupee amounts, Indian dates, CBSE-style grading, and printouts that follow the forms schools already use.' },
+    { key: 'roles', title: 'Simple for every role', line: 'Principal, office, teachers, parents and students each see only what their work needs.' },
+    { key: 'private', title: 'Private by design', line: 'Each school’s data is kept apart by the database itself.' },
+    { key: 'setup', title: 'Set up with you', line: 'We set up your classes, fees and student list with you.' },
   ],
-}
+  closing: 'Some parts are still being built. The Features section marks each one as available now, in testing or coming next. To see it with your own classes and fees, book a free demo.',
+} as const
 
 /**
  * PLACEHOLDER contact details: example.com addresses and an obviously unused

@@ -1,4 +1,4 @@
-import { ArrowRight, Award, BookOpenCheck, Check, ChevronDown, ClipboardCheck, Clock3, FileText, LockKeyhole, GraduationCap, Mail, Maximize2, Menu as MenuIcon, Phone, Receipt, ShieldCheck, Sparkles, X } from 'lucide-react'
+import { ArrowRight, Award, BookOpenCheck, Check, ChevronDown, ClipboardCheck, Clock3, FileText, Handshake, IndianRupee, LockKeyhole, GraduationCap, Mail, Maximize2, Menu as MenuIcon, Phone, Receipt, ShieldCheck, Sparkles, UsersRound, X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type TouchEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Menu } from '@/components/ui/Menu'
@@ -78,6 +78,12 @@ function DemoButton({ onClick, tone = 'brand', className = '' }: { onClick: () =
     </button>
   )
 }
+
+/** The About cards' icons and soft tiles, in the main page's colours (owner, 2026-11-20). */
+const ABOUT_ICONS = { india: IndianRupee, roles: UsersRound, private: ShieldCheck, setup: Handshake } as const
+const ABOUT_TINTS = {
+  india: 'bg-orange-50 text-orange-600', roles: 'bg-brand-50 text-brand-600', private: 'bg-violet-50 text-violet-600', setup: 'bg-teal-50 text-teal-600',
+} as const
 
 /** What we offer, on the hero's frosted card (owner, 2026-11-10): each available today. */
 const OFFER = [
@@ -639,14 +645,26 @@ export function LandingPage() {
 
         {/* ------------------------------------------------------------- about */}
         <section id="about" aria-labelledby="about-title" className="scroll-mt-16 bg-brand-50/50">
-          <div className="mx-auto max-w-3xl px-4 py-16 text-center sm:px-6 sm:py-20" data-reveal>
+          {/* An opening line, four small cards and the closing line (owner, 2026-11-20). */}
+          <div className="mx-auto max-w-6xl px-4 py-16 text-center sm:px-6 sm:py-20" data-reveal>
             <p className="text-sm font-semibold uppercase tracking-wider text-brand-700">About us</p>
             <h2 id="about-title" className="mt-2 text-2xl font-bold tracking-tight text-ink-950 sm:text-3xl">{ABOUT.heading}</h2>
-            <div className="mt-6 space-y-4 text-left text-base leading-relaxed text-ink-700 sm:text-center">
-              {ABOUT.paragraphs.map((p) => (
-                <p key={p}>{p}</p>
-              ))}
-            </div>
+            <p className="mx-auto mt-5 max-w-3xl text-left text-base leading-relaxed text-ink-700 sm:text-center">{ABOUT.opening}</p>
+            <ul className="mt-10 grid gap-4 text-left sm:grid-cols-2 lg:grid-cols-4">
+              {ABOUT.cards.map((card, i) => {
+                const Icon = ABOUT_ICONS[card.key]
+                return (
+                  <li key={card.key} {...rise(i)} className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-ink-200/70">
+                    <span className={`flex size-10 items-center justify-center rounded-xl ${ABOUT_TINTS[card.key]}`}>
+                      <Icon className="size-5" aria-hidden="true" />
+                    </span>
+                    <h3 className="mt-4 text-base font-bold text-ink-950">{card.title}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-ink-600">{card.line}</p>
+                  </li>
+                )
+              })}
+            </ul>
+            <p className="mx-auto mt-10 max-w-3xl text-left text-base leading-relaxed text-ink-700 sm:text-center">{ABOUT.closing}</p>
           </div>
         </section>
 
