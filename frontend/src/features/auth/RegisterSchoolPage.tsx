@@ -102,7 +102,7 @@ export function RegisterSchoolPage() {
       wide
       icon={<Building2 className="size-6" aria-hidden="true" />}
       title="Register your school"
-      description="Starts a 14-day trial. No card required."
+      description="Starts a free trial. No card required."
       footer={
         <>
           Already have an account?{' '}

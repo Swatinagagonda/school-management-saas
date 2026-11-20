@@ -120,11 +120,11 @@ interface FeatureCard {
 
 const FEATURE_CARDS: FeatureCard[] = [
   { key: 'students', title: 'Students', icon: GraduationCap, card: 'border-t-brand-400 hover:shadow-brand-500/25', tile: 'bg-brand-500',
-    points: ['Admission in three steps, with the admission form and receipt', 'Documents received, with a proof to print', 'ID cards for a whole section', 'Admit many at once from Excel'] },
+    points: ['Admission in three steps, with the admission form and receipt', 'Documents received, with a proof to print', 'ID cards for students and staff', 'Admit many at once from Excel'] },
   { key: 'attendance', title: 'Attendance', icon: ClipboardCheck, card: 'border-t-teal-400 hover:shadow-teal-500/25', tile: 'bg-teal-500',
-    points: ['Mark the day in a few taps: All present, then the absentees', 'Monthly attendance, downloadable as Excel', 'Staff check in with the QR code on their ID card'] },
+    points: ['Mark the day in a few taps: All present, then the absentees', 'Monthly attendance, downloadable as Excel', 'Staff (not students) check in with the QR code on their ID card'] },
   { key: 'exams', title: 'Exams & results', icon: Award, card: 'border-t-orange-400 hover:shadow-orange-500/25', tile: 'bg-orange-500',
-    points: ['Exams, papers and marks entry by subject teacher', 'Ranked results and the Result register', 'Marksheets with the class teacher’s remark'] },
+    points: ['Exams, papers and marks entry by subject teacher', 'Ranked results and the Result register', 'Marksheets and report cards with the class teacher’s remark'] },
   { key: 'fees', title: 'Fees & receipts', icon: Receipt, card: 'border-t-violet-400 hover:shadow-violet-500/25', tile: 'bg-violet-500',
     points: ['Fee bills for a class in one go', 'Collect fees and print the receipt', 'Daily collection and who still owes'] },
   { key: 'staff', title: 'Staff & salary', icon: UsersRound, card: 'border-t-emerald-400 hover:shadow-emerald-500/25', tile: 'bg-emerald-500',
@@ -132,7 +132,7 @@ const FEATURE_CARDS: FeatureCard[] = [
   { key: 'timetable', title: 'Timetable', icon: CalendarRange, card: 'border-t-sky-400 hover:shadow-sky-500/25', tile: 'bg-sky-500',
     points: ['Class and teacher timetables', 'Your own period timings', 'Exam timetables and admit cards to print'] },
   { key: 'notices', title: 'Notices & homework', icon: Megaphone, card: 'border-t-rose-400 hover:shadow-rose-500/25', tile: 'bg-rose-500',
-    points: ['Notices to staff, parents or one class', 'Homework posted by the teacher', 'Saved as a draft until you publish'] },
+    points: ['Notices to staff, parents or one class', 'Homework posted by the teacher, seen by parents and students', 'Saved as a draft until you publish'] },
   { key: 'portal', title: 'Parent portal', icon: BookOpenCheck, card: 'border-t-indigo-400 hover:shadow-indigo-500/25', tile: 'bg-indigo-500',
     points: ['Attendance, homework and results for their own child', 'Fee bills and receipts', 'Notices from the school'] },
 ]
@@ -179,7 +179,7 @@ export function PlansSection({ onBookDemo }: { onBookDemo: () => void }) {
     <section id="plans" aria-labelledby="plans-title" className="scroll-mt-16 bg-white">
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20" data-reveal>
         <SectionHeading id="plans-title" eyebrow="Plans" title="A plan for every size of school"
-          intro="Pay monthly or yearly. Every plan has the whole school system; they differ in size and extras." />
+          intro="Pay monthly or yearly. Every plan has the whole school system; they differ in size and extras. Each school gets its own School ID." />
         {query.isPending ? (
           <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4" aria-busy="true" aria-label="Loading plans">
             {[0, 1, 2, 3].map((i) => <div key={i} className="h-64 animate-pulse rounded-3xl bg-white ring-1 ring-ink-200/70" />)}
