@@ -10,7 +10,7 @@ public class AiProviderException extends RuntimeException {
         /** Too many requests to the service for now. */
         BUSY("The AI service is busy for now. Try again in a few minutes."),
         /** The school's key was not accepted. */
-        BAD_KEY("The AI service did not accept the school's key. The school admin can check it in Settings › AI."),
+        BAD_KEY("The AI service did not accept the school's key. The school admin can check it under AI in the menu."),
         /** The service declined to write this. */
         REFUSED("The AI service would not write this. Please write it yourself."),
         /** Anything else: no answer or a broken answer. */

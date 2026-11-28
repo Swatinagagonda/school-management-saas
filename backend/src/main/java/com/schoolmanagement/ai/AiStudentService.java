@@ -16,7 +16,7 @@ import java.time.LocalDate;
  *
  * <p>Only the question the student types is sent. It is given no student record, no name and no earlier messages,
  * and nothing is stored but the usage count (portal, feature, outcome, date). No profile of anyone is built. The
- * school switches it on in Settings › AI; it is off by default. At most {@value StudyHelperDailyLimit#PER_DAY}
+ * school switches it on under AI in the menu; it is off by default. At most {@value StudyHelperDailyLimit#PER_DAY}
  * answered questions per student a day, counted in memory only ({@link StudyHelperDailyLimit}). The screen shows
  * "AI can make mistakes. Check with your teacher."
  */

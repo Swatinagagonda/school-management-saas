@@ -14,7 +14,7 @@ public interface AiUsageRepository extends JpaRepository<AiUsage, Long> {
     @Transactional(readOnly = true)
     long countByUsedOnBetweenAndOutcomeIn(LocalDate from, LocalDate to, Collection<AiUsage.Outcome> outcomes);
 
-    /** This month's requests per portal and outcome, for Settings › AI: [portal, outcome, count]. */
+    /** This month's requests per portal and outcome, for the AI page: [portal, outcome, count]. */
     @Transactional(readOnly = true)
     @Query("select u.portal, u.outcome, count(u) from AiUsage u where u.usedOn between :from and :to "
             + "group by u.portal, u.outcome")

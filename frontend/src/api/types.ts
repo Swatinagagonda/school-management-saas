@@ -3102,7 +3102,7 @@ export interface AiPortalUse {
   refused: number
 }
 
-/** Settings › AI. The key itself never comes back: only whether one is saved and its last 4 characters. */
+/** The AI page. The key itself never comes back: only whether one is saved and its last 4 characters. */
 export interface AiSettings {
   inPlan: boolean
   enabled: boolean

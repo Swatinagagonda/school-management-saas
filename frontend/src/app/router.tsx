@@ -377,7 +377,7 @@ export const router = createBrowserRouter([
       { path: 'settings/sessions', element: <SessionsPage /> },
       { path: 'settings/parent-alerts', element: <RoleOnly permission="messaging:manage"><ParentAlertsSettingsPage /></RoleOnly> },
       { path: 'messages', element: <RoleOnly permission="messaging:manage"><MessagesPage /></RoleOnly> },
-      { path: 'settings/ai', element: <RoleOnly permission="school:configure"><AiSettingsPage /></RoleOnly> },
+      { path: 'ai', element: <RoleOnly permission="school:configure"><AiSettingsPage /></RoleOnly> },
       { path: 'settings/online-payments', element: <RoleOnly permission="payment_gateway:manage"><OnlinePaymentsPage /></RoleOnly> },
 
       { path: '*', element: <NotFoundPage /> },

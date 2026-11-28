@@ -131,7 +131,7 @@ export function TeacherDraftDialog({
       ) : (
         <div className="space-y-4">
           {simulated && (
-            <Alert tone="info">Sample answers for now: the school admin can add the school's AI key in Settings › AI.</Alert>
+            <Alert tone="info">Sample answers for now: the school admin can add the school's AI key under AI in the menu.</Alert>
           )}
           {optionsQuery.isSuccess && options.length === 0 && (
             <Alert tone="warning">You have no class and subject this year, so there is nothing to draft for.</Alert>

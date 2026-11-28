@@ -72,7 +72,7 @@ public class AiPrincipalService {
     private PrincipalAnswer answer(AiFeature feature, String question, List<Fact> facts) {
         String given = facts.stream().map(f -> f.label() + ": " + f.value()).collect(Collectors.joining("\n"));
         String text = ai.complete(feature, new AiRequest(SYSTEM, "Question: " + question + "\nFacts:\n" + given, 400,
-                "(Sample answer: add the school's AI key in Settings › AI for real wording.) "
+                "(Sample answer: add the school's AI key under AI in the menu for real wording.) "
                         + facts.stream().map(f -> f.label() + " " + f.value()).collect(Collectors.joining("; ")) + "."));
         return new PrincipalAnswer(question, text, facts);
     }

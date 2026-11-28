@@ -178,7 +178,7 @@ app:
     api-base-url: ${PUBLIC_API_BASE_URL:http://localhost:8080}
 
   # AI for the Teacher, Principal and Student portals (owner, 2026-11-28).
-  # Each school saves its own Anthropic key in Settings › AI (encrypted with
+  # Each school saves its own Anthropic key under AI in the menu (encrypted with
   # PAYMENTS_ENCRYPTION_KEY); until then it gets sample answers and nothing
   # leaves the server. AI_MODEL changes the model for every school.
   ai:

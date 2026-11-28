@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Arrays;
 import java.util.List;
 
-/** Whether the AI buttons show, and Settings › AI for the school admin (existing school:configure, no new permission). */
+/** Whether the AI buttons show, and the AI page for the school admin (existing school:configure, no new permission). */
 @RestController
 @RequestMapping("/api/v1")
 @Tag(name = "AI", description = "Teacher, Principal and Student portals only; a usage record with no user and no text")

@@ -18,7 +18,7 @@ public class AiException extends ApiException {
 
     static AiException switchedOff() {
         return new AiException(HttpStatus.UNPROCESSABLE_CONTENT, ErrorCode.AI_UNAVAILABLE,
-                "AI is switched off for this school. The school admin can switch it on in Settings › AI.");
+                "AI is switched off for this school. The school admin can switch it on under AI in the menu.");
     }
 
     static AiException studentHelperOff() {
@@ -33,7 +33,7 @@ public class AiException extends ApiException {
 
     static AiException limitReached(int limit) {
         return new AiException(HttpStatus.UNPROCESSABLE_CONTENT, ErrorCode.AI_UNAVAILABLE,
-                "This month's %d AI requests are used up. The school admin can raise the limit in Settings › AI."
+                "This month's %d AI requests are used up. The school admin can raise the limit under AI in the menu."
                         .formatted(limit));
     }
 

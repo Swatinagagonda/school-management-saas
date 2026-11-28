@@ -22,7 +22,7 @@ public final class AiDtos {
     public record AiStatus(boolean inPlan, boolean staffOn, boolean studentHelperOn, boolean simulated, int remaining) {
     }
 
-    /** Settings › AI for the school admin. The key is never sent back: only whether one is saved and its last 4. */
+    /** The AI page for the school admin. The key is never sent back: only whether one is saved and its last 4. */
     public record AiSettingsView(boolean inPlan, boolean enabled, AiSettings.Mode mode, boolean keySaved,
                                  String keyLast4, boolean keyStorageReady, String model, boolean studentHelperOn,
                                  int monthlyLimit, int usedThisMonth, List<PortalUse> usage) {

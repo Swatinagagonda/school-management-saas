@@ -231,6 +231,9 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Administration',
     icon: Settings,
     items: [
+      // AI for three portals (owner, 2026-11-28): its own link, not a Settings tab; the school admin, with the
+      // existing school:configure. Before Settings, so Help stays last and Settings just above it.
+      { label: 'AI', to: '/ai', icon: Sparkles, permission: 'school:configure' },
       tabbed('Settings', Settings, [
         { label: 'School profile', to: '/settings/school', icon: School, permission: 'school:read' },
         { label: 'Campuses', to: '/settings/campuses', icon: Building2, permission: 'school:read' },
@@ -242,8 +245,6 @@ export const NAV_GROUPS: NavGroup[] = [
         { label: 'Academic sessions', to: '/settings/sessions', icon: CalendarRange, permission: 'academics:manage' },
         { label: 'Parent alerts', to: '/settings/parent-alerts', icon: BellRing, permission: 'messaging:manage' },
         { label: 'Online payments', to: '/settings/online-payments', icon: CreditCard, permission: 'payment_gateway:manage' },
-        // AI for three portals (owner, 2026-11-28): the school admin, with the existing school:configure.
-        { label: 'AI', to: '/settings/ai', icon: Sparkles, permission: 'school:configure' },
       ]),
     ],
   },

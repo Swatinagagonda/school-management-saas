@@ -67,7 +67,7 @@ public class AiTeacherService {
 
     /** The sample answer when the school has no key yet: realistic in shape, clearly a sample. */
     private static String sample(TeacherDraftRequest.Kind kind, PostOption o, String topic, int count) {
-        StringBuilder text = new StringBuilder("(Sample answer: add the school's AI key in Settings › AI for real drafts.)\n\n");
+        StringBuilder text = new StringBuilder("(Sample answer: add the school's AI key under AI in the menu for real drafts.)\n\n");
         switch (kind) {
             case QUESTIONS -> {
                 for (int i = 1; i <= count; i++) {
