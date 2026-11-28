@@ -119,3 +119,14 @@ describe('The shorter menu loses nothing', () => {
     expect(exams.tabs!.map((t) => t.label)).toEqual(['Exams', 'Enter marks', 'Results', 'Grading scale'])
   })
 })
+
+/** Help comes last in the menu, after Settings (owner, 2026-11-28). */
+describe('Help in the menu', () => {
+  it.each(Object.keys(ROLE_PERMISSIONS))('is the last link for %s', (role) => {
+    const can = (p: string) => ROLE_PERMISSIONS[role]!.includes(p)
+    const items = visibleGroups(can, true).flatMap((g) => g.items)
+    expect(items.at(-1)).toMatchObject({ label: 'Help', to: '/help' })
+    const settings = items.findIndex((i) => i.label === 'Settings')
+    if (settings >= 0) expect(settings).toBe(items.length - 2)
+  })
+})
