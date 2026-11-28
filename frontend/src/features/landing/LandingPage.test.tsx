@@ -328,7 +328,7 @@ describe('Homepage: features and the rest, honestly labelled', () => {
     expect(PRIVACY_POINTS.join(' ')).toMatch(/Built to support India’s Digital Personal Data Protection Act, 2023 and the DPDP Rules, 2025/)
     const text = document.body.textContent ?? ''
     expect(text).not.toMatch(/\bcompliant\b|compliance/i)
-    expect(text).not.toMatch(/\bAI\b|artificial intelligence|biometric|barcode|transport|bus route|website builder|card designer/i)
+    expect(text).not.toMatch(/artificial intelligence|biometric|barcode|transport|bus route|website builder|card designer/i)
     // A free trial, with no number of days (the length is a Super Admin setting).
     expect(text).not.toMatch(/\d+-day trial/)
   })
@@ -349,10 +349,21 @@ describe('Homepage: features and the rest, honestly labelled', () => {
     expect(screen.getByText(/Prices are coming soon/)).toBeVisible()
   })
 
-  it('makes no testimonial, customer, award, AI or backup claims, and uses no photo', () => {
+  it('names AI only as the in-testing helpers that the app has (2026-11-28)', () => {
+    renderLanding()
+    const ai = FEATURE_GROUPS.flatMap((g) => g.features).filter((f) => /\bAI\b/.test(`${f.title} ${f.blurb}`))
+    expect(ai).toHaveLength(1)
+    expect(ai[0]).toMatchObject({ title: 'AI helpers', status: 'testing' })
+    expect(ai[0]!.blurb).toMatch(/stays off until the school switches it on/)
+    expect(ai[0]!.blurb).toMatch(/No student records are sent, and a person always checks/)
+    const text = document.body.textContent ?? ''
+    expect(text.match(/\bAI\b/g)).toHaveLength(1)
+  })
+
+  it('makes no testimonial, customer, award, AI-powered or backup claims, and uses no photo', () => {
     renderLanding()
     const text = document.body.textContent ?? ''
-    expect(text).not.toMatch(/testimonial|trusted by|our customers|award|rated \d|\bAI\b|artificial intelligence|machine learning/i)
+    expect(text).not.toMatch(/testimonial|trusted by|our customers|award|rated \d|AI-powered|powered by AI|artificial intelligence|machine learning/i)
     expect(text).not.toMatch(/\d[\d,]*\+?\s*(schools|users|teachers|parents|students|customers)\b/i)
     expect(text).not.toMatch(/backup/i)
     expect(text).not.toMatch(/Unsplash|Photo:/)

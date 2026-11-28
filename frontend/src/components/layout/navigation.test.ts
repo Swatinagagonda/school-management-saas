@@ -60,6 +60,8 @@ const BEFORE: ({ label: string; to: string } & Rule)[] = [
   { label: 'Academic sessions', to: '/settings/sessions', permission: 'academics:manage' },
   { label: 'Parent alerts', to: '/settings/parent-alerts', permission: 'messaging:manage' },
   { label: 'Online payments', to: '/settings/online-payments', permission: 'payment_gateway:manage' },
+  // Added 2026-11-28 (owner): AI for three portals, managed by the school admin with the existing school:configure.
+  { label: 'AI', to: '/settings/ai', permission: 'school:configure' },
 ]
 
 /** The system roles' permissions, as the database grants them (V3 to V46). */
