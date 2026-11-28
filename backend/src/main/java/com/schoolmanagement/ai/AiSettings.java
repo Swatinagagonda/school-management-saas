@@ -15,7 +15,7 @@ import jakarta.persistence.Table;
 @Table(name = "ai_settings")
 public class AiSettings extends TenantAware {
 
-    public static final int DEFAULT_MONTHLY_LIMIT = 300;
+    public static final int DEFAULT_MONTHLY_LIMIT = 3000;
 
     /** SIMULATED: sample answers, nothing leaves the server. ANTHROPIC: the school's own key. */
     public enum Mode { SIMULATED, ANTHROPIC }

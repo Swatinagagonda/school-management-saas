@@ -14,6 +14,7 @@ import com.schoolmanagement.finance.online.SecretBox;
 import com.schoolmanagement.platform.plan.PlanFeature;
 import com.schoolmanagement.platform.plan.PlanGuard;
 import com.schoolmanagement.platform.school.SchoolClock;
+import com.schoolmanagement.tenant.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -32,7 +33,8 @@ import java.util.Set;
  * <p>Every request: the plan must include AI; the right switch must be on (the student helper has its own, off by
  * default); the month's limit must not be reached; the guard must find no email, phone or Aadhaar number. Then the
  * school's own key is used, or sample answers when none is saved. One usage row is kept per request: the portal,
- * the feature, how it ended and the date. Never the user or the text.
+ * the feature, how it ended and the date. Never the user or the text. At most {@value AiConcurrencyGate#PER_SCHOOL}
+ * requests run at once per school ({@link AiConcurrencyGate}).
  */
 @Service
 public class AiService {
@@ -50,9 +52,12 @@ public class AiService {
     private final SecretBox secrets;
     private final SchoolClock clock;
     private final PlanGuard planGuard;
+    private final AiConcurrencyGate gate;
 
     public AiService(AiSettingsRepository settings, AiUsageRepository usage, SimulatedAiProvider simulated,
-                     AnthropicAiProvider anthropic, SecretBox secrets, SchoolClock clock, PlanGuard planGuard) {
+                     AnthropicAiProvider anthropic, SecretBox secrets, SchoolClock clock, PlanGuard planGuard,
+                     AiConcurrencyGate gate) {
+        this.gate = gate;
         this.settings = settings;
         this.usage = usage;
         this.simulated = simulated;
@@ -149,6 +154,10 @@ public class AiService {
             record(feature, AiUsage.Outcome.BLOCKED, sample);
             throw AiException.blocked(student ? AiRequestGuard.studentMessage(found) : AiRequestGuard.message(found));
         }
+        Long schoolId = TenantContext.require();
+        if (!gate.tryEnter(schoolId)) {
+            throw AiException.busy();
+        }
         try {
             AiReply reply = sample
                     ? simulated.complete(request, null)
@@ -160,6 +169,8 @@ public class AiService {
             record(feature, refused ? AiUsage.Outcome.REFUSED : AiUsage.Outcome.FAILED, sample);
             log.warn("AI request for {} did not succeed: {}", feature, e.getMessage());
             throw refused ? AiException.refused(e.kind().message()) : AiException.serviceDown(e.kind().message());
+        } finally {
+            gate.leave(schoolId);
         }
     }
 

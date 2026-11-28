@@ -31,6 +31,11 @@ public class AiException extends ApiException {
                 "You have asked %d questions today. Try again tomorrow.".formatted(perDay));
     }
 
+    static AiException busy() {
+        return new AiException(HttpStatus.SERVICE_UNAVAILABLE, ErrorCode.AI_UNAVAILABLE,
+                "Many people in your school are using AI right now. Try again in a minute.");
+    }
+
     static AiException limitReached(int limit) {
         return new AiException(HttpStatus.UNPROCESSABLE_CONTENT, ErrorCode.AI_UNAVAILABLE,
                 "This month's %d AI requests are used up. The school admin can raise the limit under AI in the menu."
