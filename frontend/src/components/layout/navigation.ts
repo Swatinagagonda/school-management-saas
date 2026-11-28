@@ -134,8 +134,6 @@ export const NAV_GROUPS: NavGroup[] = [
       // Staff leave for whoever decides it; student leave for class teachers (and the principal while one is away).
       { label: 'Leave requests', to: '/leave/requests', icon: CalendarOff, anyPermission: ['leave:approve', 'attendance:mark'], count: 'pendingLeave' },
       { label: 'My leave', to: '/leave/mine', icon: CalendarPlus, permission: 'leave:request', staffMemberOnly: true },
-      // The app's own guide, for everyone (owner, 2026-11-07).
-      { label: 'Help', to: '/help', icon: LifeBuoy },
     ],
   },
   {
@@ -245,6 +243,12 @@ export const NAV_GROUPS: NavGroup[] = [
         { label: 'Online payments', to: '/settings/online-payments', icon: CreditCard, permission: 'payment_gateway:manage' },
       ]),
     ],
+  },
+  {
+    // The app's own guide, for everyone (owner, 2026-11-07), last in the menu, after Settings (owner, 2026-11-28).
+    label: 'Help',
+    icon: LifeBuoy,
+    items: [{ label: 'Help', to: '/help', icon: LifeBuoy }],
   },
 ]
 
