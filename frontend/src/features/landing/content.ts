@@ -126,6 +126,8 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
     tint: 'bg-slate-700',
     features: [
       { title: 'Dashboards', blurb: 'For the office, the principal and the clerk: today’s attendance, money and what needs attention.', status: 'now' },
+      // AI for three portals (owner, 2026-11-28): in testing until schools use it with their own key.
+      { title: 'AI helpers', blurb: 'On the Standard and Premium plans: question and lesson plan drafts for teachers, a daily summary for the principal, and a study helper for students that stays off until the school switches it on. No student records are sent, and a person always checks.', status: 'testing' },
       { title: 'Report hub', blurb: 'Admissions, attendance, dues, collections and more, in Excel or printed.', status: 'now' },
       { title: 'Formal printouts', blurb: 'Reports, receipts and marksheets printed on your school’s letterhead, with its name, logo and signature.', status: 'now' },
       { title: 'Stock and inventory', blurb: 'What the school owns and where it is.', status: 'next' },

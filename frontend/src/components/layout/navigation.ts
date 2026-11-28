@@ -51,6 +51,7 @@ import {
   Building,
   Package,
   Settings2,
+  Sparkles,
 } from 'lucide-react'
 
 /**
@@ -241,6 +242,8 @@ export const NAV_GROUPS: NavGroup[] = [
         { label: 'Academic sessions', to: '/settings/sessions', icon: CalendarRange, permission: 'academics:manage' },
         { label: 'Parent alerts', to: '/settings/parent-alerts', icon: BellRing, permission: 'messaging:manage' },
         { label: 'Online payments', to: '/settings/online-payments', icon: CreditCard, permission: 'payment_gateway:manage' },
+        // AI for three portals (owner, 2026-11-28): the school admin, with the existing school:configure.
+        { label: 'AI', to: '/settings/ai', icon: Sparkles, permission: 'school:configure' },
       ]),
     ],
   },

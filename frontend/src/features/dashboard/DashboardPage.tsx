@@ -50,6 +50,7 @@ import { LeaveRequestsCard } from '@/features/leave/LeaveRequestsCard'
 import { StudentLeaveCard } from '@/features/leave/StudentLeaveCard'
 import { EnquiriesCard } from '@/features/enquiries/EnquiriesCard'
 import { HomeworkDashboardCard } from '@/features/homework/HomeworkDashboardCard'
+import { PrincipalAiCard } from '@/features/ai/PrincipalAiCard'
 import { MarksToEnterCard } from '@/features/exams/PapersToMark'
 import { usePapersToMark } from '@/features/exams/papersToMarkQuery'
 import { QUICK_LINK_LIMIT, visibleShortcuts } from '@/components/layout/shortcuts'
@@ -521,6 +522,8 @@ export function DashboardPage() {
     moneyFirst && recentPayments && <Fragment key="payments">{recentPayments}</Fragment>,
     // Waiting on the reader, so above what merely needs attention.
     can('leave:approve') && <LeaveRequestsCard key="leave" />,
+    // The principal's summary and fixed questions with AI, when the school has it on (owner, 2026-11-28).
+    can('dashboard:principal') && <PrincipalAiCard key="ai" />,
     // A class teacher's own class; or, for the principal, what came to them while a class teacher is away.
     (can('attendance:mark') || can('leave:approve')) && <StudentLeaveCard key="student-leave" />,
     // A teacher's papers still missing marks, each opening straight into marks entry (owner, 2026-11-01).

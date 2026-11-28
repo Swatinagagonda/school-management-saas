@@ -29,6 +29,10 @@ public enum ErrorCode {
      */
     PASSWORD_CHANGE_REQUIRED,
     PLAN_LIMIT_EXCEEDED,
+    /** The AI could not help this time: switched off, limit reached, refused or the service is down. */
+    AI_UNAVAILABLE,
+    /** The request held something that must not leave the school (a phone number, an email, an Aadhaar number). */
+    AI_BLOCKED,
     /** The school's plan ended and the grace days passed: it can read and download, not change (2026-11-07). */
     SCHOOL_READ_ONLY,
     RATE_LIMIT_EXCEEDED,

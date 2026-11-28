@@ -28,6 +28,13 @@
 
 	<dependencies>
 		<!-- Web / REST -->
+		<!-- AI for the Teacher, Principal and Student portals (2026-11-28): the
+		     official Anthropic SDK, used only with a school's own key. MIT licence. -->
+		<dependency>
+			<groupId>com.anthropic</groupId>
+			<artifactId>anthropic-java</artifactId>
+			<version>3.3.0</version>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc</artifactId>
