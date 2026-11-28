@@ -26,6 +26,11 @@ public class AiException extends ApiException {
                 "The study helper is switched off by your school.");
     }
 
+    static AiException studentDailyLimit(int perDay) {
+        return new AiException(HttpStatus.UNPROCESSABLE_CONTENT, ErrorCode.AI_UNAVAILABLE,
+                "You have asked %d questions today. Try again tomorrow.".formatted(perDay));
+    }
+
     static AiException limitReached(int limit) {
         return new AiException(HttpStatus.UNPROCESSABLE_CONTENT, ErrorCode.AI_UNAVAILABLE,
                 "This month's %d AI requests are used up. The school admin can raise the limit in Settings › AI."

@@ -4,15 +4,21 @@ import com.schoolmanagement.ai.dto.AiDtos.StudentHelpRequest;
 import com.schoolmanagement.ai.dto.AiDtos.StudentHelpRequest.Kind;
 import com.schoolmanagement.ai.dto.AiDtos.StudyAnswer;
 import com.schoolmanagement.ai.provider.AiRequest;
+import com.schoolmanagement.platform.school.SchoolClock;
+import com.schoolmanagement.security.CurrentUser;
+import com.schoolmanagement.tenant.TenantContext;
 import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
 
 /**
  * The student study helper (owner, 2026-11-28): explain a topic, practice questions, or a revision plan.
  *
  * <p>Only the question the student types is sent. It is given no student record, no name and no earlier messages,
  * and nothing is stored but the usage count (portal, feature, outcome, date). No profile of anyone is built. The
- * school switches it on in Settings › AI; it is off by default. The screen shows "AI can make mistakes. Check with
- * your teacher."
+ * school switches it on in Settings › AI; it is off by default. At most {@value StudyHelperDailyLimit#PER_DAY}
+ * answered questions per student a day, counted in memory only ({@link StudyHelperDailyLimit}). The screen shows
+ * "AI can make mistakes. Check with your teacher."
  */
 @Service
 public class AiStudentService {
@@ -24,12 +30,24 @@ public class AiStudentService {
             + " End by suggesting the student checks with their teacher.";
 
     private final AiService ai;
+    private final StudyHelperDailyLimit daily;
+    private final CurrentUser currentUser;
+    private final SchoolClock clock;
 
-    public AiStudentService(AiService ai) {
+    public AiStudentService(AiService ai, StudyHelperDailyLimit daily, CurrentUser currentUser, SchoolClock clock) {
         this.ai = ai;
+        this.daily = daily;
+        this.currentUser = currentUser;
+        this.clock = clock;
     }
 
     public StudyAnswer help(StudentHelpRequest request) {
+        Long schoolId = TenantContext.require();
+        Long userId = currentUser.id();
+        LocalDate today = clock.today();
+        if (!daily.allowed(schoolId, userId, today)) {
+            throw AiException.studentDailyLimit(StudyHelperDailyLimit.PER_DAY);
+        }
         String question = request.question().trim();
         AiFeature feature = switch (request.kind()) {
             case EXPLAIN -> AiFeature.EXPLAIN;
@@ -37,6 +55,7 @@ public class AiStudentService {
             case REVISION_PLAN -> AiFeature.REVISION_PLAN;
         };
         String text = ai.complete(feature, new AiRequest(system(request.kind()), question, 900, sample(request.kind())));
+        daily.count(schoolId, userId, today);
         return new StudyAnswer(text);
     }
 
