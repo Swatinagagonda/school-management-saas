@@ -96,6 +96,18 @@ class AiStudentServiceTest {
                 .hasMessageContaining("Never share these here");
     }
 
+    @Test
+    @DisplayName("after twenty answers in a day the student is told to try again tomorrow")
+    void dailyLimit() {
+        change(false, true);
+        for (int i = 0; i < StudyHelperDailyLimit.PER_DAY; i++) {
+            ask(Kind.EXPLAIN, "Question " + i);
+        }
+        assertThatThrownBy(() -> ask(Kind.EXPLAIN, "One more"))
+                .isInstanceOfSatisfying(AiException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_UNAVAILABLE))
+                .hasMessage("You have asked 20 questions today. Try again tomorrow.");
+    }
+
     private void change(boolean staff, boolean student) {
         TenantContext.runAs(schoolId, () -> tx.execute(s ->
                 ai.change(new AiSettingsRequest(staff, AiSettings.Mode.SIMULATED, student, 300, null, null))));
