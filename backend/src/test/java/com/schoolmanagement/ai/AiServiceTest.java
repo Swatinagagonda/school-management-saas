@@ -68,7 +68,7 @@ class AiServiceTest {
     }
 
     @Test
-    @DisplayName("off by default, sample answers, 300 a month, student helper off")
+    @DisplayName("off by default, sample answers, 3000 a month (V62), student helper off")
     void offByDefault() {
         school("PREMIUM");
         var status = as(ai::status);
@@ -76,7 +76,7 @@ class AiServiceTest {
         assertThat(status.staffOn()).isFalse();
         assertThat(status.studentHelperOn()).isFalse();
         assertThat(status.simulated()).isTrue();
-        assertThat(status.remaining()).isEqualTo(300);
+        assertThat(status.remaining()).isEqualTo(3000);
         assertUnavailable(AiFeature.QUESTIONS, TEACHER);
         assertUnavailable(AiFeature.EXPLAIN, STUDENT);
     }
