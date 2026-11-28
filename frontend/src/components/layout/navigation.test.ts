@@ -60,8 +60,9 @@ const BEFORE: ({ label: string; to: string } & Rule)[] = [
   { label: 'Academic sessions', to: '/settings/sessions', permission: 'academics:manage' },
   { label: 'Parent alerts', to: '/settings/parent-alerts', permission: 'messaging:manage' },
   { label: 'Online payments', to: '/settings/online-payments', permission: 'payment_gateway:manage' },
-  // Added 2026-11-28 (owner): AI for three portals, managed by the school admin with the existing school:configure.
-  { label: 'AI', to: '/settings/ai', permission: 'school:configure' },
+  // Added 2026-11-28 (owner): AI for three portals, its own menu link (not a Settings tab), managed by the school
+  // admin with the existing school:configure.
+  { label: 'AI', to: '/ai', permission: 'school:configure' },
 ]
 
 /** The system roles' permissions, as the database grants them (V3 to V46). */
@@ -105,10 +106,10 @@ describe('The shorter menu loses nothing', () => {
     }
   }
 
-  it('is shorter: 38 menu links became 19, and the admin sees 18 (20 with Homework, 2026-11-06; the admin has none; 21 and 19 with Help, 2026-11-07)', () => {
-    expect(NAV_GROUPS.flatMap((g) => g.items)).toHaveLength(21)
+  it('is shorter: 38 menu links became 19, and the admin sees 18 (20 with Homework, 2026-11-06; the admin has none; 21 and 19 with Help, 2026-11-07; 22 and 20 with AI, 2026-11-28)', () => {
+    expect(NAV_GROUPS.flatMap((g) => g.items)).toHaveLength(22)
     const admin = (p: string) => ROLES.SCHOOL_ADMIN!.includes(p)
-    expect(visibleGroups(admin, false).flatMap((g) => g.items)).toHaveLength(19)
+    expect(visibleGroups(admin, false).flatMap((g) => g.items)).toHaveLength(20)
   })
 
   it('a menu link made of tabs opens the first tab the caller may see', () => {
@@ -130,5 +131,24 @@ describe('Help in the menu', () => {
     expect(items.at(-1)).toMatchObject({ label: 'Help', to: '/help' })
     const settings = items.findIndex((i) => i.label === 'Settings')
     if (settings >= 0) expect(settings).toBe(items.length - 2)
+  })
+})
+
+/** AI is its own link for the school admin, not a Settings tab (owner, 2026-11-28). */
+describe('AI in the menu', () => {
+  it('is a menu link of its own, just above Settings, for whoever has school:configure', () => {
+    const admin = (p: string) => ROLE_PERMISSIONS.SCHOOL_ADMIN!.includes(p)
+    const items = visibleGroups(admin, true).flatMap((g) => g.items)
+    const ai = items.findIndex((i) => i.label === 'AI')
+    expect(items[ai]).toMatchObject({ to: '/ai', permission: 'school:configure' })
+    expect(items[ai + 1]!.label).toBe('Settings')
+    expect(items[ai + 1]!.tabs!.map((t) => t.label)).not.toContain('AI')
+  })
+
+  it('is not in the menu without school:configure', () => {
+    for (const role of ['PRINCIPAL', 'TEACHER', 'ACCOUNTANT', 'OFFICE_CLERK']) {
+      const can = (p: string) => ROLE_PERMISSIONS[role]!.includes(p)
+      expect(visibleGroups(can, true).flatMap((g) => g.items).map((i) => i.label), role).not.toContain('AI')
+    }
   })
 })

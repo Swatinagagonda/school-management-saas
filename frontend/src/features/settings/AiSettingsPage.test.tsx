@@ -31,7 +31,7 @@ function renderPage() {
 
 beforeEach(() => vi.resetAllMocks())
 
-describe('Settings › AI', () => {
+describe('the AI page', () => {
   it('starts off, on sample answers, with the student helper off and counts per portal', async () => {
     vi.mocked(api.fetchAiSettings).mockResolvedValue(OFF)
     renderPage()
