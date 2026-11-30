@@ -32,3 +32,15 @@ export async function saveAdminAccess(adminId: string, features: AdminFeatureId[
   const { data } = await apiClient.put<AdminAccessAdmin>(`/admin-access/${encodeURIComponent(adminId)}`, { features, fees })
   return data
 }
+
+/** The same, from the Super Admin's side: one school's admins (the fallback for a school with no principal). */
+export async function fetchPlatformAdminAccess(schoolId: string): Promise<AdminAccessPage> {
+  const { data } = await apiClient.get<AdminAccessPage>(`/platform/schools/${encodeURIComponent(schoolId)}/admin-access`)
+  return data
+}
+
+export async function savePlatformAdminAccess(schoolId: string, adminId: string, features: AdminFeatureId[], fees: FeesLevelId): Promise<AdminAccessAdmin> {
+  const { data } = await apiClient.put<AdminAccessAdmin>(
+    `/platform/schools/${encodeURIComponent(schoolId)}/admin-access/${encodeURIComponent(adminId)}`, { features, fees })
+  return data
+}

@@ -42,22 +42,43 @@ export function summary(admin: AdminAccessAdmin, total: number): string {
  * only (role:manage); the server checks.
  */
 export function AdminAccessPage() {
-  const query = useQuery({ queryKey: ['admin-access'], queryFn: fetchAdminAccess })
-  const [chosen, setChosen] = useState<string | null>(null)
-
   return (
     <PageContainer>
       <PageHeader title="Admin access" description="Choose which features each school admin may use." />
-      {query.isPending && <Skeleton className="h-96 w-full" />}
-      {query.isError && <ErrorState message={errorText(query.error, 'The admins could not be loaded.')} onRetry={() => void query.refetch()} />}
-      {query.data && (query.data.admins.length === 0
-        ? <EmptyState title="No school admin accounts" description="A school admin account is made when the school is set up." />
-        : <Editor key="editor" data={query.data} chosenId={chosen} onChoose={setChosen} />)}
+      <AdminAccessPanel queryKey={['admin-access']} load={fetchAdminAccess} save={saveAdminAccess} />
     </PageContainer>
   )
 }
 
-function Editor({ data, chosenId, onChoose }: { data: AdminAccessData; chosenId: string | null; onChoose: (id: string) => void }) {
+type SaveFn = (adminId: string, features: AdminFeatureId[], fees: FeesLevelId) => Promise<AdminAccessAdmin>
+
+/**
+ * The admins and their switches. The principal's page and the Super Admin's fallback on a school's page are this
+ * same panel; they differ only in where the admins come from and where a change is sent.
+ */
+export function AdminAccessPanel({ queryKey, load, save }: {
+  queryKey: readonly unknown[]
+  load: () => Promise<AdminAccessData>
+  save: SaveFn
+}) {
+  const query = useQuery({ queryKey, queryFn: load })
+  const [chosen, setChosen] = useState<string | null>(null)
+
+  if (query.isPending) return <Skeleton className="h-96 w-full" />
+  if (query.isError) return <ErrorState message={errorText(query.error, 'The admins could not be loaded.')} onRetry={() => void query.refetch()} />
+  if (query.data.admins.length === 0) {
+    return <EmptyState title="No school admin accounts" description="A school admin account is made when the school is set up." />
+  }
+  return <Editor data={query.data} chosenId={chosen} onChoose={setChosen} queryKey={queryKey} save={save} />
+}
+
+function Editor({ data, chosenId, onChoose, queryKey, save }: {
+  data: AdminAccessData
+  chosenId: string | null
+  onChoose: (id: string) => void
+  queryKey: readonly unknown[]
+  save: SaveFn
+}) {
   const confirm = useConfirm()
   const [dirty, setDirty] = useState(false)
   const admin = data.admins.find((a) => a.id === chosenId) ?? data.admins[0]!
@@ -100,12 +121,19 @@ function Editor({ data, chosenId, onChoose }: { data: AdminAccessData; chosenId:
         </Card>
       )}
       {/* Keyed by the admin and what is saved, so the form always starts from what is saved. */}
-      <AdminForm key={`${admin.id}:${admin.feesLevel}:${admin.features.join()}`} data={data} admin={admin} onDirty={setDirty} />
+      <AdminForm key={`${admin.id}:${admin.feesLevel}:${admin.features.join()}`} data={data} admin={admin} onDirty={setDirty}
+        queryKey={queryKey} saveAccess={save} />
     </div>
   )
 }
 
-function AdminForm({ data, admin, onDirty }: { data: AdminAccessData; admin: AdminAccessAdmin; onDirty: (dirty: boolean) => void }) {
+function AdminForm({ data, admin, onDirty, queryKey, saveAccess }: {
+  data: AdminAccessData
+  admin: AdminAccessAdmin
+  onDirty: (dirty: boolean) => void
+  queryKey: readonly unknown[]
+  saveAccess: SaveFn
+}) {
   const queryClient = useQueryClient()
   const confirm = useConfirm()
   const toast = useToast()
@@ -122,9 +150,9 @@ function AdminForm({ data, admin, onDirty }: { data: AdminAccessData; admin: Adm
   }
 
   const save = useMutation({
-    mutationFn: () => saveAdminAccess(admin.id, features, fees),
+    mutationFn: () => saveAccess(admin.id, features, fees),
     onSuccess: (saved) => {
-      queryClient.setQueryData<AdminAccessData>(['admin-access'], (page) =>
+      queryClient.setQueryData<AdminAccessData>(queryKey, (page) =>
         page && { ...page, admins: page.admins.map((a) => (a.id === saved.id ? saved : a)) })
       onDirty(false)
       button.markSaved()

@@ -50,7 +50,12 @@ public class AdminAccessController {
     @GetMapping
     @Operation(summary = "The school's admin accounts with what is switched on for each, and the switches")
     public AdminAccessPage page() {
-        return new AdminAccessPage(service.list(),
+        return pageOf(service.list());
+    }
+
+    /** The page's content for these admins; the Super Admin's fallback uses it too. */
+    public static AdminAccessPage pageOf(List<AdminView> admins) {
+        return new AdminAccessPage(admins,
                 Arrays.stream(AdminFeature.values()).map(f -> new Switch(f.name(), f.label(), f.description())).toList(),
                 Arrays.stream(FeesLevel.values()).map(l -> new Level(l.name(), l.label(), l.description())).toList());
     }

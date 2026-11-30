@@ -14,6 +14,7 @@ import {
   saveSchoolNotes,
   suspendSchool,
 } from '@/api/endpoints/platform'
+import { fetchPlatformAdminAccess, savePlatformAdminAccess } from '@/api/endpoints/adminAccess'
 import type { PlatformSchoolDetail } from '@/api/types'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/Badge'
@@ -23,6 +24,7 @@ import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { ErrorState, Skeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useToast } from '@/components/ui/ToastProvider'
+import { AdminAccessPanel } from '@/features/adminaccess/AdminAccessPage'
 import { day, daysWords, months, PHASE_LABELS, PHASE_TONES, rupees, whenTime } from './labels'
 
 /** Super Admin, one school (2026-11-07): its dates, the changes the Super Admin makes, notes, payments, history. */
@@ -95,6 +97,19 @@ export function PlatformSchoolPage() {
             )}
           </CardBody>
         </Card>
+        {/* The fallback for a school with no principal yet (owner, 2026-11-30): the same switches the principal has. */}
+        <section aria-labelledby="platform-admin-access">
+          <h2 id="platform-admin-access" className="text-base font-semibold text-ink-900">Admin access</h2>
+          <p className="mb-3 mt-0.5 text-sm text-ink-600">
+            Which features each of this school's admins may use. The school's principal decides this; use it when the school has no
+            principal yet.
+          </p>
+          <AdminAccessPanel
+            queryKey={['platform', 'school', id, 'admin-access']}
+            load={() => fetchPlatformAdminAccess(id)}
+            save={(adminId, features, fees) => savePlatformAdminAccess(id, adminId, features, fees)}
+          />
+        </section>
         <Card>
           <CardHeader title="History" description="Every change, with who made it and when." />
           <CardBody className="p-0">

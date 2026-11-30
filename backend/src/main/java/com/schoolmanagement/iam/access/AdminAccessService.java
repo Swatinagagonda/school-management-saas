@@ -147,7 +147,7 @@ public class AdminAccessService {
         return values;
     }
 
-    static Set<AdminFeature> parse(List<String> names) {
+    public static Set<AdminFeature> parse(List<String> names) {
         Set<AdminFeature> on = EnumSet.noneOf(AdminFeature.class);
         for (String name : names == null ? List.<String>of() : names) {
             try {

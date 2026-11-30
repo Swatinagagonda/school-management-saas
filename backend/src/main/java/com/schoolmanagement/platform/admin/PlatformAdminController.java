@@ -20,6 +20,8 @@ import com.schoolmanagement.platform.admin.PlatformDtos.TrialRequest;
 import com.schoolmanagement.platform.settings.PlatformSettings;
 import com.schoolmanagement.platform.settings.PlatformSettingsService;
 import com.schoolmanagement.platform.subscription.SubscriptionState;
+import com.schoolmanagement.iam.access.AdminAccessController;
+import com.schoolmanagement.iam.access.AdminAccessService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -55,9 +57,11 @@ public class PlatformAdminController {
     private final PlatformSchoolService schools;
     private final PlatformPaymentService payments;
     private final PlatformSettingsService settings;
+    private final PlatformAdminAccessService adminAccess;
 
     public PlatformAdminController(PlatformSchoolService schools, PlatformPaymentService payments,
-                                   PlatformSettingsService settings) {
+                                   PlatformSettingsService settings, PlatformAdminAccessService adminAccess) {
+        this.adminAccess = adminAccess;
         this.schools = schools;
         this.payments = payments;
         this.settings = settings;
@@ -85,6 +89,19 @@ public class PlatformAdminController {
     @Operation(summary = "One school: its dates, notes, history and payments")
     public SchoolDetail school(@PathVariable UUID id) {
         return schools.detail(id);
+    }
+
+    @GetMapping("/schools/{id}/admin-access")
+    @Operation(summary = "A school's admin accounts and what is switched on for each: the fallback when it has no principal")
+    public AdminAccessController.AdminAccessPage adminAccess(@PathVariable UUID id) {
+        return adminAccess.page(id);
+    }
+
+    @PutMapping("/schools/{id}/admin-access/{adminId}")
+    @Operation(summary = "Switch features on or off for one of a school's admins, and set their Fees level")
+    public AdminAccessService.AdminView changeAdminAccess(@PathVariable UUID id, @PathVariable UUID adminId,
+                                                          @Valid @RequestBody AdminAccessController.ChangeRequest request) {
+        return adminAccess.change(id, adminId, AdminAccessService.parse(request.features()), request.fees());
     }
 
     @GetMapping("/schools/{id}/trial-preview")
