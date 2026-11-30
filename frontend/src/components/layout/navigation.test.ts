@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NAV_GROUPS, visibleGroups, type NavPage } from './navigation'
+import { NAV_GROUPS, visibleGroups, visibleTabs, type NavPage } from './navigation'
 import { ROLE_PERMISSIONS } from '@/test/rolePermissions'
 
 /**
@@ -54,7 +54,9 @@ const BEFORE: ({ label: string; to: string } & Rule)[] = [
   { label: 'Parent messages', to: '/messages', permission: 'messaging:manage' },
   { label: 'School profile', to: '/settings/school', permission: 'school:read' },
   { label: 'Campuses', to: '/settings/campuses', permission: 'school:read' },
-  { label: 'ID card design', to: '/settings/id-card-design', permission: 'school:configure' },
+  // Moved 2026-11-30 (owner): ID cards are their own menu link, Print and Design; the design left Settings.
+  { label: 'Print', to: '/id-cards', permission: 'id_card:bulk' },
+  { label: 'Design', to: '/id-cards/design', permission: 'school:configure' },
   // Added 2026-11-06 (owner): the school's own list of documents it collects.
   { label: 'Documents', to: '/settings/documents', permission: 'school:configure' },
   { label: 'Academic sessions', to: '/settings/sessions', permission: 'academics:manage' },
@@ -106,10 +108,10 @@ describe('The shorter menu loses nothing', () => {
     }
   }
 
-  it('is shorter: 38 menu links became 19, and the admin sees 18 (20 with Homework, 2026-11-06; the admin has none; 21 and 19 with Help, 2026-11-07; 22 and 20 with AI, 2026-11-28)', () => {
-    expect(NAV_GROUPS.flatMap((g) => g.items)).toHaveLength(22)
+  it('is shorter: 38 menu links became 19, and the admin sees 18 (20 with Homework, 2026-11-06; the admin has none; 21 and 19 with Help, 2026-11-07; 22 and 20 with AI, 2026-11-28; 23 and 21 with ID cards, 2026-11-30)', () => {
+    expect(NAV_GROUPS.flatMap((g) => g.items)).toHaveLength(23)
     const admin = (p: string) => ROLES.SCHOOL_ADMIN!.includes(p)
-    expect(visibleGroups(admin, false).flatMap((g) => g.items)).toHaveLength(20)
+    expect(visibleGroups(admin, false).flatMap((g) => g.items)).toHaveLength(21)
   })
 
   it('a menu link made of tabs opens the first tab the caller may see', () => {
@@ -150,5 +152,25 @@ describe('AI in the menu', () => {
       const can = (p: string) => ROLE_PERMISSIONS[role]!.includes(p)
       expect(visibleGroups(can, true).flatMap((g) => g.items).map((i) => i.label), role).not.toContain('AI')
     }
+  })
+})
+
+/** ID cards are their own menu link, with Print and Design tabs (owner, 2026-11-30). */
+describe('ID cards in the menu', () => {
+  const tabsFor = (role: string) => {
+    const can = (p: string) => ROLE_PERMISSIONS[role]!.includes(p)
+    const item = visibleGroups(can, true).flatMap((g) => g.items).find((i) => i.label === 'ID cards')
+    return item ? visibleTabs(item, can, true).map((t) => t.label) : null
+  }
+
+  it('the school admin prints and designs; the principal only prints; a teacher has no ID cards link', () => {
+    expect(tabsFor('SCHOOL_ADMIN')).toEqual(['Print', 'Design'])
+    expect(tabsFor('PRINCIPAL')).toEqual(['Print'])
+    expect(tabsFor('TEACHER')).toBeNull()
+  })
+
+  it('the design is no longer a Settings tab', () => {
+    const settings = NAV_GROUPS.flatMap((g) => g.items).find((i) => i.label === 'Settings')!
+    expect(settings.tabs!.map((t) => t.to)).not.toContain('/settings/id-card-design')
   })
 })
