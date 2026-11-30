@@ -53,6 +53,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByUuid(UUID uuid);
 
+    /** The school's admin accounts (the system School admin role), by name: for the principal's Admin access page. */
+    @Query("SELECT DISTINCT u FROM User u JOIN u.roles r WHERE u.schoolId = :schoolId "
+            + "AND r.schoolId IS NULL AND r.code = 'SCHOOL_ADMIN' ORDER BY u.firstName, u.lastName, u.id")
+    List<User> findSchoolAdmins(@Param("schoolId") Long schoolId);
+
     /**
      * Loads a user with roles AND the permissions of those roles in one query.
      *

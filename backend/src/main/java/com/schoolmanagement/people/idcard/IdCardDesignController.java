@@ -21,7 +21,7 @@ import java.util.UUID;
 /** A school's own ID card design, for whoever configures the school. */
 @RestController
 @RequestMapping("/api/v1/settings/id-card-design")
-@PreAuthorize("hasAuthority('school:configure')")
+@PreAuthorize("hasAuthority('id_card:design')")
 @Tag(name = "ID card design", description = "Each school's own ID card colour, logo corner and details")
 public class IdCardDesignController {
 

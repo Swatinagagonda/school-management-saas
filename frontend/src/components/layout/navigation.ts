@@ -176,7 +176,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       tabbed('ID cards', IdCard, [
         { label: 'Print', to: '/id-cards', icon: IdCard, permission: 'id_card:bulk' },
-        { label: 'Design', to: '/id-cards/design', icon: IdCard, permission: 'school:configure' },
+        { label: 'Design', to: '/id-cards/design', icon: IdCard, permission: 'id_card:design' },
       ]),
     ],
   },
@@ -244,8 +244,8 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: Settings,
     items: [
       // AI for three portals (owner, 2026-11-28): its own link, not a Settings tab; the school admin, with the
-      // existing school:configure. Before Settings, so Help stays last and Settings just above it.
-      { label: 'AI', to: '/ai', icon: Sparkles, permission: 'school:configure' },
+      // ai:configure, switched by the principal under Admin access. Before Settings, so Help stays last and Settings just above it.
+      { label: 'AI', to: '/ai', icon: Sparkles, permission: 'ai:configure' },
       tabbed('Settings', Settings, [
         { label: 'School profile', to: '/settings/school', icon: School, permission: 'school:read' },
         { label: 'Campuses', to: '/settings/campuses', icon: Building2, permission: 'school:read' },

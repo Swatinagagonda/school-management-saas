@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Arrays;
 import java.util.List;
 
-/** Whether the AI buttons show, and the AI page for the school admin (existing school:configure, no new permission). */
+/** Whether the AI buttons show, and the AI page for the school admin (ai:configure, switched by the principal under Admin access). */
 @RestController
 @RequestMapping("/api/v1")
 @Tag(name = "AI", description = "Teacher, Principal and Student portals only; a usage record with no user and no text")
@@ -86,14 +86,14 @@ public class AiController {
     }
 
     @GetMapping("/settings/ai")
-    @PreAuthorize("hasAuthority('school:configure')")
+    @PreAuthorize("hasAuthority('ai:configure')")
     @Operation(summary = "The school's AI settings and this month's use per portal (the key is never sent back)")
     public AiSettingsView settings() {
         return ai.settings();
     }
 
     @PutMapping("/settings/ai")
-    @PreAuthorize("hasAuthority('school:configure')")
+    @PreAuthorize("hasAuthority('ai:configure')")
     @Operation(summary = "Switch AI and the student helper on or off, save or remove the key, set the monthly limit")
     public AiSettingsView change(@Valid @RequestBody AiSettingsRequest request) {
         return ai.change(request);

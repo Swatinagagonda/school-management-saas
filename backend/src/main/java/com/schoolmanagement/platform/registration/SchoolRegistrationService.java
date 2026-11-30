@@ -3,6 +3,7 @@ package com.schoolmanagement.platform.registration;
 import com.schoolmanagement.common.error.BusinessRuleException;
 import com.schoolmanagement.common.error.DuplicateResourceException;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
+import com.schoolmanagement.iam.access.AdminAccessService;
 import com.schoolmanagement.iam.role.Role;
 import com.schoolmanagement.iam.role.RoleRepository;
 import com.schoolmanagement.iam.user.User;
@@ -51,13 +52,16 @@ public class SchoolRegistrationService {
     private final PasswordEncoder passwordEncoder;
     private final TenantBootstrap tenantBootstrap;
     private final PlatformSettingsService platformSettings;
+    private final AdminAccessService adminAccess;
 
     public SchoolRegistrationService(SchoolRepository schoolRepository,
                                      PlanRepository planRepository,
                                      RoleRepository roleRepository,
                                      PasswordEncoder passwordEncoder,
                                      TenantBootstrap tenantBootstrap,
-                                     PlatformSettingsService platformSettings) {
+                                     PlatformSettingsService platformSettings,
+                                     AdminAccessService adminAccess) {
+        this.adminAccess = adminAccess;
         this.schoolRepository = schoolRepository;
         this.planRepository = planRepository;
         this.roleRepository = roleRepository;
@@ -118,9 +122,11 @@ public class SchoolRegistrationService {
         // transaction opens, because Hibernate reads it when the Session is
         // created and never again.
         try {
-            TenantContext.runAs(schoolId, () ->
-                    tenantBootstrap.createTenantDefaults(
-                            defaultCampus(request.schoolName()), defaultSession()));
+            TenantContext.runAs(schoolId, () -> {
+                tenantBootstrap.createTenantDefaults(defaultCampus(request.schoolName()), defaultSession());
+                // Nobody else could switch anything on yet, so the school's first admin has everything.
+                adminAccess.grantEverything(admin.getId());
+            });
         } catch (RuntimeException failure) {
             // Compensate, so a failure never leaves a half-built tenant that
             // someone has to clean up by hand.
@@ -167,8 +173,10 @@ public class SchoolRegistrationService {
         School saved = tenantBootstrap.createSchoolAndAdmin(school, admin, adminRole);
         Long schoolId = saved.getId();
         try {
-            TenantContext.runAs(schoolId, () ->
-                    tenantBootstrap.createTenantDefaults(defaultCampus(schoolName), defaultSession()));
+            TenantContext.runAs(schoolId, () -> {
+                tenantBootstrap.createTenantDefaults(defaultCampus(schoolName), defaultSession());
+                adminAccess.grantEverything(admin.getId());
+            });
         } catch (RuntimeException failure) {
             tenantBootstrap.deleteSchool(schoolId);
             throw failure;

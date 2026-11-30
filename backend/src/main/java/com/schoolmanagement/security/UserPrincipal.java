@@ -58,13 +58,18 @@ public class UserPrincipal implements UserDetails {
     }
 
     public static UserPrincipal from(User user) {
+        return from(user, user.permissionCodes());
+    }
+
+    /** With the permissions the person really has now: a school admin's are cut to what the principal switched on. */
+    public static UserPrincipal from(User user, Set<String> permissions) {
         return new UserPrincipal(
                 user.getId(),
                 user.getUuid(),
                 user.getEmail(),
                 user.getSchoolId(),
                 user.roleCodes(),
-                user.permissionCodes(),
+                permissions,
                 user.getStatus().permitsLogin(),
                 !user.isLockedOut(),
                 user.isMustChangePassword());

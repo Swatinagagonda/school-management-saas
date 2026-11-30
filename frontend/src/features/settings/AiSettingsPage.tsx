@@ -23,7 +23,7 @@ const PORTAL_LABELS: Record<AiPortal, string> = {
  * student study helper (its own switch, off by default), the school's own
  * Anthropic key (never shown again, only its last 4 characters), the monthly
  * limit, and this month's use per portal. Counts only: no names, no text.
- * School admin only (school:configure); the server checks.
+ * School admin only (ai:configure, switched by the principal); the server checks.
  */
 export function AiSettingsPage() {
   return (

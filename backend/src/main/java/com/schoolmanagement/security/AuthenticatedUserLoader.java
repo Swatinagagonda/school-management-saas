@@ -1,5 +1,6 @@
 package com.schoolmanagement.security;
 
+import com.schoolmanagement.iam.access.AdminAccessService;
 import com.schoolmanagement.iam.user.User;
 import com.schoolmanagement.iam.user.UserRepository;
 import org.slf4j.Logger;
@@ -30,9 +31,12 @@ public class AuthenticatedUserLoader {
 
     private final UserRepository userRepository;
     private final StudentAccountStanding studentAccountStanding;
+    private final AdminAccessService adminAccess;
 
     public AuthenticatedUserLoader(UserRepository userRepository,
-                                   StudentAccountStanding studentAccountStanding) {
+                                   StudentAccountStanding studentAccountStanding,
+                                   AdminAccessService adminAccess) {
+        this.adminAccess = adminAccess;
         this.userRepository = userRepository;
         this.studentAccountStanding = studentAccountStanding;
     }
@@ -85,6 +89,7 @@ public class AuthenticatedUserLoader {
             return Optional.empty();
         }
 
-        return Optional.of(UserPrincipal.from(user));
+        // A school admin has only what the principal has switched on (2026-11-30), read fresh on every request.
+        return Optional.of(UserPrincipal.from(user, adminAccess.effectivePermissions(user)));
     }
 }

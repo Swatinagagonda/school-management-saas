@@ -363,7 +363,7 @@ export const router = createBrowserRouter([
 
       { path: 'settings/school', element: <RoleOnly permission="school:read"><SchoolProfilePage /></RoleOnly> },
       { path: 'id-cards', element: <RoleOnly permission="id_card:bulk"><IdCardsPrintPage /></RoleOnly> },
-      { path: 'id-cards/design', element: <RoleOnly permission="school:configure"><IdCardDesignPage /></RoleOnly> },
+      { path: 'id-cards/design', element: <RoleOnly permission="id_card:design"><IdCardDesignPage /></RoleOnly> },
       // The design was Settings › ID card design until 2026-11-30: old links still arrive.
       { path: 'settings/id-card-design', element: <Navigate to="/id-cards/design" replace /> },
       { path: 'settings/documents', element: <DocumentsSettingsPage /> },
@@ -381,7 +381,7 @@ export const router = createBrowserRouter([
       { path: 'settings/sessions', element: <SessionsPage /> },
       { path: 'settings/parent-alerts', element: <RoleOnly permission="messaging:manage"><ParentAlertsSettingsPage /></RoleOnly> },
       { path: 'messages', element: <RoleOnly permission="messaging:manage"><MessagesPage /></RoleOnly> },
-      { path: 'ai', element: <RoleOnly permission="school:configure"><AiSettingsPage /></RoleOnly> },
+      { path: 'ai', element: <RoleOnly permission="ai:configure"><AiSettingsPage /></RoleOnly> },
       { path: 'settings/online-payments', element: <RoleOnly permission="payment_gateway:manage"><OnlinePaymentsPage /></RoleOnly> },
 
       { path: '*', element: <NotFoundPage /> },
