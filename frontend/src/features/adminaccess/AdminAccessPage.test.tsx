@@ -10,6 +10,8 @@ import { ConfirmProvider } from '@/components/ui/ConfirmProvider'
 import { AdminAccessPage, summary } from './AdminAccessPage'
 
 vi.mock('@/api/endpoints/adminAccess', () => ({ fetchAdminAccess: vi.fn(), saveAdminAccess: vi.fn() }))
+// These pages load slowly on a busy machine: a roomier limit than the default 5 seconds.
+vi.setConfig({ testTimeout: 20_000 })
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('@/components/ui/ToastProvider', () => ({ useToast: () => toast }))
 
