@@ -59,12 +59,17 @@ export function fetchStudentIdCardPreview(studentId: string): Promise<IdCardPrev
 }
 
 /** Everyone studying in a section, nine cards to an A4 page. */
-export function fetchSectionIdCards(sectionId: string): Promise<PdfFile> {
-  return fetchPdf(`/academics/sections/${sectionId}/id-cards`, 'id-cards.pdf')
+/** "?look=…" when a look was picked on the Print tab (2026-11-30); nothing for the saved look. */
+function withLook(path: string, look?: string): string {
+  return look ? `${path}?look=${encodeURIComponent(look)}` : path
 }
 
-export function fetchSectionIdCardsPreview(sectionId: string): Promise<IdCardPreview> {
-  return fetchPreview(`/academics/sections/${sectionId}/id-cards/preview`)
+export function fetchSectionIdCards(sectionId: string, look?: string): Promise<PdfFile> {
+  return fetchPdf(withLook(`/academics/sections/${sectionId}/id-cards`, look), 'id-cards.pdf')
+}
+
+export function fetchSectionIdCardsPreview(sectionId: string, look?: string): Promise<IdCardPreview> {
+  return fetchPreview(withLook(`/academics/sections/${sectionId}/id-cards/preview`, look))
 }
 
 /** The signed-in staff member's own card (2026-11-18). */
@@ -82,12 +87,12 @@ export function fetchStaffIdCardPreview(staffId: string): Promise<IdCardPreview>
 }
 
 /** Everyone working here, on leave included, nine cards to an A4 page. */
-export function fetchAllStaffIdCards(): Promise<PdfFile> {
-  return fetchPdf('/staff/id-cards', 'staff-id-cards.pdf')
+export function fetchAllStaffIdCards(look?: string): Promise<PdfFile> {
+  return fetchPdf(withLook('/staff/id-cards', look), 'staff-id-cards.pdf')
 }
 
-export function fetchAllStaffIdCardsPreview(): Promise<IdCardPreview> {
-  return fetchPreview('/staff/id-cards/preview')
+export function fetchAllStaffIdCardsPreview(look?: string): Promise<IdCardPreview> {
+  return fetchPreview(withLook('/staff/id-cards/preview', look))
 }
 
 /** The admission form as a PDF, named "Admission-Form-<name>-<admission no.>.pdf" (owner, 2026-11-06). */

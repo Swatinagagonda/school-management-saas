@@ -83,6 +83,18 @@ export async function tryPrintIdCardDesign(design: IdCardDesignChoice, kind: IdC
   return data
 }
 
+/** The looks that print for student and staff cards unless another is picked on the Print tab. */
+export async function fetchSavedLooks(): Promise<{ student: IdCardLook; staff: IdCardLook }> {
+  const { data } = await apiClient.get<{ student: IdCardLook; staff: IdCardLook }>('/id-cards/looks')
+  return data
+}
+
+export const LOOK_LABELS: Record<IdCardLook, string> = {
+  CLASSIC: 'Classic',
+  MODERN_UPRIGHT: 'Modern upright',
+  MODERN_SIDEWAYS: 'Modern sideways',
+}
+
 /** WCAG contrast of white writing on this colour, as the server checks it. */
 export function contrastWithWhite(hex: string): number {
   const channel = (v: number) => {

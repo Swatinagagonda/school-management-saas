@@ -341,7 +341,7 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
                   <span className="font-medium text-ink-900">Print the back side</span>
                   <span className="block text-xs text-ink-600">
                     {look === 'CLASSIC'
-                      ? 'Classic prints on the front only. Choose a Modern look to print a back.'
+                      ? 'Classic prints the front only.'
                       : kind === 'STAFF'
                         ? "The school's return address, a signature line, and the staff member's QR code."
                         : "The school's return address and a signature line."}

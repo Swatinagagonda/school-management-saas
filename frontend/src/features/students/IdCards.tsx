@@ -28,9 +28,9 @@ import { errorText } from './useStudentPdfs'
 /** Whose cards: one child, everyone studying in a section, one member of staff, or all the staff. */
 export type IdCardTarget =
   | { kind: 'student'; id: string; name: string }
-  | { kind: 'section'; id: string; label: string }
+  | { kind: 'section'; id: string; label: string; look?: string }
   | { kind: 'staff'; id: string; name: string }
-  | { kind: 'allStaff' }
+  | { kind: 'allStaff'; look?: string }
 
 /** Where each kind of target's picture and PDF come from, and what to call them. */
 function about(target: IdCardTarget): {
@@ -63,8 +63,8 @@ function about(target: IdCardTarget): {
       }
     case 'section':
       return {
-        preview: () => fetchSectionIdCardsPreview(target.id),
-        pdf: () => fetchSectionIdCards(target.id),
+        preview: () => fetchSectionIdCardsPreview(target.id, target.look),
+        pdf: () => fetchSectionIdCards(target.id, target.look),
         single: false,
         title: `ID cards for ${target.label}`,
         saved: `ID cards for ${target.label} are in your downloads.`,
@@ -72,8 +72,8 @@ function about(target: IdCardTarget): {
       }
     case 'allStaff':
       return {
-        preview: fetchAllStaffIdCardsPreview,
-        pdf: fetchAllStaffIdCards,
+        preview: () => fetchAllStaffIdCardsPreview(target.look),
+        pdf: () => fetchAllStaffIdCards(target.look),
         single: false,
         title: 'Staff ID cards',
         saved: 'The staff ID cards are in your downloads.',
@@ -98,7 +98,7 @@ export function IdCardPreviewDialog({ target, onClose, onBack }: {
   const toast = useToast()
   const info = about(target)
   const preview = useQuery({
-    queryKey: ['id-cards', 'preview', target.kind, 'id' in target ? target.id : 'all'],
+    queryKey: ['id-cards', 'preview', target.kind, 'id' in target ? target.id : 'all', 'look' in target ? target.look ?? '' : ''],
     queryFn: info.preview,
     staleTime: 0,
     gcTime: 0,
@@ -232,9 +232,11 @@ export function StaffIdCardButton({ staffId, name }: { staffId: string; name: st
  * A whole section's ID cards: choose the class and section (the list's
  * filter, if one is set), then see the cards with Print and Download PDF.
  */
-export function SectionIdCardsDialog({ initial, onClose }: {
+export function SectionIdCardsDialog({ initial, onClose, look }: {
   initial: { classId: string; sectionId: string }
   onClose: () => void
+  /** A look picked on the Print tab; none for the saved look. */
+  look?: string
 }) {
   const classes = useQuery({ queryKey: ['academics', 'classes'], queryFn: fetchClasses, staleTime: 5 * 60_000 })
   const [classId, setClassId] = useState(initial.classId)
@@ -246,7 +248,7 @@ export function SectionIdCardsDialog({ initial, onClose }: {
   if (showing && chosenClass && section) {
     return (
       <IdCardPreviewDialog
-        target={{ kind: 'section', id: section.id, label: `${chosenClass.name} ${section.name}` }}
+        target={{ kind: 'section', id: section.id, label: `${chosenClass.name} ${section.name}`, look }}
         onClose={onClose}
         onBack={() => setShowing(false)}
       />

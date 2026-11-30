@@ -112,6 +112,19 @@ public class IdCardDesignPolicy {
         public Look lookOf(BuiltInDesigns.Kind kind) {
             return Look.valueOf(kind == BuiltInDesigns.Kind.STAFF ? staffLook : look);
         }
+
+        /**
+         * The same choices with another look for this kind, for one print (2026-11-30): picked on the Print tab.
+         * Classic has no back, so choosing it there prints the front only.
+         */
+        public Chosen withLook(BuiltInDesigns.Kind kind, Look other) {
+            boolean classic = other == Look.CLASSIC;
+            return kind == BuiltInDesigns.Kind.STAFF
+                    ? new Chosen(brandColour, logoPosition, fields, staffFields, look, other.name(), staffBrandColour,
+                            staffLogoPosition, back, !classic && staffBack)
+                    : new Chosen(brandColour, logoPosition, fields, staffFields, other.name(), staffLook,
+                            staffBrandColour, staffLogoPosition, !classic && back, staffBack);
+        }
     }
 
     /** What a child's card may show. */

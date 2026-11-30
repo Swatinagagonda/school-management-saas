@@ -78,7 +78,13 @@ public class IdCardService {
     /** The first page of all the staff's cards, as a picture. */
     @Transactional(readOnly = true)
     public IdCardPreviewImage previewForAllStaff() {
-        IdCardFile file = forAllStaff();
+        return previewForAllStaff(null);
+    }
+
+    /** As above, in a look picked on the Print tab; null for the saved look. */
+    @Transactional(readOnly = true)
+    public IdCardPreviewImage previewForAllStaff(String look) {
+        IdCardFile file = forAllStaff(look);
         IdCardPreview.Picture picture = IdCardPreview.ofFirstPage(file.pdf());
         return new IdCardPreviewImage(picture.png(), file.cards(), picture.pages());
     }
@@ -86,7 +92,13 @@ public class IdCardService {
     /** The first page of a section's cards, as a picture. */
     @Transactional(readOnly = true)
     public IdCardPreviewImage previewForSection(UUID sectionId) {
-        IdCardFile file = forSection(sectionId);
+        return previewForSection(sectionId, null);
+    }
+
+    /** As above, in a look picked on the Print tab; null for the saved look. */
+    @Transactional(readOnly = true)
+    public IdCardPreviewImage previewForSection(UUID sectionId, String look) {
+        IdCardFile file = forSection(sectionId, look);
         IdCardPreview.Picture picture = IdCardPreview.ofFirstPage(file.pdf());
         return new IdCardPreviewImage(picture.png(), file.cards(), picture.pages());
     }
@@ -216,6 +228,12 @@ public class IdCardService {
 
     @Transactional(readOnly = true)
     public IdCardFile forSection(UUID sectionId) {
+        return forSection(sectionId, null);
+    }
+
+    /** A section's cards in a look picked on the Print tab; null for the saved look. */
+    @Transactional(readOnly = true)
+    public IdCardFile forSection(UUID sectionId, String look) {
         Section section = sections.findByUuid(sectionId)
                 .filter(s -> !s.isDeleted())
                 .orElseThrow(() -> ResourceNotFoundException.of("Section", sectionId));
@@ -229,7 +247,7 @@ public class IdCardService {
         if (cards.isEmpty()) {
             throw new BusinessRuleException("No students are studying in " + group + " this session.");
         }
-        byte[] pdf = print(BuiltInDesigns.Kind.STUDENT, cards);
+        byte[] pdf = print(BuiltInDesigns.Kind.STUDENT, chosenFor(BuiltInDesigns.Kind.STUDENT, look), cards);
         log.info("{} ID cards for section {}", cards.size(), section.getId());
         return new IdCardFile("id-cards-" + fileSafe(group) + ".pdf", pdf, cards.size());
     }
@@ -251,11 +269,17 @@ public class IdCardService {
     /** Everyone working here, on leave included, by name. */
     @Transactional(readOnly = true)
     public IdCardFile forAllStaff() {
+        return forAllStaff(null);
+    }
+
+    /** Everyone working here, in a look picked on the Print tab; null for the saved look. */
+    @Transactional(readOnly = true)
+    public IdCardFile forAllStaff(String look) {
         List<IdCardPdf.Card> cards = working().stream().map(this::card).toList();
         if (cards.isEmpty()) {
             throw new BusinessRuleException("No staff are working here yet.");
         }
-        byte[] pdf = print(BuiltInDesigns.Kind.STAFF, cards);
+        byte[] pdf = print(BuiltInDesigns.Kind.STAFF, chosenFor(BuiltInDesigns.Kind.STAFF, look), cards);
         log.info("{} staff ID cards", cards.size());
         return new IdCardFile("staff-id-cards.pdf", pdf, cards.size());
     }
@@ -285,6 +309,29 @@ public class IdCardService {
         }
         float[] slot = IdCardLayoutPdf.firstSlot(layout);
         return IdCardPreview.ofArea(pdf, slot[0], slot[1], slot[2], slot[3]);
+    }
+
+    /** The looks that print unless another is picked: for the Print tab's dropdowns. */
+    public record SavedLooks(String student, String staff) {
+    }
+
+    @Transactional(readOnly = true)
+    public SavedLooks savedLooks() {
+        IdCardDesignPolicy.Chosen chosen = loaded().chosen();
+        return new SavedLooks(chosen.look(), chosen.staffLook());
+    }
+
+    /** The saved choices, with the look picked on the Print tab for this print. */
+    private IdCardDesignPolicy.Chosen chosenFor(BuiltInDesigns.Kind kind, String look) {
+        IdCardDesignPolicy.Chosen chosen = loaded().chosen();
+        if (look == null || look.isBlank()) {
+            return chosen;
+        }
+        try {
+            return chosen.withLook(kind, IdCardDesignPolicy.Look.valueOf(look));
+        } catch (IllegalArgumentException e) {
+            throw new BusinessRuleException("Choose a look: Classic, Modern upright or Modern sideways.");
+        }
     }
 
     private IdCardPdf.Card sample(BuiltInDesigns.Kind kind) {
