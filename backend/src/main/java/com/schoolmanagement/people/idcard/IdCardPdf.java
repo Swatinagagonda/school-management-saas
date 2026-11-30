@@ -404,7 +404,7 @@ final class IdCardPdf {
                 x + STRIP + 18 + shift, y);
     }
 
-    private static void roundedRect(PDPageContentStream page, float x, float y, float w, float h, float r)
+    static void roundedRect(PDPageContentStream page, float x, float y, float w, float h, float r)
             throws IOException {
         float k = 0.5523f * r;
         page.moveTo(x + r, y);
@@ -424,7 +424,7 @@ final class IdCardPdf {
      * with a quiet border two modules wide, as scanners need. Medium error
      * correction: a scratched or bent card still reads.
      */
-    private static void qr(PDPageContentStream page, String content, float x, float y, float size) throws IOException {
+    static void qr(PDPageContentStream page, String content, float x, float y, float size) throws IOException {
         BitMatrix matrix;
         try {
             matrix = new QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, 0, 0, Map.of(
@@ -479,7 +479,7 @@ final class IdCardPdf {
      * A logo or signature, transparency and all, no larger than it needs to
      * print; a signature with its paper made see-through.
      */
-    private static PDImageXObject picture(PDDocument document, byte[] bytes, int longestSide, boolean inkOnly)
+    static PDImageXObject picture(PDDocument document, byte[] bytes, int longestSide, boolean inkOnly)
             throws IOException {
         BufferedImage image = decode(bytes);
         if (image == null) {
@@ -498,7 +498,7 @@ final class IdCardPdf {
     }
 
     /** The photo cut to passport shape from its middle, at print resolution, as a JPEG. */
-    private static PDImageXObject photo(PDDocument document, byte[] bytes) throws IOException {
+    static PDImageXObject photo(PDDocument document, byte[] bytes) throws IOException {
         BufferedImage image = decode(bytes);
         if (image == null) {
             return null;
@@ -519,7 +519,7 @@ final class IdCardPdf {
         return JPEGFactory.createFromImage(document, printed, 0.85f);
     }
 
-    private static void drawContained(PDPageContentStream page, PDImageXObject image, float x, float y,
+    static void drawContained(PDPageContentStream page, PDImageXObject image, float x, float y,
                                       float w, float h) throws IOException {
         float scale = Math.min(w / image.getWidth(), h / image.getHeight());
         float dw = image.getWidth() * scale;
@@ -527,7 +527,7 @@ final class IdCardPdf {
         page.drawImage(image, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
     }
 
-    private static BufferedImage decode(byte[] bytes) {
+    static BufferedImage decode(byte[] bytes) {
         if (bytes == null) {
             return null;
         }
@@ -538,7 +538,7 @@ final class IdCardPdf {
         }
     }
 
-    private static BufferedImage scaled(BufferedImage source, int w, int h, int type) {
+    static BufferedImage scaled(BufferedImage source, int w, int h, int type) {
         BufferedImage out = new BufferedImage(w, h, type);
         Graphics2D g = out.createGraphics();
         try {

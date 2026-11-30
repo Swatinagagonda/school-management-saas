@@ -17,7 +17,7 @@ import {
 } from '@/api/endpoints/idCardDesign'
 import { fetchStaff } from '@/api/endpoints/staff'
 import { fetchStudents } from '@/api/endpoints/students'
-import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
+import { BackLink, PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
@@ -76,9 +76,11 @@ export function IdCardDesignPage() {
 
   return (
     <PageContainer>
+      {/* Since 2026-11-30 this page changes the Classic design only; the other designs are in ID cards › Design. */}
+      <BackLink to="/id-cards/design" className="mb-2">All card designs</BackLink>
       <PageHeader
-        title="ID card design"
-        description="How your school's student ID cards look. Every card uses it."
+        title="Classic card"
+        description="The colour, logo position and details of the Classic design, for student and staff cards."
       />
       {design.isPending && <Skeleton className="h-96 w-full" />}
       {design.isError && <ErrorState message="The ID card design could not be loaded." onRetry={() => void design.refetch()} />}

@@ -63,7 +63,7 @@ public class IdCardService {
     @Transactional(readOnly = true)
     public IdCardPreviewImage previewForStudent(UUID studentId) {
         IdCardFile file = forStudent(studentId);
-        IdCardPreview.Picture picture = IdCardPreview.ofCard(file.pdf());
+        IdCardPreview.Picture picture = firstCard(BuiltInDesigns.Kind.STUDENT, file.pdf());
         return new IdCardPreviewImage(picture.png(), file.cards(), picture.pages());
     }
 
@@ -71,7 +71,7 @@ public class IdCardService {
     @Transactional(readOnly = true)
     public IdCardPreviewImage previewForStaffMember(UUID staffId) {
         IdCardFile file = forStaffMember(staffId);
-        IdCardPreview.Picture picture = IdCardPreview.ofCard(file.pdf());
+        IdCardPreview.Picture picture = firstCard(BuiltInDesigns.Kind.STAFF, file.pdf());
         return new IdCardPreviewImage(picture.png(), file.cards(), picture.pages());
     }
 
@@ -135,15 +135,7 @@ public class IdCardService {
                     .filter(s -> !s.isDeleted())
                     .orElseThrow(() -> ResourceNotFoundException.of("Staff", staffId)));
         } else {
-            List<Staff> working = working();
-            card = working.stream().filter(s -> s.getPhotoUrl() != null).findFirst()
-                    .or(() -> working.stream().findFirst())
-                    .map(this::card)
-                    .orElse(IdCardPdf.Card.staff("Staff Name", "Teacher", Map.of(
-                            IdCardTemplate.Field.EMPLOYEE_ID, Optional.of("EMP-001"),
-                            IdCardTemplate.Field.DEPARTMENT, Optional.of("Science"),
-                            IdCardTemplate.Field.BLOOD_GROUP, Optional.of("O+"),
-                            IdCardTemplate.Field.JOINING_DATE, Optional.of("01-06-2024")), null));
+            card = sampleStaff();
         }
         IdCardPreview.Picture picture = IdCardPreview.ofCard(IdCardPdf.write(design, school.parts(), List.of(card)));
         return new IdCardPreviewImage(picture.png(), 1, picture.pages());
@@ -189,10 +181,13 @@ public class IdCardService {
     private final IdCardDesignPolicy designs;
     private final StaffRepository staffRepository;
     private final StaffCardLinks cardLinks;
+    private final CardDesignStore store;
 
     public IdCardService(StudentRepository students, SectionRepository sections, EnrollmentRepository enrollments,
                          AcademicSessionRepository sessions, SchoolRepository schools, FileStorage files,
-                         IdCardDesignPolicy designs, StaffRepository staffRepository, StaffCardLinks cardLinks) {
+                         IdCardDesignPolicy designs, StaffRepository staffRepository, StaffCardLinks cardLinks,
+                         CardDesignStore store) {
+        this.store = store;
         this.cardLinks = cardLinks;
         this.designs = designs;
         this.staffRepository = staffRepository;
@@ -215,8 +210,7 @@ public class IdCardService {
         }
         Enrollment now = enrollments.findCurrentForStudents(List.of(student.getId())).stream()
                 .findFirst().orElse(null);
-        Loaded school = loaded();
-        byte[] pdf = IdCardPdf.write(school.design(), school.parts(), List.of(card(student, now)));
+        byte[] pdf = print(BuiltInDesigns.Kind.STUDENT, List.of(card(student, now)));
         log.info("ID card for student {}", student.getId());
         return new IdCardFile("id-card-" + fileSafe(student.getAdmissionNumber()) + ".pdf", pdf, 1);
     }
@@ -236,8 +230,7 @@ public class IdCardService {
         if (cards.isEmpty()) {
             throw new BusinessRuleException("No students are studying in " + group + " this session.");
         }
-        Loaded school = loaded();
-        byte[] pdf = IdCardPdf.write(school.design(), school.parts(), cards);
+        byte[] pdf = print(BuiltInDesigns.Kind.STUDENT, cards);
         log.info("{} ID cards for section {}", cards.size(), section.getId());
         return new IdCardFile("id-cards-" + fileSafe(group) + ".pdf", pdf, cards.size());
     }
@@ -251,8 +244,7 @@ public class IdCardService {
             throw new BusinessRuleException("Only someone who works here gets an ID card. "
                     + name(member) + " " + why(member.getStatus()) + ".");
         }
-        Loaded school = loaded();
-        byte[] pdf = IdCardPdf.write(school.design(), school.parts(), List.of(card(member)));
+        byte[] pdf = print(BuiltInDesigns.Kind.STAFF, List.of(card(member)));
         log.info("ID card for staff {}", member.getId());
         return new IdCardFile("staff-id-card-" + fileSafe(member.getEmployeeNumber()) + ".pdf", pdf, 1);
     }
@@ -264,10 +256,62 @@ public class IdCardService {
         if (cards.isEmpty()) {
             throw new BusinessRuleException("No staff are working here yet.");
         }
-        Loaded school = loaded();
-        byte[] pdf = IdCardPdf.write(school.design(), school.parts(), cards);
+        byte[] pdf = print(BuiltInDesigns.Kind.STAFF, cards);
         log.info("{} staff ID cards", cards.size());
         return new IdCardFile("staff-id-cards.pdf", pdf, cards.size());
+    }
+
+    // =====================================================================
+    // The designer (2026-11-30): the design that prints, and sample cards for its previews.
+
+    /** The cards in the design that prints for this kind: Classic as before, or a designed layout. */
+    private byte[] print(BuiltInDesigns.Kind kind, List<IdCardPdf.Card> cards) {
+        Loaded school = loaded();
+        CardDesignStore.Found design = store.printing(kind);
+        return design.classic()
+                ? IdCardPdf.write(school.design(), school.parts(), cards)
+                : IdCardLayoutPdf.sheets(design.layout(), school.parts(), cards,
+                        kind == BuiltInDesigns.Kind.STAFF ? "Staff ID cards" : "Student ID cards");
+    }
+
+    /** The first card of a printout, as a picture, wherever the printing design puts it. */
+    private IdCardPreview.Picture firstCard(BuiltInDesigns.Kind kind, byte[] pdf) {
+        CardDesignStore.Found design = store.printing(kind);
+        if (design.classic()) {
+            return IdCardPreview.ofCard(pdf);
+        }
+        float[] slot = IdCardLayoutPdf.firstSlot(design.layout());
+        return IdCardPreview.ofArea(pdf, slot[0], slot[1], slot[2], slot[3]);
+    }
+
+    /** Classic, in the school's own colour, logo position and details. */
+    @Transactional(readOnly = true)
+    IdCardTemplate classicTemplate() {
+        return loaded().design();
+    }
+
+    /** The school as a card needs it: name, address, logo, signature, session. */
+    @Transactional(readOnly = true)
+    IdCardPdf.School schoolParts() {
+        return loaded().parts();
+    }
+
+    /** A real card to preview a design with -- someone with a photo if possible -- else a made-up one. */
+    @Transactional(readOnly = true)
+    IdCardPdf.Card sampleCard(BuiltInDesigns.Kind kind) {
+        return kind == BuiltInDesigns.Kind.STAFF ? sampleStaff() : sampleStudent();
+    }
+
+    private IdCardPdf.Card sampleStaff() {
+        List<Staff> working = working();
+        return working.stream().filter(s -> s.getPhotoUrl() != null).findFirst()
+                .or(() -> working.stream().findFirst())
+                .map(this::card)
+                .orElse(IdCardPdf.Card.staff("Staff Name", "Teacher", Map.of(
+                        IdCardTemplate.Field.EMPLOYEE_ID, Optional.of("EMP-001"),
+                        IdCardTemplate.Field.DEPARTMENT, Optional.of("Science"),
+                        IdCardTemplate.Field.BLOOD_GROUP, Optional.of("O+"),
+                        IdCardTemplate.Field.JOINING_DATE, Optional.of("01-06-2024")), null));
     }
 
     // =====================================================================

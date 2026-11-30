@@ -147,12 +147,6 @@ export const NAV_GROUPS: NavGroup[] = [
         { label: 'Past students', to: '/students/former', icon: UserMinus, permission: 'student:read' },
       ]),
       { label: 'Enquiries', to: '/enquiries', icon: Inbox, permission: 'enquiry:read' },
-      // ID cards, their own menu link (owner, 2026-11-30): printing for whoever prints a section's cards, the
-      // design for the school admin. The design was a Settings tab before.
-      tabbed('ID cards', IdCard, [
-        { label: 'Print', to: '/id-cards', icon: IdCard, permission: 'id_card:bulk' },
-        { label: 'Design', to: '/id-cards/design', icon: IdCard, permission: 'school:configure' },
-      ]),
       tabbed('Attendance', ClipboardCheck, [
         { label: 'Attendance', to: '/attendance', icon: ClipboardCheck, permission: 'attendance:read' },
         { label: 'Monthly attendance', to: '/attendance/register', icon: CalendarDays, permission: 'attendance:read' },
@@ -172,6 +166,18 @@ export const NAV_GROUPS: NavGroup[] = [
       ]),
       // Staff loans were removed on 2026-11-07 (owner), so salary is a link of its own.
       { label: 'Staff salary', to: '/payroll', icon: Banknote, permission: 'payroll:read' },
+    ],
+  },
+  {
+    // ID cards, a line of their own in the menu (owner, 2026-11-30), not folded inside Students: printing for
+    // whoever prints a section's cards, the design for the school admin. The design was a Settings tab before.
+    label: 'ID cards',
+    icon: IdCard,
+    items: [
+      tabbed('ID cards', IdCard, [
+        { label: 'Print', to: '/id-cards', icon: IdCard, permission: 'id_card:bulk' },
+        { label: 'Design', to: '/id-cards/design', icon: IdCard, permission: 'school:configure' },
+      ]),
     ],
   },
   {

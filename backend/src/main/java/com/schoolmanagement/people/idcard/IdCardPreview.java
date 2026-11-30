@@ -39,6 +39,23 @@ final class IdCardPreview {
         return render(pdf, false);
     }
 
+    /** One area of the first page, in points from its top-left corner: a designed card's first slot. */
+    static Picture ofArea(byte[] pdf, float left, float top, float width, float height) {
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            BufferedImage page = new PDFRenderer(document).renderImageWithDPI(0, DPI, ImageType.RGB);
+            float scale = DPI / 72f;
+            int x = Math.round(left * scale);
+            int y = Math.round(top * scale);
+            page = page.getSubimage(x, y, Math.min(Math.round(width * scale) + 1, page.getWidth() - x),
+                    Math.min(Math.round(height * scale) + 1, page.getHeight() - y));
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            ImageIO.write(page, "png", out);
+            return new Picture(out.toByteArray(), document.getNumberOfPages());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     private static Picture render(byte[] pdf, boolean cardOnly) {
         try (PDDocument document = Loader.loadPDF(pdf)) {
             BufferedImage page = new PDFRenderer(document).renderImageWithDPI(0, DPI, ImageType.RGB);
