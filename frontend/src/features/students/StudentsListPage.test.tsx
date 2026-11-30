@@ -339,7 +339,8 @@ describe('StudentsListPage', () => {
     const preview = within(await screen.findByRole('dialog', { name: 'ID cards for Grade 5 A' }))
     expect(await preview.findByRole('img', { name: 'First page of the ID cards for Grade 5 A' })).toBeInTheDocument()
     expect(preview.getByText(/10 cards on 2 A4 pages\. Page 1 shown\./)).toBeInTheDocument()
-    expect(pdfsApi.fetchSectionIdCardsPreview).toHaveBeenCalledWith('sec-a')
+    // No look picked here: the saved look prints (2026-11-30).
+    expect(pdfsApi.fetchSectionIdCardsPreview).toHaveBeenCalledWith('sec-a', undefined)
     await user.click(preview.getByRole('button', { name: 'Download PDF' }))
     await vi.waitFor(() => expect(reportsApi.saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'id-cards-Grade-5-A.pdf'))
 

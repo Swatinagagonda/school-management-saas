@@ -162,6 +162,26 @@ class IdCardLooksTest {
         assertThat(view.staffLogoPosition()).isEqualTo("HEADER_LEFT");
     }
 
+    @Test
+    @DisplayName("the Print tab's look: the saved one by default, another for one print, a bad one refused")
+    void lookPickedForOnePrint() throws IOException {
+        assertThat(as(cards::savedLooks)).isEqualTo(new IdCardService.SavedLooks("CLASSIC", "CLASSIC"));
+        as(() -> design.save(chosen("MODERN_UPRIGHT", true, "CLASSIC", false)));
+        assertThat(as(cards::savedLooks).student()).isEqualTo("MODERN_UPRIGHT");
+
+        java.util.UUID section = school.sectionA().id();
+        // The saved look prints fronts and backs.
+        assertThat(pages(as(() -> cards.forSection(section).pdf()))).isEqualTo(2);
+        // Classic picked for this print: the front only, and nothing saved changes.
+        assertThat(pages(as(() -> cards.forSection(section, "CLASSIC").pdf()))).isEqualTo(1);
+        assertThat(as(design::get).look()).isEqualTo("MODERN_UPRIGHT");
+        // Modern sideways picked: still with the saved back.
+        assertThat(pages(as(() -> cards.forSection(section, "MODERN_SIDEWAYS").pdf()))).isEqualTo(2);
+        assertThat(as(() -> cards.previewForSection(section, "MODERN_SIDEWAYS").png())).startsWith(PNG);
+        assertThatThrownBy(() -> as(() -> cards.forSection(section, "FANCY")))
+                .isInstanceOf(BusinessRuleException.class);
+    }
+
     // =====================================================================
 
     private static Chosen chosen(String look, boolean back, String staffLook, boolean staffBack) {

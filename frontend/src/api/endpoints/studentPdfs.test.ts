@@ -44,6 +44,17 @@ describe('Student PDFs', () => {
     expect((await fetchSectionIdCards('sec-a')).fileName).toBe('id-cards.pdf')
   })
 
+  it('a section in a look picked on the Print tab asks for that look; none asks for the saved one (2026-11-30)', async () => {
+    const urls: string[] = []
+    answer((config) => {
+      urls.push(config.url!)
+      return { data: new Blob(['%PDF']), status: 200, statusText: 'OK', config, headers: new AxiosHeaders() }
+    })
+    await fetchSectionIdCards('sec-a', 'MODERN_SIDEWAYS')
+    await fetchSectionIdCards('sec-a')
+    expect(urls).toEqual(['/academics/sections/sec-a/id-cards?look=MODERN_SIDEWAYS', '/academics/sections/sec-a/id-cards'])
+  })
+
   it('previews: a picture ready for an <img>, with the totals the server sends', async () => {
     answer((config) => {
       const section = config.url === '/academics/sections/sec-a/id-cards/preview'

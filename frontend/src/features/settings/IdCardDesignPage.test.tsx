@@ -83,6 +83,7 @@ describe('ID card design (2026-11-30)', () => {
     for (const label of ['Class & section', 'Roll number', 'Blood group', 'Valid till']) expect(box(label)).toBeChecked()
     // Classic prints on the front only.
     expect(screen.getByRole('checkbox', { name: /Print the back side/ })).toBeDisabled()
+    expect(screen.getByText('Classic prints the front only.')).toBeInTheDocument()
     expect(await screen.findByRole('img', { name: 'Student ID card, front' })).toBeInTheDocument()
     expect(api.previewIdCardDesign).toHaveBeenCalledWith(DEFAULT, { kind: 'STUDENT', id: undefined, side: 'FRONT' })
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
