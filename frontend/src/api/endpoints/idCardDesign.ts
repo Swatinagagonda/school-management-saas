@@ -6,6 +6,9 @@ export type IdCardField =
   | 'EMPLOYEE_ID' | 'DEPARTMENT' | 'JOINING_DATE'
   | 'BLOOD_GROUP' | 'VALID_TILL'
 export type IdCardLogoPosition = 'HEADER_RIGHT' | 'HEADER_LEFT'
+/** How a card looks (2026-11-30): Classic, front only; or a Modern look, which may also print a back. */
+export type IdCardLook = 'CLASSIC' | 'MODERN_UPRIGHT' | 'MODERN_SIDEWAYS'
+export type IdCardKind = 'STUDENT' | 'STAFF'
 export type LogoCheck = 'OK' | 'MISSING' | 'LOW_QUALITY'
 
 /** A school's ID card design as chosen on the page. */
@@ -15,6 +18,13 @@ export interface IdCardDesignChoice {
   fields: IdCardField[]
   /** The details on staff cards. Never their phone, address, date of birth, salary or Aadhaar. */
   staffFields: IdCardField[]
+  /** Student cards' look, colour, logo corner and back side are the plain ones; staff cards have their own. */
+  look: IdCardLook
+  staffLook: IdCardLook
+  staffBrandColour: string
+  staffLogoPosition: IdCardLogoPosition
+  back: boolean
+  staffBack: boolean
 }
 
 /** The design page's view: the design, who last changed it, what may be chosen, how the logo will print. */
@@ -28,6 +38,7 @@ export interface IdCardDesignView extends IdCardDesignChoice {
     logoPositions: IdCardLogoPosition[]
     fields: IdCardField[]
     staffFields: IdCardField[]
+    looks: IdCardLook[]
   }
   logo: LogoCheck
 }
@@ -48,13 +59,14 @@ export async function resetIdCardDesign(): Promise<IdCardDesignView> {
   return data
 }
 
-/** Whose card a preview shows: a student's or a staff card, on this person or one the server picks. */
-export type IdCardPreviewOn = { kind: 'STUDENT' | 'STAFF'; id?: string }
+/** Whose card a preview shows: a student's or a staff card, on this person or one the server picks; which side. */
+export type IdCardPreviewOn = { kind: IdCardKind; id?: string; side?: 'FRONT' | 'BACK' }
 
-/** A card in a design that is not saved yet, as a data: URL. */
+/** One side of a card in a design that is not saved yet, as a data: URL. */
 export async function previewIdCardDesign(design: IdCardDesignChoice, on: IdCardPreviewOn = { kind: 'STUDENT' }): Promise<string> {
   const person = on.kind === 'STAFF' ? { staffId: on.id } : { studentId: on.id }
-  const { data } = await apiClient.post<Blob>('/settings/id-card-design/preview', { ...design, kind: on.kind, ...person },
+  const { data } = await apiClient.post<Blob>('/settings/id-card-design/preview',
+    { ...design, kind: on.kind, ...person, side: on.side ?? 'FRONT' },
     { responseType: 'blob', timeout: 60_000 })
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -62,6 +74,13 @@ export async function previewIdCardDesign(design: IdCardDesignChoice, on: IdCard
     reader.onerror = () => reject(reader.error ?? new Error('Could not read the preview'))
     reader.readAsDataURL(data)
   })
+}
+
+/** "Try print": one sample card on A4 in these choices, front and back, as a PDF. Saves nothing. */
+export async function tryPrintIdCardDesign(design: IdCardDesignChoice, kind: IdCardKind): Promise<Blob> {
+  const { data } = await apiClient.post<Blob>('/settings/id-card-design/try-print', { ...design, kind },
+    { responseType: 'blob', timeout: 60_000 })
+  return data
 }
 
 /** WCAG contrast of white writing on this colour, as the server checks it. */

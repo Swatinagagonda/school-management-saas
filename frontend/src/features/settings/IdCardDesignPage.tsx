@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, RotateCcw, Search, X } from 'lucide-react'
+import { Check, Printer, RotateCcw, Search, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '@/api/client'
@@ -10,14 +10,17 @@ import {
   previewIdCardDesign,
   resetIdCardDesign,
   saveIdCardDesign,
+  tryPrintIdCardDesign,
   type IdCardDesignChoice,
   type IdCardDesignView,
   type IdCardField,
+  type IdCardKind,
+  type IdCardLook,
   type LogoCheck,
 } from '@/api/endpoints/idCardDesign'
 import { fetchStaff } from '@/api/endpoints/staff'
 import { fetchStudents } from '@/api/endpoints/students'
-import { BackLink, PageContainer, PageHeader } from '@/components/layout/PageHeader'
+import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
@@ -29,6 +32,7 @@ import { useToast } from '@/components/ui/ToastProvider'
 import { useDebounced } from '@/hooks/useDebounced'
 import { cn } from '@/lib/cn'
 import { showDateTime } from '@/lib/dates'
+import { printPdf } from '@/lib/printPdf'
 import { useSaved } from '@/lib/useSaved'
 
 const FIELD_LABELS: Record<IdCardField, string> = {
@@ -67,21 +71,17 @@ export function LogoWarning({ check, linked = true }: { check: LogoCheck; linked
 }
 
 /**
- * The school's own ID card design: colour, logo corner, which details
- * print, and a preview on a real student before saving. What may be chosen
- * comes from the server, which also checks every save.
+ * ID cards › Design (owner, 2026-11-30): how student cards and, on their own tab, staff cards look. For each: the
+ * look (Classic, Modern upright, Modern sideways), the colour, the logo corner, the details, and whether the back
+ * prints. A live preview on a real card, Save, and Try print. What may be chosen comes from the server, which
+ * also checks every save. Classic stays until a school saves something else.
  */
 export function IdCardDesignPage() {
   const design = useQuery({ queryKey: ['settings', 'id-card-design'], queryFn: fetchIdCardDesign })
 
   return (
     <PageContainer>
-      {/* Since 2026-11-30 this page changes the Classic design only; the other designs are in ID cards › Design. */}
-      <BackLink to="/id-cards/design" className="mb-2">All card designs</BackLink>
-      <PageHeader
-        title="Classic card"
-        description="The colour, logo position and details of the Classic design, for student and staff cards."
-      />
+      <PageHeader title="ID card design" description="How your student and staff ID cards look." />
       {design.isPending && <Skeleton className="h-96 w-full" />}
       {design.isError && <ErrorState message="The ID card design could not be loaded." onRetry={() => void design.refetch()} />}
       {/* Fresh from each save or reset, so the form always starts from what is saved. */}
@@ -90,39 +90,74 @@ export function IdCardDesignPage() {
   )
 }
 
+const LOOKS: { look: IdCardLook; label: string; note: string }[] = [
+  { look: 'CLASSIC', label: 'Classic', note: 'The card printed until now. Front only.' },
+  { look: 'MODERN_UPRIGHT', label: 'Modern upright', note: 'A colour band and a large photo, standing.' },
+  { look: 'MODERN_SIDEWAYS', label: 'Modern sideways', note: 'Lying flat, the photo on the left.' },
+]
+
+/** Where each choice lives for student cards and for staff cards. */
+const KEYS = {
+  STUDENT: { colour: 'brandColour', logo: 'logoPosition', look: 'look', back: 'back', fields: 'fields' },
+  STAFF: { colour: 'staffBrandColour', logo: 'staffLogoPosition', look: 'staffLook', back: 'staffBack', fields: 'staffFields' },
+} as const
+
+function choiceOf(view: IdCardDesignView): IdCardDesignChoice {
+  return {
+    brandColour: view.brandColour, logoPosition: view.logoPosition, fields: view.fields, staffFields: view.staffFields,
+    look: view.look, staffLook: view.staffLook, staffBrandColour: view.staffBrandColour,
+    staffLogoPosition: view.staffLogoPosition, back: view.back, staffBack: view.staffBack,
+  }
+}
+
+function colourOk(hex: string) {
+  return HEX.test(hex) && contrastWithWhite(hex) >= MIN_CONTRAST
+}
+
 function DesignForm({ saved }: { saved: IdCardDesignView }) {
   const queryClient = useQueryClient()
   const confirm = useConfirm()
   const toast = useToast()
   const button = useSaved()
   const { can } = useAuth()
-  const [choice, setChoice] = useState<IdCardDesignChoice>({
-    brandColour: saved.brandColour, logoPosition: saved.logoPosition, fields: saved.fields,
-    staffFields: saved.staffFields,
-  })
+  const [choice, setChoice] = useState<IdCardDesignChoice>(() => choiceOf(saved))
   const [error, setError] = useState<string | null>(null)
-  const [kind, setKind] = useState<'STUDENT' | 'STAFF'>('STUDENT')
+  const [kind, setKind] = useState<IdCardKind>('STUDENT')
   const [student, setStudent] = useState<Person | null>(null)
   const [member, setMember] = useState<Person | null>(null)
   const person = kind === 'STAFF' ? member : student
+  const keys = KEYS[kind]
+  const colour = choice[keys.colour]
+  const look = choice[keys.look]
+  const back = choice[keys.back]
 
-  const colourOk = HEX.test(choice.brandColour) && contrastWithWhite(choice.brandColour) >= MIN_CONTRAST
-  const valid = colourOk && choice.fields.length > 0 && choice.staffFields.length > 0
-  const changed = choice.brandColour.toUpperCase() !== saved.brandColour.toUpperCase()
-    || choice.logoPosition !== saved.logoPosition
-    || choice.fields.join() !== saved.fields.join()
-    || choice.staffFields.join() !== saved.staffFields.join()
-  const ready = saved.choices.colours.find((c) => c.hex.toUpperCase() === choice.brandColour.toUpperCase())
+  const valid = colourOk(choice.brandColour) && colourOk(choice.staffBrandColour)
+    && choice.fields.length > 0 && choice.staffFields.length > 0
+  const changed = JSON.stringify(choice) !== JSON.stringify(choiceOf(saved))
+  const ready = saved.choices.colours.find((c) => c.hex.toUpperCase() === colour.toUpperCase())
 
   const debounced = useDebounced(choice, 350)
-  const preview = useQuery({
-    queryKey: ['settings', 'id-card-design', 'preview', debounced, kind, person?.id],
-    queryFn: () => previewIdCardDesign(debounced, { kind, id: person?.id }),
-    enabled: HEX.test(debounced.brandColour) && contrastWithWhite(debounced.brandColour) >= MIN_CONTRAST
-      && debounced.fields.length > 0 && debounced.staffFields.length > 0,
+  const previewable = colourOk(debounced.brandColour) && colourOk(debounced.staffBrandColour)
+    && debounced.fields.length > 0 && debounced.staffFields.length > 0
+  const front = useQuery({
+    queryKey: ['settings', 'id-card-design', 'preview', debounced, kind, person?.id, 'FRONT'],
+    queryFn: () => previewIdCardDesign(debounced, { kind, id: person?.id, side: 'FRONT' }),
+    enabled: previewable,
     placeholderData: keepPreviousData,
     retry: false,
   })
+  const showBack = debounced[KEYS[kind].back] && debounced[KEYS[kind].look] !== 'CLASSIC'
+  const backPicture = useQuery({
+    queryKey: ['settings', 'id-card-design', 'preview', debounced, kind, person?.id, 'BACK'],
+    queryFn: () => previewIdCardDesign(debounced, { kind, id: person?.id, side: 'BACK' }),
+    enabled: previewable && showBack,
+    placeholderData: keepPreviousData,
+    retry: false,
+  })
+
+  function set(patch: Partial<IdCardDesignChoice>) {
+    setChoice((c) => ({ ...c, ...patch }))
+  }
 
   function updated(view: IdCardDesignView) {
     queryClient.setQueryData(['settings', 'id-card-design'], view)
@@ -141,11 +176,16 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
     },
     onError: (err) => setError(errorText(err, 'Could not reset the design.')),
   })
+  const tryPrint = useMutation({
+    mutationFn: () => tryPrintIdCardDesign(choice, kind),
+    onSuccess: (pdf) => printPdf(pdf),
+    onError: (err) => setError(errorText(err, 'The sample card could not be made.')),
+  })
 
   async function onReset() {
     const ok = await confirm({
       title: 'Reset to the default design?',
-      description: 'Classic navy, the logo top right, and every detail on student and staff cards.',
+      description: 'Classic navy, the logo top right, every detail, front only, on student and staff cards.',
       confirmLabel: 'Reset to default',
     })
     if (ok) {
@@ -154,14 +194,24 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
     }
   }
 
-  function toggle(which: 'fields' | 'staffFields', field: IdCardField, on: boolean) {
+  function toggle(field: IdCardField, on: boolean) {
+    const which = keys.fields
     // Kept in the order the card prints them.
     const next = saved.choices[which].filter((f) => (f === field ? on : choice[which].includes(f)))
-    setChoice({ ...choice, [which]: next })
+    set({ [which]: next })
   }
 
   return (
     <div className="space-y-4">
+      <div role="tablist" aria-label="Whose cards" className="inline-flex rounded-lg border border-ink-200 bg-white p-1">
+        {(['STUDENT', 'STAFF'] as const).map((k) => (
+          <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)}
+            className={cn('rounded-md px-4 py-1.5 text-sm font-medium',
+              kind === k ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-ink-50')}>
+            {k === 'STUDENT' ? 'Student cards' : 'Staff cards'}
+          </button>
+        ))}
+      </div>
       <p className="text-sm text-ink-600" data-testid="last-changed">
         {saved.changedByName && saved.changedAt
           ? `Last changed by ${saved.changedByName} on ${showDateTime(saved.changedAt)}.`
@@ -169,15 +219,33 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
       </p>
       {error && <Alert tone="danger">{error}</Alert>}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <Card>
-          <CardHeader title="Your design" />
+          <CardHeader title={kind === 'STUDENT' ? 'Student cards' : 'Staff cards'} />
           <CardBody className="space-y-6">
             <fieldset>
-              <legend className="mb-2 text-sm font-medium text-ink-800">Brand colour</legend>
-              <div role="radiogroup" aria-label="Brand colour" className="flex flex-wrap gap-2">
+              <legend className="mb-2 text-sm font-medium text-ink-800">Look</legend>
+              <div role="radiogroup" aria-label="Look" className="grid gap-2 sm:grid-cols-3">
+                {LOOKS.map((l) => {
+                  const on = look === l.look
+                  return (
+                    <button key={l.look} type="button" role="radio" aria-checked={on}
+                      onClick={() => set(l.look === 'CLASSIC' ? { [keys.look]: l.look, [keys.back]: false } : { [keys.look]: l.look })}
+                      className={cn('rounded-lg border p-3 text-left',
+                        on ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-ink-200 hover:border-ink-300')}>
+                      <span className="block text-sm font-semibold text-ink-900">{l.label}</span>
+                      <span className="mt-0.5 block text-xs text-ink-600">{l.note}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend className="mb-2 text-sm font-medium text-ink-800">Colour</legend>
+              <div role="radiogroup" aria-label="Colour" className="flex flex-wrap gap-2">
                 {saved.choices.colours.map((c) => {
-                  const on = c.hex.toUpperCase() === choice.brandColour.toUpperCase()
+                  const on = c.hex.toUpperCase() === colour.toUpperCase()
                   return (
                     <button
                       key={c.hex}
@@ -186,7 +254,7 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
                       aria-checked={on}
                       aria-label={c.name}
                       title={c.name}
-                      onClick={() => setChoice({ ...choice, brandColour: c.hex })}
+                      onClick={() => set({ [keys.colour]: c.hex })}
                       className={cn('flex size-10 items-center justify-center rounded-full ring-offset-2 ring-offset-white',
                         on ? 'ring-2 ring-ink-900' : 'ring-1 ring-ink-200 hover:ring-ink-400')}
                       style={{ backgroundColor: c.hex }}
@@ -203,8 +271,8 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
                     <input
                       type="color"
                       aria-label="Pick a custom colour"
-                      value={HEX.test(choice.brandColour) ? choice.brandColour : '#000000'}
-                      onChange={(e) => setChoice({ ...choice, brandColour: e.target.value.toUpperCase() })}
+                      value={HEX.test(colour) ? colour : '#000000'}
+                      onChange={(e) => set({ [keys.colour]: e.target.value.toUpperCase() })}
                       className="h-10 w-12 cursor-pointer rounded border border-ink-200 bg-white"
                     />
                     {ready ? `${ready.name}, or pick your own` : 'Your own colour'}
@@ -212,16 +280,16 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
                   <div className="w-32">
                     <Input
                       label="Colour code"
-                      value={choice.brandColour}
-                      onChange={(e) => setChoice({ ...choice, brandColour: e.target.value.trim() })}
+                      value={colour}
+                      onChange={(e) => set({ [keys.colour]: e.target.value.trim() })}
                       maxLength={7}
                     />
                   </div>
                 </div>
               )}
-              {!colourOk && (
+              {!colourOk(colour) && (
                 <p className="mt-2 text-sm text-danger-700" role="alert">
-                  {HEX.test(choice.brandColour)
+                  {HEX.test(colour)
                     ? 'This colour is too light: the white writing on the band would be hard to read. Choose a darker colour.'
                     : 'Enter a colour code such as #0D2B54.'}
                 </p>
@@ -236,8 +304,8 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
                     <input
                       type="radio"
                       name="logo-position"
-                      checked={choice.logoPosition === p}
-                      onChange={() => setChoice({ ...choice, logoPosition: p })}
+                      checked={choice[keys.logo] === p}
+                      onChange={() => set({ [keys.logo]: p })}
                       className="size-4"
                     />
                     {p === 'HEADER_RIGHT' ? 'Top right' : 'Top left'}
@@ -246,20 +314,41 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
               </div>
             </fieldset>
 
-            <DetailBoxes
-              legend="Details on student cards"
-              note="The photo and name are always there. Date of birth, admission number and parents' details never are."
-              options={saved.choices.fields}
-              chosen={choice.fields}
-              onToggle={(f, on) => toggle('fields', f, on)}
-            />
-            <DetailBoxes
-              legend="Details on staff cards"
-              note="The photo, name and designation are always there, with STAFF along the bottom. Personal phone, home address, date of birth, salary and Aadhaar never are."
-              options={saved.choices.staffFields}
-              chosen={choice.staffFields}
-              onToggle={(f, on) => toggle('staffFields', f, on)}
-            />
+            {kind === 'STUDENT' ? (
+              <DetailBoxes
+                legend="Details"
+                note="The photo and name are always there. Date of birth, admission number and parents' details never are."
+                options={saved.choices.fields}
+                chosen={choice.fields}
+                onToggle={toggle}
+              />
+            ) : (
+              <DetailBoxes
+                legend="Details"
+                note="The photo, name and designation are always there. Personal phone, home address, date of birth, salary and Aadhaar never are."
+                options={saved.choices.staffFields}
+                chosen={choice.staffFields}
+                onToggle={toggle}
+              />
+            )}
+
+            <fieldset>
+              <legend className="sr-only">Back side</legend>
+              <label className={cn('flex items-start gap-3 text-sm', look === 'CLASSIC' && 'opacity-60')}>
+                <input type="checkbox" className="mt-0.5 size-4" checked={back} disabled={look === 'CLASSIC'}
+                  onChange={(e) => set({ [keys.back]: e.target.checked })} />
+                <span>
+                  <span className="font-medium text-ink-900">Print the back side</span>
+                  <span className="block text-xs text-ink-600">
+                    {look === 'CLASSIC'
+                      ? 'Classic prints on the front only. Choose a Modern look to print a back.'
+                      : kind === 'STAFF'
+                        ? "The school's return address, a signature line, and the staff member's QR code."
+                        : "The school's return address and a signature line."}
+                  </span>
+                </span>
+              </label>
+            </fieldset>
 
             <div className="flex flex-wrap justify-between gap-3 border-t border-ink-100 pt-4">
               <Button
@@ -271,14 +360,25 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
               >
                 Reset to default
               </Button>
-              <Button
-                onClick={() => { setError(null); save.mutate() }}
-                isLoading={save.isPending}
-                saved={button.saved}
-                disabled={!valid || !changed}
-              >
-                Save changes
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  onClick={() => { setError(null); tryPrint.mutate() }}
+                  isLoading={tryPrint.isPending}
+                  disabled={!valid}
+                  leftIcon={<Printer className="size-4" aria-hidden="true" />}
+                >
+                  Try print
+                </Button>
+                <Button
+                  onClick={() => { setError(null); save.mutate() }}
+                  isLoading={save.isPending}
+                  saved={button.saved}
+                  disabled={!valid || !changed}
+                >
+                  Save
+                </Button>
+              </div>
             </div>
           </CardBody>
         </Card>
@@ -287,38 +387,12 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
           <CardHeader title="Preview" />
           <CardBody className="space-y-3">
             <LogoWarning check={saved.logo} />
-            {can('staff:read') && (
-              <div role="radiogroup" aria-label="Preview a card for" className="grid grid-cols-2 gap-1 rounded-lg bg-ink-100 p-1">
-                {(['STUDENT', 'STAFF'] as const).map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    role="radio"
-                    aria-checked={kind === k}
-                    onClick={() => setKind(k)}
-                    className={cn('rounded-md px-3 py-1.5 text-sm font-medium',
-                      kind === k ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-600 hover:text-ink-900')}
-                  >
-                    {k === 'STUDENT' ? 'Student card' : 'Staff card'}
-                  </button>
-                ))}
-              </div>
-            )}
             {kind === 'STAFF'
-              ? <StaffPicker chosen={member} onChoose={setMember} />
+              ? (can('staff:read') && <StaffPicker chosen={member} onChoose={setMember} />)
               : <StudentPicker chosen={student} onChoose={setStudent} />}
-            <div data-fixed-colors className="flex justify-center rounded-lg border border-ink-200 bg-white p-3">
-              {preview.data ? (
-                <img
-                  src={preview.data}
-                  alt={`${kind === 'STAFF' ? 'Staff' : 'Student'} ID card preview${person ? ` for ${person.name}` : ''}`}
-                  className={cn('max-h-[28rem] w-auto shadow-sm transition-opacity', preview.isFetching && 'opacity-60')}
-                />
-              ) : preview.isError ? (
-                <p className="py-10 text-sm text-danger-700">{errorText(preview.error, 'The preview could not be made.')}</p>
-              ) : (
-                <Skeleton className="h-96 w-60" />
-              )}
+            <div data-fixed-colors className="flex flex-wrap items-start justify-center gap-3 rounded-lg border border-ink-200 bg-white p-3">
+              <PreviewPicture query={front} side="Front" kind={kind} person={person} />
+              {showBack && <PreviewPicture query={backPicture} side="Back" kind={kind} person={person} />}
             </div>
             {changed && <p className="text-xs text-ink-600">Not saved yet: only this preview has changed.</p>}
           </CardBody>
@@ -328,7 +402,28 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
   )
 }
 
-/** One set of detail tick boxes: a student's card's, or a staff card's. At least one stays ticked. */
+function PreviewPicture({ query, side, kind, person }: {
+  query: { data?: string; isError: boolean; isFetching: boolean; error: unknown }
+  side: 'Front' | 'Back'
+  kind: IdCardKind
+  person: Person | null
+}) {
+  if (query.data) {
+    return (
+      <figure className="space-y-1 text-center">
+        <img
+          src={query.data}
+          alt={`${kind === 'STAFF' ? 'Staff' : 'Student'} ID card, ${side.toLowerCase()}${person ? `, for ${person.name}` : ''}`}
+          className={cn('max-h-[24rem] w-auto shadow-sm transition-opacity', query.isFetching && 'opacity-60')}
+        />
+        <figcaption className="text-xs text-ink-500">{side}</figcaption>
+      </figure>
+    )
+  }
+  if (query.isError) return <p className="py-10 text-sm text-danger-700">{errorText(query.error, 'The preview could not be made.')}</p>
+  return <Skeleton className="h-80 w-52" />
+}
+
 function DetailBoxes({ legend, note, options, chosen, onToggle }: {
   legend: string
   note: string

@@ -41,7 +41,8 @@ public class IdCardDesignService {
      * who last changed it, what may be chosen, and how the logo will print.
      */
     public record DesignView(String brandColour, String logoPosition, List<String> fields,
-                             List<String> staffFields, boolean isDefault,
+                             List<String> staffFields, String look, String staffLook, String staffBrandColour,
+                             String staffLogoPosition, boolean back, boolean staffBack, boolean isDefault,
                              String changedByName, Instant changedAt, Choices choices,
                              IdCardService.LogoCheck logo) {
     }
@@ -81,18 +82,20 @@ public class IdCardDesignService {
         return store(school(), IdCardDesignPolicy.DEFAULT, DESIGN_RESET);
     }
 
-    /** A card in a design that is not saved yet, for the chosen student or one picked for the purpose. */
+    /**
+     * One side of a card in a design that is not saved yet: a student's or a staff card, on the chosen person or
+     * one picked for the purpose.
+     */
     @Transactional(readOnly = true)
-    public IdCardService.IdCardPreviewImage preview(Chosen chosen, UUID studentId) {
-        Chosen checked = policy.check(school(), chosen);
-        return idCards.previewWith(policy.template(checked), studentId);
+    public IdCardService.IdCardPreviewImage preview(Chosen chosen, BuiltInDesigns.Kind kind, UUID personId,
+                                                    IdCardLayoutPdf.Side side) {
+        return idCards.previewDesign(policy.check(school(), chosen), kind, personId, side);
     }
 
-    /** A staff card in a design that is not saved yet, for the chosen member of staff or one picked. */
+    /** "Try print": one sample card on A4, front and back, exactly as the cards will print in these choices. */
     @Transactional(readOnly = true)
-    public IdCardService.IdCardPreviewImage previewStaff(Chosen chosen, UUID staffId) {
-        Chosen checked = policy.check(school(), chosen);
-        return idCards.previewStaffWith(policy.template(checked), staffId);
+    public byte[] tryPrint(Chosen chosen, BuiltInDesigns.Kind kind) {
+        return idCards.tryPrint(policy.check(school(), chosen), kind);
     }
 
     // =====================================================================
@@ -101,7 +104,8 @@ public class IdCardDesignService {
         Map<String, Object> before = describe(current(school));
         User user = users.findById(currentUser.id()).orElseThrow();
         school.setIdCardDesign(new IdCardDesign(design.brandColour(), design.logoPosition(), design.fields(),
-                design.staffFields(), user.getId(), user.fullName(), Instant.now()));
+                design.staffFields(), user.getId(), user.fullName(), Instant.now(), design.look(), design.staffLook(),
+                design.staffBrandColour(), design.staffLogoPosition(), design.back(), design.staffBack()));
         schools.save(school);
         audit.record(action, "SCHOOL", school.getUuid().toString(), before, describe(design));
         log.info("School {}: ID card design {} by user {}", school.getId(),
@@ -113,16 +117,14 @@ public class IdCardDesignService {
         Chosen design = current(school);
         IdCardDesign saved = school.getIdCardDesign();
         return new DesignView(design.brandColour(), design.logoPosition(), design.fields(), design.staffFields(),
-                design.equals(IdCardDesignPolicy.DEFAULT),
+                design.look(), design.staffLook(), design.staffBrandColour(), design.staffLogoPosition(),
+                design.back(), design.staffBack(), design.equals(IdCardDesignPolicy.DEFAULT),
                 saved == null ? null : saved.changedByName(), saved == null ? null : saved.changedAt(),
                 policy.choices(school), idCards.logoCheck());
     }
 
-    private static Chosen current(School school) {
-        IdCardDesign saved = school.getIdCardDesign();
-        return saved == null ? IdCardDesignPolicy.DEFAULT
-                : new Chosen(saved.brandColour(), saved.logoPosition(), saved.fields(),
-                        saved.staffFields().isEmpty() ? null : saved.staffFields());
+    private Chosen current(School school) {
+        return policy.current(school);
     }
 
     private static Map<String, Object> describe(Chosen design) {
@@ -131,6 +133,12 @@ public class IdCardDesignService {
         values.put("logoPosition", design.logoPosition());
         values.put("fields", design.fields());
         values.put("staffFields", design.staffFields());
+        values.put("look", design.look());
+        values.put("staffLook", design.staffLook());
+        values.put("staffBrandColour", design.staffBrandColour());
+        values.put("staffLogoPosition", design.staffLogoPosition());
+        values.put("back", design.back());
+        values.put("staffBack", design.staffBack());
         return values;
     }
 
