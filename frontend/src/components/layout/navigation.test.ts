@@ -66,6 +66,8 @@ const BEFORE: ({ label: string; to: string } & Rule)[] = [
   // Added 2026-11-28 (owner): AI for three portals, its own menu link (not a Settings tab), managed by the school
   // admin; ai:configure since V65 (2026-11-30), switched by the principal under Admin access.
   { label: 'AI', to: '/ai', permission: 'ai:configure' },
+  // Added 2026-11-30 (owner): Admin access, for the principal (role:manage, moved to the principal by V65).
+  { label: 'Admin access', to: '/admin-access', permission: 'role:manage' },
 ]
 
 /** The system roles' permissions, as the database grants them (V3 to V46). */
@@ -109,8 +111,8 @@ describe('The shorter menu loses nothing', () => {
     }
   }
 
-  it('is shorter: 38 menu links became 19, and the admin sees 18 (20 with Homework, 2026-11-06; the admin has none; 21 and 19 with Help, 2026-11-07; 22 and 20 with AI, 2026-11-28; 23 and 21 with ID cards, 2026-11-30)', () => {
-    expect(NAV_GROUPS.flatMap((g) => g.items)).toHaveLength(23)
+  it('is shorter: 38 menu links became 19, and the admin sees 18 (20 with Homework, 2026-11-06; the admin has none; 21 and 19 with Help, 2026-11-07; 22 and 20 with AI, 2026-11-28; 23 and 21 with ID cards, 2026-11-30; 24 with Admin access, which only the principal sees)', () => {
+    expect(NAV_GROUPS.flatMap((g) => g.items)).toHaveLength(24)
     const admin = (p: string) => ROLES.SCHOOL_ADMIN!.includes(p)
     expect(visibleGroups(admin, false).flatMap((g) => g.items)).toHaveLength(21)
   })
@@ -173,5 +175,20 @@ describe('ID cards in the menu', () => {
   it('the design is no longer a Settings tab', () => {
     const settings = NAV_GROUPS.flatMap((g) => g.items).find((i) => i.label === 'Settings')!
     expect(settings.tabs!.map((t) => t.to)).not.toContain('/settings/id-card-design')
+  })
+})
+
+/** Admin access is the principal's alone (owner, 2026-11-30). */
+describe('Admin access in the menu', () => {
+  const labels = (role: string) => {
+    const can = (p: string) => ROLE_PERMISSIONS[role]!.includes(p)
+    return visibleGroups(can, true).flatMap((g) => g.items).map((i) => i.label)
+  }
+
+  it('the principal has it; the school admin, the clerk, the accountant and a teacher do not', () => {
+    expect(labels('PRINCIPAL')).toContain('Admin access')
+    for (const role of ['SCHOOL_ADMIN', 'OFFICE_CLERK', 'ACCOUNTANT', 'TEACHER', 'STAFF']) {
+      expect(labels(role), role).not.toContain('Admin access')
+    }
   })
 })
