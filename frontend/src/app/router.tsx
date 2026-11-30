@@ -1,6 +1,6 @@
 import { lazy, Suspense, type ComponentType } from 'react'
 import { RoleOnly } from '@/components/layout/RoleOnly'
-import { createBrowserRouter, Outlet } from 'react-router-dom'
+import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
 import { NotFoundPage } from '@/components/layout/NotFoundPage'
 import { LoginPage } from '@/features/auth/LoginPage'
@@ -117,6 +117,7 @@ const InboxPage = page(() => import('@/features/notifications/InboxPage'), 'Inbo
 const SchoolProfilePage = page(() => import('@/features/settings/SchoolProfilePage'), 'SchoolProfilePage')
 const CampusesPage = page(() => import('@/features/settings/CampusesPage'), 'CampusesPage')
 const SessionsPage = page(() => import('@/features/settings/SessionsPage'), 'SessionsPage')
+const IdCardsPrintPage = page(() => import('@/features/idcards/IdCardsPrintPage'), 'IdCardsPrintPage')
 const IdCardDesignPage = page(() => import('@/features/settings/IdCardDesignPage'), 'IdCardDesignPage')
 const DocumentsSettingsPage = page(() => import('@/features/settings/DocumentsSettingsPage'), 'DocumentsSettingsPage')
 const AiSettingsPage = page(() => import('@/features/settings/AiSettingsPage'), 'AiSettingsPage')
@@ -361,7 +362,10 @@ export const router = createBrowserRouter([
       { path: 'notifications', element: <InboxPage /> },
 
       { path: 'settings/school', element: <RoleOnly permission="school:read"><SchoolProfilePage /></RoleOnly> },
-      { path: 'settings/id-card-design', element: <RoleOnly permission="school:configure"><IdCardDesignPage /></RoleOnly> },
+      { path: 'id-cards', element: <RoleOnly permission="id_card:bulk"><IdCardsPrintPage /></RoleOnly> },
+      { path: 'id-cards/design', element: <RoleOnly permission="school:configure"><IdCardDesignPage /></RoleOnly> },
+      // The design was Settings › ID card design until 2026-11-30: old links still arrive.
+      { path: 'settings/id-card-design', element: <Navigate to="/id-cards/design" replace /> },
       { path: 'settings/documents', element: <DocumentsSettingsPage /> },
       { path: 'help', element: <HelpPage /> },
       // Super Admin (2026-11-07): a platform account only; the server checks platform:manage on every call.

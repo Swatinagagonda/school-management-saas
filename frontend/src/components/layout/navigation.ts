@@ -147,6 +147,12 @@ export const NAV_GROUPS: NavGroup[] = [
         { label: 'Past students', to: '/students/former', icon: UserMinus, permission: 'student:read' },
       ]),
       { label: 'Enquiries', to: '/enquiries', icon: Inbox, permission: 'enquiry:read' },
+      // ID cards, their own menu link (owner, 2026-11-30): printing for whoever prints a section's cards, the
+      // design for the school admin. The design was a Settings tab before.
+      tabbed('ID cards', IdCard, [
+        { label: 'Print', to: '/id-cards', icon: IdCard, permission: 'id_card:bulk' },
+        { label: 'Design', to: '/id-cards/design', icon: IdCard, permission: 'school:configure' },
+      ]),
       tabbed('Attendance', ClipboardCheck, [
         { label: 'Attendance', to: '/attendance', icon: ClipboardCheck, permission: 'attendance:read' },
         { label: 'Monthly attendance', to: '/attendance/register', icon: CalendarDays, permission: 'attendance:read' },
@@ -237,7 +243,6 @@ export const NAV_GROUPS: NavGroup[] = [
       tabbed('Settings', Settings, [
         { label: 'School profile', to: '/settings/school', icon: School, permission: 'school:read' },
         { label: 'Campuses', to: '/settings/campuses', icon: Building2, permission: 'school:read' },
-        { label: 'ID card design', to: '/settings/id-card-design', icon: IdCard, permission: 'school:configure' },
         { label: 'Documents', to: '/settings/documents', icon: FileCheck2, permission: 'school:configure' },
         // academics:manage, not academics:read: a principal needs the read
         // permission to monitor, and it would otherwise put this settings page
