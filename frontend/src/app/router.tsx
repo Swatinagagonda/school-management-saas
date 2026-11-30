@@ -120,6 +120,7 @@ const SessionsPage = page(() => import('@/features/settings/SessionsPage'), 'Ses
 const IdCardsPrintPage = page(() => import('@/features/idcards/IdCardsPrintPage'), 'IdCardsPrintPage')
 const IdCardDesignPage = page(() => import('@/features/settings/IdCardDesignPage'), 'IdCardDesignPage')
 const DocumentsSettingsPage = page(() => import('@/features/settings/DocumentsSettingsPage'), 'DocumentsSettingsPage')
+const AdminAccessPage = page(() => import('@/features/adminaccess/AdminAccessPage'), 'AdminAccessPage')
 const AiSettingsPage = page(() => import('@/features/settings/AiSettingsPage'), 'AiSettingsPage')
 const QuestionPaperPrintPage = page(() => import('@/features/ai/QuestionPaperPrintPage'), 'QuestionPaperPrintPage')
 const HelpPage = page(() => import('@/features/help/HelpPage'), 'HelpPage')
@@ -381,6 +382,8 @@ export const router = createBrowserRouter([
       { path: 'settings/sessions', element: <SessionsPage /> },
       { path: 'settings/parent-alerts', element: <RoleOnly permission="messaging:manage"><ParentAlertsSettingsPage /></RoleOnly> },
       { path: 'messages', element: <RoleOnly permission="messaging:manage"><MessagesPage /></RoleOnly> },
+      // The principal chooses what each school admin may use (2026-11-30).
+      { path: 'admin-access', element: <RoleOnly permission="role:manage"><AdminAccessPage /></RoleOnly> },
       { path: 'ai', element: <RoleOnly permission="ai:configure"><AiSettingsPage /></RoleOnly> },
       { path: 'settings/online-payments', element: <RoleOnly permission="payment_gateway:manage"><OnlinePaymentsPage /></RoleOnly> },
 

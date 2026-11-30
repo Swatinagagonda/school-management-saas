@@ -52,6 +52,7 @@ import {
   Package,
   Settings2,
   Sparkles,
+  UserCog,
 } from 'lucide-react'
 
 /**
@@ -245,6 +246,8 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       // AI for three portals (owner, 2026-11-28): its own link, not a Settings tab; the school admin, with the
       // ai:configure, switched by the principal under Admin access. Before Settings, so Help stays last and Settings just above it.
+      // Admin access (owner, 2026-11-30): the principal chooses which features each school admin may use.
+      { label: 'Admin access', to: '/admin-access', icon: UserCog, permission: 'role:manage' },
       { label: 'AI', to: '/ai', icon: Sparkles, permission: 'ai:configure' },
       tabbed('Settings', Settings, [
         { label: 'School profile', to: '/settings/school', icon: School, permission: 'school:read' },
