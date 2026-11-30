@@ -85,6 +85,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DisplayName("Exams")
 class ExamServiceTest {
 
+    @Autowired private com.schoolmanagement.iam.access.AdminAccessService adminAccess;
     @Autowired private ExamService exams;
     @Autowired private MarksService marks;
     @Autowired private PapersToMarkService papersToMark;
@@ -165,7 +166,12 @@ class ExamServiceTest {
                     local + "+" + UUID.randomUUID().toString().substring(0, 8) + "@school.test",
                     passwordEncoder.encode("IrrelevantPass12345"), "Test", roleCode);
             user.addRole(role);
-            return userRepository.save(user).getId();
+            Long created = userRepository.save(user).getId();
+            if ("SCHOOL_ADMIN".equals(roleCode)) {
+                // As a school's first admin has when it registers (V65, 2026-11-30): everything switched on.
+                adminAccess.grantEverything(created);
+            }
+            return created;
         });
         signInAsExisting(userId);
         return userId;

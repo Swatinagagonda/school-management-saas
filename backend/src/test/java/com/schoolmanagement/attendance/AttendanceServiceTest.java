@@ -83,6 +83,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DisplayName("Attendance")
 class AttendanceServiceTest {
 
+    @Autowired private com.schoolmanagement.iam.access.AdminAccessService adminAccess;
     @Autowired private AttendanceService attendance;
     @Autowired private AttendanceCalendarService calendar;
     @Autowired private AcademicStructureService structure;
@@ -157,7 +158,12 @@ class AttendanceServiceTest {
                     emailLocalPart + "+" + UUID.randomUUID().toString().substring(0, 8) + "@school.test",
                     passwordEncoder.encode("IrrelevantPass12345"), "Test", roleCode);
             user.addRole(role);
-            return userRepository.save(user).getId();
+            Long created = userRepository.save(user).getId();
+            if ("SCHOOL_ADMIN".equals(roleCode)) {
+                // As a school's first admin has when it registers (V65, 2026-11-30): everything switched on.
+                adminAccess.grantEverything(created);
+            }
+            return created;
         });
 
         User loaded = as(() -> userRepository.findByIdWithRolesAndPermissions(userId).orElseThrow());

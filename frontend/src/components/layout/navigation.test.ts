@@ -56,15 +56,16 @@ const BEFORE: ({ label: string; to: string } & Rule)[] = [
   { label: 'Campuses', to: '/settings/campuses', permission: 'school:read' },
   // Moved 2026-11-30 (owner): ID cards are their own menu link, Print and Design; the design left Settings.
   { label: 'Print', to: '/id-cards', permission: 'id_card:bulk' },
-  { label: 'Design', to: '/id-cards/design', permission: 'school:configure' },
+  // id_card:design since V65 (2026-11-30), so the principal can switch ID cards apart from Settings.
+  { label: 'Design', to: '/id-cards/design', permission: 'id_card:design' },
   // Added 2026-11-06 (owner): the school's own list of documents it collects.
   { label: 'Documents', to: '/settings/documents', permission: 'school:configure' },
   { label: 'Academic sessions', to: '/settings/sessions', permission: 'academics:manage' },
   { label: 'Parent alerts', to: '/settings/parent-alerts', permission: 'messaging:manage' },
   { label: 'Online payments', to: '/settings/online-payments', permission: 'payment_gateway:manage' },
   // Added 2026-11-28 (owner): AI for three portals, its own menu link (not a Settings tab), managed by the school
-  // admin with the existing school:configure.
-  { label: 'AI', to: '/ai', permission: 'school:configure' },
+  // admin; ai:configure since V65 (2026-11-30), switched by the principal under Admin access.
+  { label: 'AI', to: '/ai', permission: 'ai:configure' },
 ]
 
 /** The system roles' permissions, as the database grants them (V3 to V46). */
@@ -138,16 +139,16 @@ describe('Help in the menu', () => {
 
 /** AI is its own link for the school admin, not a Settings tab (owner, 2026-11-28). */
 describe('AI in the menu', () => {
-  it('is a menu link of its own, just above Settings, for whoever has school:configure', () => {
+  it('is a menu link of its own, just above Settings, for whoever has ai:configure', () => {
     const admin = (p: string) => ROLE_PERMISSIONS.SCHOOL_ADMIN!.includes(p)
     const items = visibleGroups(admin, true).flatMap((g) => g.items)
     const ai = items.findIndex((i) => i.label === 'AI')
-    expect(items[ai]).toMatchObject({ to: '/ai', permission: 'school:configure' })
+    expect(items[ai]).toMatchObject({ to: '/ai', permission: 'ai:configure' })
     expect(items[ai + 1]!.label).toBe('Settings')
     expect(items[ai + 1]!.tabs!.map((t) => t.label)).not.toContain('AI')
   })
 
-  it('is not in the menu without school:configure', () => {
+  it('is not in the menu without ai:configure', () => {
     for (const role of ['PRINCIPAL', 'TEACHER', 'ACCOUNTANT', 'OFFICE_CLERK']) {
       const can = (p: string) => ROLE_PERMISSIONS[role]!.includes(p)
       expect(visibleGroups(can, true).flatMap((g) => g.items).map((i) => i.label), role).not.toContain('AI')

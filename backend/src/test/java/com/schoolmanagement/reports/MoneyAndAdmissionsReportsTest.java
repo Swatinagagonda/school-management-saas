@@ -93,6 +93,7 @@ class MoneyAndAdmissionsReportsTest {
 
     private static final LocalDate START = LocalDate.of(2026, 4, 1);
 
+    @Autowired private com.schoolmanagement.iam.access.AdminAccessService adminAccess;
     @Autowired private ReportService reports;
     @Autowired private AcademicStructureService academics;
     @Autowired private StudentService students;
@@ -343,7 +344,12 @@ class MoneyAndAdmissionsReportsTest {
             User user = new User(school, roleCode.toLowerCase() + "+" + UUID.randomUUID().toString().substring(0, 8)
                     + "@school.test", passwordEncoder.encode("IrrelevantPass12345"), "Office", "Admin");
             user.addRole(role);
-            return userRepository.save(user).getId();
+            Long created = userRepository.save(user).getId();
+            if ("SCHOOL_ADMIN".equals(roleCode)) {
+                // As a school's first admin has when it registers (V65, 2026-11-30): everything switched on.
+                adminAccess.grantEverything(created);
+            }
+            return created;
         });
         UserPrincipal principal = UserPrincipal.from(
                 in(school, () -> userRepository.findByIdWithRolesAndPermissions(userId).orElseThrow()));

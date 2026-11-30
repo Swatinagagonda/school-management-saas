@@ -1,16 +1,16 @@
-/** Each system role's permissions, as the database seeds them (read 2026-10-31; teachers' homework added by V45 and V46, 2026-11-06, and a custom scan-only role. */
+/** Each system role's permissions, as the database seeds them (read 2026-10-31; teachers' homework added by V45 and V46, 2026-11-06; V65, 2026-11-30: the admin gains id_card:design and ai:configure and loses role:manage, the principal gains it), and a custom scan-only role. */
 export const ROLE_PERMISSIONS: Record<string, string[]> = {
   SCHOOL_ADMIN: ['academics:manage', 'academics:read', 'attendance:mark', 'attendance:read', 'dashboard:admin',
     'dashboard:finance', 'dashboard:teacher', 'enquiry:manage', 'enquiry:read', 'exam:manage', 'expense:manage',
-    'fee:collect', 'fee:generate', 'fee:manage', 'fee:reverse', 'fee:waive', 'id_card:bulk', 'invoice:read',
+    'fee:collect', 'fee:generate', 'fee:manage', 'fee:reverse', 'fee:waive', 'ai:configure', 'id_card:bulk', 'id_card:design', 'invoice:read',
     'invoice:void', 'leave:approve', 'leave:request', 'marks:correct', 'marks:enter', 'marks:publish',
     'messaging:manage', 'notice:manage', 'notice:read', 'payment_gateway:manage', 'payroll:manage', 'payroll:read',
-    'portal:manage', 'report:academic', 'report:financial', 'result:read', 'role:manage', 'school:configure',
+    'portal:manage', 'report:academic', 'report:financial', 'result:read', 'school:configure',
     'school:read', 'staff:create', 'staff:delete', 'staff:read', 'staff:update', 'staff_attendance:mark',
     'staff_attendance:read', 'staff_card:verify', 'student:create', 'student:delete', 'student:read',
     'student:update', 'timetable:manage', 'timetable:read', 'user:manage', 'user:read'],
   PRINCIPAL: ['academics:read', 'attendance:read', 'dashboard:principal', 'enquiry:read', 'id_card:bulk',
-    'invoice:read', 'leave:approve', 'leave:request', 'marks:correct', 'notice:read', 'payroll:read',
+    'invoice:read', 'leave:approve', 'leave:request', 'marks:correct', 'notice:read', 'payroll:read', 'role:manage',
     'report:academic', 'report:financial', 'result:read', 'staff:read', 'staff_attendance:read', 'staff_card:verify',
     'student:read', 'timetable:read'],
   OFFICE_CLERK: ['academics:read', 'dashboard:clerk', 'enquiry:manage', 'enquiry:read', 'id_card:bulk',
