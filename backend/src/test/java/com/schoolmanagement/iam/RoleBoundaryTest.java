@@ -288,6 +288,8 @@ class RoleBoundaryTest {
                     "result:read", "timetable:read", "invoice:read", "payroll:read",
                     "notice:read", "staff_attendance:read", "report:academic",
                     "report:financial", "marks:correct", "dashboard:principal",
+                    // The school's money on the dashboard now needs it (V68); the principal saw it before, so keeps it.
+                    "dashboard:finance",
                     "enquiry:read",
                     // Which features each school admin may use (V65, owner 2026-11-30).
                     "role:manage",
@@ -375,7 +377,9 @@ class RoleBoundaryTest {
             "fee:manage", "fee:generate", "fee:collect", "fee:waive", "fee:reverse",
             "invoice:void", "expense:manage", "payroll:manage",
             // Other roles' dashboards and the family portal
-            "dashboard:admin", "dashboard:teacher", "dashboard:finance",
+            "dashboard:admin", "dashboard:teacher",
+            // A school admin's own collection on the dashboard (V68), switched by the principal
+            "dashboard:own_collection",
             "portal:parent", "portal:student", "portal:fees",
             // Homework is the teachers' (V45, V46: owner 2026-11-06): not the principal's, not the clerk's
             "homework:post", "homework:read");

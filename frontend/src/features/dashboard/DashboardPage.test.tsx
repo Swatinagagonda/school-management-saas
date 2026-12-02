@@ -13,22 +13,26 @@ import type { ClassBoard, ClassFees, Dashboard, MoneyFigures, StaffDayBoard } fr
 import { ToastProvider } from '@/components/ui/ToastProvider'
 import { DashboardPage } from './DashboardPage'
 
-const auth = vi.hoisted(() => ({ permissions: [] as string[] }))
+const auth = vi.hoisted(() => ({ permissions: [] as string[], campusId: null as string | null }))
 
 vi.mock('@/features/auth/AuthProvider', () => ({
   useAuth: () => ({
-    user: { firstName: 'Nadia', schoolName: 'Green Valley', roles: [], permissions: auth.permissions },
+    user: { firstName: 'Nadia', schoolName: 'Green Valley', roles: [], permissions: auth.permissions, campusId: auth.campusId },
     can: (permission: string) => auth.permissions.includes(permission),
   }),
 }))
 
 vi.mock('@/api/endpoints/schoolAdmin', () => ({ fetchDashboard: vi.fn() }))
+vi.mock('@/features/scope/useCampusScope', () => ({
+  useCampusScope: () => ({ campusId: auth.campusId ?? '', setCampusId: () => {}, campuses: [{ id: 'c-north', name: 'North', code: 'N', primary: false, active: true }], hasChoice: false }),
+}))
 vi.mock('@/api/endpoints/dashboard', () => ({
   fetchMoneyFigures: vi.fn(),
   fetchStudentFigures: vi.fn(),
   fetchStaffFigures: vi.fn(),
   fetchClassBoard: vi.fn(),
   fetchClassFees: vi.fn(),
+  fetchMyCollection: vi.fn(),
 }))
 vi.mock('@/api/endpoints/staffAttendance', () => ({ fetchStaffDay: vi.fn() }))
 vi.mock('@/api/endpoints/finance', () => ({ fetchCollectionSummary: vi.fn(), fetchPayments: vi.fn() }))
@@ -196,7 +200,7 @@ describe('Dashboard', () => {
 
   it('gives an administrator people, money, charts, class fees and the staff ring', async () => {
     auth.permissions = [
-      'dashboard:admin', 'student:read', 'staff:read', 'attendance:read', 'report:financial', 'invoice:read',
+      'dashboard:admin', 'student:read', 'staff:read', 'attendance:read', 'report:financial', 'dashboard:finance', 'invoice:read',
       'notice:read', 'fee:collect', 'staff_attendance:read', 'staff_attendance:mark',
     ]
 
@@ -276,7 +280,7 @@ describe('Dashboard', () => {
   })
 
   it('gives an accountant the fees class by class without asking for registers', async () => {
-    auth.permissions = ['student:read', 'staff:read', 'report:financial', 'invoice:read', 'notice:read']
+    auth.permissions = ['student:read', 'staff:read', 'report:financial', 'dashboard:finance', 'invoice:read', 'notice:read']
 
     renderDashboard()
 
@@ -300,8 +304,31 @@ describe('Dashboard', () => {
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 
+  it("a branch admin's money card says it is their campus only (2026-12-01)", async () => {
+    auth.permissions = ['report:financial', 'dashboard:finance']
+    auth.campusId = 'c-north'
+    renderDashboard()
+    await openFigures()
+    expect(await screen.findByText(/North campus only/)).toBeInTheDocument()
+    auth.campusId = null
+  })
+
+  it("Self collection (Admin access, 2026-12-01): only the admin's own takings, and no school money", async () => {
+    auth.permissions = ['dashboard:own_collection', 'report:financial']
+    vi.mocked(dashboardApi).fetchMyCollection.mockResolvedValue({
+      today: '2026-12-01', yearStart: '2026-04-01', collected: { today: '1000.50', month: '2500.00', year: '12000.00' },
+    })
+
+    renderDashboard()
+
+    expect(await screen.findByRole('heading', { name: 'My collection' })).toBeInTheDocument()
+    expect(await screen.findByText('Only the fees you collected. A reversed receipt is taken off.')).toBeInTheDocument()
+    expect(vi.mocked(dashboardApi).fetchMoneyFigures).not.toHaveBeenCalled()
+    expect(vi.mocked(dashboardApi).fetchClassFees).not.toHaveBeenCalled()
+  })
+
   it('says so when nothing was recorded in twelve months, rather than drawing empty bars', async () => {
-    auth.permissions = ['report:financial']
+    auth.permissions = ['report:financial', 'dashboard:finance']
     vi.mocked(dashboardApi).fetchMoneyFigures.mockResolvedValue({
       ...money,
       months: months.map((m) => ({ ...m, income: '0.00', expenses: '0.00', billed: '0.00', paid: '0.00', unpaid: '0.00' })),
@@ -315,7 +342,7 @@ describe('Dashboard', () => {
 
   it('folds the long figures under "School figures", says what is inside, and remembers it open', async () => {
     auth.permissions = [
-      'dashboard:admin', 'student:read', 'staff:read', 'attendance:read', 'report:financial', 'invoice:read', 'notice:read',
+      'dashboard:admin', 'student:read', 'staff:read', 'attendance:read', 'report:financial', 'dashboard:finance', 'invoice:read', 'notice:read',
     ]
     renderDashboard()
     const toggle = await screen.findByRole('button', { name: /School figures/ })
@@ -334,11 +361,11 @@ describe('Dashboard', () => {
 
   it('every card a role saw before is still on its dashboard, open or under School figures', async () => {
     const roles: Record<string, [permissions: string[], cards: string[]]> = {
-      admin: [['dashboard:admin', 'student:read', 'staff:read', 'attendance:read', 'attendance:mark', 'report:financial',
+      admin: [['dashboard:admin', 'student:read', 'staff:read', 'attendance:read', 'attendance:mark', 'report:financial', 'dashboard:finance',
         'invoice:read', 'notice:read', 'staff_attendance:read', 'staff_attendance:mark', 'fee:collect'],
         ['Students today', 'Staff today', 'Quick links', 'Needs your attention', 'Notice board', 'Class by class',
           'Income and expenses', 'Twelve months', 'Recent payments']],
-      accountant: [['student:read', 'staff:read', 'report:financial', 'invoice:read', 'notice:read', 'fee:collect'],
+      accountant: [['student:read', 'staff:read', 'report:financial', 'dashboard:finance', 'invoice:read', 'notice:read', 'fee:collect'],
         ['Quick links', 'Needs your attention', 'Notice board', 'Class by class', 'Income and expenses', 'Twelve months', 'Recent payments']],
       teacher: [['student:read', 'attendance:read', 'attendance:mark', 'notice:read'],
         ['Students today', 'Needs your attention', 'Notice board', 'Class by class']],
