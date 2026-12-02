@@ -25,6 +25,7 @@ import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States'
 import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table'
 import { useToast } from '@/components/ui/ToastProvider'
 import { cn } from '@/lib/cn'
+import { noCampusWarning, splitName, summary } from './adminAccessText'
 import { downloadCsv, downloadExcel, printTable, type ExportRequest } from '@/lib/tableExport'
 
 const BASICS = 'Always on: the dashboard, notices, their own leave, student attendance, and the read-only student, staff, class and timetable lists.'
@@ -33,12 +34,6 @@ function errorText(err: unknown, fallback: string) {
   return err instanceof ApiError ? err.message : fallback
 }
 
-/** What an admin has, in a few words, for the table. */
-export function summary(admin: AdminAccessAdmin, total: number): string {
-  if (admin.everything) return 'Everything'
-  const count = admin.features.length
-  return count === 0 ? 'Only the basics' : `${count} of ${total} permissions`
-}
 
 /**
  * Administration › Admin access. The principal chooses which features each school admin may use (2026-11-30).
@@ -364,12 +359,6 @@ function Toggle({ label, checked, disabled, onChange }: {
 
 const EMPTY = { name: '', email: '', phone: '', password: '' }
 
-/** "Bilal Office" → first name "Bilal", last name "Office"; one word is a first name only. */
-export function splitName(name: string): { firstName: string; lastName: string } {
-  const words = name.trim().split(/\s+/).filter(Boolean)
-  if (words.length <= 1) return { firstName: words[0] ?? '', lastName: '' }
-  return { firstName: words.slice(0, -1).join(' '), lastName: words[words.length - 1]! }
-}
 
 function AddAdminModal({ open, onClose, onAdded, queryKey, api, data }: {
   data: AdminAccessData
@@ -545,12 +534,6 @@ function ResetPasswordModal({ admin, api, onClose }: { admin: AdminAccessAdmin; 
   )
 }
 
-/** "N students and N staff have no campus": a branch admin will not see them (owner, 2026-12-01). */
-export function noCampusWarning({ students, staff }: { students: number; staff: number }): string {
-  const people = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
-  return `${people(students, 'student', 'students')} and ${people(staff, 'staff member', 'staff')} have no campus. `
-    + 'An admin of one campus will not see them: give them a campus first.'
-}
 
 const FIELD = 'h-10 w-full rounded-xl border border-ink-200 bg-white px-3.5 text-sm text-ink-900 outline-none transition-colors focus:border-orange-400 focus:ring-2 focus:ring-orange-100'
 

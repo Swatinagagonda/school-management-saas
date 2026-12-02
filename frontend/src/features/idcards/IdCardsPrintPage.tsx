@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { GraduationCap, Users } from 'lucide-react'
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { fetchSavedLooks, LOOK_LABELS, type IdCardLook } from '@/api/endpoints/idCardDesign'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
@@ -22,15 +22,11 @@ export function IdCardsPrintPage() {
   const [staff, setStaff] = useState(false)
   const canStaff = can('staff:read')
   const saved = useQuery({ queryKey: ['id-cards', 'looks'], queryFn: fetchSavedLooks, staleTime: 60_000 })
-  const [studentLook, setStudentLook] = useState<IdCardLook>('CLASSIC')
-  const [staffLook, setStaffLook] = useState<IdCardLook>('CLASSIC')
-  // The saved looks, once known, are where the dropdowns start.
-  useEffect(() => {
-    if (saved.data) {
-      setStudentLook(saved.data.student)
-      setStaffLook(saved.data.staff)
-    }
-  }, [saved.data])
+  // The saved looks, once known, are where the dropdowns start; a look picked here wins.
+  const [pickedStudentLook, setStudentLook] = useState<IdCardLook | null>(null)
+  const [pickedStaffLook, setStaffLook] = useState<IdCardLook | null>(null)
+  const studentLook: IdCardLook = pickedStudentLook ?? saved.data?.student ?? 'CLASSIC'
+  const staffLook: IdCardLook = pickedStaffLook ?? saved.data?.staff ?? 'CLASSIC'
 
   return (
     <PageContainer>

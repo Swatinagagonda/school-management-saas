@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { ApiError } from '@/api/client'
 import { draftForTeacher } from '@/api/endpoints/ai'
 import { fetchHomeworkOptions } from '@/api/endpoints/homework'
@@ -10,7 +10,7 @@ import { Modal } from '@/components/ui/Modal'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { saveQuestionPaper } from './questionPaper'
 
-export const KIND_LABELS: Record<TeacherDraftKind, string> = {
+const KIND_LABELS: Record<TeacherDraftKind, string> = {
   QUESTIONS: 'Questions',
   MCQ: 'MCQs with answer key',
   HOMEWORK: 'Homework',
@@ -55,27 +55,27 @@ export function TeacherDraftDialog({
   const classes = useMemo(() => unique(options, (o) => o.classId), [options])
 
   const [kind, setKind] = useState<TeacherDraftKind>('QUESTIONS')
-  const [classId, setClassId] = useState('')
-  const [subjectId, setSubjectId] = useState('')
+  const [pickedClass, setPickedClass] = useState('')
+  const [pickedSubject, setPickedSubject] = useState('')
   const [topic, setTopic] = useState('')
   const [count, setCount] = useState('10')
   const [draft, setDraft] = useState<TeacherDraft | null>(null)
   const [text, setText] = useState('')
 
-  const subjects = useMemo(() => unique(options.filter((o) => o.classId === classId), (o) => o.subjectId), [options, classId])
-
-  useEffect(() => {
-    if (!open) return
-    setDraft(null)
-    setText('')
-  }, [open])
   // One class, or one subject in it: chosen for you, and changeable.
-  useEffect(() => {
-    if (!classId && classes.length === 1) setClassId(classes[0]!.classId)
-  }, [classId, classes])
-  useEffect(() => {
-    if (classId && !subjectId && subjects.length === 1) setSubjectId(subjects[0]!.subjectId)
-  }, [classId, subjectId, subjects])
+  const classId = pickedClass || (classes.length === 1 ? classes[0]!.classId : '')
+  const subjects = useMemo(() => unique(options.filter((o) => o.classId === classId), (o) => o.subjectId), [options, classId])
+  const subjectId = pickedSubject || (classId && subjects.length === 1 ? subjects[0]!.subjectId : '')
+
+  // Each time the dialog opens, the last draft is cleared (adjusted while rendering, not in an effect).
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) {
+      setDraft(null)
+      setText('')
+    }
+  }
 
   const counted = kind === 'QUESTIONS' || kind === 'MCQ'
   const countValid = !counted || (/^\d+$/.test(count) && Number(count) >= 1 && Number(count) <= 30)
@@ -146,7 +146,7 @@ export function TeacherDraftDialog({
             <div>
               <label htmlFor={`${id}-class`} className="mb-1.5 block text-sm font-medium text-ink-700">Class</label>
               <select id={`${id}-class`} className={fieldStyles} value={classId}
-                onChange={(e) => { setClassId(e.target.value); setSubjectId('') }}>
+                onChange={(e) => { setPickedClass(e.target.value); setPickedSubject('') }}>
                 <option value="">Choose</option>
                 {classes.map((c) => <option key={c.classId} value={c.classId}>{c.className}</option>)}
               </select>
@@ -154,7 +154,7 @@ export function TeacherDraftDialog({
             <div>
               <label htmlFor={`${id}-subject`} className="mb-1.5 block text-sm font-medium text-ink-700">Subject</label>
               <select id={`${id}-subject`} className={fieldStyles} value={subjectId} disabled={!classId}
-                onChange={(e) => setSubjectId(e.target.value)}>
+                onChange={(e) => setPickedSubject(e.target.value)}>
                 <option value="">Choose</option>
                 {subjects.map((s) => <option key={s.subjectId} value={s.subjectId}>{s.subjectName}</option>)}
               </select>
