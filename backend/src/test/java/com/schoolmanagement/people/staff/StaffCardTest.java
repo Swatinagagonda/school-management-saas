@@ -60,6 +60,7 @@ class StaffCardTest {
     @Autowired private SchoolRepository schoolRepository;
     @Autowired private PlanRepository planRepository;
     @Autowired private UserRepository userRepository;
+    @Autowired private com.schoolmanagement.iam.access.AdminAccessService adminAccess;
     @Autowired private RoleRepository roleRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private TransactionTemplate transactionTemplate;
@@ -275,7 +276,12 @@ class StaffCardTest {
             User u = new User(school, roleCode.toLowerCase() + "+" + UUID.randomUUID().toString().substring(0, 8)
                     + "@school.test", passwordEncoder.encode("IrrelevantPass12345"), "Card", "Tester");
             u.addRole(role);
-            return userRepository.save(u);
+            User saved = userRepository.save(u);
+            if ("SCHOOL_ADMIN".equals(roleCode)) {
+                // As a school's first admin has when it registers (V65, 2026-11-30): everything switched on.
+                adminAccess.grantEverything(saved.getId());
+            }
+            return saved;
         });
         return jwt.issueAccessToken(user.getId(), user.getUuid(), user.getSchoolId(), user.roleCodes());
     }
