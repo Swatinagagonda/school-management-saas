@@ -34,6 +34,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
@@ -94,11 +95,11 @@ class PlatformAdminAccessTest {
         JsonNode page = json.readTree(body(superAdmin, get(path())));
         JsonNode mine = find(page, newAdmin);
         assertThat(mine.get("features")).isEmpty();
-        assertThat(mine.get("feesLevel").asText()).isEqualTo("NONE");
-        assertThat(page.get("switches")).hasSize(7);
-        assertThat(page.get("feesLevels")).hasSize(4);
+        assertThat(page.get("groups")).hasSize(6);
+        assertThat(page.get("campuses")).isNotNull();
+        assertThat(page.get("noCampus")).isNotNull();
 
-        String change = "{\"features\":[\"STAFF\",\"AI\"],\"fees\":\"COLLECT\"}";
+        String change = "{\"features\":[\"STAFF_RECORDS\",\"AI\",\"FEES_COLLECT\"]}";
         assertThat(status(superAdmin, put(path() + "/" + uuid(newAdmin)).contentType(MediaType.APPLICATION_JSON).content(change)))
                 .isEqualTo(200);
 
@@ -106,14 +107,14 @@ class PlatformAdminAccessTest {
         Set<String> permissions = TenantContext.runAs(school.id(), () -> access.effectivePermissions(admin));
         assertThat(permissions).contains("staff:create", "ai:configure", "fee:collect")
                 .doesNotContain("student:create", "fee:manage", "exam:manage");
-        assertThat(find(json.readTree(body(superAdmin, get(path()))), newAdmin).get("feesLevel").asText()).isEqualTo("COLLECT");
+        assertThat(find(json.readTree(body(superAdmin, get(path()))), newAdmin).get("features")).hasSize(3);
     }
 
     @Test
     @DisplayName("the change is recorded in that school's history, as the Super Admin's")
     void recordedAsTheirs() throws Exception {
         assertThat(status(superAdmin, put(path() + "/" + uuid(newAdmin)).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"features\":[\"EXAMS\"],\"fees\":\"NONE\"}"))).isEqualTo(200);
+                .content("{\"features\":[\"EXAMS\"]}"))).isEqualTo(200);
         // The school's history, read with that school in view.
         Long who = TenantContext.runAs(school.id(), () -> tx.execute(s -> jdbc.queryForObject(
                 "SELECT user_id FROM audit_log WHERE action = ? AND entity_id = ?",
@@ -127,11 +128,14 @@ class PlatformAdminAccessTest {
         for (Long who : List.of(principal, newAdmin)) {
             assertThat(status(who, get(path()))).isEqualTo(403);
             assertThat(status(who, put(path() + "/" + uuid(newAdmin)).contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"features\":[\"AI\"],\"fees\":\"SETUP\"}"))).isEqualTo(403);
+                    .content("{\"features\":[\"AI\"]}"))).isEqualTo(403);
+            assertThat(status(who, put(path() + "/" + uuid(newAdmin) + "/sign-in").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"on\":true}"))).isEqualTo(403);
+            assertThat(status(who, post(path()).contentType(MediaType.APPLICATION_JSON).content(addBody("x")))).isEqualTo(403);
         }
         assertThat(status(superAdmin, get("/api/v1/platform/schools/" + UUID.randomUUID() + "/admin-access"))).isEqualTo(404);
         assertThat(status(superAdmin, put(path() + "/" + UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"features\":[],\"fees\":\"NONE\"}"))).isEqualTo(404);
+                .content("{\"features\":[]}"))).isEqualTo(404);
         // Nothing was changed by the refused calls.
         User admin = TenantContext.runAs(school.id(), () -> tx.execute(s -> userRepository.findByIdWithRolesAndPermissions(newAdmin).orElseThrow()));
         assertThat(TenantContext.runAs(school.id(), () -> access.effectivePermissions(admin))).doesNotContain("ai:configure");
@@ -145,10 +149,32 @@ class PlatformAdminAccessTest {
         Long theirs = fixture.accountWithRoles(other, roleRepository.findSystemRoleByCode("SCHOOL_ADMIN").orElseThrow());
         UUID theirUuid = TenantContext.runAs(other.id(), () -> tx.execute(s -> userRepository.findById(theirs).orElseThrow().getUuid()));
         assertThat(status(superAdmin, put(path() + "/" + theirUuid).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"features\":[\"AI\"],\"fees\":\"NONE\"}"))).as("this school's id, the other school's admin").isEqualTo(404);
+                .content("{\"features\":[\"AI\"]}"))).as("this school's id, the other school's admin").isEqualTo(404);
+    }
+
+    @Test
+    @DisplayName("the Super Admin adds an admin to the school (sign-in off) and switches their sign-in on")
+    void superAdminAddsAndSwitchesSignIn() throws Exception {
+        String reply = mvc.perform(post(path()).header(HttpHeaders.AUTHORIZATION, token(superAdmin))
+                .contentType(MediaType.APPLICATION_JSON).content(addBody("fallback"))).andReturn().getResponse().getContentAsString();
+        JsonNode added = json.readTree(reply);
+        assertThat(added.get("active").asBoolean()).isFalse();
+        UUID id = UUID.fromString(added.get("id").asText());
+        Long schoolOf = tx.execute(s -> userRepository.findByUuid(id).orElseThrow().getSchoolId());
+        assertThat(schoolOf).as("made in that school").isEqualTo(school.id());
+
+        assertThat(status(superAdmin, put(path() + "/" + id + "/sign-in").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"on\":true}"))).isEqualTo(200);
+        assertThat(find(json.readTree(body(superAdmin, get(path()))), tx.execute(s -> userRepository.findByUuid(id).orElseThrow().getId()))
+                .get("active").asBoolean()).isTrue();
     }
 
     // =====================================================================
+
+    private String addBody(String who) {
+        return "{\"firstName\":\"Fall\",\"lastName\":\"Back\",\"email\":\"" + who + "+" + school.id()
+                + "@school.test\",\"password\":\"FirstPassword123\"}";
+    }
 
     private String path() {
         return "/api/v1/platform/schools/" + schoolUuid + "/admin-access";
