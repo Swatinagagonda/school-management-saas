@@ -116,12 +116,15 @@ class DemoCleanupTest {
     @Test
     @DisplayName("a demo copy newer than 7 days is kept; one older is deleted, with its accounts")
     void sevenDays() {
+        // Start clean: earlier test runs leave demo copies behind, which pass 7 days old and, once there are more
+        // than the guard allows, make it (rightly) refuse. The guard is the app's and stays as it is.
+        removeOldLeftovers();
         School older = demo(true);
         Long olderUser = account(older.getId());
         age(older.getId(), 8);
         School recent = demo(true);
         age(recent.getId(), 6);
-        demo(true); // the live copy, newest
+        School live = demo(true); // the live copy, newest
 
         DemoCleanup.Result result = cleanup.cleanup(DemoHistory.StartedBy.TEST, "test", Instant.now());
 
@@ -131,6 +134,19 @@ class DemoCleanupTest {
         assertThat(users.findById(olderUser)).isEmpty();
         assertThat(schools.findById(recent.getId())).isPresent();
         aged.remove(older.getId());
+
+        // Its own leftovers: the copy it made that the cleanup rightly kept. Its live copy stays, as the app's
+        // guard requires (the live copy is never deleted); the next run's newer one replaces it as live.
+        aged.remove(recent.getId());
+        cleanup.deleteCopy(recent.getId());
+        assertThat(cleanup.liveCopyId()).isEqualTo(live.getId());
+    }
+
+    /** Demo copies older than the cleanup keeps, left by earlier test runs (never the live one): removed one by one, as the app does. */
+    private void removeOldLeftovers() {
+        Long live = cleanup.liveCopyId();
+        jdbc.queryForList("SELECT id FROM schools WHERE is_demo AND created_at < now() - interval '7 days'", Long.class)
+                .stream().filter(id -> !id.equals(live)).forEach(cleanup::deleteCopy);
     }
 
     @Test
