@@ -6,7 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/client'
 import type { AdminAccessAdmin, AdminAccessPage as PageData } from '@/api/endpoints/adminAccess'
 import { ConfirmProvider } from '@/components/ui/ConfirmProvider'
-import { AdminAccessPage, noCampusWarning, splitName, summary } from './AdminAccessPage'
+import { AdminAccessPage } from './AdminAccessPage'
+import { noCampusWarning, splitName, summary } from './adminAccessText'
 
 const api = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn(), add: vi.fn(), signIn: vi.fn(), uploadPhoto: vi.fn(), resetPassword: vi.fn() }))
 vi.mock('@/api/endpoints/adminAccess', () => ({ adminAccessApi: api }))

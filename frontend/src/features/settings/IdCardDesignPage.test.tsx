@@ -16,7 +16,7 @@ vi.mock('@/components/ui/ConfirmProvider', () => ({ useConfirm: () => () => Prom
 vi.mock('@/api/endpoints/students', () => ({ fetchStudents: vi.fn() }))
 vi.mock('@/api/endpoints/staff', () => ({ fetchStaff: vi.fn() }))
 vi.mock('@/lib/printPdf', () => ({ printPdf: vi.fn() }))
-const auth = vi.hoisted(() => ({ can: (_: string): boolean => true }))
+const auth = vi.hoisted(() => ({ can: (): boolean => true }))
 vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => auth }))
 vi.mock('@/api/endpoints/idCardDesign', async (original) => ({
   ...(await original<typeof import('@/api/endpoints/idCardDesign')>()),
