@@ -59,6 +59,19 @@ public interface PaymentRepository extends JpaRepository<Payment, Long>, JpaSpec
             + "com.schoolmanagement.finance.PaymentStatus.REVERSED)")
     BigDecimal sumCollectedBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
+    /**
+     * {@link #sumCollectedBetween} for one person's own takings (Admin access, "Self collection", 2026-12-01): the
+     * payments they received, and the reversals of those payments (whoever reversed them), so a reversed receipt
+     * subtracts from the person who took it. Same status rule, and for the same reason.
+     */
+    @Query("SELECT COALESCE(SUM(p.amount), 0) FROM Payment p LEFT JOIN p.reversalOf o "
+            + "WHERE p.paymentDate BETWEEN :from AND :to "
+            + "AND p.status IN (com.schoolmanagement.finance.PaymentStatus.COMPLETED, "
+            + "com.schoolmanagement.finance.PaymentStatus.REVERSED) "
+            + "AND ((o IS NULL AND p.receivedBy = :userId) OR (o IS NOT NULL AND o.receivedBy = :userId))")
+    BigDecimal sumCollectedByBetween(@Param("userId") Long userId, @Param("from") LocalDate from,
+                                     @Param("to") LocalDate to);
+
     /** Same status rule as {@link #sumCollectedBetween}, and for the same reason. */
     @Query("SELECT p.method, COALESCE(SUM(p.amount), 0) FROM Payment p "
             + "WHERE p.paymentDate BETWEEN :from AND :to "

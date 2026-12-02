@@ -38,8 +38,10 @@ public class DashboardController {
         return ResponseEntity.ok(dashboardService.forCurrentSchool());
     }
 
+    // dashboard:finance (V68): the school's money on the dashboard is "Full school figures". The principal and the
+    // accountant hold it; a school admin has it only when the principal chooses it under Admin access.
     @GetMapping("/money")
-    @PreAuthorize("hasAuthority('report:financial')")
+    @PreAuthorize("hasAuthority('dashboard:finance')")
     @Operation(summary = "Income and expenses today, this month and this financial year; dues; twelve months for the charts")
     public ResponseEntity<MoneyFigures> money() {
         return ResponseEntity.ok(figures.money());
@@ -67,8 +69,17 @@ public class DashboardController {
         return ResponseEntity.ok(figures.classes(date));
     }
 
+    @GetMapping("/my-collection")
+    @PreAuthorize("hasAuthority('dashboard:own_collection')")
+    @Operation(summary = "Self collection: only the fees I collected, today, this month and this year")
+    public ResponseEntity<com.schoolmanagement.dashboard.dto.MyCollection> myCollection(
+            @org.springframework.security.core.annotation.AuthenticationPrincipal
+            com.schoolmanagement.security.UserPrincipal principal) {
+        return ResponseEntity.ok(figures.myCollection(principal.getId()));
+    }
+
     @GetMapping("/class-fees")
-    @PreAuthorize("hasAuthority('report:financial')")
+    @PreAuthorize("hasAuthority('dashboard:finance')")
     @Operation(summary = "One billing month's fees per section (this month by default)")
     public ResponseEntity<ClassFees> classFees(@RequestParam(required = false) String month) {
         return ResponseEntity.ok(figures.classFees(month));

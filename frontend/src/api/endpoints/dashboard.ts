@@ -4,6 +4,18 @@ import type { ClassBoard, ClassFees, MoneyFigures, StaffFigures, StudentFigures 
 /* The dashboard's figures. Each endpoint has its own permission, so the page
    asks only for what the signed-in role may see. */
 
+/** Self collection (Admin access, 2026-12-01): only the fees I collected; reversals already subtracted. */
+export interface MyCollection {
+  today: string
+  yearStart: string
+  collected: { today: string; month: string; year: string }
+}
+
+export async function fetchMyCollection(): Promise<MyCollection> {
+  const { data } = await apiClient.get<MyCollection>('/dashboard/my-collection')
+  return data
+}
+
 export async function fetchMoneyFigures(): Promise<MoneyFigures> {
   const { data } = await apiClient.get<MoneyFigures>('/dashboard/money')
   return data

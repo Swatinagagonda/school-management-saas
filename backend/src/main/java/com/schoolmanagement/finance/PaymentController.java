@@ -202,7 +202,7 @@ public class PaymentController {
     }
 
     @GetMapping("/summary")
-    @PreAuthorize("hasAuthority('report:financial')")
+    @PreAuthorize("hasAnyAuthority('report:financial', 'dashboard:finance')")
     @Operation(summary = "Billed, collected, outstanding and spent over a range")
     public ResponseEntity<CollectionSummary> summary(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
