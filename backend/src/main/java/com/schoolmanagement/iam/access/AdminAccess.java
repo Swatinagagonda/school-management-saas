@@ -1,11 +1,8 @@
 package com.schoolmanagement.iam.access;
 
-import com.schoolmanagement.iam.access.AdminFeature.FeesLevel;
 import com.schoolmanagement.tenant.TenantAware;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -15,7 +12,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
-/** What the principal has switched on for one school admin (V65). No row: only the basics. */
+/** What the principal has switched on for one school admin (V65, V66). No row: only the basics. */
 @Entity
 @Table(name = "admin_access")
 public class AdminAccess extends TenantAware {
@@ -23,11 +20,13 @@ public class AdminAccess extends TenantAware {
     @Column(name = "user_id", nullable = false, updatable = false)
     private Long userId;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "fees_level", nullable = false, length = 8)
-    private FeesLevel feesLevel = FeesLevel.NONE;
+    // fees_level (V65) is no longer read: since V66, Fees is switches of its own. The column keeps its default.
 
-    /** The names of the switches that are on, other than Fees. */
+    /** "Admin of" (V69): the admin's campus; null is All campuses. */
+    @Column(name = "campus_id")
+    private Long campusId;
+
+    /** The names of the switches that are on. */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "features", nullable = false, columnDefinition = "jsonb")
     private List<String> features = new ArrayList<>();
@@ -35,22 +34,25 @@ public class AdminAccess extends TenantAware {
     protected AdminAccess() {
     }
 
-    public AdminAccess(Long userId, Set<AdminFeature> on, FeesLevel feesLevel) {
+    public AdminAccess(Long userId, Set<AdminFeature> on) {
         this.userId = userId;
-        change(on, feesLevel);
+        change(on);
     }
 
-    public void change(Set<AdminFeature> on, FeesLevel level) {
-        this.feesLevel = level;
+    public void change(Set<AdminFeature> on) {
         this.features = new ArrayList<>(on.stream().map(Enum::name).sorted().toList());
+    }
+
+    public Long getCampusId() {
+        return campusId;
+    }
+
+    public void setCampusId(Long campusId) {
+        this.campusId = campusId;
     }
 
     public Long getUserId() {
         return userId;
-    }
-
-    public FeesLevel getFeesLevel() {
-        return feesLevel;
     }
 
     public Set<AdminFeature> on() {

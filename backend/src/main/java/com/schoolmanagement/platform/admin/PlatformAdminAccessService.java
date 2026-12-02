@@ -5,8 +5,9 @@ import com.schoolmanagement.iam.access.AdminAccessController;
 import com.schoolmanagement.iam.access.AdminAccessController.AdminAccessPage;
 import com.schoolmanagement.iam.access.AdminAccessService;
 import com.schoolmanagement.iam.access.AdminAccessService.AdminView;
+import com.schoolmanagement.iam.access.AdminAccounts;
+import com.schoolmanagement.iam.access.AdminAccounts.NewAdmin;
 import com.schoolmanagement.iam.access.AdminFeature;
-import com.schoolmanagement.iam.access.AdminFeature.FeesLevel;
 import com.schoolmanagement.platform.school.School;
 import com.schoolmanagement.platform.school.SchoolRepository;
 import com.schoolmanagement.tenant.TenantContext;
@@ -27,10 +28,12 @@ public class PlatformAdminAccessService {
 
     private final SchoolRepository schools;
     private final AdminAccessService access;
+    private final AdminAccounts accounts;
 
-    public PlatformAdminAccessService(SchoolRepository schools, AdminAccessService access) {
+    public PlatformAdminAccessService(SchoolRepository schools, AdminAccessService access, AdminAccounts accounts) {
         this.schools = schools;
         this.access = access;
+        this.accounts = accounts;
     }
 
     @Transactional(readOnly = true)
@@ -40,10 +43,30 @@ public class PlatformAdminAccessService {
     }
 
     public AdminAccessPage page(UUID school) {
-        return TenantContext.runAs(schoolId(school), () -> AdminAccessController.pageOf(access.list()));
+        return TenantContext.runAs(schoolId(school), access::page);
     }
 
-    public AdminView change(UUID school, UUID adminId, Set<AdminFeature> on, FeesLevel fees) {
-        return TenantContext.runAs(schoolId(school), () -> access.change(adminId, on, fees));
+    public AdminView change(UUID school, UUID adminId, Set<AdminFeature> on, UUID campusId) {
+        return TenantContext.runAs(schoolId(school), () -> access.change(adminId, on, campusId));
+    }
+
+    public AdminView add(UUID school, NewAdmin admin) {
+        return TenantContext.runAs(schoolId(school), () -> accounts.add(admin));
+    }
+
+    public AdminView uploadPhoto(UUID school, UUID adminId, byte[] content) {
+        return TenantContext.runAs(schoolId(school), () -> accounts.uploadPhoto(adminId, content));
+    }
+
+    public java.util.Optional<AdminAccounts.Photo> photo(UUID school, UUID adminId) {
+        return TenantContext.runAs(schoolId(school), () -> accounts.photo(adminId));
+    }
+
+    public AdminView resetPassword(UUID school, UUID adminId, String password) {
+        return TenantContext.runAs(schoolId(school), () -> accounts.resetPassword(adminId, password));
+    }
+
+    public AdminView signIn(UUID school, UUID adminId, boolean on) {
+        return TenantContext.runAs(schoolId(school), () -> accounts.signIn(adminId, on));
     }
 }

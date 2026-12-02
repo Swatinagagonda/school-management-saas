@@ -14,7 +14,7 @@ import {
   saveSchoolNotes,
   suspendSchool,
 } from '@/api/endpoints/platform'
-import { fetchPlatformAdminAccess, savePlatformAdminAccess } from '@/api/endpoints/adminAccess'
+import { platformAdminAccessApi } from '@/api/endpoints/adminAccess'
 import type { PlatformSchoolDetail } from '@/api/types'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/Badge'
@@ -104,11 +104,7 @@ export function PlatformSchoolPage() {
             Which features each of this school's admins may use. The school's principal decides this; use it when the school has no
             principal yet.
           </p>
-          <AdminAccessPanel
-            queryKey={['platform', 'school', id, 'admin-access']}
-            load={() => fetchPlatformAdminAccess(id)}
-            save={(adminId, features, fees) => savePlatformAdminAccess(id, adminId, features, fees)}
-          />
+          <AdminAccessPanel queryKey={['platform', 'school', id, 'admin-access']} api={platformAdminAccessApi(id)} />
         </section>
         <Card>
           <CardHeader title="History" description="Every change, with who made it and when." />

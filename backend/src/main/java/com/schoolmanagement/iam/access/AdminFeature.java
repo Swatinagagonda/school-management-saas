@@ -7,43 +7,117 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The switches the principal has for a school admin (owner, 2026-11-30), and which existing permissions each one
- * covers. Fees is a level (see {@link FeesLevel}); the rest are on or off.
+ * The switches the principal has for a school admin, and which existing permissions each one covers.
+ *
+ * <p>Owner, 2026-11-30: whole features. Owner, 2026-12-01: smaller switches in groups, like the video the owner
+ * sent (V66 turned each admin's old switches into the new ones, so nobody gained or lost anything). Fees is now
+ * switches of its own, not a level.
  *
  * <p>An admin's permissions are the school admin role's, minus every permission any switch controls, plus the ones
  * of the switches that are on. A permission no switch controls is part of the basics and stays: the dashboard,
  * notices, own leave, student attendance, and the read-only student, staff, class and timetable lists.
  *
- * <p>Notes on where a permission sits: report:financial is in both Fees (view) and Reports, so either switch gives
- * it; salary (payroll) is in Staff; the parent portal, parent messages and notice board are in Settings.
+ * <p>Owner, 2026-12-01 (V68): a General group first, "Dashboard details", one choice of three: Full school figures,
+ * Self collection, or No money figures (neither on). The two that give something cannot both be on.
+ *
+ * <p>A permission may sit under two switches (invoice:read under every fee switch, report:financial under View fees
+ * and Reports); either one gives it. Promotion and a student leaving use student:update, so they come with
+ * "Add and edit students".
  */
 public enum AdminFeature {
 
-    ADMISSIONS("Admissions", "Add, change and remove students, and the admission enquiries.",
-            "student:create", "student:update", "student:delete", "enquiry:manage", "enquiry:read"),
-    STAFF("Staff", "Add, change and remove staff, their documents, attendance and salary.",
-            "staff:create", "staff:update", "staff:delete", "staff_document:manage", "staff_attendance:mark",
-            "staff_attendance:read", "payroll:manage", "payroll:read"),
-    EXAMS("Exams", "Exams, entering, correcting and publishing marks, and results.",
-            "exam:manage", "marks:enter", "marks:correct", "marks:publish", "result:read"),
-    REPORTS("Reports", "The academic and financial reports.",
+    // General: Dashboard details, a choice (neither on is "No money figures")
+    DASHBOARD_FULL(Group.GENERAL, "Full school figures",
+            "The school's income and expenses, dues and the charts on the dashboard.",
+            "dashboard:finance"),
+    DASHBOARD_SELF(Group.GENERAL, "Self collection",
+            "Only the fees this admin collected: today, this month and this year.",
+            "dashboard:own_collection"),
+
+    // Fees & money
+    FEES_VIEW(Group.FEES, "View fees", "Fee bills, receipts and daily collection.",
+            "invoice:read", "report:financial"),
+    FEES_COLLECT(Group.FEES, "Collect fees", "Take fee payments.",
+            "fee:collect", "invoice:read"),
+    FEES_EDIT_PAYMENTS(Group.FEES, "Edit or delete payments", "Waive fees and reverse a payment.",
+            "fee:waive", "fee:reverse", "invoice:read"),
+    FEES_SETUP(Group.FEES, "Fee setup", "Fee heads and plans, making and voiding bills, and online payments.",
+            "fee:manage", "fee:generate", "invoice:void", "payment_gateway:manage", "invoice:read"),
+    EXPENSES(Group.FEES, "Expenses", "Record the school's expenses.",
+            "expense:manage"),
+    STAFF_SALARY(Group.FEES, "Staff salary", "Salary setup and monthly salary slips.",
+            "payroll:manage", "payroll:read"),
+
+    // Students
+    ADMISSIONS(Group.STUDENTS, "Add and edit students", "Admissions, changing details, promotion and leaving.",
+            "student:create", "student:update"),
+    REMOVE_STUDENTS(Group.STUDENTS, "Remove students", "Remove a student record added by mistake.",
+            "student:delete"),
+    ENQUIRIES(Group.STUDENTS, "Enquiries", "Admission enquiries.",
+            "enquiry:manage", "enquiry:read"),
+
+    // Staff
+    STAFF_RECORDS(Group.STAFF, "Staff records", "Add, change and remove staff, and their documents.",
+            "staff:create", "staff:update", "staff:delete", "staff_document:manage"),
+    STAFF_ATTENDANCE(Group.STAFF, "Staff attendance", "Mark and see staff attendance.",
+            "staff_attendance:mark", "staff_attendance:read"),
+
+    // Exams
+    EXAMS(Group.EXAMS, "Exams", "Make exams, and see results.",
+            "exam:manage", "result:read"),
+    MARKS(Group.EXAMS, "Enter marks", "Enter and correct marks.",
+            "marks:enter", "marks:correct"),
+    PUBLISH_RESULTS(Group.EXAMS, "Publish results", "Publish results to parents and students.",
+            "marks:publish"),
+
+    // School
+    REPORTS(Group.SCHOOL, "Reports", "The academic and financial reports.",
             "report:academic", "report:financial"),
-    SETTINGS("Settings", "School profile, classes and timetable setup, parent portal and messages, notices, and sign-in accounts.",
-            "school:configure", "academics:manage", "timetable:manage", "messaging:manage", "notice:manage",
-            "portal:manage", "user:manage"),
-    ID_CARDS("ID cards", "Print and design the ID cards.",
+    MESSAGES(Group.SCHOOL, "Notices and messages", "Send notices and parent messages, and the parent portal.",
+            "notice:manage", "messaging:manage", "portal:manage"),
+    TIMETABLE(Group.SCHOOL, "Timetable", "Make and change the timetable.",
+            "timetable:manage"),
+    SETTINGS(Group.SCHOOL, "Settings", "School profile, classes and sessions, and staff sign-in accounts.",
+            "school:configure", "academics:manage", "user:manage"),
+    ID_CARDS(Group.SCHOOL, "ID cards", "Print and design the ID cards.",
             "id_card:bulk", "id_card:design"),
-    AI("AI", "Switch AI on or off, save the school's key and set the limit.",
+    AI(Group.SCHOOL, "AI", "Switch AI on or off, save the school's key and set the limit.",
             "ai:configure");
 
+    /** The headings the switches are shown under, in order. */
+    public enum Group {
+        GENERAL("General"),
+        FEES("Fees & money"),
+        STUDENTS("Students"),
+        STAFF("Staff"),
+        EXAMS("Exams"),
+        SCHOOL("School");
+
+        private final String label;
+
+        Group(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
+        }
+    }
+
+    private final Group group;
     private final String label;
     private final String description;
     private final Set<String> permissions;
 
-    AdminFeature(String label, String description, String... permissions) {
+    AdminFeature(Group group, String label, String description, String... permissions) {
+        this.group = group;
         this.label = label;
         this.description = description;
         this.permissions = Set.copyOf(List.of(permissions));
+    }
+
+    public Group group() {
+        return group;
     }
 
     public String label() {
@@ -58,58 +132,22 @@ public enum AdminFeature {
         return permissions;
     }
 
-    /** How much of Fees an admin has. Each level includes the one before it. */
-    public enum FeesLevel {
-        NONE("Off", "No fee screens."),
-        VIEW("View", "See fee bills, receipts and the finance dashboard."),
-        COLLECT("Collect", "View, and take payments, waive and reverse fees."),
-        SETUP("Change setup", "Collect, and set up fees, make and void bills, expenses and online payments.");
+    /** They change things for every campus, so a branch admin ("Admin of" one campus) never has them (2026-12-01). */
+    public static final Set<AdminFeature> WHOLE_SCHOOL = Set.of(SETTINGS, AI);
 
-        private static final Set<String> VIEW_PERMISSIONS = Set.of("invoice:read", "dashboard:finance", "report:financial");
-        private static final Set<String> COLLECT_PERMISSIONS = Set.of("fee:collect", "fee:waive", "fee:reverse");
-        private static final Set<String> SETUP_PERMISSIONS = Set.of("fee:manage", "fee:generate", "invoice:void",
-                "expense:manage", "payment_gateway:manage");
+    /** Dashboard details: one choice, so these two are never both on. */
+    public static final Set<AdminFeature> DASHBOARD_CHOICES = Set.of(DASHBOARD_FULL, DASHBOARD_SELF);
 
-        private final String label;
-        private final String description;
-
-        FeesLevel(String label, String description) {
-            this.label = label;
-            this.description = description;
-        }
-
-        public String label() {
-            return label;
-        }
-
-        public String description() {
-            return description;
-        }
-
-        /** What this level gives. */
-        public Set<String> permissions() {
-            Set<String> given = new LinkedHashSet<>();
-            if (compareTo(VIEW) >= 0) {
-                given.addAll(VIEW_PERMISSIONS);
-            }
-            if (compareTo(COLLECT) >= 0) {
-                given.addAll(COLLECT_PERMISSIONS);
-            }
-            if (compareTo(SETUP) >= 0) {
-                given.addAll(SETUP_PERMISSIONS);
-            }
-            return given;
-        }
-
-        /** Every permission Fees controls, at any level. */
-        static Set<String> all() {
-            return SETUP.permissions();
-        }
+    /** Everything an admin can have at once: every switch, and Full school figures for the dashboard. */
+    public static Set<AdminFeature> everything() {
+        Set<AdminFeature> all = java.util.EnumSet.allOf(AdminFeature.class);
+        all.remove(DASHBOARD_SELF);
+        return all;
     }
 
     /** Every permission any switch controls. What is not here is the basics. */
     public static Set<String> controlled() {
-        Set<String> all = new LinkedHashSet<>(FeesLevel.all());
+        Set<String> all = new LinkedHashSet<>();
         for (AdminFeature feature : values()) {
             all.addAll(feature.permissions);
         }
@@ -120,7 +158,7 @@ public enum AdminFeature {
      * The permissions an admin ends up with: the role's, without anything a switch controls, with what the
      * switches that are on give back. Never more than the role has.
      */
-    public static Set<String> effective(Collection<String> rolePermissions, Collection<AdminFeature> on, FeesLevel fees) {
+    public static Set<String> effective(Collection<String> rolePermissions, Collection<AdminFeature> on) {
         Set<String> controlled = controlled();
         Set<String> kept = new LinkedHashSet<>();
         for (String permission : rolePermissions) {
@@ -128,7 +166,7 @@ public enum AdminFeature {
                 kept.add(permission);
             }
         }
-        List<String> given = new ArrayList<>(fees.permissions());
+        List<String> given = new ArrayList<>();
         on.forEach(feature -> given.addAll(feature.permissions));
         for (String permission : given) {
             if (rolePermissions.contains(permission)) {

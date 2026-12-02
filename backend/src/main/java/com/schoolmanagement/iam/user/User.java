@@ -69,6 +69,10 @@ public class User extends BaseEntity {
     @Column(name = "phone", length = 30)
     private String phone;
 
+    /** The storage key of the account's own photo (V67): a school admin with no staff record. */
+    @Column(name = "photo_url", length = 500)
+    private String photoUrl;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private UserStatus status = UserStatus.ACTIVE;
@@ -292,6 +296,14 @@ public class User extends BaseEntity {
 
     public void setPhone(String phone) {
         this.phone = phone;
+    }
+
+    public String getPhotoUrl() {
+        return photoUrl;
+    }
+
+    public void setPhotoUrl(String photoUrl) {
+        this.photoUrl = photoUrl;
     }
 
     public UserStatus getStatus() {

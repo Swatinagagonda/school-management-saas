@@ -27,6 +27,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -37,6 +38,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
@@ -98,10 +100,46 @@ public class PlatformAdminController {
     }
 
     @PutMapping("/schools/{id}/admin-access/{adminId}")
-    @Operation(summary = "Switch features on or off for one of a school's admins, and set their Fees level")
+    @Operation(summary = "Switch features on or off for one of a school's admins")
     public AdminAccessService.AdminView changeAdminAccess(@PathVariable UUID id, @PathVariable UUID adminId,
                                                           @Valid @RequestBody AdminAccessController.ChangeRequest request) {
-        return adminAccess.change(id, adminId, AdminAccessService.parse(request.features()), request.fees());
+        return adminAccess.change(id, adminId, AdminAccessService.parse(request.features()), request.campusId());
+    }
+
+    @PostMapping("/schools/{id}/admin-access")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Add an admin to a school: sign-in off and nothing extra switched on")
+    public AdminAccessService.AdminView addAdmin(@PathVariable UUID id,
+                                                 @Valid @RequestBody AdminAccessController.AddRequest request) {
+        return adminAccess.add(id, request.toNewAdmin());
+    }
+
+    @PostMapping(path = "/schools/{id}/admin-access/{adminId}/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Set the photo of one of a school's admins")
+    public AdminAccessService.AdminView adminPhoto(@PathVariable UUID id, @PathVariable UUID adminId,
+                                                   @RequestParam("file") org.springframework.web.multipart.MultipartFile file)
+            throws java.io.IOException {
+        return adminAccess.uploadPhoto(id, adminId, file.getBytes());
+    }
+
+    @GetMapping("/schools/{id}/admin-access/{adminId}/photo")
+    @Operation(summary = "The photo of one of a school's admins")
+    public ResponseEntity<byte[]> adminPhoto(@PathVariable UUID id, @PathVariable UUID adminId) {
+        return AdminAccessController.photoResponse(adminAccess.photo(id, adminId));
+    }
+
+    @PostMapping("/schools/{id}/admin-access/{adminId}/password")
+    @Operation(summary = "Give one of a school's admins a new password they must change at their next sign-in")
+    public AdminAccessService.AdminView adminPassword(@PathVariable UUID id, @PathVariable UUID adminId,
+            @Valid @RequestBody com.schoolmanagement.iam.password.TemporaryPasswordRequest request) {
+        return adminAccess.resetPassword(id, adminId, request.temporaryPassword());
+    }
+
+    @PutMapping("/schools/{id}/admin-access/{adminId}/sign-in")
+    @Operation(summary = "Switch one of a school's admins' sign-in on or off")
+    public AdminAccessService.AdminView adminSignIn(@PathVariable UUID id, @PathVariable UUID adminId,
+                                                    @Valid @RequestBody AdminAccessController.SignInRequest request) {
+        return adminAccess.signIn(id, adminId, request.on());
     }
 
     @GetMapping("/schools/{id}/trial-preview")
