@@ -15,9 +15,18 @@ import java.util.Optional;
 public class AdminAccessReader {
 
     private final AdminAccessRepository repository;
+    private final com.schoolmanagement.platform.campus.CampusRepository campuses;
 
-    public AdminAccessReader(AdminAccessRepository repository) {
+    public AdminAccessReader(AdminAccessRepository repository,
+                             com.schoolmanagement.platform.campus.CampusRepository campuses) {
         this.repository = repository;
+        this.campuses = campuses;
+    }
+
+    /** A campus's public id, for the sign-in answer ("Admin of", 2026-12-01). */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public java.util.UUID campusUuid(Long campusId) {
+        return campuses.findById(campusId).map(com.schoolmanagement.platform.campus.Campus::getUuid).orElse(null);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)

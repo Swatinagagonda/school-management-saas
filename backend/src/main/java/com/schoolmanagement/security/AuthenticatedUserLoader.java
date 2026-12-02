@@ -89,7 +89,9 @@ public class AuthenticatedUserLoader {
             return Optional.empty();
         }
 
-        // A school admin has only what the principal has switched on (2026-11-30), read fresh on every request.
-        return Optional.of(UserPrincipal.from(user, adminAccess.effectivePermissions(user)));
+        // A school admin has only what the principal has switched on (2026-11-30), and a branch admin only their
+        // campus (2026-12-01), both read fresh on every request.
+        AdminAccessService.Access access = adminAccess.access(user);
+        return Optional.of(UserPrincipal.from(user, access.permissions(), access.campusId()));
     }
 }

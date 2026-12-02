@@ -42,10 +42,12 @@ public class UserPrincipal implements UserDetails {
     private final boolean enabled;
     private final boolean accountNonLocked;
     private final boolean mustChangePassword;
+    /** "Admin of" one campus (2026-12-01); null for all campuses. See {@link CampusLock}. */
+    private final Long campusId;
 
     private UserPrincipal(Long id, UUID uuid, String email, Long schoolId,
                           Set<String> roles, Set<String> permissions,
-                          boolean enabled, boolean accountNonLocked, boolean mustChangePassword) {
+                          boolean enabled, boolean accountNonLocked, boolean mustChangePassword, Long campusId) {
         this.id = id;
         this.uuid = uuid;
         this.email = email;
@@ -55,6 +57,7 @@ public class UserPrincipal implements UserDetails {
         this.enabled = enabled;
         this.accountNonLocked = accountNonLocked;
         this.mustChangePassword = mustChangePassword;
+        this.campusId = campusId;
     }
 
     public static UserPrincipal from(User user) {
@@ -63,6 +66,11 @@ public class UserPrincipal implements UserDetails {
 
     /** With the permissions the person really has now: a school admin's are cut to what the principal switched on. */
     public static UserPrincipal from(User user, Set<String> permissions) {
+        return from(user, permissions, null);
+    }
+
+    /** And the campus a branch admin is limited to (null for all campuses). */
+    public static UserPrincipal from(User user, Set<String> permissions, Long campusId) {
         return new UserPrincipal(
                 user.getId(),
                 user.getUuid(),
@@ -72,7 +80,12 @@ public class UserPrincipal implements UserDetails {
                 permissions,
                 user.getStatus().permitsLogin(),
                 !user.isLockedOut(),
-                user.isMustChangePassword());
+                user.isMustChangePassword(),
+                campusId);
+    }
+
+    public Long getCampusId() {
+        return campusId;
     }
 
     @Override

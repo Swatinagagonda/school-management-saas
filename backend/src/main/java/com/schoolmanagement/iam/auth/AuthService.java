@@ -389,6 +389,7 @@ public class AuthService {
     }
 
     private AuthenticatedUserResponse toResponse(User user, School school) {
+        AdminAccessService.Access access = adminAccess.access(user);
         return new AuthenticatedUserResponse(
                 user.getUuid(),
                 user.getEmail(),
@@ -396,7 +397,7 @@ public class AuthService {
                 user.getLastName(),
                 user.fullName(),
                 List.copyOf(user.roleCodes()),
-                List.copyOf(adminAccess.effectivePermissions(user)),
+                List.copyOf(access.permissions()),
                 school == null ? null : school.getUuid(),
                 school == null ? null : school.getName(),
                 school == null ? null : school.getCurrency(),
@@ -405,7 +406,8 @@ public class AuthService {
                 school == null ? null
                         : com.schoolmanagement.common.storage.ImageUpload.apiPath("/settings/school/logo", school.getLogoUrl()),
                 staffMembership.isStaffMember(user),
-                school != null && school.isDemo());
+                school != null && school.isDemo(),
+                adminAccess.campusUuid(user, access.campusId()));
     }
 
     // =====================================================================

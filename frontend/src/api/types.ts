@@ -93,6 +93,8 @@ export interface AuthenticatedUser {
   staffMember?: boolean
   /** Signed in to the read-only demo school (2026-11-09). */
   demoSchool?: boolean
+  /** "Admin of" one campus (2026-12-01): the campus picker is fixed to it. Null or absent: every campus. */
+  campusId?: string | null
 }
 
 export interface LoginResponse {

@@ -72,5 +72,27 @@ public class TenantAwareTransactionManager extends JpaTransactionManager {
                     + "row-level security will match no rows", schoolId, e);
             throw e;
         }
+
+        // The campus limit (owner, 2026-12-01: "Admin of" one campus), the one central place: the campus a branch
+        // admin is limited to is published beside the school, transaction-scoped in the same way, and the campus
+        // rules in the database (V70 onwards) narrow what they see. Nobody else has a campus, so nothing is set.
+        Long campusId = signedInCampus(schoolId);
+        if (campusId != null) {
+            entityManager
+                    .createNativeQuery("SELECT set_config('app.current_campus', :campusId, true)")
+                    .setParameter("campusId", String.valueOf(campusId))
+                    .getSingleResult();
+        }
+    }
+
+    /** The signed-in person's campus, when they are limited to one in this school; otherwise null. */
+    private static Long signedInCampus(Long schoolId) {
+        org.springframework.security.core.Authentication auth =
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof com.schoolmanagement.security.UserPrincipal principal
+                && principal.getCampusId() != null && java.util.Objects.equals(principal.getSchoolId(), schoolId)) {
+            return principal.getCampusId();
+        }
+        return null;
     }
 }
