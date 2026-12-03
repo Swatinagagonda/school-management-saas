@@ -21,7 +21,7 @@ import java.util.UUID;
 /** A school's own ID card design, for whoever configures the school. */
 @RestController
 @RequestMapping("/api/v1/settings/id-card-design")
-@PreAuthorize("hasAuthority('school:configure')")
+@PreAuthorize("hasAuthority('id_card:design')")
 @Tag(name = "ID card design", description = "Each school's own ID card colour, logo corner and details")
 public class IdCardDesignController {
 
@@ -33,7 +33,18 @@ public class IdCardDesignController {
      * not given), and optionally whose card to show it on.
      */
     public record PreviewRequest(String brandColour, String logoPosition, List<String> fields,
-                                 List<String> staffFields, Kind kind, UUID studentId, UUID staffId) {
+                                 List<String> staffFields, String look, String staffLook, String staffBrandColour,
+                                 String staffLogoPosition, Boolean back, Boolean staffBack, Kind kind,
+                                 UUID studentId, UUID staffId, IdCardLayoutPdf.Side side) {
+
+        Chosen chosen() {
+            return new Chosen(brandColour, logoPosition, fields, staffFields, look, staffLook, staffBrandColour,
+                    staffLogoPosition, back, staffBack);
+        }
+
+        BuiltInDesigns.Kind cardKind() {
+            return kind == Kind.STAFF ? BuiltInDesigns.Kind.STAFF : BuiltInDesigns.Kind.STUDENT;
+        }
     }
 
     private final IdCardDesignService service;
@@ -63,15 +74,23 @@ public class IdCardDesignController {
     @PostMapping("/preview")
     @Operation(summary = "A card in a design that is not saved yet, on a chosen or picked student or member of staff")
     public ResponseEntity<byte[]> preview(@RequestBody PreviewRequest request) {
-        Chosen chosen = new Chosen(request.brandColour(), request.logoPosition(), request.fields(),
-                request.staffFields());
-        var picture = request.kind() == Kind.STAFF
-                ? service.previewStaff(chosen, request.staffId())
-                : service.preview(chosen, request.studentId());
+        var picture = service.preview(request.chosen(), request.cardKind(),
+                request.kind() == Kind.STAFF ? request.staffId() : request.studentId(),
+                request.side() == null ? IdCardLayoutPdf.Side.FRONT : request.side());
         return ResponseEntity.ok()
                 .contentType(MediaType.IMAGE_PNG)
                 .cacheControl(CacheControl.noStore())
                 .header("X-Content-Type-Options", "nosniff")
                 .body(picture.png());
+    }
+
+    @PostMapping("/try-print")
+    @Operation(summary = "One sample card on A4, front and back, as the cards will print in these choices; saves nothing")
+    public ResponseEntity<byte[]> tryPrint(@RequestBody PreviewRequest request) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .cacheControl(CacheControl.noStore())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(service.tryPrint(request.chosen(), request.cardKind()));
     }
 }

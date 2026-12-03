@@ -31,6 +31,7 @@ import {
   fetchClassBoard,
   fetchClassFees,
   fetchMoneyFigures,
+  fetchMyCollection,
   fetchStaffFigures,
   fetchStudentFigures,
 } from '@/api/endpoints/dashboard'
@@ -50,11 +51,13 @@ import { LeaveRequestsCard } from '@/features/leave/LeaveRequestsCard'
 import { StudentLeaveCard } from '@/features/leave/StudentLeaveCard'
 import { EnquiriesCard } from '@/features/enquiries/EnquiriesCard'
 import { HomeworkDashboardCard } from '@/features/homework/HomeworkDashboardCard'
+import { PrincipalAiCard } from '@/features/ai/PrincipalAiCard'
 import { MarksToEnterCard } from '@/features/exams/PapersToMark'
 import { usePapersToMark } from '@/features/exams/papersToMarkQuery'
 import { QUICK_LINK_LIMIT, visibleShortcuts } from '@/components/layout/shortcuts'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { compareMoney, formatMoney } from '@/features/finance/money'
+import { useCampusScope } from '@/features/scope/useCampusScope'
 import { cn } from '@/lib/cn'
 import { MonthBars, Ring } from './charts'
 import { ClassTable } from './ClassTable'
@@ -104,7 +107,13 @@ export function DashboardPage() {
   const canStudents = can('student:read')
   const canStaff = can('staff:read')
   const canAttendance = can('attendance:read')
-  const canFinance = can('report:financial')
+  // The school's money on the dashboard: "Full school figures" (dashboard:finance, V68). The principal and the
+  // accountant hold it; a school admin has it, or only their own collection, as the principal chose (2026-12-01).
+  const canFinance = can('dashboard:finance')
+  const canOwnCollection = can('dashboard:own_collection') && !canFinance
+  // A branch admin's figures are their campus's (the server counts their campus only, 2026-12-01): said on the card.
+  const scope = useCampusScope()
+  const ownCampus = user?.campusId ? scope.campuses.find((c) => c.id === user.campusId)?.name ?? null : null
   const canPayments = can('invoice:read')
   const canNotices = can('notice:read')
   const canStaffAttendance = can('staff_attendance:read')
@@ -119,6 +128,7 @@ export function DashboardPage() {
   const board = useQuery({ queryKey: ['dashboard', 'classes'], queryFn: () => fetchClassBoard(), enabled: canAttendance, ...live })
   const classFees = useQuery({ queryKey: ['dashboard', 'class-fees'], queryFn: () => fetchClassFees(), enabled: canFinance, ...live })
   const money = useQuery({ queryKey: ['dashboard', 'money'], queryFn: fetchMoneyFigures, enabled: canFinance, ...live })
+  const mine = useQuery({ queryKey: ['dashboard', 'my-collection'], queryFn: fetchMyCollection, enabled: canOwnCollection, ...live })
   const staffToday = useQuery({
     queryKey: ['dashboard', 'staff-attendance'],
     queryFn: () => fetchStaffDay(),
@@ -306,7 +316,8 @@ export function DashboardPage() {
           <CardHeader
             icon={<Banknote className="size-[18px]" aria-hidden="true" />}
             title="Income and expenses"
-            description={money.data ? `Today, ${monthName} and the year from 1 April` : 'Fees collected and money spent'}
+            description={(money.data ? `Today, ${monthName} and the year from 1 April` : 'Fees collected and money spent')
+              + (ownCampus ? ` · ${ownCampus} campus only` : '')}
             action={
               <Link to="/finance" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800">
                 Overview
@@ -399,6 +410,28 @@ export function DashboardPage() {
               />
             </div>
           </CardBody>
+        </Card>
+  )
+  const myCollection = canOwnCollection && (
+        <Card>
+          <CardHeader
+            icon={<Banknote className="size-[18px]" aria-hidden="true" />}
+            title="My collection"
+            description="Only the fees you collected. A reversed receipt is taken off."
+          />
+          {mine.isPending ? (
+            <PanelSkeleton rows={1} />
+          ) : mine.isError ? (
+            <ErrorState message={errorMessage(mine.error)} onRetry={() => void mine.refetch()} />
+          ) : (
+            <CardBody>
+              <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <Figure label="Today" value={formatMoney(mine.data.collected.today)} tone="success" />
+                <Figure label={`In ${monthName}`} value={formatMoney(mine.data.collected.month)} />
+                <Figure label="This year (from 1 April)" value={formatMoney(mine.data.collected.year)} />
+              </dl>
+            </CardBody>
+          )}
         </Card>
   )
   const recentPayments = canPayments && (
@@ -520,7 +553,10 @@ export function DashboardPage() {
     moneyFirst && incomeAndExpenses && <Fragment key="income">{incomeAndExpenses}</Fragment>,
     moneyFirst && recentPayments && <Fragment key="payments">{recentPayments}</Fragment>,
     // Waiting on the reader, so above what merely needs attention.
+    myCollection && <Fragment key="mine">{myCollection}</Fragment>,
     can('leave:approve') && <LeaveRequestsCard key="leave" />,
+    // The principal's summary and fixed questions with AI, when the school has it on (owner, 2026-11-28).
+    can('dashboard:principal') && <PrincipalAiCard key="ai" />,
     // A class teacher's own class; or, for the principal, what came to them while a class teacher is away.
     (can('attendance:mark') || can('leave:approve')) && <StudentLeaveCard key="student-leave" />,
     // A teacher's papers still missing marks, each opening straight into marks entry (owner, 2026-11-01).

@@ -10,11 +10,11 @@ import { CampusScopeProvider } from '@/features/scope/CampusScope'
 import { FilterBar } from './FilterBar'
 import { NO_CLASS_FILTER, type ClassFilter } from './table'
 
-const auth = vi.hoisted(() => ({ permissions: ['academics:read', 'school:read'] }))
+const auth = vi.hoisted(() => ({ permissions: ['academics:read', 'school:read'], campusId: null as string | null }))
 
 vi.mock('@/features/auth/AuthProvider', () => ({
   useAuth: () => ({
-    user: { id: 'u-1', permissions: auth.permissions },
+    user: { id: 'u-1', permissions: auth.permissions, campusId: auth.campusId },
     can: (p: string) => auth.permissions.includes(p),
   }),
 }))
@@ -62,6 +62,7 @@ describe('FilterBar', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     localStorage.clear()
+    auth.campusId = null
     seen.length = 0
     vi.mocked(academicsApi.fetchClasses).mockResolvedValue([
       schoolClass('c5', 'Class 5', null, ['A', 'B']),
@@ -99,5 +100,19 @@ describe('FilterBar', () => {
     await userEvent.selectOptions(screen.getByLabelText('Campus'), 'main')
     const mainOptions = Array.from((screen.getByLabelText('Class') as HTMLSelectElement).options).map((o) => o.text)
     expect(mainOptions).toEqual(['All classes', 'Class 5'])
+  })
+
+  it("a branch admin (Admin of one campus, 2026-12-01) is fixed to their campus: no picker, whatever was remembered", async () => {
+    vi.mocked(schoolApi.fetchCampuses).mockResolvedValue([campus('main', 'Main'), campus('north', 'North')])
+    localStorage.setItem('sm.campus.u-1', 'main')
+    auth.campusId = 'north'
+    renderBar()
+
+    await screen.findByLabelText('Class')
+    await vi.waitFor(() => {
+      const options = Array.from((screen.getByLabelText('Class') as HTMLSelectElement).options).map((o) => o.text)
+      expect(options).toEqual(['All classes', 'Class 5', 'Class 6'])
+    })
+    expect(screen.queryByLabelText('Campus')).not.toBeInTheDocument()
   })
 })

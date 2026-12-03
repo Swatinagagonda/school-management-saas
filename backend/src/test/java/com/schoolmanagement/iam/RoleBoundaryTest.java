@@ -77,10 +77,12 @@ class RoleBoundaryTest {
     /**
      * Nobody outside the platform operator may hold these, and the two new
      * roles may not hold them at all. Settings change how the school runs;
-     * platform access reaches other schools entirely.
+     * platform access reaches other schools entirely. role:manage is the
+     * principal's alone (V65, owner 2026-11-30: the principal decides what a
+     * school admin may use), so it is checked apart, for the clerk.
      */
     private static final List<String> FORBIDDEN = List.of(
-            "school:configure", "user:manage", "role:manage",
+            "school:configure", "user:manage",
             "payment_gateway:manage", "messaging:manage", "portal:manage",
             "platform:manage");
 
@@ -126,6 +128,15 @@ class RoleBoundaryTest {
     @ValueSource(strings = {"PRINCIPAL", "OFFICE_CLERK"})
     void holdsNothingForbidden(String roleCode) {
         assertThat(grantedTo(roleCode)).doesNotContainAnyElementsOf(FORBIDDEN);
+    }
+
+    @Test
+    @DisplayName("role:manage, Admin access, is the principal's alone: not the clerk's, and no longer the school admin's")
+    void adminAccessIsThePrincipalsAlone() {
+        assertThat(grantedTo("PRINCIPAL")).contains("role:manage");
+        assertThat(grantedTo("OFFICE_CLERK")).doesNotContain("role:manage");
+        assertThat(grantedTo("SCHOOL_ADMIN")).doesNotContain("role:manage")
+                .contains("id_card:design", "ai:configure");
     }
 
     @Test
@@ -277,7 +288,11 @@ class RoleBoundaryTest {
                     "result:read", "timetable:read", "invoice:read", "payroll:read",
                     "notice:read", "staff_attendance:read", "report:academic",
                     "report:financial", "marks:correct", "dashboard:principal",
+                    // The school's money on the dashboard now needs it (V68); the principal saw it before, so keeps it.
+                    "dashboard:finance",
                     "enquiry:read",
+                    // Which features each school admin may use (V65, owner 2026-11-30).
+                    "role:manage",
                     // Their own leave, and deciding on everyone else's (V35).
                     "leave:request", "leave:approve",
                     // A whole section's ID cards (V37).
@@ -350,8 +365,10 @@ class RoleBoundaryTest {
     private static final Set<String> DELIBERATELY_WITHHELD = Set.of(
             // Settings and administration
             "school:read", "school:configure", "user:read", "user:manage",
-            "role:manage", "payment_gateway:manage", "messaging:manage",
+            "payment_gateway:manage", "messaging:manage",
             "portal:manage", "platform:manage",
+            // Switched for the school admin by the principal (V65): neither new role designs cards or sets up AI
+            "id_card:design", "ai:configure",
             // Data entry the principal must not have and the clerk has no use for
             "student:delete", "staff:create", "staff:update", "staff:delete",
             "academics:manage", "attendance:mark", "exam:manage", "marks:enter",
@@ -360,7 +377,9 @@ class RoleBoundaryTest {
             "fee:manage", "fee:generate", "fee:collect", "fee:waive", "fee:reverse",
             "invoice:void", "expense:manage", "payroll:manage",
             // Other roles' dashboards and the family portal
-            "dashboard:admin", "dashboard:teacher", "dashboard:finance",
+            "dashboard:admin", "dashboard:teacher",
+            // A school admin's own collection on the dashboard (V68), switched by the principal
+            "dashboard:own_collection",
             "portal:parent", "portal:student", "portal:fees",
             // Homework is the teachers' (V45, V46: owner 2026-11-06): not the principal's, not the clerk's
             "homework:post", "homework:read");

@@ -67,6 +67,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @DisplayName("Staff sign-in role")
 class StaffLoginRoleTest {
 
+    @Autowired private com.schoolmanagement.iam.access.AdminAccessService adminAccess;
     @Autowired private StaffLoginRoleService roles;
     @Autowired private StaffService staffService;
     @Autowired private StaffRepository staffRepository;
@@ -384,7 +385,12 @@ class StaffLoginRoleTest {
             User user = new User(school, roleCode.toLowerCase() + "+" + UUID.randomUUID().toString().substring(0, 8)
                     + "@school.test", passwordEncoder.encode("IrrelevantPass12345"), "Role", "Tester");
             user.addRole(role);
-            return userRepository.save(user).getId();
+            Long created = userRepository.save(user).getId();
+            if ("SCHOOL_ADMIN".equals(roleCode)) {
+                // As a school's first admin has when it registers (V65, 2026-11-30): everything switched on.
+                adminAccess.grantEverything(created);
+            }
+            return created;
         }));
     }
 }

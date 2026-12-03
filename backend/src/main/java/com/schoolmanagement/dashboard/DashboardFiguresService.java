@@ -87,6 +87,20 @@ public class DashboardFiguresService {
     // Money
     // =====================================================================
 
+    /**
+     * Self collection (Admin access, 2026-12-01): only the fees this person collected, today, this month and this
+     * financial year. Reversals of their receipts subtract. Nothing about the school's totals or expenses.
+     */
+    @Transactional(readOnly = true)
+    public com.schoolmanagement.dashboard.dto.MyCollection myCollection(Long userId) {
+        LocalDate today = clock.today();
+        LocalDate yearStart = financialYearStart(today);
+        return new com.schoolmanagement.dashboard.dto.MyCollection(today, yearStart, new MoneyFigures.Period(
+                Money.format(payments.sumCollectedByBetween(userId, today, today)),
+                Money.format(payments.sumCollectedByBetween(userId, today.withDayOfMonth(1), today)),
+                Money.format(payments.sumCollectedByBetween(userId, yearStart, today))));
+    }
+
     @Transactional(readOnly = true)
     public MoneyFigures money() {
         LocalDate today = clock.today();

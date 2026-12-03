@@ -12,6 +12,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
@@ -51,30 +52,38 @@ public class IdCardController {
     @GetMapping("/academics/sections/{sectionId}/id-cards/preview")
     @PreAuthorize("hasAuthority('id_card:bulk')")
     @Operation(summary = "A picture of the first page of a section's ID cards; X-Cards and X-Pages give the totals")
-    public ResponseEntity<byte[]> previewForSection(@PathVariable UUID sectionId) {
-        return png(service.previewForSection(sectionId), service.logoCheck());
+    public ResponseEntity<byte[]> previewForSection(@PathVariable UUID sectionId,
+                                                    @RequestParam(required = false) String look) {
+        return png(service.previewForSection(sectionId, look), service.logoCheck());
     }
 
     @GetMapping("/academics/sections/{sectionId}/id-cards")
     @PreAuthorize("hasAuthority('id_card:bulk')")
     @Operation(summary = "ID cards for everyone studying in a section (PDF)")
-    public ResponseEntity<byte[]> forSection(@PathVariable UUID sectionId) {
-        return pdf(service.forSection(sectionId));
+    public ResponseEntity<byte[]> forSection(@PathVariable UUID sectionId, @RequestParam(required = false) String look) {
+        return pdf(service.forSection(sectionId, look));
+    }
+
+    @GetMapping("/id-cards/looks")
+    @PreAuthorize("hasAuthority('id_card:bulk')")
+    @Operation(summary = "The looks that print for student and staff cards unless another is picked when printing")
+    public IdCardService.SavedLooks savedLooks() {
+        return service.savedLooks();
     }
 
     /** Before "/staff/{id}/...", though Spring prefers the literal path anyway. */
     @GetMapping("/staff/id-cards/preview")
     @PreAuthorize("hasAuthority('staff:read') and hasAuthority('id_card:bulk')")
     @Operation(summary = "A picture of the first page of all the staff's ID cards; X-Cards and X-Pages give the totals")
-    public ResponseEntity<byte[]> previewForAllStaff() {
-        return png(service.previewForAllStaff(), service.logoCheck());
+    public ResponseEntity<byte[]> previewForAllStaff(@RequestParam(required = false) String look) {
+        return png(service.previewForAllStaff(look), service.logoCheck());
     }
 
     @GetMapping("/staff/id-cards")
     @PreAuthorize("hasAuthority('staff:read') and hasAuthority('id_card:bulk')")
     @Operation(summary = "ID cards for everyone working here, on leave included (PDF)")
-    public ResponseEntity<byte[]> forAllStaff() {
-        return pdf(service.forAllStaff());
+    public ResponseEntity<byte[]> forAllStaff(@RequestParam(required = false) String look) {
+        return pdf(service.forAllStaff(look));
     }
 
     @GetMapping("/staff/{id}/id-card")

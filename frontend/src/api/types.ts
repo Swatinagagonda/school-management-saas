@@ -93,6 +93,8 @@ export interface AuthenticatedUser {
   staffMember?: boolean
   /** Signed in to the read-only demo school (2026-11-09). */
   demoSchool?: boolean
+  /** "Admin of" one campus (2026-12-01): the campus picker is fixed to it. Null or absent: every campus. */
+  campusId?: string | null
 }
 
 export interface LoginResponse {
@@ -2934,7 +2936,7 @@ export interface GuideEntry {
 
 /** Worked out from the dates on the server: Expired is past the end, Read-only past the grace days too. */
 export type SubscriptionPhase = 'TRIAL' | 'ACTIVE' | 'EXPIRED' | 'READ_ONLY' | 'SUSPENDED'
-export type PlanFeatureCode = 'ONLINE_PAYMENTS' | 'PARENT_PORTAL'
+export type PlanFeatureCode = 'ONLINE_PAYMENTS' | 'PARENT_PORTAL' | 'AI'
 
 export interface PlatformSchoolRow {
   id: string
@@ -3078,3 +3080,87 @@ export interface SchoolSubscription {
   /** Show "Your plan ends in N days": within the warning days, or ended and in its grace days. */
   warn: boolean
 }
+
+// ---- AI for the Teacher, Principal and Student portals (2026-11-28)
+
+/** Whether a screen shows its AI buttons. staffOn: teacher and principal tools. simulated: sample answers. */
+export interface AiStatus {
+  inPlan: boolean
+  staffOn: boolean
+  studentHelperOn: boolean
+  simulated: boolean
+  remaining: number
+}
+
+export type AiMode = 'SIMULATED' | 'ANTHROPIC'
+export type AiPortal = 'TEACHER' | 'PRINCIPAL' | 'STUDENT'
+
+/** This month's requests from one portal: counts only, never a user or any text. */
+export interface AiPortalUse {
+  portal: AiPortal
+  ok: number
+  failed: number
+  blocked: number
+  refused: number
+}
+
+/** The AI page. The key itself never comes back: only whether one is saved and its last 4 characters. */
+export interface AiSettings {
+  inPlan: boolean
+  enabled: boolean
+  mode: AiMode
+  keySaved: boolean
+  keyLast4: string | null
+  keyStorageReady: boolean
+  model: string
+  studentHelperOn: boolean
+  monthlyLimit: number
+  usedThisMonth: number
+  usage: AiPortalUse[]
+}
+
+/** A blank apiKey keeps the saved key; removeKey forgets it and goes back to sample answers. */
+export interface AiSettingsUpdate {
+  enabled: boolean
+  mode: AiMode
+  studentHelperOn: boolean
+  monthlyLimit: number
+  apiKey?: string
+  removeKey?: boolean
+}
+
+export type TeacherDraftKind = 'QUESTIONS' | 'MCQ' | 'HOMEWORK' | 'LESSON_PLAN'
+
+/** Only the class, the subject and the topic are sent. count is for questions and MCQs. */
+export interface TeacherDraftRequest {
+  kind: TeacherDraftKind
+  classId: string
+  subjectId: string
+  topic: string
+  count?: number
+}
+
+/** A draft for the teacher to edit; nothing is saved until they save it into Homework. */
+export interface TeacherDraft {
+  kind: TeacherDraftKind
+  className: string
+  subjectName: string
+  topic: string
+  text: string
+}
+
+export type PrincipalQuestionId = 'ATTENDANCE_TODAY' | 'NOT_MARKED' | 'STAFF_TODAY' | 'FEES_COLLECTED' | 'FEES_OWED' | 'STRENGTH'
+
+export interface PrincipalQuestionOption {
+  id: PrincipalQuestionId
+  text: string
+}
+
+/** The AI's words, and the server's numbers behind them, shown together so they can be checked. */
+export interface PrincipalAnswer {
+  question: string
+  text: string
+  facts: { label: string; value: string }[]
+}
+
+export type StudyHelpKind = 'EXPLAIN' | 'PRACTICE' | 'REVISION_PLAN'

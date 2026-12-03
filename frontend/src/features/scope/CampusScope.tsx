@@ -37,9 +37,12 @@ export function CampusScopeProvider({ children }: { children: ReactNode }) {
   })
   const campuses = useMemo(() => (campusesQuery.data ?? []).filter((c) => c.active), [campusesQuery.data])
 
+  // A branch admin ("Admin of" one campus, 2026-12-01) is fixed to their campus: no choice to make. The server
+  // limits them as well; this only keeps the picker honest.
+  const locked = user?.campusId ?? null
   // A remembered campus that was since closed, or belongs to another account
   // on this browser, silently falls back to "all".
-  const campusId = campuses.some((c) => c.id === stored) ? stored : ''
+  const campusId = locked ?? (campuses.some((c) => c.id === stored) ? stored : '')
 
   const setCampusId = useCallback(
     (id: string) => {
@@ -54,8 +57,10 @@ export function CampusScopeProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo(
-    () => ({ campusId, setCampusId, campuses, hasChoice: campuses.length > 1 }),
-    [campusId, setCampusId, campuses],
+    () => locked
+      ? { campusId, setCampusId: () => {}, campuses: campuses.filter((c) => c.id === locked), hasChoice: false }
+      : { campusId, setCampusId, campuses, hasChoice: campuses.length > 1 },
+    [campusId, setCampusId, campuses, locked],
   )
   return <CampusScopeContext.Provider value={value}>{children}</CampusScopeContext.Provider>
 }

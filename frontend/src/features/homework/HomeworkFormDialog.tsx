@@ -43,12 +43,15 @@ function message(error: unknown, fallback: string): string {
 export function HomeworkFormDialog({
   open,
   editing,
+  prefill = null,
   onClose,
   onSaved,
 }: {
   open: boolean
   /** The homework being changed; none to post a new one. */
   editing: Homework | null
+  /** A new homework filled in from an AI draft (2026-11-28): the class, the subject and the text, all changeable. */
+  prefill?: { classId: string; subjectId: string; body: string } | null
   onClose: () => void
   /** After saving: a note when some attachment could not be added. */
   onSaved: (problem: string | null) => void
@@ -76,10 +79,10 @@ export function HomeworkFormDialog({
   // A fresh form each time it opens: the homework's own values, or empty ones.
   useEffect(() => {
     if (!open) return
-    setClassId(editing?.classId ?? '')
-    setSubjectId(editing?.subjectId ?? '')
+    setClassId(editing?.classId ?? prefill?.classId ?? '')
+    setSubjectId(editing?.subjectId ?? prefill?.subjectId ?? '')
     setSectionIds(editing?.sections.map((s) => s.id) ?? [])
-    setBody(editing?.body ?? '')
+    setBody(editing?.body ?? prefill?.body ?? '')
     setDueOn(editing?.dueOn ?? '')
     setDueFilled(false)
     setDueDefaulted(!!editing)
@@ -87,7 +90,7 @@ export function HomeworkFormDialog({
     setRemoved([])
     setError(null)
     setUrgent(false)
-  }, [open, editing])
+  }, [open, editing, prefill])
 
   const classes = useMemo(() => unique(options, (o) => o.classId), [options])
   const subjects = useMemo(() => unique(options.filter((o) => o.classId === classId), (o) => o.subjectId), [options, classId])
@@ -127,6 +130,12 @@ export function HomeworkFormDialog({
     if (!editing && classId && !subjectId && subjects.length === 1) chooseSubject(classId, subjects[0]!.subjectId)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing, classId, subjectId, subjects])
+
+  // From an AI draft the class and subject come filled in; one section is then ticked for you too.
+  useEffect(() => {
+    if (open && prefill && !editing && sectionIds.length === 0 && sections.length === 1) setSectionIds([sections[0]!.sectionId])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, prefill, editing, sections])
 
   const kept = (editing?.files ?? []).filter((f) => !removed.includes(f.id))
   const room = MAX_FILES - kept.length - picked.length

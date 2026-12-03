@@ -34,11 +34,12 @@ class PlanGuardTest {
     }
 
     @Test
-    @DisplayName("every seeded plan starts with every feature on and is priced in INR")
+    @DisplayName("every seeded plan has online payments and the portal; AI only on Standard and Premium (V61); INR")
     void seeded() {
         for (String code : new String[] {"FREE", "STARTER", "STANDARD", "PREMIUM"}) {
             Plan plan = plans.findByCode(code).orElseThrow();
-            assertThat(plan.getFeatures()).containsExactlyInAnyOrder(PlanFeature.values());
+            assertThat(plan.getFeatures()).contains(PlanFeature.ONLINE_PAYMENTS, PlanFeature.PARENT_PORTAL);
+            assertThat(plan.getFeatures().contains(PlanFeature.AI)).isEqualTo(code.equals("STANDARD") || code.equals("PREMIUM"));
             assertThat(plan.getCurrency()).isEqualTo("INR");
         }
         assertThat(plans.findByCode("PREMIUM").orElseThrow().getMaxStaff()).isNull();

@@ -21,6 +21,7 @@ export const PHASE_TONES: Record<SubscriptionPhase, BadgeTone> = {
 export const FEATURE_LABELS: Record<PlanFeatureCode, string> = {
   ONLINE_PAYMENTS: 'Online fee payments',
   PARENT_PORTAL: 'Parent and student portal',
+  AI: 'AI for teachers, principal and students',
 }
 
 export const PERIODS = [1, 3, 6, 12, 24] as const

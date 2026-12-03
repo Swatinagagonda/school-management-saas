@@ -119,7 +119,8 @@ describe('Entering marks with the fewest clicks', () => {
     expect(exams.saveMarks).toHaveBeenCalledWith('a5', expect.objectContaining({ scheduleId: 'en' }))
     await vi.waitFor(() => expect(screen.getByLabelText('Paper')).toHaveValue('hi'))
     expect(screen.getByLabelText('Section')).toHaveValue('a5')
-    expect(where).toContain('scheduleId=hi')
+    // The address is read by a helper after the screen updates: waited for, as the box is.
+    await vi.waitFor(() => expect(where).toContain('scheduleId=hi'))
     // Hindi is the class's last paper: just "Save marks".
     await screen.findByText(/Hindi — Grade 5 A/)
     expect(screen.queryByRole('button', { name: /Save and next paper/ })).not.toBeInTheDocument()

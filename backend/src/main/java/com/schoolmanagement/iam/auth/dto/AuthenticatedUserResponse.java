@@ -40,6 +40,11 @@ public record AuthenticatedUserResponse(
          * Signed in to the read-only demo school (2026-11-09): the app shows
          * "Demo school: look around, nothing is saved" and a way out.
          */
-        boolean demoSchool
+        boolean demoSchool,
+        /**
+         * "Admin of" one campus (2026-12-01): the campus a branch admin is limited to, so the app fixes the campus
+         * picker to it. Null for everyone who sees every campus.
+         */
+        UUID campusId
 ) {
 }

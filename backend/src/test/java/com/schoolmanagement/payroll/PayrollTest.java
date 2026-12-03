@@ -84,6 +84,7 @@ class PayrollTest {
     private static final LocalDate AUG_4 = LocalDate.of(2026, 8, 4);
     private static final LocalDate AUG_5 = LocalDate.of(2026, 8, 5);
 
+    @Autowired private com.schoolmanagement.iam.access.AdminAccessService adminAccess;
     @Autowired private PayrollService payroll;
     @Autowired private StaffService staffService;
     @Autowired private StaffCheckinService checkin;
@@ -136,7 +137,12 @@ class PayrollTest {
             User user = new User(school, roleCode.toLowerCase() + "+" + UUID.randomUUID().toString().substring(0, 8)
                     + "@school.test", passwordEncoder.encode("IrrelevantPass12345"), "Pay", "Clerk");
             user.addRole(role);
-            return userRepository.save(user).getId();
+            Long created = userRepository.save(user).getId();
+            if ("SCHOOL_ADMIN".equals(roleCode)) {
+                // As a school's first admin has when it registers (V65, 2026-11-30): everything switched on.
+                adminAccess.grantEverything(created);
+            }
+            return created;
         });
     }
 

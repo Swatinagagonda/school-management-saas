@@ -9,7 +9,7 @@ import { ApiError } from '@/api/client'
 import * as authApi from '@/api/endpoints/auth'
 import * as demoApi from '@/api/endpoints/demo'
 import { BRAND_NAME } from './brand'
-import { AUDIENCES, AVAILABILITY_LABEL, FAQ, FEATURE_GROUPS, SECURITY_FACTS, STEPS, WHY_POINTS } from './content'
+import { AUDIENCES, AVAILABILITY_LABEL, FAQ, FEATURE_GROUPS, SECURITY_FACTS, STEPS, WHY_POINTS, PRIVACY_POINTS } from './content'
 import { LandingPage } from './LandingPage'
 import { SHOWCASE, TOUR } from './media'
 import { PHOTOS } from './photos'
@@ -59,7 +59,7 @@ const SECTIONS = [
   'One system, three points of view',
   'Sign in to your portal',
   'A plan for every size of school',
-  'About EasyFlowSchool',
+  'School management that keeps the office calm',
   'Questions schools ask',
   'Less paperwork starts with one call',
 ]
@@ -299,7 +299,38 @@ describe('Homepage: features and the rest, honestly labelled', () => {
     }
     const status = (title: string) => (screen.getByText(title).closest('li') as HTMLElement).textContent
     expect(status('Online payment by UPI')).toContain('In testing')
-    expect(status('SMS and WhatsApp alerts')).toContain('In testing')
+    expect(status('Parent alerts')).toContain('In testing')
+  })
+
+  it('matches what the app does today (owner, 2026-11-20)', () => {
+    renderLanding()
+    const status = (title: string) => (screen.getByText(title).closest('li') as HTMLElement).textContent
+    // Built and available now.
+    for (const title of ['ID cards', 'Documents received', 'Promotion to the next session', 'Former and passed-out students',
+      'Report cards', 'Staff joining', 'Staff QR check-in', 'Homework', 'Formal printouts']) {
+      expect(status(title), title).not.toMatch(/In testing|Coming next/)
+    }
+    expect(status('Documents received')).toMatch(/originals given back/)
+    expect(status('Staff QR check-in')).toMatch(/For staff only/)
+    expect(status('Homework')).toMatch(/parents and students/)
+    expect(status('Formal printouts')).toMatch(/letterhead/)
+    expect(status('Fee reminders')).toContain('In testing')
+    // Kept as planned; the Certificates card is gone.
+    expect(status('Stock and inventory')).toContain('Coming next')
+    expect(screen.queryByText('Certificates')).not.toBeInTheDocument()
+    expect(screen.queryByText('SMS and WhatsApp alerts')).not.toBeInTheDocument()
+  })
+
+  it('names the School ID, the demo school and DPDP support, and nothing the app does not have', () => {
+    renderLanding()
+    expect(screen.getByText(/Each school gets its own School ID\./)).toBeInTheDocument()
+    expect(FAQ.find((f) => f.q === 'Can we try it first?')!.a).toMatch(/demo school/)
+    expect(PRIVACY_POINTS.join(' ')).toMatch(/Built to support India’s Digital Personal Data Protection Act, 2023 and the DPDP Rules, 2025/)
+    const text = document.body.textContent ?? ''
+    expect(text).not.toMatch(/\bcompliant\b|compliance/i)
+    expect(text).not.toMatch(/artificial intelligence|biometric|barcode|transport|bus route|website builder|card designer/i)
+    // A free trial, with no number of days (the length is a Super Admin setting).
+    expect(text).not.toMatch(/\d+-day trial/)
   })
 
   it('shows the steps, the security facts, every question, and the office and parent drawings', async () => {
@@ -318,10 +349,21 @@ describe('Homepage: features and the rest, honestly labelled', () => {
     expect(screen.getByText(/Prices are coming soon/)).toBeVisible()
   })
 
-  it('makes no testimonial, customer, award, AI or backup claims, and uses no photo', () => {
+  it('names AI only as the in-testing helpers that the app has (2026-11-28)', () => {
+    renderLanding()
+    const ai = FEATURE_GROUPS.flatMap((g) => g.features).filter((f) => /\bAI\b/.test(`${f.title} ${f.blurb}`))
+    expect(ai).toHaveLength(1)
+    expect(ai[0]).toMatchObject({ title: 'AI helpers', status: 'testing' })
+    expect(ai[0]!.blurb).toMatch(/stays off until the school switches it on/)
+    expect(ai[0]!.blurb).toMatch(/No student records are sent, and a person always checks/)
+    const text = document.body.textContent ?? ''
+    expect(text.match(/\bAI\b/g)).toHaveLength(1)
+  })
+
+  it('makes no testimonial, customer, award, AI-powered or backup claims, and uses no photo', () => {
     renderLanding()
     const text = document.body.textContent ?? ''
-    expect(text).not.toMatch(/testimonial|trusted by|our customers|award|rated \d|\bAI\b|artificial intelligence|machine learning/i)
+    expect(text).not.toMatch(/testimonial|trusted by|our customers|award|rated \d|AI-powered|powered by AI|artificial intelligence|machine learning/i)
     expect(text).not.toMatch(/\d[\d,]*\+?\s*(schools|users|teachers|parents|students|customers)\b/i)
     expect(text).not.toMatch(/backup/i)
     expect(text).not.toMatch(/Unsplash|Photo:/)
@@ -331,10 +373,34 @@ describe('Homepage: features and the rest, honestly labelled', () => {
     }
   })
 
+  it('About: an opening line, four small cards and the closing line, with no button of its own (owner, 2026-11-20)', () => {
+    renderLanding()
+    const about = screen.getByRole('heading', { level: 2, name: 'School management that keeps the office calm' }).closest('section') as HTMLElement
+    expect(within(about).getByText('About us')).toBeInTheDocument()
+    expect(within(about).getByText(/^EasyFlowSchool brings a school’s daily work into one system: admissions, attendance, timetables, homework, exams and report cards/)).toBeInTheDocument()
+    expect(within(about).getByText(/It works in the browser on any phone or computer, with nothing to install\.$/)).toBeInTheDocument()
+    const cards = within(about).getAllByRole('listitem')
+    expect(cards.map((c) => within(c).getByRole('heading', { level: 3 }).textContent)).toEqual([
+      'Built for Indian schools', 'Simple for every role', 'Private by design', 'Set up with you',
+    ])
+    for (const card of cards) expect(card.querySelector('svg')).not.toBeNull()
+    expect(within(cards[0]!).getByText(/Rupee amounts, Indian dates, CBSE-style grading/)).toBeInTheDocument()
+    expect(within(cards[1]!).getByText(/each see only what their work needs/)).toBeInTheDocument()
+    expect(within(cards[2]!).getByText('Each school’s data is kept apart by the database itself.')).toBeInTheDocument()
+    expect(within(cards[3]!).getByText('We set up your classes, fees and student list with you.')).toBeInTheDocument()
+    // Four in a row on a laptop, two on a tablet, one on a phone.
+    expect(cards[0]!.parentElement).toHaveClass('sm:grid-cols-2', 'lg:grid-cols-4')
+    expect(within(about).getByText(/^Some parts are still being built\. .* book a free demo\.$/)).toBeInTheDocument()
+    // No customer numbers, founding year or claims about the team.
+    expect(about.textContent).not.toMatch(/\d{2,}\+? (schools|students|customers)|founded|since \d{4}|our team|years of experience/i)
+    // The four-place rule stands: About has no "Book a free demo" button.
+    expect(within(about).queryByRole('button', { name: 'Book a free demo' })).not.toBeInTheDocument()
+  })
+
   it('About is factual, the contact details say they are placeholders, and the drafts are linked', () => {
     renderLanding()
     expect(screen.queryByText('Placeholder text, to be replaced with our own story')).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'About EasyFlowSchool' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'School management that keeps the office calm' })).toBeInTheDocument()
     expect(screen.getByText('Placeholder details, to be replaced')).toBeInTheDocument()
     const footer = screen.getByRole('navigation', { name: 'Legal and contact' })
     expect(within(footer).getByRole('link', { name: 'Privacy notice (draft)' })).toHaveAttribute('href', '/privacy')
@@ -345,7 +411,8 @@ describe('Homepage: features and the rest, honestly labelled', () => {
     renderLanding()
     for (const img of document.querySelectorAll('img')) {
       // The hero's corridor photo is decoration under the words: an empty alt on purpose.
-      if (img.getAttribute('src')?.includes('school-corridor')) expect(img).toHaveAttribute('alt', '')
+      // The logo too: the name EasyFlowSchool sits right beside it (2026-11-19).
+      if (img.getAttribute('src')?.includes('school-corridor') || img.classList.contains('efs-logo')) expect(img).toHaveAttribute('alt', '')
       else expect(img.getAttribute('alt'), img.getAttribute('src') ?? '').toBeTruthy()
       expect(img.getAttribute('width')).toBeTruthy()
       expect(img.getAttribute('height')).toBeTruthy()

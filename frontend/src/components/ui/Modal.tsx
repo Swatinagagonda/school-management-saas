@@ -12,6 +12,11 @@ interface ModalProps {
   footer?: ReactNode
   /** Wider dialogs for forms; the default suits a question. */
   size?: 'sm' | 'md'
+  /**
+   * A black band for the title on a white card (owner, 2026-12-01: Add admin, like the video the owner sent). The
+   * card keeps these colours in dark mode too, so the band always stands out.
+   */
+  header?: 'light' | 'dark'
 }
 
 /**
@@ -46,7 +51,9 @@ export function Modal({
   children,
   footer,
   size = 'sm',
+  header = 'light',
 }: ModalProps) {
+  const dark = header === 'dark'
   const panelRef = useRef<HTMLDivElement>(null)
   const restoreFocusRef = useRef<HTMLElement | null>(null)
   const titleId = useId()
@@ -129,22 +136,26 @@ export function Modal({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
+        data-fixed-colors={dark || undefined}
         className={cn(
           'relative w-full rounded-t-2xl bg-white shadow-overlay outline-none animate-pop-in',
-          'sm:rounded-2xl',
+          dark ? 'sm:rounded-3xl' : 'sm:rounded-2xl',
           // Full width at the bottom of a phone screen, where a thumb is;
           // centred and constrained from sm up.
           size === 'sm' ? 'sm:max-w-md' : 'sm:max-w-2xl',
           'max-h-[90dvh] overflow-y-auto',
         )}
       >
-        <div className="flex items-start gap-4 border-b border-ink-100 px-5 py-4 sm:px-6">
+        <div
+          className={cn('flex items-start gap-4 px-5 py-4 sm:px-6',
+            dark ? 'rounded-t-3xl bg-[#18181b]' : 'border-b border-ink-100')}
+        >
           <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="text-base font-semibold tracking-tight text-ink-950">
+            <h2 id={titleId} className={cn('text-base font-semibold tracking-tight', dark ? 'text-white' : 'text-ink-950')}>
               {title}
             </h2>
             {description && (
-              <p id={descriptionId} className="mt-1 text-sm text-ink-600">
+              <p id={descriptionId} className={cn('mt-1 text-sm', dark ? 'text-zinc-300' : 'text-ink-600')}>
                 {description}
               </p>
             )}
@@ -153,7 +164,9 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="-mr-1.5 -mt-1 rounded-lg p-1.5 text-ink-400 transition-colors hover:bg-ink-100 hover:text-ink-700"
+            className={cn('-mr-1.5 -mt-1 p-1.5 transition-colors', dark
+              ? 'rounded-full bg-white/10 text-white hover:bg-white/20'
+              : 'rounded-lg text-ink-400 hover:bg-ink-100 hover:text-ink-700')}
           >
             <X className="size-5" aria-hidden="true" />
           </button>

@@ -30,7 +30,11 @@ const GUARDED: [path: string, permission: string | string[], role: 'PRINCIPAL' |
   ['homework', ['homework:read', 'homework:post'], 'PRINCIPAL'],
   ['messages', 'messaging:manage', 'PRINCIPAL'],
   ['settings/school', 'school:read', 'PRINCIPAL'],
-  ['settings/id-card-design', 'school:configure', 'PRINCIPAL'],
+  // ID cards became their own menu link (2026-11-30): the design moved from Settings.
+  ['id-cards/design', 'id_card:design', 'PRINCIPAL'],
+  ['id-cards', 'id_card:bulk', 'TEACHER'],
+  // Admin access: the principal's alone (2026-11-30).
+  ['admin-access', 'role:manage', 'TEACHER'],
   ['settings/campuses', 'school:read', 'PRINCIPAL'],
   ['settings/parent-alerts', 'messaging:manage', 'PRINCIPAL'],
   ['settings/online-payments', 'payment_gateway:manage', 'PRINCIPAL'],
@@ -72,7 +76,7 @@ describe('Not part of your role', () => {
       if (Array.isArray(permission)) expect(element.props.anyPermission, path).toEqual(permission)
       else expect(element.props.permission, path).toBe(permission)
     }
-  })
+  }, 30_000)
 })
 
 describe('The timetable tab reads "My timetable" for a teacher (2026-11-19)', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NAV_GROUPS, visibleGroups, type NavPage } from './navigation'
+import { NAV_GROUPS, visibleGroups, visibleTabs, type NavPage } from './navigation'
 import { ROLE_PERMISSIONS } from '@/test/rolePermissions'
 
 /**
@@ -54,12 +54,20 @@ const BEFORE: ({ label: string; to: string } & Rule)[] = [
   { label: 'Parent messages', to: '/messages', permission: 'messaging:manage' },
   { label: 'School profile', to: '/settings/school', permission: 'school:read' },
   { label: 'Campuses', to: '/settings/campuses', permission: 'school:read' },
-  { label: 'ID card design', to: '/settings/id-card-design', permission: 'school:configure' },
+  // Moved 2026-11-30 (owner): ID cards are their own menu link, Print and Design; the design left Settings.
+  { label: 'Print', to: '/id-cards', permission: 'id_card:bulk' },
+  // id_card:design since V65 (2026-11-30), so the principal can switch ID cards apart from Settings.
+  { label: 'Design', to: '/id-cards/design', permission: 'id_card:design' },
   // Added 2026-11-06 (owner): the school's own list of documents it collects.
   { label: 'Documents', to: '/settings/documents', permission: 'school:configure' },
   { label: 'Academic sessions', to: '/settings/sessions', permission: 'academics:manage' },
   { label: 'Parent alerts', to: '/settings/parent-alerts', permission: 'messaging:manage' },
   { label: 'Online payments', to: '/settings/online-payments', permission: 'payment_gateway:manage' },
+  // Added 2026-11-28 (owner): AI for three portals, its own menu link (not a Settings tab), managed by the school
+  // admin; ai:configure since V65 (2026-11-30), switched by the principal under Admin access.
+  { label: 'AI', to: '/ai', permission: 'ai:configure' },
+  // Added 2026-11-30 (owner): Admin access, for the principal (role:manage, moved to the principal by V65).
+  { label: 'Admin access', to: '/admin-access', permission: 'role:manage' },
 ]
 
 /** The system roles' permissions, as the database grants them (V3 to V46). */
@@ -103,10 +111,10 @@ describe('The shorter menu loses nothing', () => {
     }
   }
 
-  it('is shorter: 38 menu links became 19, and the admin sees 18 (20 with Homework, 2026-11-06; the admin has none; 21 and 19 with Help, 2026-11-07)', () => {
-    expect(NAV_GROUPS.flatMap((g) => g.items)).toHaveLength(21)
+  it('is shorter: 38 menu links became 19, and the admin sees 18 (20 with Homework, 2026-11-06; the admin has none; 21 and 19 with Help, 2026-11-07; 22 and 20 with AI, 2026-11-28; 23 and 21 with ID cards, 2026-11-30; 24 with Admin access, which only the principal sees)', () => {
+    expect(NAV_GROUPS.flatMap((g) => g.items)).toHaveLength(24)
     const admin = (p: string) => ROLES.SCHOOL_ADMIN!.includes(p)
-    expect(visibleGroups(admin, false).flatMap((g) => g.items)).toHaveLength(19)
+    expect(visibleGroups(admin, false).flatMap((g) => g.items)).toHaveLength(21)
   })
 
   it('a menu link made of tabs opens the first tab the caller may see', () => {
@@ -117,5 +125,70 @@ describe('The shorter menu loses nothing', () => {
     const teacher = (p: string) => ROLES.TEACHER!.includes(p)
     const exams = visibleGroups(teacher).flatMap((g) => g.items).find((i) => i.label === 'Exams')!
     expect(exams.tabs!.map((t) => t.label)).toEqual(['Exams', 'Enter marks', 'Results', 'Grading scale'])
+  })
+})
+
+/** Help comes last in the menu, after Settings (owner, 2026-11-28). */
+describe('Help in the menu', () => {
+  it.each(Object.keys(ROLE_PERMISSIONS))('is the last link for %s', (role) => {
+    const can = (p: string) => ROLE_PERMISSIONS[role]!.includes(p)
+    const items = visibleGroups(can, true).flatMap((g) => g.items)
+    expect(items.at(-1)).toMatchObject({ label: 'Help', to: '/help' })
+    const settings = items.findIndex((i) => i.label === 'Settings')
+    if (settings >= 0) expect(settings).toBe(items.length - 2)
+  })
+})
+
+/** AI is its own link for the school admin, not a Settings tab (owner, 2026-11-28). */
+describe('AI in the menu', () => {
+  it('is a menu link of its own, just above Settings, for whoever has ai:configure', () => {
+    const admin = (p: string) => ROLE_PERMISSIONS.SCHOOL_ADMIN!.includes(p)
+    const items = visibleGroups(admin, true).flatMap((g) => g.items)
+    const ai = items.findIndex((i) => i.label === 'AI')
+    expect(items[ai]).toMatchObject({ to: '/ai', permission: 'ai:configure' })
+    expect(items[ai + 1]!.label).toBe('Settings')
+    expect(items[ai + 1]!.tabs!.map((t) => t.label)).not.toContain('AI')
+  })
+
+  it('is not in the menu without ai:configure', () => {
+    for (const role of ['PRINCIPAL', 'TEACHER', 'ACCOUNTANT', 'OFFICE_CLERK']) {
+      const can = (p: string) => ROLE_PERMISSIONS[role]!.includes(p)
+      expect(visibleGroups(can, true).flatMap((g) => g.items).map((i) => i.label), role).not.toContain('AI')
+    }
+  })
+})
+
+/** ID cards are their own menu link, with Print and Design tabs (owner, 2026-11-30). */
+describe('ID cards in the menu', () => {
+  const tabsFor = (role: string) => {
+    const can = (p: string) => ROLE_PERMISSIONS[role]!.includes(p)
+    const item = visibleGroups(can, true).flatMap((g) => g.items).find((i) => i.label === 'ID cards')
+    return item ? visibleTabs(item, can, true).map((t) => t.label) : null
+  }
+
+  it('the school admin prints and designs; the principal only prints; a teacher has no ID cards link', () => {
+    expect(tabsFor('SCHOOL_ADMIN')).toEqual(['Print', 'Design'])
+    expect(tabsFor('PRINCIPAL')).toEqual(['Print'])
+    expect(tabsFor('TEACHER')).toBeNull()
+  })
+
+  it('the design is no longer a Settings tab', () => {
+    const settings = NAV_GROUPS.flatMap((g) => g.items).find((i) => i.label === 'Settings')!
+    expect(settings.tabs!.map((t) => t.to)).not.toContain('/settings/id-card-design')
+  })
+})
+
+/** Admin access is the principal's alone (owner, 2026-11-30). */
+describe('Admin access in the menu', () => {
+  const labels = (role: string) => {
+    const can = (p: string) => ROLE_PERMISSIONS[role]!.includes(p)
+    return visibleGroups(can, true).flatMap((g) => g.items).map((i) => i.label)
+  }
+
+  it('the principal has it; the school admin, the clerk, the accountant and a teacher do not', () => {
+    expect(labels('PRINCIPAL')).toContain('Admin access')
+    for (const role of ['SCHOOL_ADMIN', 'OFFICE_CLERK', 'ACCOUNTANT', 'TEACHER', 'STAFF']) {
+      expect(labels(role), role).not.toContain('Admin access')
+    }
   })
 })

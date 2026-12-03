@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { Plus, Sparkles } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
@@ -22,6 +22,8 @@ import { useToast } from '@/components/ui/ToastProvider'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { localToday } from '@/lib/dates'
+import { TeacherDraftDialog, type HomeworkPrefill } from '@/features/ai/TeacherDraftDialog'
+import { useAiStatus } from '@/features/ai/useAiStatus'
 import { HomeworkFormDialog } from './HomeworkFormDialog'
 import { HomeworkItem } from './HomeworkItem'
 import { HomeworkWeek } from './HomeworkWeek'
@@ -50,6 +52,11 @@ export function HomeworkPage() {
   const [params, setParams] = useSearchParams()
   // The dashboard's Post homework button opens the form here.
   const [formOpen, setFormOpen] = useState(() => params.get('post') === '1' && canPost)
+  // Draft with AI (owner, 2026-11-28): shown only when the school has AI on for staff.
+  const aiStatus = useAiStatus(canPost)
+  const canDraft = canPost && Boolean(aiStatus.data?.staffOn)
+  const [draftOpen, setDraftOpen] = useState(false)
+  const [prefill, setPrefill] = useState<HomeworkPrefill | null>(null)
   const [classView, setClassView] = useState<'list' | 'week'>(params.get('view') === 'week' ? 'week' : 'list')
 
   // Then the address is tidied, so a reload does not open it again.
@@ -89,7 +96,7 @@ export function HomeworkPage() {
     if (!item.mine) return undefined
     return (
       <>
-        <Button size="sm" variant="secondary" onClick={() => { setEditing(item); setFormOpen(true) }}>
+        <Button size="sm" variant="secondary" onClick={() => { setEditing(item); setPrefill(null); setFormOpen(true) }}>
           Change
         </Button>
         <Button size="sm" variant="secondary" onClick={() => setRepeating(item)}>
@@ -111,9 +118,16 @@ export function HomeworkPage() {
         description="What each class has to do at home. Families see it in their portal."
         action={
           canPost && (
-            <Button size="lg" className="w-full sm:w-auto" leftIcon={<Plus className="size-5" aria-hidden="true" />} onClick={() => { setEditing(null); setFormOpen(true) }}>
-              Post homework
-            </Button>
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+              {canDraft && (
+                <Button size="lg" variant="secondary" className="w-full sm:w-auto" leftIcon={<Sparkles className="size-5" aria-hidden="true" />} onClick={() => setDraftOpen(true)}>
+                  Draft with AI
+                </Button>
+              )}
+              <Button size="lg" className="w-full sm:w-auto" leftIcon={<Plus className="size-5" aria-hidden="true" />} onClick={() => { setEditing(null); setPrefill(null); setFormOpen(true) }}>
+                Post homework
+              </Button>
+            </div>
           )
         }
       />
@@ -181,9 +195,23 @@ export function HomeworkPage() {
         )
       )}
 
+      {canDraft && (
+        <TeacherDraftDialog
+          open={draftOpen}
+          simulated={aiStatus.data?.simulated ?? true}
+          onClose={() => setDraftOpen(false)}
+          onUseAsHomework={(filled) => {
+            setDraftOpen(false)
+            setEditing(null)
+            setPrefill(filled)
+            setFormOpen(true)
+          }}
+        />
+      )}
       <HomeworkFormDialog
         open={formOpen}
         editing={editing}
+        prefill={prefill}
         onClose={() => setFormOpen(false)}
         onSaved={(note) => {
           setFormOpen(false)

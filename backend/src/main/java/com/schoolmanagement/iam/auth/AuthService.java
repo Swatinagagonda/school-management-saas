@@ -11,6 +11,7 @@ import com.schoolmanagement.iam.token.RefreshToken;
 import com.schoolmanagement.iam.password.PasswordResetTokenRepository;
 import com.schoolmanagement.iam.token.RefreshTokenRepository;
 import com.schoolmanagement.iam.token.TokenRevocationService;
+import com.schoolmanagement.iam.access.AdminAccessService;
 import com.schoolmanagement.iam.user.User;
 import com.schoolmanagement.iam.user.UserRepository;
 import com.schoolmanagement.platform.school.School;
@@ -68,6 +69,8 @@ public class AuthService {
     private final StaffMembership staffMembership;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
 
+    private final AdminAccessService adminAccess;
+
     public AuthService(UserRepository userRepository,
                        SchoolRepository schoolRepository,
                        RefreshTokenRepository refreshTokenRepository,
@@ -76,7 +79,9 @@ public class AuthService {
                        JwtService jwtService,
                        StudentAccountStanding studentAccountStanding,
                        StaffMembership staffMembership,
-                       PasswordResetTokenRepository passwordResetTokenRepository) {
+                       PasswordResetTokenRepository passwordResetTokenRepository,
+                       AdminAccessService adminAccess) {
+        this.adminAccess = adminAccess;
         this.passwordResetTokenRepository = passwordResetTokenRepository;
         this.userRepository = userRepository;
         this.schoolRepository = schoolRepository;
@@ -384,6 +389,7 @@ public class AuthService {
     }
 
     private AuthenticatedUserResponse toResponse(User user, School school) {
+        AdminAccessService.Access access = adminAccess.access(user);
         return new AuthenticatedUserResponse(
                 user.getUuid(),
                 user.getEmail(),
@@ -391,7 +397,7 @@ public class AuthService {
                 user.getLastName(),
                 user.fullName(),
                 List.copyOf(user.roleCodes()),
-                List.copyOf(user.permissionCodes()),
+                List.copyOf(access.permissions()),
                 school == null ? null : school.getUuid(),
                 school == null ? null : school.getName(),
                 school == null ? null : school.getCurrency(),
@@ -400,7 +406,8 @@ public class AuthService {
                 school == null ? null
                         : com.schoolmanagement.common.storage.ImageUpload.apiPath("/settings/school/logo", school.getLogoUrl()),
                 staffMembership.isStaffMember(user),
-                school != null && school.isDemo());
+                school != null && school.isDemo(),
+                adminAccess.campusUuid(user, access.campusId()));
     }
 
     // =====================================================================

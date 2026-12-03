@@ -51,6 +51,8 @@ import {
   Building,
   Package,
   Settings2,
+  Sparkles,
+  UserCog,
 } from 'lucide-react'
 
 /**
@@ -134,8 +136,6 @@ export const NAV_GROUPS: NavGroup[] = [
       // Staff leave for whoever decides it; student leave for class teachers (and the principal while one is away).
       { label: 'Leave requests', to: '/leave/requests', icon: CalendarOff, anyPermission: ['leave:approve', 'attendance:mark'], count: 'pendingLeave' },
       { label: 'My leave', to: '/leave/mine', icon: CalendarPlus, permission: 'leave:request', staffMemberOnly: true },
-      // The app's own guide, for everyone (owner, 2026-11-07).
-      { label: 'Help', to: '/help', icon: LifeBuoy },
     ],
   },
   {
@@ -167,6 +167,18 @@ export const NAV_GROUPS: NavGroup[] = [
       ]),
       // Staff loans were removed on 2026-11-07 (owner), so salary is a link of its own.
       { label: 'Staff salary', to: '/payroll', icon: Banknote, permission: 'payroll:read' },
+    ],
+  },
+  {
+    // ID cards, a line of their own in the menu (owner, 2026-11-30), not folded inside Students: printing for
+    // whoever prints a section's cards, the design for the school admin. The design was a Settings tab before.
+    label: 'ID cards',
+    icon: IdCard,
+    items: [
+      tabbed('ID cards', IdCard, [
+        { label: 'Print', to: '/id-cards', icon: IdCard, permission: 'id_card:bulk' },
+        { label: 'Design', to: '/id-cards/design', icon: IdCard, permission: 'id_card:design' },
+      ]),
     ],
   },
   {
@@ -232,10 +244,14 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Administration',
     icon: Settings,
     items: [
+      // AI for three portals (owner, 2026-11-28): its own link, not a Settings tab; the school admin, with the
+      // ai:configure, switched by the principal under Admin access. Before Settings, so Help stays last and Settings just above it.
+      // Admin access (owner, 2026-11-30): the principal chooses which features each school admin may use.
+      { label: 'Admin access', to: '/admin-access', icon: UserCog, permission: 'role:manage' },
+      { label: 'AI', to: '/ai', icon: Sparkles, permission: 'ai:configure' },
       tabbed('Settings', Settings, [
         { label: 'School profile', to: '/settings/school', icon: School, permission: 'school:read' },
         { label: 'Campuses', to: '/settings/campuses', icon: Building2, permission: 'school:read' },
-        { label: 'ID card design', to: '/settings/id-card-design', icon: IdCard, permission: 'school:configure' },
         { label: 'Documents', to: '/settings/documents', icon: FileCheck2, permission: 'school:configure' },
         // academics:manage, not academics:read: a principal needs the read
         // permission to monitor, and it would otherwise put this settings page
@@ -245,6 +261,12 @@ export const NAV_GROUPS: NavGroup[] = [
         { label: 'Online payments', to: '/settings/online-payments', icon: CreditCard, permission: 'payment_gateway:manage' },
       ]),
     ],
+  },
+  {
+    // The app's own guide, for everyone (owner, 2026-11-07), last in the menu, after Settings (owner, 2026-11-28).
+    label: 'Help',
+    icon: LifeBuoy,
+    items: [{ label: 'Help', to: '/help', icon: LifeBuoy }],
   },
 ]
 

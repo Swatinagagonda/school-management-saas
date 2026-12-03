@@ -30,6 +30,7 @@ import com.schoolmanagement.people.student.StudentRepository;
 import com.schoolmanagement.people.student.StudentService;
 import com.schoolmanagement.people.student.dto.StudentDetail;
 import com.schoolmanagement.people.student.dto.StudentRequest;
+import com.schoolmanagement.iam.access.AdminAccessService;
 import com.schoolmanagement.platform.plan.PlanRepository;
 import com.schoolmanagement.platform.school.School;
 import com.schoolmanagement.platform.school.SchoolRepository;
@@ -94,6 +95,7 @@ public final class PortalFixture {
     public static final String TEACHER_PASSWORD = "TeacherPass12345";
 
     private final PlanRepository plans;
+    private final AdminAccessService adminAccess;
     private final SchoolRepository schools;
     private final AcademicSessionRepository sessions;
     private final AcademicStructureService academics;
@@ -113,6 +115,7 @@ public final class PortalFixture {
 
     public PortalFixture(ApplicationContext context) {
         this.plans = context.getBean(PlanRepository.class);
+        this.adminAccess = context.getBean(AdminAccessService.class);
         this.schools = context.getBean(SchoolRepository.class);
         this.sessions = context.getBean(AcademicSessionRepository.class);
         this.academics = context.getBean(AcademicStructureService.class);
@@ -145,6 +148,9 @@ public final class PortalFixture {
                         LocalDate.of(2026, 4, 1), LocalDate.of(2027, 3, 31), true))));
 
         admins.put(schoolId, principalFor(schoolId, account(schoolId, "admin", "SCHOOL_ADMIN")));
+        // As the school's first admin is made when a school registers (2026-11-30): everything switched on.
+        Long firstAdmin = admins.get(schoolId).getId();
+        TenantContext.runAs(schoolId, () -> adminAccess.grantEverything(firstAdmin));
 
         SchoolRef partial = new SchoolRef(schoolId, null, null, null);
         ClassResponse grade = as(partial, () -> academics.createClass(

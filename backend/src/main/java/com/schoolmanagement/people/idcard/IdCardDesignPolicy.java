@@ -67,21 +67,63 @@ public class IdCardDesignPolicy {
         }
     }
 
+    /**
+     * How a card looks (owner, 2026-11-30): Classic, the card printed before, front only; or one of our two Modern
+     * looks, which may also print a back.
+     */
+    public enum Look { CLASSIC, MODERN_UPRIGHT, MODERN_SIDEWAYS }
+
     /** What a school may choose from. */
     public record Choices(List<NamedColour> colours, boolean customColour, List<String> logoPositions,
-                          List<String> fields, List<String> staffFields) {
+                          List<String> fields, List<String> staffFields, List<String> looks) {
     }
 
-    /** A design as chosen on the page, before it is saved. No staff details given means all of them. */
-    public record Chosen(String brandColour, String logoPosition, List<String> fields, List<String> staffFields) {
+    /**
+     * A design as chosen on the page, before it is saved: for student cards and, apart, for staff cards. Left out,
+     * the staff details are all of them, the looks are Classic, the staff colour and logo corner are the student
+     * cards', and no back prints.
+     */
+    public record Chosen(String brandColour, String logoPosition, List<String> fields, List<String> staffFields,
+                         String look, String staffLook, String staffBrandColour, String staffLogoPosition,
+                         Boolean back, Boolean staffBack) {
 
         public Chosen {
             staffFields = staffFields == null ? STAFF_FIELDS : List.copyOf(staffFields);
+            look = look == null || look.isBlank() ? Look.CLASSIC.name() : look;
+            staffLook = staffLook == null || staffLook.isBlank() ? Look.CLASSIC.name() : staffLook;
+            staffBrandColour = staffBrandColour == null || staffBrandColour.isBlank() ? brandColour : staffBrandColour;
+            staffLogoPosition = staffLogoPosition == null || staffLogoPosition.isBlank() ? logoPosition : staffLogoPosition;
+            // Left out (a page or test from before the looks): no back.
+            back = Boolean.TRUE.equals(back);
+            staffBack = Boolean.TRUE.equals(staffBack);
+        }
+
+        /** A design chosen before the looks: Classic, front only, one colour and logo corner for both. */
+        public Chosen(String brandColour, String logoPosition, List<String> fields, List<String> staffFields) {
+            this(brandColour, logoPosition, fields, staffFields, null, null, null, null, false, false);
         }
 
         /** A design chosen before staff cards: every staff detail. */
         public Chosen(String brandColour, String logoPosition, List<String> fields) {
             this(brandColour, logoPosition, fields, null);
+        }
+
+        /** The look of this kind of card. */
+        public Look lookOf(BuiltInDesigns.Kind kind) {
+            return Look.valueOf(kind == BuiltInDesigns.Kind.STAFF ? staffLook : look);
+        }
+
+        /**
+         * The same choices with another look for this kind, for one print (2026-11-30): picked on the Print tab.
+         * Classic has no back, so choosing it there prints the front only.
+         */
+        public Chosen withLook(BuiltInDesigns.Kind kind, Look other) {
+            boolean classic = other == Look.CLASSIC;
+            return kind == BuiltInDesigns.Kind.STAFF
+                    ? new Chosen(brandColour, logoPosition, fields, staffFields, look, other.name(), staffBrandColour,
+                            staffLogoPosition, back, !classic && staffBack)
+                    : new Chosen(brandColour, logoPosition, fields, staffFields, other.name(), staffLook,
+                            staffBrandColour, staffLogoPosition, !classic && back, staffBack);
         }
     }
 
@@ -121,13 +163,29 @@ public class IdCardDesignPolicy {
     public Choices choices(School school) {
         return new Choices(COLOURS, true,
                 Arrays.stream(IdCardTemplate.LogoPosition.values()).map(Enum::name).toList(),
-                STUDENT_FIELDS, STAFF_FIELDS);
+                STUDENT_FIELDS, STAFF_FIELDS, Arrays.stream(Look.values()).map(Enum::name).toList());
     }
 
     /** Refuses anything this school may not choose, saying what is wrong. Returns it tidied. */
     public Chosen check(School school, Chosen chosen) {
         Choices choices = choices(school);
-        String colour = chosen.brandColour() == null ? "" : chosen.brandColour().trim().toUpperCase(Locale.ROOT);
+        String colour = colour(chosen.brandColour(), choices);
+        String staffColour = colour(chosen.staffBrandColour(), choices);
+        logo(chosen.logoPosition(), choices);
+        logo(chosen.staffLogoPosition(), choices);
+        List<String> fields = details(chosen.fields(), choices.fields(), "student");
+        List<String> staffFields = details(chosen.staffFields(), choices.staffFields(), "staff");
+        Look look = look(chosen.look());
+        Look staffLook = look(chosen.staffLook());
+        if ((chosen.back() && look == Look.CLASSIC) || (chosen.staffBack() && staffLook == Look.CLASSIC)) {
+            throw new BusinessRuleException("Classic prints on the front only. Choose a Modern look to print the back.");
+        }
+        return new Chosen(colour, chosen.logoPosition(), fields, staffFields, look.name(), staffLook.name(),
+                staffColour, chosen.staffLogoPosition(), chosen.back(), chosen.staffBack());
+    }
+
+    private static String colour(String chosen, Choices choices) {
+        String colour = chosen == null ? "" : chosen.trim().toUpperCase(Locale.ROOT);
         if (!HEX.matcher(colour).matches()) {
             throw new BusinessRuleException("Choose a colour, such as #0D2B54.");
         }
@@ -138,12 +196,21 @@ public class IdCardDesignPolicy {
         if (contrastWithWhite(colour) < MIN_CONTRAST) {
             throw new BusinessRuleException("This colour is too light: the white writing on the band would be hard to read. Choose a darker colour.");
         }
-        if (chosen.logoPosition() == null || !choices.logoPositions().contains(chosen.logoPosition())) {
+        return colour;
+    }
+
+    private static void logo(String position, Choices choices) {
+        if (position == null || !choices.logoPositions().contains(position)) {
             throw new BusinessRuleException("Choose where the logo goes.");
         }
-        List<String> fields = details(chosen.fields(), choices.fields(), "student");
-        List<String> staffFields = details(chosen.staffFields(), choices.staffFields(), "staff");
-        return new Chosen(colour, chosen.logoPosition(), fields, staffFields);
+    }
+
+    private static Look look(String look) {
+        try {
+            return Look.valueOf(look);
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw new BusinessRuleException("Choose a look: Classic, Modern upright or Modern sideways.");
+        }
     }
 
     /** At least one, each one allowed, each once and in the order chosen. */
@@ -160,12 +227,43 @@ public class IdCardDesignPolicy {
         return fields;
     }
 
+    /** The school's choices as saved, or the default. A design saved before the looks reads as Classic. */
+    public Chosen current(School school) {
+        IdCardDesign saved = school.getIdCardDesign();
+        return saved == null ? DEFAULT
+                : new Chosen(saved.brandColour(), saved.logoPosition(), saved.fields(),
+                        saved.staffFields().isEmpty() ? null : saved.staffFields(), saved.look(), saved.staffLook(),
+                        saved.staffBrandColour(), saved.staffLogoPosition(), Boolean.TRUE.equals(saved.back()),
+                        Boolean.TRUE.equals(saved.staffBack()));
+    }
+
     /** The school's cards: its saved design, or the default. */
     public IdCardTemplate template(School school) {
-        IdCardDesign saved = school.getIdCardDesign();
-        return saved == null ? template(DEFAULT)
-                : template(new Chosen(saved.brandColour(), saved.logoPosition(), saved.fields(),
-                        saved.staffFields().isEmpty() ? null : saved.staffFields()));
+        return template(current(school));
+    }
+
+    /** Classic for this kind of card: staff cards in their own colour and logo corner. */
+    public IdCardTemplate template(Chosen chosen, BuiltInDesigns.Kind kind) {
+        return kind == BuiltInDesigns.Kind.STAFF
+                ? template(new Chosen(chosen.staffBrandColour(), chosen.staffLogoPosition(), chosen.fields(),
+                        chosen.staffFields()))
+                : template(chosen);
+    }
+
+    /** A Modern look for this kind of card, drawn from the choices; null for Classic, which has its own drawing. */
+    public CardLayout layout(Chosen chosen, BuiltInDesigns.Kind kind) {
+        Look look = chosen.lookOf(kind);
+        if (look == Look.CLASSIC) {
+            return null;
+        }
+        boolean staff = kind == BuiltInDesigns.Kind.STAFF;
+        String colour = staff ? chosen.staffBrandColour() : chosen.brandColour();
+        Color accent = curvesFor(colour).first;
+        BuiltInDesigns.Style style = new BuiltInDesigns.Style(colour,
+                String.format("#%02X%02X%02X", accent.getRed(), accent.getGreen(), accent.getBlue()),
+                IdCardTemplate.LogoPosition.HEADER_LEFT.name().equals(staff ? chosen.staffLogoPosition() : chosen.logoPosition()),
+                staff ? chosen.staffFields() : chosen.fields(), staff ? chosen.staffBack() : chosen.back());
+        return look == Look.MODERN_UPRIGHT ? BuiltInDesigns.upright(kind, style) : BuiltInDesigns.sideways(kind, style);
     }
 
     /** A design as chosen, for a preview before it is saved, or a saved one. */

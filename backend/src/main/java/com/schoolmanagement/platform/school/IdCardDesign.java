@@ -15,6 +15,13 @@ import java.util.List;
  * @param changedById   who last saved it (a user's id), for "Last changed by"
  * @param changedByName their name as it was then
  * @param changedAt     when
+ * @param look          the student cards' look (2026-11-30): CLASSIC, MODERN_UPRIGHT or MODERN_SIDEWAYS;
+ *                      null in a design saved before, meaning Classic
+ * @param staffLook     the staff cards' look, the same way
+ * @param staffBrandColour  the staff cards' colour; null means the same as the student cards'
+ * @param staffLogoPosition the staff cards' logo corner; null means the same as the student cards'
+ * @param back          whether student cards print a back; null means no
+ * @param staffBack     whether staff cards print a back; null means no
  */
 public record IdCardDesign(
         String brandColour,
@@ -23,11 +30,23 @@ public record IdCardDesign(
         List<String> staffFields,
         Long changedById,
         String changedByName,
-        Instant changedAt
+        Instant changedAt,
+        String look,
+        String staffLook,
+        String staffBrandColour,
+        String staffLogoPosition,
+        Boolean back,
+        Boolean staffBack
 ) {
-
     public IdCardDesign {
         fields = fields == null ? List.of() : List.copyOf(fields);
         staffFields = staffFields == null ? List.of() : List.copyOf(staffFields);
+    }
+
+    /** A design as saved before the looks and back sides (2026-11-30): Classic, front only. */
+    public IdCardDesign(String brandColour, String logoPosition, List<String> fields, List<String> staffFields,
+                        Long changedById, String changedByName, Instant changedAt) {
+        this(brandColour, logoPosition, fields, staffFields, changedById, changedByName, changedAt,
+                null, null, null, null, null, null);
     }
 }

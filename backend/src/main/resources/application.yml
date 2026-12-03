@@ -177,6 +177,14 @@ app:
     pay-base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
     api-base-url: ${PUBLIC_API_BASE_URL:http://localhost:8080}
 
+  # AI for the Teacher, Principal and Student portals (owner, 2026-11-28).
+  # Each school saves its own Anthropic key under AI in the menu (encrypted with
+  # PAYMENTS_ENCRYPTION_KEY); until then it gets sample answers and nothing
+  # leaves the server. AI_MODEL changes the model for every school.
+  ai:
+    model: ${AI_MODEL:claude-opus-5-5}
+    timeout: ${AI_TIMEOUT:PT40S}
+
   # Staff ID cards (owner, 2026-10-31): the QR code on a staff card opens
   # <verify-base-url>/v/<the card's secret code>, the verify page. A printed
   # card cannot be changed, so real cards must NOT be printed until this is

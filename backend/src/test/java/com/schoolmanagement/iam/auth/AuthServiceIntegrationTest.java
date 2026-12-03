@@ -361,12 +361,14 @@ class AuthServiceIntegrationTest {
     }
 
     @Test
-    @DisplayName("a SCHOOL_ADMIN has school permissions but never platform:manage")
+    @DisplayName("a SCHOOL_ADMIN has school permissions but never platform:manage; a new one has only the basics (V65)")
     void schoolAdminCannotManageThePlatform() {
         LoginResponse response = authService.login(login(PASSWORD), "127.0.0.1", "test");
 
+        // No switches yet for this new admin (the principal turns features on): the basics only. The sign-in with
+        // switches saved is checked in AdminAccessTest.
         assertThat(response.user().permissions())
-                .contains("student:create", "fee:collect")
-                .doesNotContain("platform:manage");
+                .contains("student:read", "dashboard:admin")
+                .doesNotContain("platform:manage", "student:create", "fee:collect", "role:manage");
     }
 }

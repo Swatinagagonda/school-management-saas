@@ -16,6 +16,7 @@ import {
   Receipt,
   UserRound,
   type LucideIcon,
+  Sparkles,
 } from 'lucide-react'
 import { Suspense, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -26,7 +27,8 @@ import { OfflineBanner } from '@/components/OfflineBanner'
 import { MyPhoto } from '@/components/ui/MyPhoto'
 import { Menu, type MenuItem } from '@/components/ui/Menu'
 import { PageSkeleton } from '@/components/ui/States'
-import { FEES_PERMISSION, isPortalOnly, PARENT_PERMISSION } from '@/features/auth/access'
+import { FEES_PERMISSION, isPortalOnly, PARENT_PERMISSION, STUDENT_PERMISSION } from '@/features/auth/access'
+import { useAiStatus } from '@/features/ai/useAiStatus'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { SwitchAccountDialog } from '@/features/auth/SwitchAccountDialog'
 import { NotificationBell } from '@/features/notifications/NotificationBell'
@@ -64,6 +66,8 @@ export function PortalShell() {
   const { user, can, signOut } = useAuth()
   const location = useLocation()
   const isParent = can(PARENT_PERMISSION)
+  const isStudent = !isParent && can(STUDENT_PERMISSION)
+  const studyHelper = Boolean(useAiStatus(isStudent).data?.studentHelperOn) && isStudent
   const [switching, setSwitching] = useState(false)
   const product = isParent ? 'Parent Portal' : 'Student Portal'
 
@@ -109,6 +113,8 @@ export function PortalShell() {
       items.push({ label: 'Fees', to: `${root}/invoices`, icon: Receipt }, { label: 'Payments', to: `${root}/payments`, icon: CreditCard })
     }
   }
+  // The study helper, for a student only, when the school has switched it on (owner, 2026-11-28).
+  if (studyHelper) items.push({ label: 'Study helper', to: '/portal/study-helper', icon: Sparkles })
   items.push({ label: 'Notices', to: '/portal/notices', icon: Megaphone })
   // Personal alerts (owner, 2026-11-06: was Inbox); the bell opens the same page.
   items.push({ label: 'My alerts', to: '/portal/notifications', icon: Bell })

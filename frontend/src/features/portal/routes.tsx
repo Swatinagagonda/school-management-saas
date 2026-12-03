@@ -23,6 +23,7 @@ const PaymentsPage = page(() => import('./FeesPages'), 'PaymentsPage')
 const PortalNoticesPage = page(() => import('./PortalNoticesPage'), 'PortalNoticesPage')
 const InboxPage = page(() => import('@/features/notifications/InboxPage'), 'InboxPage')
 const ChildLeavePage = page(() => import('./ChildLeavePage'), 'ChildLeavePage')
+const StudyHelperPage = page(() => import('@/features/ai/StudyHelperPage'), 'StudyHelperPage')
 const PortalLeavePage = page(() => import('./PortalLeavePage'), 'PortalLeavePage')
 
 /** The pages every subject has: a parent's child, or the student themselves. */
@@ -65,6 +66,14 @@ export const portalRoute: RouteObject = {
       ),
     },
     { path: 'notifications', element: <InboxPage /> },
+    {
+      path: 'study-helper',
+      element: (
+        <ProtectedRoute requirePermission={STUDENT_PERMISSION} fallback="/portal">
+          <StudyHelperPage />
+        </ProtectedRoute>
+      ),
+    },
     {
       path: 'children',
       element: (

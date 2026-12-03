@@ -75,6 +75,7 @@ class StaffCheckinTest {
     private static final Instant EIGHT_FIFTY = at(8, 50);
     private static final Instant NINE_TWENTY = at(9, 20);
 
+    @Autowired private com.schoolmanagement.iam.access.AdminAccessService adminAccess;
     @Autowired private StaffCheckinService checkin;
     @Autowired private StaffService staffService;
     @Autowired private SchoolRepository schoolRepository;
@@ -128,7 +129,12 @@ class StaffCheckinTest {
             User user = new User(school, roleCode.toLowerCase() + "+" + UUID.randomUUID().toString().substring(0, 8)
                     + "@school.test", passwordEncoder.encode("IrrelevantPass12345"), "Gate", "Keeper");
             user.addRole(role);
-            return userRepository.save(user).getId();
+            Long created = userRepository.save(user).getId();
+            if ("SCHOOL_ADMIN".equals(roleCode)) {
+                // As a school's first admin has when it registers (V65, 2026-11-30): everything switched on.
+                adminAccess.grantEverything(created);
+            }
+            return created;
         });
     }
 

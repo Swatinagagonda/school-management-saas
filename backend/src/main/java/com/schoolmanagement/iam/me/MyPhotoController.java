@@ -38,12 +38,19 @@ public class MyPhotoController {
     private final StudentRepository students;
     private final StudentService studentService;
 
+    private final com.schoolmanagement.iam.user.UserRepository users;
+    private final com.schoolmanagement.iam.access.AdminAccounts adminAccounts;
+
     public MyPhotoController(StaffRepository staff, StaffService staffService,
-                             StudentRepository students, StudentService studentService) {
+                             StudentRepository students, StudentService studentService,
+                             com.schoolmanagement.iam.user.UserRepository users,
+                             com.schoolmanagement.iam.access.AdminAccounts adminAccounts) {
         this.staff = staff;
         this.staffService = staffService;
         this.students = students;
         this.studentService = studentService;
+        this.users = users;
+        this.adminAccounts = adminAccounts;
     }
 
     @GetMapping("/photo")
@@ -60,6 +67,12 @@ public class MyPhotoController {
             if (image.isEmpty()) {
                 image = students.findLiveByUserId(principal.getId())
                         .flatMap(student -> studentService.photo(student.getUuid()))
+                        .map(p -> new Image(p.content(), p.contentType()));
+            }
+            if (image.isEmpty()) {
+                // A school admin added under Admin access has no staff record: their account's own photo (V67).
+                image = users.findById(principal.getId())
+                        .flatMap(adminAccounts::photoOf)
                         .map(p -> new Image(p.content(), p.contentType()));
             }
         }
