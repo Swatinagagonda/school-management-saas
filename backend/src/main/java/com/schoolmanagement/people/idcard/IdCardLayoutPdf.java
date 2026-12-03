@@ -128,6 +128,9 @@ final class IdCardLayoutPdf {
         final IdCardPdf.School school;
         final PDImageXObject logo;
         final PDImageXObject signature;
+        /** The school's own card picture, cropped to fill a box of one shape; made on first use. */
+        PDImageXObject picture;
+        float pictureShape;
 
         Shared(PDDocument document, IdCardPdf.School school) throws IOException {
             this.document = document;
@@ -206,6 +209,7 @@ final class IdCardLayoutPdf {
                     IdCardPdf.qr(page, card.qr(), x + (w - side) / 2, y + (h - side) / 2, side);
                 }
             }
+            case PICTURE -> picture(page, shared, x, y, w, h);
             case BARCODE -> {
                 String code = card.staff() ? card.details().get(IdCardTemplate.Field.EMPLOYEE_ID) : null;
                 if (code != null && !code.isBlank()) {
@@ -283,6 +287,34 @@ final class IdCardLayoutPdf {
     }
 
     /** The person's photo, filling its frame (cropped to fit), round or square; a soft grey when there is none. */
+    /** The school's own card picture, filling the box from its centre (like a photo), sharp at 300 dpi. */
+    private static void picture(PDPageContentStream page, Shared shared, float x, float y, float w, float h)
+            throws IOException {
+        if (shared.picture == null || shared.pictureShape != w / h) {
+            BufferedImage image = IdCardPdf.decode(shared.school.picture());
+            if (image == null) {
+                return;
+            }
+            float want = w / h;
+            int iw = image.getWidth();
+            int ih = image.getHeight();
+            int cw = iw;
+            int ch = ih;
+            if ((float) iw / ih > want) {
+                cw = Math.max(1, Math.round(ih * want));
+            } else {
+                ch = Math.max(1, Math.round(iw / want));
+            }
+            BufferedImage cropped = image.getSubimage((iw - cw) / 2, (ih - ch) / 2, cw, ch);
+            int pw = Math.max(1, Math.round(w / MM / 25.4f * 300));
+            int ph = Math.max(1, Math.round(h / MM / 25.4f * 300));
+            shared.picture = JPEGFactory.createFromImage(shared.document,
+                    IdCardPdf.scaled(cropped, pw, ph, BufferedImage.TYPE_INT_RGB), 0.9f);
+            shared.pictureShape = want;
+        }
+        page.drawImage(shared.picture, x, y, w, h);
+    }
+
     private static void photo(PDPageContentStream page, Shared shared, Layer layer, byte[] bytes,
                               float x, float y, float w, float h) throws IOException {
         boolean round = "CIRCLE".equals(layer.shape());

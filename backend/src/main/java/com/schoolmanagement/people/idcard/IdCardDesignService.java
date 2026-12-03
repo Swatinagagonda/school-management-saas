@@ -35,6 +35,8 @@ public class IdCardDesignService {
 
     public static final String DESIGN_CHANGED = "ID_CARD_DESIGN_CHANGED";
     public static final String DESIGN_RESET = "ID_CARD_DESIGN_RESET";
+    public static final String PICTURE_CHANGED = "ID_CARD_PICTURE_CHANGED";
+    public static final String PICTURE_REMOVED = "ID_CARD_PICTURE_REMOVED";
 
     /**
      * The design page's view: the design in use, whether it is the default,
@@ -44,7 +46,12 @@ public class IdCardDesignService {
                              List<String> staffFields, String look, String staffLook, String staffBrandColour,
                              String staffLogoPosition, boolean back, boolean staffBack, boolean isDefault,
                              String changedByName, Instant changedAt, Choices choices,
-                             IdCardService.LogoCheck logo) {
+                             IdCardService.LogoCheck logo, String studentPictureUrl, String staffPictureUrl,
+                             String photoShape, String staffPhotoShape, String textSize, String staffTextSize) {
+    }
+
+    /** The school's own card picture's bytes and type. */
+    public record Picture(byte[] content, String contentType) {
     }
 
     private final SchoolRepository schools;
@@ -53,9 +60,15 @@ public class IdCardDesignService {
     private final AuditLogService audit;
     private final IdCardDesignPolicy policy;
     private final IdCardService idCards;
+    private final com.schoolmanagement.common.storage.FileStorage files;
+    private final com.schoolmanagement.common.storage.StoredFiles storedFiles;
 
     public IdCardDesignService(SchoolRepository schools, UserRepository users, CurrentUser currentUser,
-                               AuditLogService audit, IdCardDesignPolicy policy, IdCardService idCards) {
+                               AuditLogService audit, IdCardDesignPolicy policy, IdCardService idCards,
+                               com.schoolmanagement.common.storage.FileStorage files,
+                               com.schoolmanagement.common.storage.StoredFiles storedFiles) {
+        this.files = files;
+        this.storedFiles = storedFiles;
         this.schools = schools;
         this.users = users;
         this.currentUser = currentUser;
@@ -99,13 +112,87 @@ public class IdCardDesignService {
     }
 
     // =====================================================================
+    // The school's own card picture (owner, 2026-12-03): one for student cards, one for staff cards
+    // =====================================================================
+
+    /**
+     * Sets the picture for this kind of card: a PNG or JPEG up to 2 MB, checked by what it is (not its name),
+     * re-saved so no hidden data (camera details, a GPS position) is kept, and stored with the school's own files.
+     */
+    @Transactional
+    public DesignView uploadPicture(BuiltInDesigns.Kind kind, byte[] content) {
+        com.schoolmanagement.common.storage.ImageType type = com.schoolmanagement.common.storage.ImageUpload
+                .check(content, "card picture");
+        if (type != com.schoolmanagement.common.storage.ImageType.PNG
+                && type != com.schoolmanagement.common.storage.ImageType.JPEG) {
+            throw new com.schoolmanagement.common.error.BusinessRuleException("The card picture must be a PNG or JPEG.");
+        }
+        var prepared = com.schoolmanagement.common.storage.ImagePreparer.prepare(content,
+                com.schoolmanagement.common.storage.ImagePreparer.Use.CARD_PICTURE, "card picture");
+        School school = school();
+        String key = files.store(school.getId(), "idcardpictures", prepared.type().extension(), prepared.content());
+        IdCardDesign saved = school.getIdCardDesign();
+        String previous = saved == null ? null : saved.pictureFor(kind.name());
+        writePicture(school, kind, key, current(school));
+        storedFiles.replaced(school.getId(), key, previous);
+        audit.record(PICTURE_CHANGED, "SCHOOL", school.getUuid().toString(), null, Map.of("kind", kind.name()));
+        return view(school);
+    }
+
+    /** Removes the picture; cards that used it print in Classic from now on. */
+    @Transactional
+    public DesignView removePicture(BuiltInDesigns.Kind kind) {
+        School school = school();
+        IdCardDesign saved = school.getIdCardDesign();
+        String previous = saved == null ? null : saved.pictureFor(kind.name());
+        if (previous == null) {
+            return view(school);
+        }
+        Chosen design = current(school);
+        if (design.lookOf(kind) == IdCardDesignPolicy.Look.OWN_PICTURE) {
+            design = design.withLook(kind, IdCardDesignPolicy.Look.CLASSIC);
+        }
+        writePicture(school, kind, null, design);
+        storedFiles.removed(school.getId(), previous);
+        audit.record(PICTURE_REMOVED, "SCHOOL", school.getUuid().toString(), Map.of("kind", kind.name()), null);
+        return view(school);
+    }
+
+    /** The picture for this kind of card, or empty. Only ever this school's: read from its own files. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<Picture> picture(BuiltInDesigns.Kind kind) {
+        School school = school();
+        IdCardDesign saved = school.getIdCardDesign();
+        String key = saved == null ? null : saved.pictureFor(kind.name());
+        if (key == null) {
+            return java.util.Optional.empty();
+        }
+        return files.read(school.getId(), key).flatMap(bytes -> com.schoolmanagement.common.storage.ImageType
+                .fromKey(key).map(t -> new Picture(bytes, t.contentType())));
+    }
+
+    private void writePicture(School school, BuiltInDesigns.Kind kind, String key, Chosen design) {
+        IdCardDesign saved = school.getIdCardDesign();
+        User user = users.findById(currentUser.id()).orElseThrow();
+        String student = kind == BuiltInDesigns.Kind.STUDENT ? key : saved == null ? null : saved.studentPicture();
+        String staff = kind == BuiltInDesigns.Kind.STAFF ? key : saved == null ? null : saved.staffPicture();
+        school.setIdCardDesign(new IdCardDesign(design.brandColour(), design.logoPosition(), design.fields(),
+                design.staffFields(), user.getId(), user.fullName(), Instant.now(), design.look(), design.staffLook(),
+                design.staffBrandColour(), design.staffLogoPosition(), design.back(), design.staffBack(), student, staff,
+                design.photoShape(), design.staffPhotoShape(), design.textSize(), design.staffTextSize()));
+        schools.save(school);
+    }
 
     private DesignView store(School school, Chosen design, String action) {
         Map<String, Object> before = describe(current(school));
         User user = users.findById(currentUser.id()).orElseThrow();
+        IdCardDesign kept = school.getIdCardDesign();
+        // The school's own card pictures stay as they are: they are uploaded and removed on their own.
         school.setIdCardDesign(new IdCardDesign(design.brandColour(), design.logoPosition(), design.fields(),
                 design.staffFields(), user.getId(), user.fullName(), Instant.now(), design.look(), design.staffLook(),
-                design.staffBrandColour(), design.staffLogoPosition(), design.back(), design.staffBack()));
+                design.staffBrandColour(), design.staffLogoPosition(), design.back(), design.staffBack(),
+                kept == null ? null : kept.studentPicture(), kept == null ? null : kept.staffPicture(),
+                design.photoShape(), design.staffPhotoShape(), design.textSize(), design.staffTextSize()));
         schools.save(school);
         audit.record(action, "SCHOOL", school.getUuid().toString(), before, describe(design));
         log.info("School {}: ID card design {} by user {}", school.getId(),
@@ -120,7 +207,12 @@ public class IdCardDesignService {
                 design.look(), design.staffLook(), design.staffBrandColour(), design.staffLogoPosition(),
                 design.back(), design.staffBack(), design.equals(IdCardDesignPolicy.DEFAULT),
                 saved == null ? null : saved.changedByName(), saved == null ? null : saved.changedAt(),
-                policy.choices(school), idCards.logoCheck());
+                policy.choices(school), idCards.logoCheck(),
+                com.schoolmanagement.common.storage.ImageUpload.apiPath("/settings/id-card-design/picture/STUDENT",
+                        saved == null ? null : saved.studentPicture()),
+                com.schoolmanagement.common.storage.ImageUpload.apiPath("/settings/id-card-design/picture/STAFF",
+                        saved == null ? null : saved.staffPicture()),
+                design.photoShape(), design.staffPhotoShape(), design.textSize(), design.staffTextSize());
     }
 
     private Chosen current(School school) {
@@ -139,6 +231,10 @@ public class IdCardDesignService {
         values.put("staffLogoPosition", design.staffLogoPosition());
         values.put("back", design.back());
         values.put("staffBack", design.staffBack());
+        values.put("photoShape", design.photoShape());
+        values.put("staffPhotoShape", design.staffPhotoShape());
+        values.put("textSize", design.textSize());
+        values.put("staffTextSize", design.staffTextSize());
         return values;
     }
 

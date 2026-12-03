@@ -1,16 +1,18 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Printer, RotateCcw, Search, X } from 'lucide-react'
+import { Check, ImageUp, Printer, RotateCcw, Search, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ApiError } from '@/api/client'
+import { ApiError, fetchImageDataUrl } from '@/api/client'
 import {
   contrastWithWhite,
   fetchIdCardDesign,
   MIN_CONTRAST,
   previewIdCardDesign,
+  removeIdCardPicture,
   resetIdCardDesign,
   saveIdCardDesign,
   tryPrintIdCardDesign,
+  uploadIdCardPicture,
   type IdCardDesignChoice,
   type IdCardDesignView,
   type IdCardField,
@@ -94,12 +96,21 @@ const LOOKS: { look: IdCardLook; label: string; note: string }[] = [
   { look: 'CLASSIC', label: 'Classic', note: 'The card printed until now. Front only.' },
   { look: 'MODERN_UPRIGHT', label: 'Modern upright', note: 'A colour band and a large photo, standing.' },
   { look: 'MODERN_SIDEWAYS', label: 'Modern sideways', note: 'Lying flat, the photo on the left.' },
+  { look: 'OWN_PICTURE', label: 'My own picture', note: 'Your picture fills the card; the photo and details print on top.' },
 ]
+
+/** The same choices with another look for this kind; Classic has no back. */
+function withLook(choice: IdCardDesignChoice, kind: IdCardKind, look: IdCardLook): IdCardDesignChoice {
+  const keys = KEYS[kind]
+  return { ...choice, [keys.look]: look, [keys.back]: look === 'CLASSIC' ? false : choice[keys.back] }
+}
 
 /** Where each choice lives for student cards and for staff cards. */
 const KEYS = {
-  STUDENT: { colour: 'brandColour', logo: 'logoPosition', look: 'look', back: 'back', fields: 'fields' },
-  STAFF: { colour: 'staffBrandColour', logo: 'staffLogoPosition', look: 'staffLook', back: 'staffBack', fields: 'staffFields' },
+  STUDENT: { colour: 'brandColour', logo: 'logoPosition', look: 'look', back: 'back', fields: 'fields',
+    shape: 'photoShape', size: 'textSize' },
+  STAFF: { colour: 'staffBrandColour', logo: 'staffLogoPosition', look: 'staffLook', back: 'staffBack', fields: 'staffFields',
+    shape: 'staffPhotoShape', size: 'staffTextSize' },
 } as const
 
 function choiceOf(view: IdCardDesignView): IdCardDesignChoice {
@@ -107,7 +118,128 @@ function choiceOf(view: IdCardDesignView): IdCardDesignChoice {
     brandColour: view.brandColour, logoPosition: view.logoPosition, fields: view.fields, staffFields: view.staffFields,
     look: view.look, staffLook: view.staffLook, staffBrandColour: view.staffBrandColour,
     staffLogoPosition: view.staffLogoPosition, back: view.back, staffBack: view.staffBack,
+    photoShape: view.photoShape ?? 'SQUARE', staffPhotoShape: view.staffPhotoShape ?? 'SQUARE',
+    textSize: view.textSize ?? 'NORMAL', staffTextSize: view.staffTextSize ?? 'NORMAL',
   }
+}
+
+/** Two choices side by side, as a small switch between them (Layer 2, 2026-12-03). */
+function Pair<T extends string>({ label, value, options, disabled, onChange }: {
+  label: string
+  value: T
+  options: { value: T; label: string }[]
+  disabled: boolean
+  onChange: (value: T) => void
+}) {
+  return (
+    <div>
+      <span className="mb-1.5 block text-sm font-medium text-ink-800">{label}</span>
+      <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg border border-ink-200 bg-white p-1">
+        {options.map((o) => (
+          <button key={o.value} type="button" role="radio" aria-checked={value === o.value} disabled={disabled}
+            onClick={() => onChange(o.value)}
+            className={cn('rounded-md px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed',
+              value === o.value ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-ink-50')}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+const PICTURE_TYPES = ['image/png', 'image/jpeg']
+const PICTURE_MAX = 2 * 1024 * 1024
+
+/**
+ * "Use my own card picture" (owner, 2026-12-03): a PNG or JPEG up to 2 MB, for student cards or staff cards apart.
+ * The server checks it again, re-saves it without hidden data and keeps it with the school's own files. Once there,
+ * the "My own picture" look can be chosen; removing it puts cards that used it back to Classic.
+ */
+function OwnPicture({ kind, url, onChanged, onError }: {
+  kind: IdCardKind
+  url: string | null
+  onChanged: (view: IdCardDesignView) => void
+  onError: (message: string | null) => void
+}) {
+  const confirm = useConfirm()
+  const toast = useToast()
+  const whose = kind === 'STAFF' ? 'staff' : 'student'
+  const image = useQuery({
+    queryKey: ['image', url],
+    queryFn: () => fetchImageDataUrl(url!),
+    enabled: Boolean(url),
+    staleTime: Infinity,
+    retry: false,
+  })
+  const upload = useMutation({
+    mutationFn: (file: File) => uploadIdCardPicture(kind, file),
+    onSuccess: (view) => {
+      toast.success(`Your ${whose} card picture is saved. Choose "My own picture" to use it.`)
+      onChanged(view)
+    },
+    onError: (err) => onError(errorText(err, 'The picture could not be saved.')),
+  })
+  const remove = useMutation({
+    mutationFn: () => removeIdCardPicture(kind),
+    onSuccess: (view) => {
+      toast.success(`Your ${whose} card picture is removed.`)
+      onChanged(view)
+    },
+    onError: (err) => onError(errorText(err, 'The picture could not be removed.')),
+  })
+
+  function onFile(file: File | undefined) {
+    onError(null)
+    if (!file) return
+    if (!PICTURE_TYPES.includes(file.type)) {
+      onError('The card picture must be a PNG or JPEG.')
+      return
+    }
+    if (file.size > PICTURE_MAX) {
+      onError('The card picture must be 2 MB or smaller.')
+      return
+    }
+    upload.mutate(file)
+  }
+
+  async function onRemove() {
+    if (!(await confirm({
+      title: `Remove your ${whose} card picture?`,
+      description: 'Cards that use it print in Classic from now on.',
+      confirmLabel: 'Remove',
+      tone: 'danger',
+    }))) return
+    onError(null)
+    remove.mutate()
+  }
+
+  return (
+    <fieldset>
+      <legend className="mb-2 text-sm font-medium text-ink-800">Use my own card picture</legend>
+      <div className="flex flex-wrap items-center gap-3">
+        {url && image.data && (
+          <img src={image.data} alt={`Your ${whose} card picture`} className="h-24 w-auto rounded-md border border-ink-200" />
+        )}
+        <label className={cn('inline-flex cursor-pointer items-center gap-2 rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm font-medium text-ink-700 hover:bg-ink-50',
+          upload.isPending && 'pointer-events-none opacity-60')}>
+          <ImageUp className="size-4" aria-hidden="true" />
+          {upload.isPending ? 'Saving…' : url ? 'Change picture' : 'Upload picture'}
+          <input type="file" accept="image/png,image/jpeg" className="sr-only" aria-label={`Upload your ${whose} card picture`}
+            onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = '' }} />
+        </label>
+        {url && (
+          <Button size="sm" variant="ghost" onClick={() => void onRemove()} isLoading={remove.isPending}
+            leftIcon={<Trash2 className="size-4" aria-hidden="true" />}>
+            Remove
+          </Button>
+        )}
+      </div>
+      <p className="mt-1.5 text-xs text-ink-600">
+        PNG or JPEG, up to 2 MB, shaped like a standing card. The photo, name and details print on top.
+      </p>
+    </fieldset>
+  )
 }
 
 function colourOk(hex: string) {
@@ -177,10 +309,31 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
     onError: (err) => setError(errorText(err, 'Could not reset the design.')),
   })
   const tryPrint = useMutation({
-    mutationFn: () => tryPrintIdCardDesign(choice, kind),
+    mutationFn: (only?: IdCardLook) => tryPrintIdCardDesign(only ? withLook(choice, kind, only) : choice, kind),
     onSuccess: (pdf) => printPdf(pdf),
     onError: (err) => setError(errorText(err, 'The sample card could not be made.')),
   })
+  // "Make default" (2026-12-03): this look prints from now on; everything else stays as saved.
+  const makeDefault = useMutation({
+    mutationFn: (only: IdCardLook) => saveIdCardDesign(withLook(choiceOf(saved), kind, only)),
+    onSuccess: (view, only) => {
+      toast.success(`${LOOKS.find((l) => l.look === only)?.label} now prints on ${kind === 'STAFF' ? 'staff' : 'student'} cards.`)
+      updated(view)
+    },
+    onError: (err) => setError(errorText(err, 'Could not make this look the default.')),
+  })
+  const pictureUrl = kind === 'STAFF' ? saved.staffPictureUrl : saved.studentPictureUrl
+  const looks = LOOKS.filter((l) => l.look !== 'OWN_PICTURE' || pictureUrl)
+
+  async function onMakeDefault(only: IdCardLook) {
+    if (changed && !(await confirm({
+      title: 'Make this the default?',
+      description: 'Your other changes on this page are not saved yet and will be undone.',
+      confirmLabel: 'Make default',
+    }))) return
+    setError(null)
+    makeDefault.mutate(only)
+  }
 
   async function onReset() {
     const ok = await confirm({
@@ -225,21 +378,48 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
           <CardBody className="space-y-6">
             <fieldset>
               <legend className="mb-2 text-sm font-medium text-ink-800">Look</legend>
-              <div role="radiogroup" aria-label="Look" className="grid gap-2 sm:grid-cols-3">
-                {LOOKS.map((l) => {
+              <div role="radiogroup" aria-label="Look" className="grid gap-2 sm:grid-cols-2">
+                {looks.map((l) => {
                   const on = look === l.look
+                  const isDefault = saved[keys.look] === l.look
                   return (
-                    <button key={l.look} type="button" role="radio" aria-checked={on}
-                      onClick={() => set(l.look === 'CLASSIC' ? { [keys.look]: l.look, [keys.back]: false } : { [keys.look]: l.look })}
-                      className={cn('rounded-lg border p-3 text-left',
-                        on ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-ink-200 hover:border-ink-300')}>
-                      <span className="block text-sm font-semibold text-ink-900">{l.label}</span>
-                      <span className="mt-0.5 block text-xs text-ink-600">{l.note}</span>
-                    </button>
+                    <div key={l.look} className={cn('rounded-lg border',
+                      on ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-ink-200 hover:border-ink-300')}>
+                      <button type="button" role="radio" aria-checked={on}
+                        onClick={() => set(withLook(choice, kind, l.look))}
+                        className="w-full p-3 pb-2 text-left">
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-ink-900">{l.label}</span>
+                          {isDefault && (
+                            <span className="rounded-full bg-success-50 px-2 py-0.5 text-xs font-semibold text-success-700 ring-1 ring-success-200">
+                              Default
+                            </span>
+                          )}
+                        </span>
+                        <span className="mt-0.5 block text-xs text-ink-600">{l.note}</span>
+                      </button>
+                      <div className="flex flex-wrap gap-1 px-2 pb-2">
+                        {!isDefault && (
+                          <Button size="sm" variant="ghost" onClick={() => void onMakeDefault(l.look)}
+                            isLoading={makeDefault.isPending && makeDefault.variables === l.look}
+                            aria-label={`Make ${l.label} the default`}>
+                            Make default
+                          </Button>
+                        )}
+                        <Button size="sm" variant="ghost" onClick={() => { setError(null); tryPrint.mutate(l.look) }}
+                          isLoading={tryPrint.isPending && tryPrint.variables === l.look} disabled={!valid}
+                          leftIcon={<Printer className="size-3.5" aria-hidden="true" />} aria-label={`Try print ${l.label}`}>
+                          Try print
+                        </Button>
+                      </div>
+                    </div>
                   )
                 })}
               </div>
             </fieldset>
+
+            <OwnPicture kind={kind} url={pictureUrl ?? null} onChanged={updated} onError={setError} />
+
 
             <fieldset>
               <legend className="mb-2 text-sm font-medium text-ink-800">Colour</legend>
@@ -333,6 +513,19 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
             )}
 
             <fieldset>
+              <legend className="sr-only">Photo and text</legend>
+              <div className={cn('flex flex-wrap gap-6', look === 'CLASSIC' && 'opacity-60')}>
+                <Pair label="Photo shape" value={choice[keys.shape] ?? 'SQUARE'} disabled={look === 'CLASSIC'}
+                  options={[{ value: 'SQUARE', label: 'Square' }, { value: 'ROUND', label: 'Round' }]}
+                  onChange={(v) => set({ [keys.shape]: v })} />
+                <Pair label="Text size" value={choice[keys.size] ?? 'NORMAL'} disabled={look === 'CLASSIC'}
+                  options={[{ value: 'NORMAL', label: 'Normal' }, { value: 'LARGE', label: 'Large' }]}
+                  onChange={(v) => set({ [keys.size]: v })} />
+              </div>
+              {look === 'CLASSIC' && <p className="mt-1.5 text-xs text-ink-600">Classic keeps its own photo and text.</p>}
+            </fieldset>
+
+            <fieldset>
               <legend className="sr-only">Back side</legend>
               <label className={cn('flex items-start gap-3 text-sm', look === 'CLASSIC' && 'opacity-60')}>
                 <input type="checkbox" className="mt-0.5 size-4" checked={back} disabled={look === 'CLASSIC'}
@@ -363,7 +556,7 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
               <div className="flex flex-wrap gap-2">
                 <Button
                   variant="secondary"
-                  onClick={() => { setError(null); tryPrint.mutate() }}
+                  onClick={() => { setError(null); tryPrint.mutate(undefined) }}
                   isLoading={tryPrint.isPending}
                   disabled={!valid}
                   leftIcon={<Printer className="size-4" aria-hidden="true" />}

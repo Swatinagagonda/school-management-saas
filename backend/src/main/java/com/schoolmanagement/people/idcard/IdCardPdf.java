@@ -59,7 +59,13 @@ final class IdCardPdf {
 
     /** What the card needs from the school. */
     record School(String name, String address, String phone, byte[] logo, byte[] signature,
-                  String session, LocalDate validTill) {
+                  String session, LocalDate validTill, byte[] picture) {
+
+        /** Without the school's own card picture. */
+        School(String name, String address, String phone, byte[] logo, byte[] signature, String session,
+               LocalDate validTill) {
+            this(name, address, phone, logo, signature, session, validTill, null);
+        }
     }
 
     /**

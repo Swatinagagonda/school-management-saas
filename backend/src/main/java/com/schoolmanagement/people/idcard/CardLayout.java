@@ -57,7 +57,8 @@ public record CardLayout(double widthMm, double heightMm, double cornerMm, Strin
             boolean locked) {
     }
 
-    public enum Type { TEXT, FIELD, PHOTO, LOGO, SIGNATURE, RECT, CIRCLE, LINE, QR, BARCODE }
+    /** PICTURE (2026-12-03): the school's own card picture, filling its box; the details print on top. */
+    public enum Type { TEXT, FIELD, PHOTO, LOGO, SIGNATURE, RECT, CIRCLE, LINE, QR, BARCODE, PICTURE }
 
     /**
      * The details a card can show. On purpose there is no date of birth, admission number, parent or home address:

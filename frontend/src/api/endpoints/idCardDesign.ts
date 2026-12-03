@@ -7,7 +7,7 @@ export type IdCardField =
   | 'BLOOD_GROUP' | 'VALID_TILL'
 export type IdCardLogoPosition = 'HEADER_RIGHT' | 'HEADER_LEFT'
 /** How a card looks (2026-11-30): Classic, front only; or a Modern look, which may also print a back. */
-export type IdCardLook = 'CLASSIC' | 'MODERN_UPRIGHT' | 'MODERN_SIDEWAYS'
+export type IdCardLook = 'CLASSIC' | 'MODERN_UPRIGHT' | 'MODERN_SIDEWAYS' | 'OWN_PICTURE'
 export type IdCardKind = 'STUDENT' | 'STAFF'
 export type LogoCheck = 'OK' | 'MISSING' | 'LOW_QUALITY'
 
@@ -25,7 +25,15 @@ export interface IdCardDesignChoice {
   staffLogoPosition: IdCardLogoPosition
   back: boolean
   staffBack: boolean
+  /** Photo shape and text size (2026-12-03), for the Modern looks and the school's own picture; Classic keeps its own. */
+  photoShape?: IdCardPhotoShape
+  staffPhotoShape?: IdCardPhotoShape
+  textSize?: IdCardTextSize
+  staffTextSize?: IdCardTextSize
 }
+
+export type IdCardPhotoShape = 'SQUARE' | 'ROUND'
+export type IdCardTextSize = 'NORMAL' | 'LARGE'
 
 /** The design page's view: the design, who last changed it, what may be chosen, how the logo will print. */
 export interface IdCardDesignView extends IdCardDesignChoice {
@@ -41,6 +49,9 @@ export interface IdCardDesignView extends IdCardDesignChoice {
     looks: IdCardLook[]
   }
   logo: LogoCheck
+  /** The school's own card pictures (2026-12-03): where each is fetched, or null when there is none. */
+  studentPictureUrl?: string | null
+  staffPictureUrl?: string | null
 }
 
 export async function fetchIdCardDesign(): Promise<IdCardDesignView> {
@@ -83,16 +94,49 @@ export async function tryPrintIdCardDesign(design: IdCardDesignChoice, kind: IdC
   return data
 }
 
-/** The looks that print for student and staff cards unless another is picked on the Print tab. */
-export async function fetchSavedLooks(): Promise<{ student: IdCardLook; staff: IdCardLook }> {
-  const { data } = await apiClient.get<{ student: IdCardLook; staff: IdCardLook }>('/id-cards/looks')
+/** The looks that print unless another is picked on the Print tab, and whether each kind has the school's own picture. */
+export interface SavedLooks {
+  student: IdCardLook
+  staff: IdCardLook
+  studentPicture?: boolean
+  staffPicture?: boolean
+}
+
+export async function fetchSavedLooks(): Promise<SavedLooks> {
+  const { data } = await apiClient.get<SavedLooks>('/id-cards/looks')
   return data
+}
+
+/** The school's own card picture for student or staff cards (2026-12-03): PNG or JPEG, up to 2 MB. */
+export async function uploadIdCardPicture(kind: IdCardKind, file: File): Promise<IdCardDesignView> {
+  const form = new FormData()
+  form.append('file', file)
+  // Explicit: the client's JSON default would otherwise serialise the form.
+  const { data } = await apiClient.post<IdCardDesignView>(`/settings/id-card-design/picture/${kind}`, form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  return data
+}
+
+/** Removes it; cards that used it print in Classic. */
+export async function removeIdCardPicture(kind: IdCardKind): Promise<IdCardDesignView> {
+  const { data } = await apiClient.delete<IdCardDesignView>(`/settings/id-card-design/picture/${kind}`)
+  return data
+}
+
+/** How long printed cards are valid (2026-12-03): only the "Valid till" date on the card changes. */
+export type ValidFor = 'SESSION' | 'ONE_YEAR' | 'TWO_YEARS'
+export const VALID_FOR_LABELS: Record<ValidFor, string> = {
+  SESSION: 'This session',
+  ONE_YEAR: '1 year',
+  TWO_YEARS: '2 years',
 }
 
 export const LOOK_LABELS: Record<IdCardLook, string> = {
   CLASSIC: 'Classic',
   MODERN_UPRIGHT: 'Modern upright',
   MODERN_SIDEWAYS: 'Modern sideways',
+  OWN_PICTURE: 'My own picture',
 }
 
 /** WCAG contrast of white writing on this colour, as the server checks it. */

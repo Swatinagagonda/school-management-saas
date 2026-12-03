@@ -52,6 +52,26 @@ public class IdCardService {
     private static final Logger log = LoggerFactory.getLogger(IdCardService.class);
 
     /** The PDF, the name to save it under, and how many cards it holds. */
+    /**
+     * How long a printed card is valid (owner, 2026-12-03), chosen on the Print tab: to the session's end, or a year
+     * or two from today. It changes only the "Valid till" date printed on the card.
+     */
+    public enum ValidFor {
+        SESSION, ONE_YEAR, TWO_YEARS;
+
+        /** The Print tab's word, or the session when none is given. */
+        public static ValidFor of(String value) {
+            if (value == null || value.isBlank()) {
+                return SESSION;
+            }
+            try {
+                return valueOf(value);
+            } catch (IllegalArgumentException e) {
+                throw new BusinessRuleException("Choose how long the cards are valid: this session, 1 year or 2 years.");
+            }
+        }
+    }
+
     public record IdCardFile(String fileName, byte[] pdf, int cards) {
     }
 
@@ -84,7 +104,13 @@ public class IdCardService {
     /** As above, in a look picked on the Print tab; null for the saved look. */
     @Transactional(readOnly = true)
     public IdCardPreviewImage previewForAllStaff(String look) {
-        IdCardFile file = forAllStaff(look);
+        return previewForAllStaff(look, ValidFor.SESSION);
+    }
+
+    /** As above, valid for as long as chosen on the Print tab. */
+    @Transactional(readOnly = true)
+    public IdCardPreviewImage previewForAllStaff(String look, ValidFor validFor) {
+        IdCardFile file = forAllStaff(look, validFor);
         IdCardPreview.Picture picture = IdCardPreview.ofFirstPage(file.pdf());
         return new IdCardPreviewImage(picture.png(), file.cards(), picture.pages());
     }
@@ -98,7 +124,13 @@ public class IdCardService {
     /** As above, in a look picked on the Print tab; null for the saved look. */
     @Transactional(readOnly = true)
     public IdCardPreviewImage previewForSection(UUID sectionId, String look) {
-        IdCardFile file = forSection(sectionId, look);
+        return previewForSection(sectionId, look, ValidFor.SESSION);
+    }
+
+    /** As above, valid for as long as chosen on the Print tab. */
+    @Transactional(readOnly = true)
+    public IdCardPreviewImage previewForSection(UUID sectionId, String look, ValidFor validFor) {
+        IdCardFile file = forSection(sectionId, look, validFor);
         IdCardPreview.Picture picture = IdCardPreview.ofFirstPage(file.pdf());
         return new IdCardPreviewImage(picture.png(), file.cards(), picture.pages());
     }
@@ -125,14 +157,15 @@ public class IdCardService {
             if (side == IdCardLayoutPdf.Side.BACK) {
                 throw new BusinessRuleException("Classic prints on the front only.");
             }
-            byte[] pdf = IdCardPdf.write(designs.template(chosen, kind), school.parts(), List.of(card));
+            byte[] pdf = IdCardPdf.write(designs.template(chosen, kind), partsFor(kind, ValidFor.SESSION), List.of(card));
             IdCardPreview.Picture picture = IdCardPreview.ofCard(pdf);
             return new IdCardPreviewImage(picture.png(), 1, picture.pages());
         }
         if (side == IdCardLayoutPdf.Side.BACK && layout.back() == null) {
             throw new BusinessRuleException("The back side is off.");
         }
-        IdCardPreview.Picture picture = IdCardPreview.ofFirstPage(IdCardLayoutPdf.single(layout, school.parts(), card, side));
+        IdCardPreview.Picture picture = IdCardPreview.ofFirstPage(IdCardLayoutPdf.single(layout, partsFor(kind, ValidFor.SESSION),
+                card, side));
         return new IdCardPreviewImage(picture.png(), 1, picture.pages());
     }
 
@@ -195,10 +228,13 @@ public class IdCardService {
     private final IdCardDesignPolicy designs;
     private final StaffRepository staffRepository;
     private final StaffCardLinks cardLinks;
+    private final com.schoolmanagement.platform.school.SchoolClock clock;
 
     public IdCardService(StudentRepository students, SectionRepository sections, EnrollmentRepository enrollments,
                          AcademicSessionRepository sessions, SchoolRepository schools, FileStorage files,
-                         IdCardDesignPolicy designs, StaffRepository staffRepository, StaffCardLinks cardLinks) {
+                         IdCardDesignPolicy designs, StaffRepository staffRepository, StaffCardLinks cardLinks,
+                         com.schoolmanagement.platform.school.SchoolClock clock) {
+        this.clock = clock;
         this.cardLinks = cardLinks;
         this.designs = designs;
         this.staffRepository = staffRepository;
@@ -234,6 +270,12 @@ public class IdCardService {
     /** A section's cards in a look picked on the Print tab; null for the saved look. */
     @Transactional(readOnly = true)
     public IdCardFile forSection(UUID sectionId, String look) {
+        return forSection(sectionId, look, ValidFor.SESSION);
+    }
+
+    /** As above, valid for as long as chosen on the Print tab. */
+    @Transactional(readOnly = true)
+    public IdCardFile forSection(UUID sectionId, String look, ValidFor validFor) {
         Section section = sections.findByUuid(sectionId)
                 .filter(s -> !s.isDeleted())
                 .orElseThrow(() -> ResourceNotFoundException.of("Section", sectionId));
@@ -247,7 +289,7 @@ public class IdCardService {
         if (cards.isEmpty()) {
             throw new BusinessRuleException("No students are studying in " + group + " this session.");
         }
-        byte[] pdf = print(BuiltInDesigns.Kind.STUDENT, chosenFor(BuiltInDesigns.Kind.STUDENT, look), cards);
+        byte[] pdf = print(BuiltInDesigns.Kind.STUDENT, chosenFor(BuiltInDesigns.Kind.STUDENT, look), cards, validFor);
         log.info("{} ID cards for section {}", cards.size(), section.getId());
         return new IdCardFile("id-cards-" + fileSafe(group) + ".pdf", pdf, cards.size());
     }
@@ -275,11 +317,17 @@ public class IdCardService {
     /** Everyone working here, in a look picked on the Print tab; null for the saved look. */
     @Transactional(readOnly = true)
     public IdCardFile forAllStaff(String look) {
+        return forAllStaff(look, ValidFor.SESSION);
+    }
+
+    /** As above, valid for as long as chosen on the Print tab. */
+    @Transactional(readOnly = true)
+    public IdCardFile forAllStaff(String look, ValidFor validFor) {
         List<IdCardPdf.Card> cards = working().stream().map(this::card).toList();
         if (cards.isEmpty()) {
             throw new BusinessRuleException("No staff are working here yet.");
         }
-        byte[] pdf = print(BuiltInDesigns.Kind.STAFF, chosenFor(BuiltInDesigns.Kind.STAFF, look), cards);
+        byte[] pdf = print(BuiltInDesigns.Kind.STAFF, chosenFor(BuiltInDesigns.Kind.STAFF, look), cards, validFor);
         log.info("{} staff ID cards", cards.size());
         return new IdCardFile("staff-id-cards.pdf", pdf, cards.size());
     }
@@ -293,11 +341,16 @@ public class IdCardService {
     }
 
     private byte[] print(BuiltInDesigns.Kind kind, IdCardDesignPolicy.Chosen chosen, List<IdCardPdf.Card> cards) {
-        Loaded school = loaded();
+        return print(kind, chosen, cards, ValidFor.SESSION);
+    }
+
+    private byte[] print(BuiltInDesigns.Kind kind, IdCardDesignPolicy.Chosen chosen, List<IdCardPdf.Card> cards,
+                         ValidFor validFor) {
+        IdCardPdf.School parts = partsFor(kind, validFor);
         CardLayout layout = designs.layout(chosen, kind);
         return layout == null
-                ? IdCardPdf.write(designs.template(chosen, kind), school.parts(), cards)
-                : IdCardLayoutPdf.sheets(layout, school.parts(), cards,
+                ? IdCardPdf.write(designs.template(chosen, kind), parts, cards)
+                : IdCardLayoutPdf.sheets(layout, parts, cards,
                         kind == BuiltInDesigns.Kind.STAFF ? "Staff ID cards" : "Student ID cards");
     }
 
@@ -312,13 +365,18 @@ public class IdCardService {
     }
 
     /** The looks that print unless another is picked: for the Print tab's dropdowns. */
-    public record SavedLooks(String student, String staff) {
+    /** And whether the school has its own card picture for each (2026-12-03), so the Print tab offers that look. */
+    public record SavedLooks(String student, String staff, boolean studentPicture, boolean staffPicture) {
     }
 
     @Transactional(readOnly = true)
     public SavedLooks savedLooks() {
         IdCardDesignPolicy.Chosen chosen = loaded().chosen();
-        return new SavedLooks(chosen.look(), chosen.staffLook());
+        Long schoolId = TenantContext.require();
+        com.schoolmanagement.platform.school.IdCardDesign design = schools.findById(schoolId)
+                .map(School::getIdCardDesign).orElse(null);
+        return new SavedLooks(chosen.look(), chosen.staffLook(), design != null && design.studentPicture() != null,
+                design != null && design.staffPicture() != null);
     }
 
     /** The saved choices, with the look picked on the Print tab for this print. */
@@ -330,8 +388,29 @@ public class IdCardService {
         try {
             return chosen.withLook(kind, IdCardDesignPolicy.Look.valueOf(look));
         } catch (IllegalArgumentException e) {
-            throw new BusinessRuleException("Choose a look: Classic, Modern upright or Modern sideways.");
+            throw new BusinessRuleException("Choose a look: Classic, Modern upright, Modern sideways or My own picture.");
         }
+    }
+
+    /**
+     * The school's details for this kind of card: its own card picture, if it has one, and the "Valid till" date --
+     * the session's end, or one or two years from today (2026-12-03).
+     */
+    private IdCardPdf.School partsFor(BuiltInDesigns.Kind kind, ValidFor validFor) {
+        Long schoolId = TenantContext.require();
+        School school = schools.findById(schoolId).orElseThrow(() -> ResourceNotFoundException.of("School", schoolId));
+        IdCardPdf.School parts = parts(school);
+        com.schoolmanagement.platform.school.IdCardDesign design = school.getIdCardDesign();
+        byte[] picture = Optional.ofNullable(design == null ? null : design.pictureFor(kind.name()))
+                .flatMap(key -> files.read(schoolId, key))
+                .orElse(null);
+        java.time.LocalDate validTill = switch (validFor == null ? ValidFor.SESSION : validFor) {
+            case SESSION -> parts.validTill();
+            case ONE_YEAR -> clock.today().plusYears(1);
+            case TWO_YEARS -> clock.today().plusYears(2);
+        };
+        return new IdCardPdf.School(parts.name(), parts.address(), parts.phone(), parts.logo(), parts.signature(),
+                parts.session(), validTill, picture);
     }
 
     private IdCardPdf.Card sample(BuiltInDesigns.Kind kind) {

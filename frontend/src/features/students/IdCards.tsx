@@ -28,9 +28,9 @@ import { errorText } from './useStudentPdfs'
 /** Whose cards: one child, everyone studying in a section, one member of staff, or all the staff. */
 export type IdCardTarget =
   | { kind: 'student'; id: string; name: string }
-  | { kind: 'section'; id: string; label: string; look?: string }
+  | { kind: 'section'; id: string; label: string; look?: string; validFor?: string }
   | { kind: 'staff'; id: string; name: string }
-  | { kind: 'allStaff'; look?: string }
+  | { kind: 'allStaff'; look?: string; validFor?: string }
 
 /** Where each kind of target's picture and PDF come from, and what to call them. */
 function about(target: IdCardTarget): {
@@ -63,8 +63,8 @@ function about(target: IdCardTarget): {
       }
     case 'section':
       return {
-        preview: () => fetchSectionIdCardsPreview(target.id, target.look),
-        pdf: () => fetchSectionIdCards(target.id, target.look),
+        preview: () => fetchSectionIdCardsPreview(target.id, target.look, target.validFor),
+        pdf: () => fetchSectionIdCards(target.id, target.look, target.validFor),
         single: false,
         title: `ID cards for ${target.label}`,
         saved: `ID cards for ${target.label} are in your downloads.`,
@@ -72,8 +72,8 @@ function about(target: IdCardTarget): {
       }
     case 'allStaff':
       return {
-        preview: () => fetchAllStaffIdCardsPreview(target.look),
-        pdf: () => fetchAllStaffIdCards(target.look),
+        preview: () => fetchAllStaffIdCardsPreview(target.look, target.validFor),
+        pdf: () => fetchAllStaffIdCards(target.look, target.validFor),
         single: false,
         title: 'Staff ID cards',
         saved: 'The staff ID cards are in your downloads.',
@@ -98,7 +98,8 @@ export function IdCardPreviewDialog({ target, onClose, onBack }: {
   const toast = useToast()
   const info = about(target)
   const preview = useQuery({
-    queryKey: ['id-cards', 'preview', target.kind, 'id' in target ? target.id : 'all', 'look' in target ? target.look ?? '' : ''],
+    queryKey: ['id-cards', 'preview', target.kind, 'id' in target ? target.id : 'all', 'look' in target ? target.look ?? '' : '',
+      'validFor' in target ? target.validFor ?? '' : ''],
     queryFn: info.preview,
     staleTime: 0,
     gcTime: 0,
