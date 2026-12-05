@@ -142,7 +142,7 @@ function Editor({ style }: { style: IdCardStyle }) {
   const backShown = ordered(options.backDetails?.length ? options.backDetails : [...BACK_PARTS])
   const lastMovable = backShown.filter((p) => p !== 'SIGNATURE_LINE').length - 1
   const moveBack = (part: BackPart, by: number) => {
-    const list = backShown.filter((p) => p !== 'SIGNATURE_LINE')
+    const list: BackPart[] = backShown.filter((p) => p !== 'SIGNATURE_LINE')
     const at = list.indexOf(part)
     const to = at + by
     if (to < 0 || to >= list.length) return
