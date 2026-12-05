@@ -219,3 +219,43 @@ describe('ID card style editor, step 6: Photo and logo (2026-12-05)', () => {
     expect(toast.success).toHaveBeenCalledWith('The ID card signature is saved.')
   })
 })
+
+describe('ID card style editor, step 7: Back side (2026-12-05)', () => {
+  it('choose and order the parts and add up to two own lines; the back preview follows', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Back side' }, { timeout: 5000 }))
+    expect(screen.queryByRole('list', { name: 'Back parts shown' })).toBeNull()
+    await user.click(screen.getByLabelText(/Print the back side/))
+    const list = screen.getByRole('list', { name: 'Back parts shown' })
+    expect(within(list).getAllByRole('checkbox').map((c) => c.closest('label')?.textContent)).toEqual([
+      "Return address (the school's name and address)", 'Phone number', 'Card rules', 'Signature line'])
+    expect(within(list).queryByRole('button', { name: 'Move Signature line up' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Move Phone number up' }))
+    await user.click(screen.getByLabelText('Card rules'))
+    expect(screen.getAllByRole('textbox', { name: /Back line/ })).toHaveLength(2)
+    await user.type(screen.getByRole('textbox', { name: 'Back line 1' }), 'Valid only with the school stamp')
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenLastCalledWith('STUDENT', expect.objectContaining({
+      back: true, backDetails: ['PHONE', 'RETURN_ADDRESS', 'SIGNATURE_LINE'], backLines: ['Valid only with the school stamp'] }),
+    expect.anything()))
+    expect(api.previewIdCardStyle).toHaveBeenCalledWith('STUDENT', expect.objectContaining({
+      backDetails: ['PHONE', 'RETURN_ADDRESS', 'SIGNATURE_LINE'] }), 'BACK')
+  })
+
+  it('the last part cannot be left off; a student back says nothing about codes, a staff back mentions its check-in code', async () => {
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options, back: true, backDetails: ['PHONE'] } }])
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Back side' }, { timeout: 5000 }))
+    expect(screen.getByLabelText('Phone number')).toBeDisabled()
+    expect(screen.getByRole('tabpanel').textContent).not.toMatch(/QR|barcode|check-in code/i)
+  })
+
+  it('a staff style notes the check-in code on the back', async () => {
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, kind: 'STAFF', options: { ...STYLE.options, back: true } }])
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Back side' }, { timeout: 5000 }))
+    expect(screen.getByText("Staff cards always carry the staff member's check-in code on the back.")).toBeInTheDocument()
+  })
+})
