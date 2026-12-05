@@ -27,6 +27,13 @@ vi.mock('@/api/endpoints/idCardDesign', async (original) => ({
   tryPrintIdCardDesign: vi.fn(),
   uploadIdCardPicture: vi.fn(),
   removeIdCardPicture: vi.fn(),
+  fetchIdCardStyles: vi.fn(),
+  createIdCardStyle: vi.fn(),
+  changeIdCardStyle: vi.fn(),
+  deleteIdCardStyle: vi.fn(),
+  makeIdCardStyleDefault: vi.fn(),
+  tryPrintIdCardStyle: vi.fn(),
+  makeIdCardLookDefault: vi.fn(),
 }))
 vi.mock('@/api/client', async (original) => ({
   ...(await original<typeof import('@/api/client')>()),
@@ -78,18 +85,19 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(api.fetchIdCardDesign).mockResolvedValue(view())
   vi.mocked(api.previewIdCardDesign).mockResolvedValue('data:image/png;base64,AAAA')
+  vi.mocked(api.fetchIdCardStyles).mockResolvedValue([])
 })
 
 describe('ID card design, Layer 1 (2026-12-03): Default, Make default, Try print, my own picture', () => {
   it('the look that prints has a Default badge; Make default on another saves just that look and says so', async () => {
     const user = userEvent.setup()
-    vi.mocked(api.saveIdCardDesign).mockResolvedValue(view({ look: 'MODERN_UPRIGHT', isDefault: false }))
+    vi.mocked(api.makeIdCardLookDefault).mockResolvedValue(view({ look: 'MODERN_UPRIGHT', isDefault: false }))
     renderPage()
     const classic = await screen.findByRole('radio', { name: /^Classic/ })
     expect(within(classic).getByText('Default')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Make Classic the default' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Make Modern upright the default' }))
-    await waitFor(() => expect(api.saveIdCardDesign).toHaveBeenCalledWith(expect.objectContaining({ look: 'MODERN_UPRIGHT' })))
+    await waitFor(() => expect(api.makeIdCardLookDefault).toHaveBeenCalledWith('STUDENT', 'MODERN_UPRIGHT'))
     expect(toast.success).toHaveBeenCalledWith('Modern upright now prints on student cards.')
   })
 
@@ -132,6 +140,66 @@ describe('ID card design, Layer 1 (2026-12-03): Default, Make default, Try print
 
     await user.click(screen.getByRole('tab', { name: 'Staff cards' }))
     expect(screen.getByLabelText('Upload your staff card picture')).toBeInTheDocument()
+  })
+})
+
+describe('ID card styles, step 2 (2026-12-03): the design grid', () => {
+  const PRIZE = { id: 'st-1', kind: 'STUDENT' as const, name: 'Prize day', options: { orientation: 'SIDEWAYS' as const } }
+
+  it('Copy and edit saves a copy of the look on screen, named so it does not clash', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...PRIZE, name: 'Modern upright copy' }])
+    vi.mocked(api.createIdCardStyle).mockResolvedValue({ ...PRIZE, name: 'Modern upright copy 2' })
+    renderPage()
+    await screen.findByText('Modern upright copy')
+    await user.click(screen.getByRole('button', { name: 'Copy and edit Modern upright' }))
+    await waitFor(() => expect(api.createIdCardStyle).toHaveBeenCalledWith('STUDENT', 'Modern upright copy 2',
+      expect.objectContaining({ orientation: 'UPRIGHT', mainColour: '#0D2B54', details: [...ALL], logoPosition: 'RIGHT' })))
+    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('Saved as "Modern upright copy 2"'))
+  })
+
+  it('a saved style that prints has the Default badge, and then no ready-made look does', async () => {
+    vi.mocked(api.fetchIdCardDesign).mockResolvedValue(view({ studentStyle: 'st-1' }))
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([PRIZE])
+    renderPage()
+    const list = await screen.findByRole('list', { name: 'Your card styles' })
+    expect(within(list).getByText('Default')).toBeInTheDocument()
+    expect(within(screen.getByRole('radio', { name: /^Classic/ })).queryByText('Default')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Make Prize day the default' })).toBeNull()
+  })
+
+  it('a saved style: Try print, Make default, Rename and Delete', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([PRIZE])
+    vi.mocked(api.tryPrintIdCardStyle).mockResolvedValue(new Blob(['%PDF']))
+    vi.mocked(api.makeIdCardStyleDefault).mockResolvedValue(view({ studentStyle: 'st-1' }))
+    vi.mocked(api.changeIdCardStyle).mockResolvedValue({ ...PRIZE, name: 'Prize night' })
+    vi.mocked(api.deleteIdCardStyle).mockResolvedValue()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Try print Prize day' }))
+    await waitFor(() => expect(api.tryPrintIdCardStyle).toHaveBeenCalledWith('st-1'))
+    expect(printPdf).toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Make Prize day the default' }))
+    await waitFor(() => expect(api.makeIdCardStyleDefault).toHaveBeenCalledWith('st-1'))
+    expect(toast.success).toHaveBeenCalledWith('"Prize day" now prints on student cards.')
+  })
+
+  it('Rename keeps the options; Delete asks first', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([PRIZE])
+    vi.mocked(api.changeIdCardStyle).mockResolvedValue({ ...PRIZE, name: 'Prize night' })
+    vi.mocked(api.deleteIdCardStyle).mockResolvedValue()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Rename Prize day' }))
+    const box = screen.getByLabelText('New name for Prize day')
+    await user.clear(box)
+    await user.type(box, 'Prize night')
+    await user.click(within(box.closest('form') as HTMLElement).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.changeIdCardStyle).toHaveBeenCalledWith('st-1', 'Prize night', PRIZE.options))
+
+    await user.click(screen.getByRole('button', { name: 'Delete Prize day' }))
+    await waitFor(() => expect(api.deleteIdCardStyle).toHaveBeenCalledWith('st-1'))
   })
 })
 

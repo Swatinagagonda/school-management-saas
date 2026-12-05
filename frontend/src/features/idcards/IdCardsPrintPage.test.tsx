@@ -81,6 +81,19 @@ describe('ID cards › Print (2026-12-03: choices on the tab)', () => {
     expect(screen.getByText(/Preview of allStaff\s*, look CLASSIC, valid TWO_YEARS/)).toBeInTheDocument()
   })
 
+  it('the school\'s saved styles are in each Look list; a saved style that prints by default is where it starts', async () => {
+    vi.mocked(designApi.fetchSavedLooks).mockResolvedValue({
+      student: 'CLASSIC', staff: 'CLASSIC', studentStyle: 'st-1',
+      styles: [{ id: 'st-1', kind: 'STUDENT', name: 'Prize day' }, { id: 'st-2', kind: 'STAFF', name: 'Staff gala' }],
+    })
+    renderPage()
+    const looks = await screen.findAllByLabelText('Look')
+    await vi.waitFor(() => expect(looks[0]).toHaveValue('STYLE:st-1'))
+    expect(within(looks[0]!).getByRole('option', { name: 'Prize day' })).toBeInTheDocument()
+    expect(within(looks[0]!).queryByRole('option', { name: 'Staff gala' })).toBeNull()
+    expect(within(looks[1]!).getByRole('option', { name: 'Staff gala' })).toBeInTheDocument()
+  })
+
   it('shows no staff cards to someone who cannot read the staff list', async () => {
     auth.permissions = ['id_card:bulk']
     renderPage()
