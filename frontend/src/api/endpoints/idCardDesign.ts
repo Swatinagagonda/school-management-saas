@@ -132,7 +132,7 @@ export interface IdCardStyleOptions {
   corners?: 'SQUARE' | 'ROUNDED'
   border?: 'NONE' | 'THIN' | 'THICK'
   back?: boolean
-  backDetails?: string[]
+  backDetails?: ('RETURN_ADDRESS' | 'PHONE' | 'SIGNATURE_LINE' | 'RULES')[]
   backLines?: string[]
 }
 

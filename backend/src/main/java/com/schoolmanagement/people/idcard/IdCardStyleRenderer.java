@@ -3,8 +3,8 @@ package com.schoolmanagement.people.idcard;
 /**
  * A saved card style (V75) as a card to print (owner, 2026-12-03). Its options choose a ready drawing: upright or
  * sideways, or the school's own picture behind it; the main and second colours; the logo's side; the details in order;
- * the photo's shape; the back. Options the editor adds later (fonts, own lines, sizes, borders) print from the steps
- * that add them. A student card never has a QR code or barcode: the drawings put a QR code on staff backs only.
+ * the photo's shape; colours, font, own lines, corners and border (steps 4-6); the back's parts and lines (step 7).
+ * A student card never has a QR code or barcode: only a staff back carries a QR code.
  */
 final class IdCardStyleRenderer {
 
@@ -23,10 +23,124 @@ final class IdCardStyleRenderer {
         } else {
             layout = BuiltInDesigns.upright(kind, style);
         }
+        if (options.back()) {
+            layout = new CardLayout(layout.widthMm(), layout.heightMm(), layout.cornerMm(), layout.background(),
+                    layout.front(), backSide(kind, options, layout.widthMm(), layout.heightMm()), layout.font());
+        }
         CardLayout placed = photoAndLogo(BuiltInDesigns.shaped(layout, style), options);
         CardLayout lined = withLines(placed, options.customLines(), "PICTURE".equals(options.background()),
                 options.signature());
         return framed(styled(lined, options), options);
+    }
+
+    /** The back's parts when none were chosen (styles saved before step 7): all of them, as the ready looks print. */
+    private static final java.util.List<String> ALL_BACK_PARTS = IdCardStylePolicy.BACK_PARTS;
+
+    /**
+     * The Back side tab (step 7, 2026-12-05): the school's chosen parts in their order -- where to return a found card
+     * (the school's name and address), the phone number, the rules -- then up to two lines of its own words. The
+     * signature line, when chosen, always sits at the bottom. A staff card's back always carries its QR code for
+     * check-in; a student card's back never has a QR code or barcode, whatever is chosen.
+     */
+    static java.util.List<CardLayout.Layer> backSide(BuiltInDesigns.Kind kind, IdCardStyleOptions o, double w, double h) {
+        boolean staff = kind == BuiltInDesigns.Kind.STAFF;
+        boolean sideways = w > h;
+        java.util.List<String> parts = o.backDetails().isEmpty() ? ALL_BACK_PARTS : o.backDetails();
+        boolean sign = parts.contains("SIGNATURE_LINE");
+        String main = o.mainColour();
+        java.util.List<CardLayout.Layer> back = new java.util.ArrayList<>();
+        double band = sideways ? 8 : 9;
+        back.add(BuiltInDesigns.rect("Band", 0, 0, w, band, main, 0));
+        if (parts.contains("RETURN_ADDRESS")) {
+            back.add(BuiltInDesigns.text("Heading", "IF FOUND, PLEASE RETURN TO", 3, (band - 5) / 2, w - 6, 5, 6.5,
+                    "#FFFFFF", true, "CENTER"));
+        } else {
+            back.add(BuiltInDesigns.field("Heading", CardLayout.Field.SCHOOL_NAME, 3, (band - 5) / 2, w - 6, 5, 6.5,
+                    "#FFFFFF", true, "CENTER"));
+        }
+        double foot = h - 2.5;
+        double x;
+        double width;
+        double top;
+        double limit;
+        String align;
+        if (sideways) {
+            double column = w - 27;
+            if (staff) {
+                back.add(BuiltInDesigns.image(CardLayout.Type.QR, "QR code", column + 2.5, 10.5, 18, 18));
+                back.add(BuiltInDesigns.image(CardLayout.Type.LOGO, "Logo", column + 7.5, 29.5, 8, 8));
+            } else {
+                back.add(BuiltInDesigns.image(CardLayout.Type.LOGO, "Logo", column + 4.5, 11, 14, 14));
+            }
+            if (sign) {
+                signature(back, column, foot - 1 - 11.5, 23);
+            }
+            x = 4;
+            width = column - 7;
+            top = 11;
+            limit = foot - 1;
+            align = "LEFT";
+        } else {
+            back.add(BuiltInDesigns.image(CardLayout.Type.LOGO, "Logo", (w - 12) / 2, 11.5, 12, 12));
+            double row = foot - 1 - 11.5;
+            if (staff) {
+                back.add(BuiltInDesigns.image(CardLayout.Type.QR, "QR code", 4, foot - 1 - 16, 16, 16));
+                if (sign) {
+                    signature(back, w - 26, row, 22);
+                }
+                limit = foot - 1 - 16 - 1;
+            } else {
+                if (sign) {
+                    signature(back, (w - 22) / 2, row, 22);
+                }
+                limit = sign ? row - 1 : foot - 1;
+            }
+            x = 3;
+            width = w - 6;
+            top = 25;
+            align = "CENTER";
+        }
+        // The flowing parts, in the school's order; smaller all together if they would not fit.
+        java.util.List<CardLayout.Layer> flow = new java.util.ArrayList<>();
+        for (String part : parts) {
+            switch (part) {
+                case "RETURN_ADDRESS" -> {
+                    flow.add(BuiltInDesigns.field("School name", CardLayout.Field.SCHOOL_NAME, x, 0, width,
+                            sideways ? 7 : 8, sideways ? 7.5 : 8, INK, true, align));
+                    flow.add(BuiltInDesigns.field("Address", CardLayout.Field.SCHOOL_ADDRESS, x, 0, width,
+                            sideways ? 7 : 8, 6, MUTED, false, align));
+                }
+                case "PHONE" -> flow.add(BuiltInDesigns.field("Phone", CardLayout.Field.SCHOOL_PHONE, x, 0, width, 4.5,
+                        7, main, true, align));
+                case "RULES" -> flow.add(BuiltInDesigns.text("Rules",
+                        "Carry this card in school every day. It cannot be lent to anyone else.", x, 0, width,
+                        sideways ? 7 : 6, 5.5, MUTED, false, align));
+                default -> { }
+            }
+        }
+        for (int i = 0; i < o.backLines().size(); i++) {
+            flow.add(BuiltInDesigns.text("Back line " + (i + 1), o.backLines().get(i), x, 0, width, 3.5, 6, INK, false,
+                    align));
+        }
+        double gap = 1;
+        double total = flow.stream().mapToDouble(CardLayout.Layer::h).sum() + gap * Math.max(0, flow.size() - 1);
+        double k = total <= limit - top ? 1 : (limit - top) / total;
+        double y = top;
+        for (CardLayout.Layer l : flow) {
+            back.add(new CardLayout.Layer(l.id(), l.type(), l.name(), l.x(), y, l.w(), l.h() * k, l.text(), l.field(),
+                    l.fill(), l.stroke(), l.strokeWidth(), l.radius(), l.size() * k, l.color(), l.bold(), l.align(),
+                    l.shape(), l.hidden(), l.locked()));
+            y += (l.h() + gap) * k;
+        }
+        back.add(BuiltInDesigns.rect("Foot", 0, foot, w, 2.5, main, 0));
+        return back;
+    }
+
+    /** The principal's signature, the line under it and the word "Principal". */
+    private static void signature(java.util.List<CardLayout.Layer> back, double x, double y, double width) {
+        back.add(BuiltInDesigns.image(CardLayout.Type.SIGNATURE, "Signature", x, y, width, 7));
+        back.add(BuiltInDesigns.rect("Signature line", x, y + 7.4, width, 0.25, INK, 0));
+        back.add(BuiltInDesigns.text("Principal", "Principal", x, y + 7.8, width, 3.5, 5.5, MUTED, false, "CENTER"));
     }
 
     /** One line of the school's own words: tall enough for 6-point writing. */
@@ -211,6 +325,15 @@ final class IdCardStyleRenderer {
      * keep theirs.
      */
     static CardLayout styled(CardLayout layout, IdCardStyleOptions options) {
+        java.util.List<CardLayout.Layer> front = painted(layout.front(), layout, options);
+        // The back has the same background (step 7, 2026-12-05): its writing takes the same colours.
+        java.util.List<CardLayout.Layer> back = layout.back() == null ? null : painted(layout.back(), layout, options);
+        return new CardLayout(layout.widthMm(), layout.heightMm(), layout.cornerMm(), options.backgroundColour(), front,
+                back, options.font());
+    }
+
+    private static java.util.List<CardLayout.Layer> painted(java.util.List<CardLayout.Layer> layers, CardLayout layout,
+                                                          IdCardStyleOptions options) {
         java.util.List<CardLayout.Layer> front = new java.util.ArrayList<>();
         if ("GRADIENT".equals(options.background())) {
             java.awt.Color from = java.awt.Color.decode(options.backgroundColour());
@@ -227,17 +350,18 @@ final class IdCardStyleRenderer {
         // Light writing (on a dark card) would vanish on the pale name and details boxes: those boxes then take the
         // card's background colour, and the grey labels the text colour.
         boolean light = IdCardStylePolicy.contrast(options.textColour(), SOFT) < IdCardStylePolicy.MIN_CONTRAST;
-        for (CardLayout.Layer layer : layout.front()) {
+        for (CardLayout.Layer layer : layers) {
             if (INK.equalsIgnoreCase(layer.color()) || light && MUTED.equalsIgnoreCase(layer.color())) {
                 front.add(recolour(layer, options.textColour()));
+            } else if ("Signature line".equals(layer.name())) {
+                front.add(refill(layer, options.textColour()));
             } else if (light && BOXES.contains(layer.name())) {
                 front.add(refill(layer, options.backgroundColour()));
             } else {
                 front.add(layer);
             }
         }
-        return new CardLayout(layout.widthMm(), layout.heightMm(), layout.cornerMm(), options.backgroundColour(), front,
-                layout.back(), options.font());
+        return front;
     }
 
     private static CardLayout.Layer refill(CardLayout.Layer l, String fill) {

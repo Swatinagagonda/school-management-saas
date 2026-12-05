@@ -43,6 +43,20 @@ const FIELD_LABELS: Record<IdCardField, string> = {
   JOINING_DATE: 'Joining date',
 }
 
+type BackPart = 'RETURN_ADDRESS' | 'PHONE' | 'SIGNATURE_LINE' | 'RULES'
+const BACK_PARTS: BackPart[] = ['RETURN_ADDRESS', 'PHONE', 'RULES', 'SIGNATURE_LINE']
+const BACK_LABELS: Record<BackPart, string> = {
+  RETURN_ADDRESS: "Return address (the school's name and address)",
+  PHONE: 'Phone number',
+  RULES: 'Card rules',
+  SIGNATURE_LINE: 'Signature line',
+}
+
+/** The signature line last, the rest as they are. */
+function ordered(parts: BackPart[]): BackPart[] {
+  return [...parts.filter((p) => p !== 'SIGNATURE_LINE'), ...parts.filter((p) => p === 'SIGNATURE_LINE')]
+}
+
 function errorText(err: unknown, fallback: string) {
   return err instanceof ApiError ? err.message : fallback
 }
@@ -122,6 +136,24 @@ function Editor({ style }: { style: IdCardStyle }) {
     const lines = [0, 1, 2].map((j) => (j === i ? value : lineAt(j)))
     while (lines.length && !lines[lines.length - 1]) lines.pop()
     set({ customLines: lines })
+  }
+  // The back's parts (step 7): none saved means all of them, as styles saved before printed. The signature line
+  // always prints at the bottom, so it stays last in the list.
+  const backShown = ordered(options.backDetails?.length ? options.backDetails : [...BACK_PARTS])
+  const lastMovable = backShown.filter((p) => p !== 'SIGNATURE_LINE').length - 1
+  const moveBack = (part: BackPart, by: number) => {
+    const list = backShown.filter((p) => p !== 'SIGNATURE_LINE')
+    const at = list.indexOf(part)
+    const to = at + by
+    if (to < 0 || to >= list.length) return
+    ;[list[at], list[to]] = [list[to]!, list[at]!]
+    set({ backDetails: ordered([...list, ...backShown.filter((p) => p === 'SIGNATURE_LINE')]) })
+  }
+  const backLineAt = (i: number) => options.backLines?.[i] ?? ''
+  const setBackLine = (i: number, value: string) => {
+    const lines = [0, 1].map((j) => (j === i ? value : backLineAt(j)))
+    while (lines.length && !lines[lines.length - 1]) lines.pop()
+    set({ backLines: lines })
   }
   const sideways = options.orientation === 'SIDEWAYS'
   const hasPicture = Boolean(style.kind === 'STAFF' ? design.data?.staffPictureUrl : design.data?.studentPictureUrl)
@@ -287,6 +319,7 @@ function Editor({ style }: { style: IdCardStyle }) {
               )}
 
               {tab === 'BACK' && (
+                <>
                 <label className="flex items-start gap-3 text-sm">
                   <input type="checkbox" className="mt-0.5 size-4" checked={Boolean(options.back)}
                     onChange={(e) => set({ back: e.target.checked })} />
@@ -299,6 +332,59 @@ function Editor({ style }: { style: IdCardStyle }) {
                     </span>
                   </span>
                 </label>
+                {options.back && (
+                  <>
+                    <fieldset>
+                      <legend className="mb-2 text-sm font-medium text-ink-800">On the back, in order</legend>
+                      <ul className="divide-y divide-ink-100 rounded-lg border border-ink-200" aria-label="Back parts shown">
+                        {backShown.map((p, i) => (
+                          <li key={p} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+                            <label className="flex items-center gap-2">
+                              <input type="checkbox" checked disabled={backShown.length === 1}
+                                onChange={() => set({ backDetails: backShown.filter((x) => x !== p) })} />
+                              {BACK_LABELS[p]}
+                            </label>
+                            {p !== 'SIGNATURE_LINE' && (
+                              <span className="flex gap-1">
+                                <Button size="sm" variant="ghost" disabled={i === 0} onClick={() => moveBack(p, -1)}
+                                  aria-label={`Move ${BACK_LABELS[p]} up`}><ArrowUp className="size-4" aria-hidden="true" /></Button>
+                                <Button size="sm" variant="ghost" disabled={i === lastMovable} onClick={() => moveBack(p, 1)}
+                                  aria-label={`Move ${BACK_LABELS[p]} down`}><ArrowDown className="size-4" aria-hidden="true" /></Button>
+                              </span>
+                            )}
+                          </li>
+                        ))}
+                        {BACK_PARTS.filter((p) => !backShown.includes(p)).map((p) => (
+                          <li key={p} className="px-3 py-2 text-sm text-ink-600">
+                            <label className="flex items-center gap-2">
+                              <input type="checkbox" checked={false} onChange={() => set({ backDetails: ordered([...backShown, p]) })} />
+                              {BACK_LABELS[p]}
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="mt-1.5 text-xs text-ink-600">
+                        Keep at least one. The signature line always sits at the bottom of the back.
+                      </p>
+                    </fieldset>
+                    <fieldset>
+                      <legend className="mb-1 text-sm font-medium text-ink-800">Your own lines on the back</legend>
+                      <p className="mb-2 text-xs text-ink-600">Up to 2 short lines, after the parts above. Leave a box empty to skip it.</p>
+                      <div className="max-w-md space-y-2">
+                        {[0, 1].map((i) => (
+                          <input key={i} value={backLineAt(i)} maxLength={60} aria-label={`Back line ${i + 1}`}
+                            placeholder={i === 0 ? 'For example: Valid only with the school stamp' : ''}
+                            onChange={(e) => setBackLine(i, e.target.value)}
+                            className="h-10 w-full rounded-lg border border-ink-200 px-3 text-sm" />
+                        ))}
+                      </div>
+                    </fieldset>
+                    {style.kind === 'STAFF' && (
+                      <p className="text-xs text-ink-600">Staff cards always carry the staff member's check-in code on the back.</p>
+                    )}
+                  </>
+                )}
+                </>
               )}
             </div>
 
