@@ -223,6 +223,21 @@ class IdCardStyleTest {
     }
 
     @Test
+    @DisplayName("step 8, the Print tab's Staff panel: staff cards print in a staff style; a student style is not for staff cards")
+    void staffPanel() throws Exception {
+        fixture.teacher(schoolA, "Meera");
+        UUID staffStyle = createWith(adminA, "STAFF", "Staff gala", "{\"orientation\":\"SIDEWAYS\",\"back\":true}");
+        MockHttpServletResponse cards = send(adminA, get("/api/v1/staff/id-cards?look=STYLE:" + staffStyle + "&validFor=ONE_YEAR"));
+        assertThat(cards.getStatus()).as(cards.getContentAsString()).isEqualTo(200);
+        assertThat(cards.getContentType()).isEqualTo("application/pdf");
+        assertThat(send(adminA, get("/api/v1/staff/id-cards/preview?look=STYLE:" + staffStyle)).getStatus()).isEqualTo(200);
+        UUID studentStyle = create(adminA, "STUDENT", "Students only");
+        assertThat(send(adminA, get("/api/v1/staff/id-cards?look=STYLE:" + studentStyle)).getStatus()).isEqualTo(404);
+        UUID theirs = create(adminB, "STAFF", "Their staff");
+        assertThat(send(adminA, get("/api/v1/staff/id-cards?look=STYLE:" + theirs)).getStatus()).isEqualTo(404);
+    }
+
+    @Test
     @DisplayName("a student card in a saved style never has a QR code or barcode, whatever its options; a staff back keeps its QR")
     void noCodeOnStudentStyles() {
         for (String orientation : java.util.List.of("UPRIGHT", "SIDEWAYS")) {
