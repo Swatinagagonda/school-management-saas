@@ -1,0 +1,62 @@
+package com.schoolmanagement.people.idcard;
+
+import com.schoolmanagement.tenant.TenantAware;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import java.util.UUID;
+
+/**
+ * A school's own saved copy of a card look (owner, 2026-12-03, V75): a name, whose cards it is for, and its options
+ * as checked JSON (see {@link IdCardStyleOptions}). Options only, never free positions.
+ */
+@Entity
+@Table(name = "id_card_styles")
+public class IdCardStyle extends TenantAware {
+
+    @Column(name = "uuid", nullable = false, unique = true, updatable = false)
+    private UUID uuid = UUID.randomUUID();
+
+    @Column(name = "kind", nullable = false, length = 10, updatable = false)
+    private String kind;
+
+    @Column(name = "name", nullable = false, length = 60)
+    private String name;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "options", nullable = false, columnDefinition = "jsonb")
+    private String options;
+
+    protected IdCardStyle() {
+    }
+
+    public IdCardStyle(BuiltInDesigns.Kind kind, String name, String options) {
+        this.kind = kind.name();
+        this.name = name;
+        this.options = options;
+    }
+
+    public void change(String name, String options) {
+        this.name = name;
+        this.options = options;
+    }
+
+    public UUID getUuid() {
+        return uuid;
+    }
+
+    public BuiltInDesigns.Kind getKind() {
+        return BuiltInDesigns.Kind.valueOf(kind);
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public String getOptions() {
+        return options;
+    }
+}

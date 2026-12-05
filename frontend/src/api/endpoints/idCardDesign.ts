@@ -52,6 +52,9 @@ export interface IdCardDesignView extends IdCardDesignChoice {
   /** The school's own card pictures (2026-12-03): where each is fetched, or null when there is none. */
   studentPictureUrl?: string | null
   staffPictureUrl?: string | null
+  /** The saved style that prints for each kind (2026-12-03), its id; null: the look prints. */
+  studentStyle?: string | null
+  staffStyle?: string | null
 }
 
 export async function fetchIdCardDesign(): Promise<IdCardDesignView> {
@@ -100,6 +103,97 @@ export interface SavedLooks {
   staff: IdCardLook
   studentPicture?: boolean
   staffPicture?: boolean
+  /** The school's saved card styles (2026-12-03): offered on the Print tab as "STYLE:<id>". */
+  styles?: { id: string; kind: IdCardKind; name: string }[]
+  studentStyle?: string | null
+  staffStyle?: string | null
+}
+
+/** A saved card style's options (V75): choices from fixed lists only; left out, the plain default. */
+export interface IdCardStyleOptions {
+  orientation?: 'UPRIGHT' | 'SIDEWAYS'
+  mainColour?: string
+  secondColour?: string
+  textColour?: string
+  backgroundColour?: string
+  background?: 'PLAIN' | 'GRADIENT' | 'PICTURE'
+  font?: string
+  details?: IdCardField[]
+  customLines?: string[]
+  photoShape?: 'ROUND' | 'SQUARE' | 'ROUNDED'
+  photoSize?: 'SMALL' | 'MEDIUM' | 'LARGE'
+  photoPosition?: 'LEFT' | 'CENTRE' | 'RIGHT'
+  photoBorder?: boolean
+  logoPosition?: 'LEFT' | 'CENTRE' | 'RIGHT'
+  logoSize?: 'SMALL' | 'MEDIUM' | 'LARGE'
+  signature?: boolean
+  corners?: 'SQUARE' | 'ROUNDED'
+  border?: 'NONE' | 'THIN' | 'THICK'
+  back?: boolean
+  backDetails?: string[]
+  backLines?: string[]
+}
+
+export interface IdCardStyle {
+  id: string
+  kind: IdCardKind
+  name: string
+  options: IdCardStyleOptions
+  changedAt?: string | null
+}
+
+const STYLES = '/settings/id-card-design/styles'
+
+export async function fetchIdCardStyles(): Promise<IdCardStyle[]> {
+  const { data } = await apiClient.get<IdCardStyle[]>(STYLES)
+  return data
+}
+
+/** "Copy and edit": a new saved style; at most 20 per school. */
+export async function createIdCardStyle(kind: IdCardKind, name: string, options: IdCardStyleOptions): Promise<IdCardStyle> {
+  const { data } = await apiClient.post<IdCardStyle>(STYLES, { kind, name, options })
+  return data
+}
+
+/** Rename, or change its options. */
+export async function changeIdCardStyle(id: string, name: string, options: IdCardStyleOptions): Promise<IdCardStyle> {
+  const { data } = await apiClient.put<IdCardStyle>(`${STYLES}/${encodeURIComponent(id)}`, { name, options })
+  return data
+}
+
+export async function deleteIdCardStyle(id: string): Promise<void> {
+  await apiClient.delete(`${STYLES}/${encodeURIComponent(id)}`)
+}
+
+/** This saved style prints for its kind of card from now on. */
+export async function makeIdCardStyleDefault(id: string): Promise<IdCardDesignView> {
+  const { data } = await apiClient.post<IdCardDesignView>(`${STYLES}/${encodeURIComponent(id)}/default`)
+  return data
+}
+
+/** The style editor's live preview: one side of a sample card in these options, as a data: URL. Saves nothing. */
+export async function previewIdCardStyle(kind: IdCardKind, options: IdCardStyleOptions, side: 'FRONT' | 'BACK'): Promise<string> {
+  const { data } = await apiClient.post<Blob>(`${STYLES}/preview`, { kind, options, side },
+    { responseType: 'blob', timeout: 60_000 })
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error ?? new Error('Could not read the preview'))
+    reader.readAsDataURL(data)
+  })
+}
+
+/** One sample card in a saved style, as a PDF. Saves nothing. */
+export async function tryPrintIdCardStyle(id: string): Promise<Blob> {
+  const { data } = await apiClient.post<Blob>(`${STYLES}/${encodeURIComponent(id)}/try-print`, undefined,
+    { responseType: 'blob', timeout: 60_000 })
+  return data
+}
+
+/** A ready-made look prints for this kind of card from now on, instead of any saved style. */
+export async function makeIdCardLookDefault(kind: IdCardKind, look: IdCardLook): Promise<IdCardDesignView> {
+  const { data } = await apiClient.post<IdCardDesignView>('/settings/id-card-design/default', { kind, look })
+  return data
 }
 
 export async function fetchSavedLooks(): Promise<SavedLooks> {

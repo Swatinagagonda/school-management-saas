@@ -229,12 +229,17 @@ public class IdCardService {
     private final StaffRepository staffRepository;
     private final StaffCardLinks cardLinks;
     private final com.schoolmanagement.platform.school.SchoolClock clock;
+    private final IdCardStyleRepository styles;
+    private final tools.jackson.databind.ObjectMapper json;
 
     public IdCardService(StudentRepository students, SectionRepository sections, EnrollmentRepository enrollments,
                          AcademicSessionRepository sessions, SchoolRepository schools, FileStorage files,
                          IdCardDesignPolicy designs, StaffRepository staffRepository, StaffCardLinks cardLinks,
-                         com.schoolmanagement.platform.school.SchoolClock clock) {
+                         com.schoolmanagement.platform.school.SchoolClock clock, IdCardStyleRepository styles,
+                         tools.jackson.databind.ObjectMapper json) {
         this.clock = clock;
+        this.styles = styles;
+        this.json = json;
         this.cardLinks = cardLinks;
         this.designs = designs;
         this.staffRepository = staffRepository;
@@ -289,7 +294,7 @@ public class IdCardService {
         if (cards.isEmpty()) {
             throw new BusinessRuleException("No students are studying in " + group + " this session.");
         }
-        byte[] pdf = print(BuiltInDesigns.Kind.STUDENT, chosenFor(BuiltInDesigns.Kind.STUDENT, look), cards, validFor);
+        byte[] pdf = print(BuiltInDesigns.Kind.STUDENT, printing(BuiltInDesigns.Kind.STUDENT, look), cards, validFor);
         log.info("{} ID cards for section {}", cards.size(), section.getId());
         return new IdCardFile("id-cards-" + fileSafe(group) + ".pdf", pdf, cards.size());
     }
@@ -327,7 +332,7 @@ public class IdCardService {
         if (cards.isEmpty()) {
             throw new BusinessRuleException("No staff are working here yet.");
         }
-        byte[] pdf = print(BuiltInDesigns.Kind.STAFF, chosenFor(BuiltInDesigns.Kind.STAFF, look), cards, validFor);
+        byte[] pdf = print(BuiltInDesigns.Kind.STAFF, printing(BuiltInDesigns.Kind.STAFF, look), cards, validFor);
         log.info("{} staff ID cards", cards.size());
         return new IdCardFile("staff-id-cards.pdf", pdf, cards.size());
     }
@@ -335,28 +340,94 @@ public class IdCardService {
     // =====================================================================
     // The look that prints (2026-11-30): Classic as before, or a Modern look with its back.
 
+    /**
+     * What prints for this kind (2026-12-03): the look or saved style picked on the Print tab ("STYLE:<id>" for a saved
+     * one); none picked, the school's default saved style if it has one, else its saved look. A null layout is
+     * Classic, which has its own drawing.
+     */
+    private record Printing(IdCardDesignPolicy.Chosen chosen, CardLayout layout) {
+    }
+
+    private Printing printing(BuiltInDesigns.Kind kind, String look) {
+        if (look != null && look.startsWith("STYLE:")) {
+            UUID id;
+            try {
+                id = UUID.fromString(look.substring("STYLE:".length()));
+            } catch (IllegalArgumentException e) {
+                throw new BusinessRuleException("Choose one of the school's card styles.");
+            }
+            return new Printing(loaded().chosen(), styleLayout(kind, id)
+                    .orElseThrow(() -> ResourceNotFoundException.of("Card style", id)));
+        }
+        if (look == null || look.isBlank()) {
+            Long schoolId = TenantContext.require();
+            com.schoolmanagement.platform.school.IdCardDesign design = schools.findById(schoolId)
+                    .map(School::getIdCardDesign).orElse(null);
+            String byDefault = design == null ? null : design.styleFor(kind.name());
+            if (byDefault != null) {
+                Optional<CardLayout> layout = styleLayout(kind, UUID.fromString(byDefault));
+                if (layout.isPresent()) {
+                    return new Printing(loaded().chosen(), layout.get());
+                }
+            }
+        }
+        IdCardDesignPolicy.Chosen chosen = chosenFor(kind, look);
+        return new Printing(chosen, designs.layout(chosen, kind));
+    }
+
+    /** One of this school's saved styles for this kind of card, drawn; empty when there is none such. */
+    private Optional<CardLayout> styleLayout(BuiltInDesigns.Kind kind, UUID id) {
+        return styles.findByUuid(id)
+                .filter(s -> java.util.Objects.equals(s.getSchoolId(), TenantContext.require()) && s.getKind() == kind)
+                .map(s -> IdCardStyleRenderer.layout(kind, json.readValue(s.getOptions(), IdCardStyleOptions.class)));
+    }
+
+    /**
+     * The style editor's live preview (2026-12-03): one side of a sample card in these options, checked first. Saves
+     * nothing; the sample is made up, never a real child or member of staff.
+     */
+    @Transactional(readOnly = true)
+    public IdCardPreviewImage previewStyle(BuiltInDesigns.Kind kind, IdCardStyleOptions options, IdCardLayoutPdf.Side side) {
+        CardLayout layout = IdCardStyleRenderer.layout(kind, IdCardStylePolicy.check(kind, options));
+        if (side == IdCardLayoutPdf.Side.BACK && layout.back() == null) {
+            throw new BusinessRuleException("The back side is off.");
+        }
+        IdCardPreview.Picture picture = IdCardPreview.ofFirstPage(IdCardLayoutPdf.single(layout,
+                partsFor(kind, ValidFor.SESSION), sample(kind), side));
+        return new IdCardPreviewImage(picture.png(), 1, picture.pages());
+    }
+
+    /** "Try print" for a saved style: one sample card on A4, front and back. Saves nothing. */
+    @Transactional(readOnly = true)
+    public byte[] tryPrintStyle(UUID id) {
+        IdCardStyle style = styles.findByUuid(id)
+                .filter(s -> java.util.Objects.equals(s.getSchoolId(), TenantContext.require()))
+                .orElseThrow(() -> ResourceNotFoundException.of("Card style", id));
+        return print(style.getKind(), printing(style.getKind(), "STYLE:" + id), List.of(sample(style.getKind())),
+                ValidFor.SESSION);
+    }
+
     /** The cards in the school's saved choices for this kind. */
     private byte[] print(BuiltInDesigns.Kind kind, List<IdCardPdf.Card> cards) {
-        return print(kind, loaded().chosen(), cards);
+        return print(kind, printing(kind, null), cards, ValidFor.SESSION);
     }
 
     private byte[] print(BuiltInDesigns.Kind kind, IdCardDesignPolicy.Chosen chosen, List<IdCardPdf.Card> cards) {
-        return print(kind, chosen, cards, ValidFor.SESSION);
+        return print(kind, new Printing(chosen, designs.layout(chosen, kind)), cards, ValidFor.SESSION);
     }
 
-    private byte[] print(BuiltInDesigns.Kind kind, IdCardDesignPolicy.Chosen chosen, List<IdCardPdf.Card> cards,
-                         ValidFor validFor) {
+    private byte[] print(BuiltInDesigns.Kind kind, Printing printing, List<IdCardPdf.Card> cards, ValidFor validFor) {
         IdCardPdf.School parts = partsFor(kind, validFor);
-        CardLayout layout = designs.layout(chosen, kind);
+        CardLayout layout = printing.layout();
         return layout == null
-                ? IdCardPdf.write(designs.template(chosen, kind), parts, cards)
+                ? IdCardPdf.write(designs.template(printing.chosen(), kind), parts, cards)
                 : IdCardLayoutPdf.sheets(layout, parts, cards,
                         kind == BuiltInDesigns.Kind.STAFF ? "Staff ID cards" : "Student ID cards");
     }
 
     /** The first card of a printout, as a picture, wherever the look puts it. */
     private IdCardPreview.Picture firstCard(BuiltInDesigns.Kind kind, byte[] pdf) {
-        CardLayout layout = designs.layout(loaded().chosen(), kind);
+        CardLayout layout = printing(kind, null).layout();
         if (layout == null) {
             return IdCardPreview.ofCard(pdf);
         }
@@ -366,7 +437,12 @@ public class IdCardService {
 
     /** The looks that print unless another is picked: for the Print tab's dropdowns. */
     /** And whether the school has its own card picture for each (2026-12-03), so the Print tab offers that look. */
-    public record SavedLooks(String student, String staff, boolean studentPicture, boolean staffPicture) {
+    public record SavedLooks(String student, String staff, boolean studentPicture, boolean staffPicture,
+                             List<StyleChoice> styles, String studentStyle, String staffStyle) {
+    }
+
+    /** A saved card style, for the Print tab's Look dropdown (its value: "STYLE:<id>"). */
+    public record StyleChoice(UUID id, String kind, String name) {
     }
 
     @Transactional(readOnly = true)
@@ -376,7 +452,10 @@ public class IdCardService {
         com.schoolmanagement.platform.school.IdCardDesign design = schools.findById(schoolId)
                 .map(School::getIdCardDesign).orElse(null);
         return new SavedLooks(chosen.look(), chosen.staffLook(), design != null && design.studentPicture() != null,
-                design != null && design.staffPicture() != null);
+                design != null && design.staffPicture() != null,
+                styles.findAllByOrderByKindAscNameAsc().stream()
+                        .map(s -> new StyleChoice(s.getUuid(), s.getKind().name(), s.getName())).toList(),
+                design == null ? null : design.studentStyle(), design == null ? null : design.staffStyle());
     }
 
     /** The saved choices, with the look picked on the Print tab for this print. */

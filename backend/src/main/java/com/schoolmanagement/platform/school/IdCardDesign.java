@@ -28,6 +28,8 @@ import java.util.List;
  * @param staffPhotoShape the same for staff cards
  * @param textSize       student cards' name and details, NORMAL or LARGE; null means normal
  * @param staffTextSize  the same for staff cards
+ * @param studentStyle   the saved card style (V75) that prints on student cards, its id; null: the look above prints
+ * @param staffStyle     the same for staff cards
  */
 public record IdCardDesign(
         String brandColour,
@@ -48,7 +50,9 @@ public record IdCardDesign(
         String photoShape,
         String staffPhotoShape,
         String textSize,
-        String staffTextSize
+        String staffTextSize,
+        String studentStyle,
+        String staffStyle
 ) {
     public IdCardDesign {
         fields = fields == null ? List.of() : List.copyOf(fields);
@@ -59,7 +63,7 @@ public record IdCardDesign(
     public IdCardDesign(String brandColour, String logoPosition, List<String> fields, List<String> staffFields,
                         Long changedById, String changedByName, Instant changedAt) {
         this(brandColour, logoPosition, fields, staffFields, changedById, changedByName, changedAt,
-                null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     /** A design as saved before the school's own card pictures (2026-12-03). */
@@ -77,6 +81,22 @@ public record IdCardDesign(
                         String studentPicture, String staffPicture) {
         this(brandColour, logoPosition, fields, staffFields, changedById, changedByName, changedAt, look, staffLook,
                 staffBrandColour, staffLogoPosition, back, staffBack, studentPicture, staffPicture, null, null, null, null);
+    }
+
+    /** A design as saved before a saved style could be the default (2026-12-03). */
+    public IdCardDesign(String brandColour, String logoPosition, List<String> fields, List<String> staffFields,
+                        Long changedById, String changedByName, Instant changedAt, String look, String staffLook,
+                        String staffBrandColour, String staffLogoPosition, Boolean back, Boolean staffBack,
+                        String studentPicture, String staffPicture, String photoShape, String staffPhotoShape,
+                        String textSize, String staffTextSize) {
+        this(brandColour, logoPosition, fields, staffFields, changedById, changedByName, changedAt, look, staffLook,
+                staffBrandColour, staffLogoPosition, back, staffBack, studentPicture, staffPicture, photoShape,
+                staffPhotoShape, textSize, staffTextSize, null, null);
+    }
+
+    /** The saved style that prints for this kind of card ("STUDENT" or "STAFF"), or null. */
+    public String styleFor(String kind) {
+        return "STAFF".equals(kind) ? staffStyle : studentStyle;
     }
 
     /** The picture for this kind of card ("STUDENT" or "STAFF"), or null. */

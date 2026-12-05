@@ -15,16 +15,35 @@ import java.util.Map;
  */
 public final class PdfFonts {
 
+    /**
+     * A typeface, in English, Kannada and Devanagari alike (2026-12-03: the ID card style editor's font choice).
+     * Every PDF uses Noto Sans unless it says otherwise; each family is read when first used.
+     */
+    public enum Family {
+        NOTO_SANS("NotoSans"),
+        NOTO_SERIF("NotoSerif");
+
+        private final String prefix;
+
+        Family(String prefix) {
+            this.prefix = prefix;
+        }
+
+        String file(Script script, boolean bold) {
+            return prefix + script.suffix + (bold ? "-Bold.ttf" : "-Regular.ttf");
+        }
+    }
+
     /** Which font a stretch of text needs. */
     public enum Script {
-        LATIN("NotoSans"),
-        KANNADA("NotoSansKannada"),
-        DEVANAGARI("NotoSansDevanagari");
+        LATIN(""),
+        KANNADA("Kannada"),
+        DEVANAGARI("Devanagari");
 
-        private final String family;
+        private final String suffix;
 
-        Script(String family) {
-            this.family = family;
+        Script(String suffix) {
+            this.suffix = suffix;
         }
 
         /** The script of one character, or null for one any font can carry (a space, a joiner). */
@@ -43,31 +62,46 @@ public final class PdfFonts {
         }
     }
 
-    private static final Map<Script, byte[]> REGULAR = new EnumMap<>(Script.class);
-    private static final Map<Script, byte[]> BOLD = new EnumMap<>(Script.class);
-    private static final Map<Script, Font> AWT_REGULAR = new EnumMap<>(Script.class);
-    private static final Map<Script, Font> AWT_BOLD = new EnumMap<>(Script.class);
+    /** One loaded font: the file for embedding, and the same for Java's text engine. */
+    private record Loaded(byte[] file, Font awt) {
+    }
+
+    private static final Map<String, Loaded> LOADED = new java.util.concurrent.ConcurrentHashMap<>();
 
     static {
+        // Noto Sans is read at start, as before: every PDF needs it.
         for (Script script : Script.values()) {
-            REGULAR.put(script, read(script.family + "-Regular.ttf"));
-            BOLD.put(script, read(script.family + "-Bold.ttf"));
-            AWT_REGULAR.put(script, awt(REGULAR.get(script)));
-            AWT_BOLD.put(script, awt(BOLD.get(script)));
+            loaded(Family.NOTO_SANS, script, false);
+            loaded(Family.NOTO_SANS, script, true);
         }
     }
 
     private PdfFonts() {
     }
 
+    private static Loaded loaded(Family family, Script script, boolean bold) {
+        return LOADED.computeIfAbsent(family.file(script, bold), name -> {
+            byte[] file = read(name);
+            return new Loaded(file, awt(file));
+        });
+    }
+
     /** The font file, for embedding in a document. */
     static byte[] file(Script script, boolean bold) {
-        return (bold ? BOLD : REGULAR).get(script);
+        return file(Family.NOTO_SANS, script, bold);
+    }
+
+    static byte[] file(Family family, Script script, boolean bold) {
+        return loaded(family, script, bold).file();
     }
 
     /** The same font for Java's text engine, which joins Indian letters correctly, at a size in points. */
     static Font awt(Script script, boolean bold, float size) {
-        return (bold ? AWT_BOLD : AWT_REGULAR).get(script).deriveFont(size);
+        return awt(Family.NOTO_SANS, script, bold, size);
+    }
+
+    static Font awt(Family family, Script script, boolean bold, float size) {
+        return loaded(family, script, bold).awt().deriveFont(size);
     }
 
     private static byte[] read(String name) {

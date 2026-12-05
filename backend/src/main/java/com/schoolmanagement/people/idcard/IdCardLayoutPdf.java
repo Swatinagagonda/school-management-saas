@@ -65,7 +65,7 @@ final class IdCardLayoutPdf {
         try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             document.getDocumentInformation().setTitle(title + " - " + school.name());
             document.getDocumentInformation().setCreator("EasyFlowSchool");
-            Shared shared = new Shared(document, school);
+            Shared shared = new Shared(document, school, com.schoolmanagement.common.pdf.PdfFonts.Family.valueOf(layout.font()));
             int[] grid = grid(layout);
             int perPage = grid[0] * grid[1];
             float w = (float) layout.widthMm() * MM;
@@ -106,7 +106,7 @@ final class IdCardLayoutPdf {
     /** One side of one card, on a page exactly the card's size: for the designer's preview and "Try print". */
     static byte[] single(CardLayout layout, IdCardPdf.School school, IdCardPdf.Card card, Side side) {
         try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            Shared shared = new Shared(document, school);
+            Shared shared = new Shared(document, school, com.schoolmanagement.common.pdf.PdfFonts.Family.valueOf(layout.font()));
             PDPage page = new PDPage(new PDRectangle((float) layout.widthMm() * MM, (float) layout.heightMm() * MM));
             document.addPage(page);
             try (PDPageContentStream content = new PDPageContentStream(document, page)) {
@@ -133,8 +133,13 @@ final class IdCardLayoutPdf {
         float pictureShape;
 
         Shared(PDDocument document, IdCardPdf.School school) throws IOException {
+            this(document, school, com.schoolmanagement.common.pdf.PdfFonts.Family.NOTO_SANS);
+        }
+
+        Shared(PDDocument document, IdCardPdf.School school, com.schoolmanagement.common.pdf.PdfFonts.Family family)
+                throws IOException {
             this.document = document;
-            this.text = new PdfText(document);
+            this.text = new PdfText(document, family);
             this.school = school;
             this.logo = IdCardPdf.picture(document, school.logo(), 300, false);
             this.signature = IdCardPdf.picture(document, school.signature(), 300, true);

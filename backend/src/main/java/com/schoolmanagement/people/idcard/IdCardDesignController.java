@@ -115,6 +115,16 @@ public class IdCardDesignController {
         return kind == Kind.STAFF ? BuiltInDesigns.Kind.STAFF : BuiltInDesigns.Kind.STUDENT;
     }
 
+    /** "Make default" on a ready-made look: it prints for this kind of card, and no saved style does. */
+    public record DefaultLook(Kind kind, String look) {
+    }
+
+    @PostMapping("/default")
+    @Operation(summary = "A ready-made look prints for student or staff cards from now on, instead of any saved style")
+    public ResponseEntity<DesignView> makeLookDefault(@RequestBody DefaultLook request) {
+        return ResponseEntity.ok(service.makeLookDefault(cardKind(request.kind()), request.look()));
+    }
+
     @PostMapping("/try-print")
     @Operation(summary = "One sample card on A4, front and back, as the cards will print in these choices; saves nothing")
     public ResponseEntity<byte[]> tryPrint(@RequestBody PreviewRequest request) {

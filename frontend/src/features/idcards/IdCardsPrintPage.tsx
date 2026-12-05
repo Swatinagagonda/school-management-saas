@@ -26,16 +26,22 @@ export function IdCardsPrintPage() {
   const classes = useQuery({ queryKey: ['academics', 'classes'], queryFn: fetchClasses, staleTime: 5 * 60_000 })
   const [classId, setClassId] = useState('')
   const [sectionId, setSectionId] = useState('')
-  const [pickedStudentLook, setStudentLook] = useState<IdCardLook | null>(null)
-  const [pickedStaffLook, setStaffLook] = useState<IdCardLook | null>(null)
+  const [pickedStudentLook, setStudentLook] = useState<string | null>(null)
+  const [pickedStaffLook, setStaffLook] = useState<string | null>(null)
   const [studentValid, setStudentValid] = useState<ValidFor>('SESSION')
   const [staffValid, setStaffValid] = useState<ValidFor>('SESSION')
   const [showing, setShowing] = useState<IdCardTarget | null>(null)
 
-  const studentLook: IdCardLook = pickedStudentLook ?? saved.data?.student ?? 'CLASSIC'
-  const staffLook: IdCardLook = pickedStaffLook ?? saved.data?.staff ?? 'CLASSIC'
-  const studentLooks = saved.data?.studentPicture ? [...BASE_LOOKS, 'OWN_PICTURE' as const] : BASE_LOOKS
-  const staffLooks = saved.data?.staffPicture ? [...BASE_LOOKS, 'OWN_PICTURE' as const] : BASE_LOOKS
+  // A saved style that prints by default starts its Look; else the saved look does (2026-12-03).
+  const byDefault = (style?: string | null, look?: IdCardLook) => (style ? `STYLE:${style}` : look ?? 'CLASSIC')
+  const studentLook: string = pickedStudentLook ?? byDefault(saved.data?.studentStyle, saved.data?.student)
+  const staffLook: string = pickedStaffLook ?? byDefault(saved.data?.staffStyle, saved.data?.staff)
+  const stylesOf = (kind: 'STUDENT' | 'STAFF') => (saved.data?.styles ?? []).filter((s) => s.kind === kind)
+    .map((s) => ({ value: `STYLE:${s.id}`, label: s.name }))
+  const looksOf = (picture?: boolean) => (picture ? [...BASE_LOOKS, 'OWN_PICTURE' as const] : BASE_LOOKS)
+    .map((l) => ({ value: l as string, label: LOOK_LABELS[l] }))
+  const studentLooks = [...looksOf(saved.data?.studentPicture), ...stylesOf('STUDENT')]
+  const staffLooks = [...looksOf(saved.data?.staffPicture), ...stylesOf('STAFF')]
   const chosenClass = classes.data?.find((c) => c.id === classId)
   const section = chosenClass?.sections.find((s) => s.id === sectionId)
 
@@ -115,15 +121,16 @@ function Choice({ label, children }: { label: string; children: (id: string) => 
   )
 }
 
+/** The ready-made looks, then the school's saved styles ("STYLE:<id>"). */
 function LookSelect({ id, looks, value, onChange }: {
   id: string
-  looks: IdCardLook[]
-  value: IdCardLook
-  onChange: (look: IdCardLook) => void
+  looks: { value: string; label: string }[]
+  value: string
+  onChange: (look: string) => void
 }) {
   return (
-    <select id={id} className={fieldStyles} value={value} onChange={(e) => onChange(e.target.value as IdCardLook)}>
-      {looks.map((l) => <option key={l} value={l}>{LOOK_LABELS[l]}</option>)}
+    <select id={id} className={fieldStyles} value={value} onChange={(e) => onChange(e.target.value)}>
+      {looks.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
     </select>
   )
 }

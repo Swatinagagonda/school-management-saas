@@ -1,6 +1,7 @@
 package com.schoolmanagement.people.idcard;
 
 import com.schoolmanagement.common.audit.AuditLogService;
+import com.schoolmanagement.common.error.BusinessRuleException;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
 import com.schoolmanagement.iam.user.User;
 import com.schoolmanagement.iam.user.UserRepository;
@@ -47,7 +48,8 @@ public class IdCardDesignService {
                              String staffLogoPosition, boolean back, boolean staffBack, boolean isDefault,
                              String changedByName, Instant changedAt, Choices choices,
                              IdCardService.LogoCheck logo, String studentPictureUrl, String staffPictureUrl,
-                             String photoShape, String staffPhotoShape, String textSize, String staffTextSize) {
+                             String photoShape, String staffPhotoShape, String textSize, String staffTextSize,
+                             String studentStyle, String staffStyle) {
     }
 
     /** The school's own card picture's bytes and type. */
@@ -109,6 +111,64 @@ public class IdCardDesignService {
     @Transactional(readOnly = true)
     public byte[] tryPrint(Chosen chosen, BuiltInDesigns.Kind kind) {
         return idCards.tryPrint(policy.check(school(), chosen), kind);
+    }
+
+    // =====================================================================
+    // Which look or saved style prints (owner, 2026-12-03: "Make default" on the design grid)
+    // =====================================================================
+
+    /** A ready-made look prints for this kind from now on, and no saved style does. The rest stays as saved. */
+    @Transactional
+    public DesignView makeLookDefault(BuiltInDesigns.Kind kind, String look) {
+        School school = school();
+        IdCardDesignPolicy.Look chosen;
+        try {
+            chosen = IdCardDesignPolicy.Look.valueOf(look);
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw new BusinessRuleException("Choose a look: Classic, Modern upright, Modern sideways or My own picture.");
+        }
+        Chosen design = policy.check(school, current(school).withLook(kind, chosen));
+        return setDefaultStyle(school, design, kind, null);
+    }
+
+    /** A saved style prints for this kind from now on (or, with null, the look does again). */
+    @Transactional
+    public DesignView makeStyleDefault(BuiltInDesigns.Kind kind, java.util.UUID style) {
+        School school = school();
+        return setDefaultStyle(school, current(school), kind, style == null ? null : style.toString());
+    }
+
+    /** A removed style no longer prints: the look prints again for the kind it was the default of. */
+    @Transactional
+    public void forgetStyle(java.util.UUID style) {
+        School school = school();
+        IdCardDesign saved = school.getIdCardDesign();
+        if (saved == null) {
+            return;
+        }
+        for (BuiltInDesigns.Kind kind : BuiltInDesigns.Kind.values()) {
+            if (style.toString().equals(saved.styleFor(kind.name()))) {
+                setDefaultStyle(school, current(school), kind, null);
+            }
+        }
+    }
+
+    private DesignView setDefaultStyle(School school, Chosen design, BuiltInDesigns.Kind kind, String style) {
+        IdCardDesign saved = school.getIdCardDesign();
+        User user = users.findById(currentUser.id()).orElseThrow();
+        String student = kind == BuiltInDesigns.Kind.STUDENT ? style : saved == null ? null : saved.studentStyle();
+        String staff = kind == BuiltInDesigns.Kind.STAFF ? style : saved == null ? null : saved.staffStyle();
+        Map<String, Object> before = describe(current(school));
+        school.setIdCardDesign(new IdCardDesign(design.brandColour(), design.logoPosition(), design.fields(),
+                design.staffFields(), user.getId(), user.fullName(), Instant.now(), design.look(), design.staffLook(),
+                design.staffBrandColour(), design.staffLogoPosition(), design.back(), design.staffBack(),
+                saved == null ? null : saved.studentPicture(), saved == null ? null : saved.staffPicture(),
+                design.photoShape(), design.staffPhotoShape(), design.textSize(), design.staffTextSize(), student, staff));
+        schools.save(school);
+        Map<String, Object> after = new LinkedHashMap<>(describe(design));
+        after.put(kind == BuiltInDesigns.Kind.STAFF ? "staffStyle" : "studentStyle", style == null ? "none" : style);
+        audit.record(DESIGN_CHANGED, "SCHOOL", school.getUuid().toString(), before, after);
+        return view(school);
     }
 
     // =====================================================================
@@ -179,7 +239,8 @@ public class IdCardDesignService {
         school.setIdCardDesign(new IdCardDesign(design.brandColour(), design.logoPosition(), design.fields(),
                 design.staffFields(), user.getId(), user.fullName(), Instant.now(), design.look(), design.staffLook(),
                 design.staffBrandColour(), design.staffLogoPosition(), design.back(), design.staffBack(), student, staff,
-                design.photoShape(), design.staffPhotoShape(), design.textSize(), design.staffTextSize()));
+                design.photoShape(), design.staffPhotoShape(), design.textSize(), design.staffTextSize(),
+                saved == null ? null : saved.studentStyle(), saved == null ? null : saved.staffStyle()));
         schools.save(school);
     }
 
@@ -192,7 +253,8 @@ public class IdCardDesignService {
                 design.staffFields(), user.getId(), user.fullName(), Instant.now(), design.look(), design.staffLook(),
                 design.staffBrandColour(), design.staffLogoPosition(), design.back(), design.staffBack(),
                 kept == null ? null : kept.studentPicture(), kept == null ? null : kept.staffPicture(),
-                design.photoShape(), design.staffPhotoShape(), design.textSize(), design.staffTextSize()));
+                design.photoShape(), design.staffPhotoShape(), design.textSize(), design.staffTextSize(),
+                kept == null ? null : kept.studentStyle(), kept == null ? null : kept.staffStyle()));
         schools.save(school);
         audit.record(action, "SCHOOL", school.getUuid().toString(), before, describe(design));
         log.info("School {}: ID card design {} by user {}", school.getId(),
@@ -212,7 +274,8 @@ public class IdCardDesignService {
                         saved == null ? null : saved.studentPicture()),
                 com.schoolmanagement.common.storage.ImageUpload.apiPath("/settings/id-card-design/picture/STAFF",
                         saved == null ? null : saved.staffPicture()),
-                design.photoShape(), design.staffPhotoShape(), design.textSize(), design.staffTextSize());
+                design.photoShape(), design.staffPhotoShape(), design.textSize(), design.staffTextSize(),
+                saved == null ? null : saved.studentStyle(), saved == null ? null : saved.staffStyle());
     }
 
     private Chosen current(School school) {

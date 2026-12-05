@@ -1,23 +1,32 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, ImageUp, Printer, RotateCcw, Search, Trash2, X } from 'lucide-react'
+import { Check, Copy, ImageUp, Pencil, Printer, RotateCcw, Search, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, fetchImageDataUrl } from '@/api/client'
 import {
   contrastWithWhite,
   fetchIdCardDesign,
   MIN_CONTRAST,
+  changeIdCardStyle,
+  createIdCardStyle,
+  deleteIdCardStyle,
+  fetchIdCardStyles,
+  makeIdCardLookDefault,
+  makeIdCardStyleDefault,
   previewIdCardDesign,
   removeIdCardPicture,
   resetIdCardDesign,
   saveIdCardDesign,
   tryPrintIdCardDesign,
+  tryPrintIdCardStyle,
   uploadIdCardPicture,
   type IdCardDesignChoice,
   type IdCardDesignView,
   type IdCardField,
   type IdCardKind,
   type IdCardLook,
+  type IdCardStyle,
+  type IdCardStyleOptions,
   type LogoCheck,
 } from '@/api/endpoints/idCardDesign'
 import { fetchStaff } from '@/api/endpoints/staff'
@@ -145,6 +154,144 @@ function Pair<T extends string>({ label, value, options, disabled, onChange }: {
         ))}
       </div>
     </div>
+  )
+}
+
+/** A copy starts from the design on screen for this kind (Copy and edit, 2026-12-03). */
+function optionsFrom(choice: IdCardDesignChoice, kind: IdCardKind): IdCardStyleOptions {
+  const keys = KEYS[kind]
+  const look = choice[keys.look]
+  return {
+    orientation: look === 'MODERN_SIDEWAYS' ? 'SIDEWAYS' : 'UPRIGHT',
+    mainColour: choice[keys.colour],
+    background: look === 'OWN_PICTURE' ? 'PICTURE' : 'PLAIN',
+    details: choice[keys.fields],
+    photoShape: choice[keys.shape] === 'ROUND' ? 'ROUND' : 'ROUNDED',
+    logoPosition: choice[keys.logo] === 'HEADER_LEFT' ? 'LEFT' : 'RIGHT',
+    back: choice[keys.back],
+  }
+}
+
+/**
+ * "Your card styles" (owner, 2026-12-03): the school's saved copies for this kind, each with Default, Try print,
+ * Make default, Rename and Delete. At most 20 per school; the server says so.
+ */
+function SavedStyles({ kind, styles, defaultStyle, onChanged, onError }: {
+  kind: IdCardKind
+  styles: IdCardStyle[]
+  defaultStyle: string | null
+  onChanged: (view: IdCardDesignView) => void
+  onError: (message: string | null) => void
+}) {
+  const queryClient = useQueryClient()
+  const confirm = useConfirm()
+  const toast = useToast()
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const [name, setName] = useState('')
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: ['settings', 'id-card-styles'] })
+
+  const tryPrint = useMutation({
+    mutationFn: (id: string) => tryPrintIdCardStyle(id),
+    onSuccess: (pdf) => printPdf(pdf),
+    onError: (err) => onError(errorText(err, 'The sample card could not be made.')),
+  })
+  const makeDefault = useMutation({
+    mutationFn: (style: IdCardStyle) => makeIdCardStyleDefault(style.id),
+    onSuccess: (view, style) => {
+      toast.success(`"${style.name}" now prints on ${kind === 'STAFF' ? 'staff' : 'student'} cards.`)
+      onChanged(view)
+    },
+    onError: (err) => onError(errorText(err, 'Could not make this style the default.')),
+  })
+  const rename = useMutation({
+    mutationFn: (style: IdCardStyle) => changeIdCardStyle(style.id, name, style.options),
+    onSuccess: () => {
+      setRenaming(null)
+      refresh()
+    },
+    onError: (err) => onError(errorText(err, 'Could not rename this style.')),
+  })
+  const remove = useMutation({
+    mutationFn: (style: IdCardStyle) => deleteIdCardStyle(style.id),
+    onSuccess: (_, style) => {
+      toast.success(`"${style.name}" is deleted.`)
+      refresh()
+      // The design may have changed: a deleted default puts the look back.
+      void queryClient.invalidateQueries({ queryKey: ['settings', 'id-card-design'] })
+    },
+    onError: (err) => onError(errorText(err, 'Could not delete this style.')),
+  })
+
+  async function onDelete(style: IdCardStyle) {
+    if (!(await confirm({
+      title: `Delete "${style.name}"?`,
+      description: style.id === defaultStyle
+        ? 'It prints at the moment: the chosen look prints again instead.'
+        : 'This saved style is removed for good.',
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    }))) return
+    onError(null)
+    remove.mutate(style)
+  }
+
+  if (styles.length === 0) return null
+  return (
+    <fieldset>
+      <legend className="mb-2 text-sm font-medium text-ink-800">Your card styles</legend>
+      <ul className="grid gap-2 sm:grid-cols-2" aria-label="Your card styles">
+        {styles.map((style) => {
+          const isDefault = style.id === defaultStyle
+          return (
+            <li key={style.id} className="rounded-lg border border-ink-200 p-3">
+              {renaming === style.id ? (
+                <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); onError(null); rename.mutate(style) }}>
+                  <input aria-label={`New name for ${style.name}`} value={name} maxLength={60}
+                    onChange={(e) => setName(e.target.value)} className="h-9 flex-1 rounded-md border border-ink-200 px-2 text-sm" />
+                  <Button size="sm" type="submit" isLoading={rename.isPending}>Save</Button>
+                  <Button size="sm" variant="ghost" type="button" onClick={() => setRenaming(null)}>Cancel</Button>
+                </form>
+              ) : (
+                <span className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-ink-900">{style.name}</span>
+                  {isDefault && (
+                    <span className="rounded-full bg-success-50 px-2 py-0.5 text-xs font-semibold text-success-700 ring-1 ring-success-200">
+                      Default
+                    </span>
+                  )}
+                </span>
+              )}
+              <div className="mt-2 flex flex-wrap gap-1">
+                <Button size="sm" variant="ghost" onClick={() => { onError(null); tryPrint.mutate(style.id) }}
+                  isLoading={tryPrint.isPending && tryPrint.variables === style.id}
+                  leftIcon={<Printer className="size-3.5" aria-hidden="true" />} aria-label={`Try print ${style.name}`}>
+                  Try print
+                </Button>
+                {!isDefault && (
+                  <Button size="sm" variant="ghost" onClick={() => { onError(null); makeDefault.mutate(style) }}
+                    isLoading={makeDefault.isPending && makeDefault.variables?.id === style.id}
+                    aria-label={`Make ${style.name} the default`}>
+                    Make default
+                  </Button>
+                )}
+                <Link to={`/id-cards/design/styles/${style.id}`} aria-label={`Edit ${style.name}`}
+                  className="inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-sm font-medium text-ink-700 hover:bg-ink-50">
+                  <Pencil className="size-3.5" aria-hidden="true" /> Edit
+                </Link>
+                <Button size="sm" variant="ghost" onClick={() => { setRenaming(style.id); setName(style.name) }}
+                  leftIcon={<Pencil className="size-3.5" aria-hidden="true" />} aria-label={`Rename ${style.name}`}>
+                  Rename
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => void onDelete(style)} isLoading={remove.isPending && remove.variables?.id === style.id}
+                  leftIcon={<Trash2 className="size-3.5" aria-hidden="true" />} aria-label={`Delete ${style.name}`}>
+                  Delete
+                </Button>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </fieldset>
   )
 }
 
@@ -315,7 +462,7 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
   })
   // "Make default" (2026-12-03): this look prints from now on; everything else stays as saved.
   const makeDefault = useMutation({
-    mutationFn: (only: IdCardLook) => saveIdCardDesign(withLook(choiceOf(saved), kind, only)),
+    mutationFn: (only: IdCardLook) => makeIdCardLookDefault(kind, only),
     onSuccess: (view, only) => {
       toast.success(`${LOOKS.find((l) => l.look === only)?.label} now prints on ${kind === 'STAFF' ? 'staff' : 'student'} cards.`)
       updated(view)
@@ -323,6 +470,26 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
     onError: (err) => setError(errorText(err, 'Could not make this look the default.')),
   })
   const pictureUrl = kind === 'STAFF' ? saved.staffPictureUrl : saved.studentPictureUrl
+  // A saved style that prints for this kind (2026-12-03): then no ready-made look carries the Default badge.
+  const defaultStyle = (kind === 'STAFF' ? saved.staffStyle : saved.studentStyle) ?? null
+  const styles = useQuery({ queryKey: ['settings', 'id-card-styles'], queryFn: fetchIdCardStyles })
+  const navigate = useNavigate()
+  const copy = useMutation({
+    mutationFn: (from: IdCardLook) => {
+      const label = LOOKS.find((l) => l.look === from)?.label ?? 'Card'
+      const taken = new Set((styles.data ?? []).filter((x) => x.kind === kind).map((x) => x.name.toLowerCase()))
+      let name = `${label} copy`
+      for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${label} copy ${n}`
+      return createIdCardStyle(kind, name, optionsFrom(withLook(choice, kind, from), kind))
+    },
+    onSuccess: (style) => {
+      toast.success(`Saved as "${style.name}". Change it as you like, then Save.`)
+      void queryClient.invalidateQueries({ queryKey: ['settings', 'id-card-styles'] })
+      // Copy and edit opens the copy in the style editor (step 3).
+      navigate(`/id-cards/design/styles/${style.id}`)
+    },
+    onError: (err) => setError(errorText(err, 'The copy could not be saved.')),
+  })
   const looks = LOOKS.filter((l) => l.look !== 'OWN_PICTURE' || pictureUrl)
 
   async function onMakeDefault(only: IdCardLook) {
@@ -381,7 +548,7 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
               <div role="radiogroup" aria-label="Look" className="grid gap-2 sm:grid-cols-2">
                 {looks.map((l) => {
                   const on = look === l.look
-                  const isDefault = saved[keys.look] === l.look
+                  const isDefault = !defaultStyle && saved[keys.look] === l.look
                   return (
                     <div key={l.look} className={cn('rounded-lg border',
                       on ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-ink-200 hover:border-ink-300')}>
@@ -411,12 +578,20 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
                           leftIcon={<Printer className="size-3.5" aria-hidden="true" />} aria-label={`Try print ${l.label}`}>
                           Try print
                         </Button>
+                        <Button size="sm" variant="ghost" onClick={() => { setError(null); copy.mutate(l.look) }}
+                          isLoading={copy.isPending && copy.variables === l.look} disabled={!valid}
+                          leftIcon={<Copy className="size-3.5" aria-hidden="true" />} aria-label={`Copy and edit ${l.label}`}>
+                          Copy and edit
+                        </Button>
                       </div>
                     </div>
                   )
                 })}
               </div>
             </fieldset>
+
+            <SavedStyles kind={kind} styles={(styles.data ?? []).filter((x) => x.kind === kind)} defaultStyle={defaultStyle}
+              onChanged={updated} onError={setError} />
 
             <OwnPicture kind={kind} url={pictureUrl ?? null} onChanged={updated} onError={setError} />
 

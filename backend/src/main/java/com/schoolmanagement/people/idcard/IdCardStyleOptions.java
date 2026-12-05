@@ -1,0 +1,81 @@
+package com.schoolmanagement.people.idcard;
+
+import java.util.List;
+
+/**
+ * A saved card style's choices (owner, 2026-12-03, V75): options only, each from a fixed list, never a free position.
+ * Left out, an option takes the plain default. {@link IdCardStylePolicy} checks every one before a style is saved.
+ *
+ * @param orientation      UPRIGHT or SIDEWAYS
+ * @param mainColour       "#RRGGBB": the band
+ * @param secondColour     "#RRGGBB": the accent line and the gradient's other end
+ * @param textColour       "#RRGGBB": the name and details; must read on the background
+ * @param backgroundColour "#RRGGBB": the card behind the details
+ * @param background       PLAIN, GRADIENT or PICTURE (the school's own card picture)
+ * @param font             one of the fonts the cards can print
+ * @param details          the details shown, in order; the rest are hidden
+ * @param customLines      up to 3 lines of the school's own words
+ * @param photoShape       ROUND, SQUARE or ROUNDED
+ * @param photoSize        SMALL, MEDIUM or LARGE
+ * @param photoPosition    LEFT, CENTRE or RIGHT
+ * @param photoBorder      a thin line round the photo
+ * @param logoPosition     LEFT, CENTRE or RIGHT
+ * @param logoSize         SMALL, MEDIUM or LARGE
+ * @param signature        print the principal's signature image
+ * @param corners          SQUARE or ROUNDED
+ * @param border           NONE, THIN or THICK
+ * @param back             print a back side
+ * @param backDetails      the back's parts, in order: RETURN_ADDRESS, PHONE, SIGNATURE_LINE, RULES
+ * @param backLines        up to 2 lines of the school's own words on the back
+ */
+public record IdCardStyleOptions(
+        String orientation,
+        String mainColour,
+        String secondColour,
+        String textColour,
+        String backgroundColour,
+        String background,
+        String font,
+        List<String> details,
+        List<String> customLines,
+        String photoShape,
+        String photoSize,
+        String photoPosition,
+        Boolean photoBorder,
+        String logoPosition,
+        String logoSize,
+        Boolean signature,
+        String corners,
+        String border,
+        Boolean back,
+        List<String> backDetails,
+        List<String> backLines
+) {
+    public IdCardStyleOptions {
+        orientation = orDefault(orientation, "UPRIGHT");
+        mainColour = orDefault(mainColour, "#0D2B54");
+        secondColour = orDefault(secondColour, "#F2B705");
+        textColour = orDefault(textColour, "#111827");
+        backgroundColour = orDefault(backgroundColour, "#FFFFFF");
+        background = orDefault(background, "PLAIN");
+        font = orDefault(font, "NOTO_SANS");
+        details = details == null ? List.of() : List.copyOf(details);
+        customLines = customLines == null ? List.of() : List.copyOf(customLines);
+        photoShape = orDefault(photoShape, "ROUNDED");
+        photoSize = orDefault(photoSize, "MEDIUM");
+        photoPosition = orDefault(photoPosition, "CENTRE");
+        photoBorder = Boolean.TRUE.equals(photoBorder);
+        logoPosition = orDefault(logoPosition, "RIGHT");
+        logoSize = orDefault(logoSize, "MEDIUM");
+        signature = Boolean.TRUE.equals(signature);
+        corners = orDefault(corners, "ROUNDED");
+        border = orDefault(border, "NONE");
+        back = Boolean.TRUE.equals(back);
+        backDetails = backDetails == null ? List.of() : List.copyOf(backDetails);
+        backLines = backLines == null ? List.of() : List.copyOf(backLines);
+    }
+
+    private static String orDefault(String value, String fallback) {
+        return value == null || value.isBlank() ? fallback : value.strip();
+    }
+}
