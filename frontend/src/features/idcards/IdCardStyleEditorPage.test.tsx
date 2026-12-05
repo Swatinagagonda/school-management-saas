@@ -21,6 +21,8 @@ vi.mock('@/api/endpoints/idCardDesign', async (original) => ({
   fetchIdCardDesign: vi.fn(),
   previewIdCardStyle: vi.fn(),
   changeIdCardStyle: vi.fn(),
+  uploadIdCardSignature: vi.fn(),
+  removeIdCardSignature: vi.fn(),
 }))
 // These pages load slowly on a busy machine: a roomier limit than the default 5 seconds.
 vi.setConfig({ testTimeout: 20_000 })
@@ -104,7 +106,7 @@ describe('ID card style editor, step 3 (2026-12-03)', () => {
     confirmed.answer = false
     renderPage()
     await user.click(await screen.findByRole('tab', { name: 'Photo and logo' }, { timeout: 5000 }))
-    await user.click(screen.getByRole('radio', { name: 'Left' }))
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Logo' })).getByRole('radio', { name: 'Left' }))
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(confirmed.asked).toBe(1)
     expect(screen.queryByText('Back on the Design page')).toBeNull()
@@ -144,5 +146,76 @@ describe('ID card style editor, step 4: Colours (2026-12-03)', () => {
       new ApiError(400, 'BUSINESS_RULE' as never, 'The text colour would be hard to read on this background. Choose a darker or lighter one.'))
     renderPage()
     expect(await screen.findByText(/hard to read on this background/, {}, { timeout: 5000 })).toBeInTheDocument()
+  })
+})
+
+describe('ID card style editor, step 5: Details (2026-12-03)', () => {
+  it('up to three own lines, corners and border reach the preview', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Details' }, { timeout: 5000 }))
+    expect(screen.getAllByRole('textbox', { name: /Own line/ })).toHaveLength(3)
+    await user.type(screen.getByRole('textbox', { name: 'Own line 1' }), 'Learn, lead, serve')
+    await user.type(screen.getByRole('textbox', { name: 'Own line 2' }), 'Call 080 2345 6789')
+    await user.click(screen.getByRole('radio', { name: 'Square' }))
+    await user.click(screen.getByRole('radio', { name: 'Thick' }))
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenLastCalledWith('STUDENT', expect.objectContaining({
+      customLines: ['Learn, lead, serve', 'Call 080 2345 6789'], corners: 'SQUARE', border: 'THICK' }), 'FRONT'))
+    expect(screen.getByRole('textbox', { name: 'Own line 1' })).toHaveAttribute('maxLength', '60')
+  })
+
+  it('emptying the last line leaves no empty line behind', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options, customLines: ['Motto', 'Old line'] } }])
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Details' }, { timeout: 5000 }))
+    expect(screen.getByRole('textbox', { name: 'Own line 2' })).toHaveValue('Old line')
+    await user.clear(screen.getByRole('textbox', { name: 'Own line 2' }))
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenLastCalledWith('STUDENT',
+      expect.objectContaining({ customLines: ['Motto'] }), 'FRONT'))
+  })
+})
+
+describe('ID card style editor, step 6: Photo and logo (2026-12-05)', () => {
+  it('photo size, position and bold border, logo size and the front signature reach the preview', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Photo and logo' }, { timeout: 5000 }))
+    expect(within(screen.getByRole('radiogroup', { name: 'Photo position' })).getAllByRole('radio').map((r) => r.textContent))
+      .toEqual(['Left', 'Centre', 'Right'])
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Photo size' })).getByRole('radio', { name: 'Large' }))
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Photo position' })).getByRole('radio', { name: 'Right' }))
+    await user.click(screen.getByLabelText(/Bold border round the photo/))
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Logo size' })).getByRole('radio', { name: 'Small' }))
+    await user.click(screen.getByLabelText(/Principal's signature on the front/))
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenLastCalledWith('STUDENT', expect.objectContaining({
+      photoSize: 'LARGE', photoPosition: 'RIGHT', photoBorder: true, logoSize: 'SMALL', signature: true }), 'FRONT'))
+  })
+
+  it('a sideways card offers the photo on the left or right only', async () => {
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options, orientation: 'SIDEWAYS' } }])
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Photo and logo' }, { timeout: 5000 }))
+    const group = screen.getByRole('radiogroup', { name: 'Photo position' })
+    expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Left', 'Right'])
+    expect(within(group).getByRole('radio', { name: 'Left' })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('the ID card signature: PNG or JPEG up to 2 MB is uploaded; other files are refused before sending', async () => {
+    vi.mocked(api.uploadIdCardSignature).mockResolvedValue({ choices: { fields: [], staffFields: [] }, cardSignatureUrl: null } as never)
+    const user = userEvent.setup({ applyAccept: false })
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Photo and logo' }, { timeout: 5000 }))
+    const input = screen.getByLabelText('Upload a signature for ID cards')
+    await user.upload(input, new File(['gif'], 'sign.gif', { type: 'image/gif' }))
+    expect(await screen.findByText('The signature must be a PNG or JPEG.')).toBeInTheDocument()
+    await user.upload(input, new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'big.png', { type: 'image/png' }))
+    expect(await screen.findByText('The signature must be 2 MB or smaller.')).toBeInTheDocument()
+    expect(api.uploadIdCardSignature).not.toHaveBeenCalled()
+    const good = new File(['png'], 'sign.png', { type: 'image/png' })
+    await user.upload(input, good)
+    await waitFor(() => expect(api.uploadIdCardSignature).toHaveBeenCalledWith(good))
+    expect(toast.success).toHaveBeenCalledWith('The ID card signature is saved.')
   })
 })
