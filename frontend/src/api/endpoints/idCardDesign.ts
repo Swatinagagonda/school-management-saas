@@ -55,6 +55,8 @@ export interface IdCardDesignView extends IdCardDesignChoice {
   /** The saved style that prints for each kind (2026-12-03), its id; null: the look prints. */
   studentStyle?: string | null
   staffStyle?: string | null
+  /** A signature uploaded for ID cards only (2026-12-05): where it is fetched, or null (the profile's prints). */
+  cardSignatureUrl?: string | null
 }
 
 export async function fetchIdCardDesign(): Promise<IdCardDesignView> {
@@ -209,6 +211,22 @@ export async function uploadIdCardPicture(kind: IdCardKind, file: File): Promise
   const { data } = await apiClient.post<IdCardDesignView>(`/settings/id-card-design/picture/${kind}`, form, {
     headers: { 'Content-Type': 'multipart/form-data' },
   })
+  return data
+}
+
+/** A signature for ID cards only (2026-12-05): PNG or JPEG, up to 2 MB, saved as ink on a see-through background. */
+export async function uploadIdCardSignature(file: File): Promise<IdCardDesignView> {
+  const form = new FormData()
+  form.append('file', file)
+  const { data } = await apiClient.post<IdCardDesignView>('/settings/id-card-design/signature', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  return data
+}
+
+/** Removes it; the cards print the principal's signature from the school's profile again. */
+export async function removeIdCardSignature(): Promise<IdCardDesignView> {
+  const { data } = await apiClient.delete<IdCardDesignView>('/settings/id-card-design/signature')
   return data
 }
 

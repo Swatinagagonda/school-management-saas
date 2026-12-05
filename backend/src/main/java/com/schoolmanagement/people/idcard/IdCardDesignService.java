@@ -38,6 +38,8 @@ public class IdCardDesignService {
     public static final String DESIGN_RESET = "ID_CARD_DESIGN_RESET";
     public static final String PICTURE_CHANGED = "ID_CARD_PICTURE_CHANGED";
     public static final String PICTURE_REMOVED = "ID_CARD_PICTURE_REMOVED";
+    public static final String SIGNATURE_CHANGED = "ID_CARD_SIGNATURE_CHANGED";
+    public static final String SIGNATURE_REMOVED = "ID_CARD_SIGNATURE_REMOVED";
 
     /**
      * The design page's view: the design in use, whether it is the default,
@@ -49,7 +51,7 @@ public class IdCardDesignService {
                              String changedByName, Instant changedAt, Choices choices,
                              IdCardService.LogoCheck logo, String studentPictureUrl, String staffPictureUrl,
                              String photoShape, String staffPhotoShape, String textSize, String staffTextSize,
-                             String studentStyle, String staffStyle) {
+                             String studentStyle, String staffStyle, String cardSignatureUrl) {
     }
 
     /** The school's own card picture's bytes and type. */
@@ -163,7 +165,8 @@ public class IdCardDesignService {
                 design.staffFields(), user.getId(), user.fullName(), Instant.now(), design.look(), design.staffLook(),
                 design.staffBrandColour(), design.staffLogoPosition(), design.back(), design.staffBack(),
                 saved == null ? null : saved.studentPicture(), saved == null ? null : saved.staffPicture(),
-                design.photoShape(), design.staffPhotoShape(), design.textSize(), design.staffTextSize(), student, staff));
+                design.photoShape(), design.staffPhotoShape(), design.textSize(), design.staffTextSize(), student, staff,
+                saved == null ? null : saved.cardSignature()));
         schools.save(school);
         Map<String, Object> after = new LinkedHashMap<>(describe(design));
         after.put(kind == BuiltInDesigns.Kind.STAFF ? "staffStyle" : "studentStyle", style == null ? "none" : style);
@@ -231,6 +234,76 @@ public class IdCardDesignService {
                 .fromKey(key).map(t -> new Picture(bytes, t.contentType())));
     }
 
+    // =====================================================================
+    // A signature for ID cards only (owner, 2026-12-05, style editor step 6)
+    // =====================================================================
+
+    /**
+     * Sets the signature the ID cards print: a PNG or JPEG up to 2 MB, checked by what it is (not its name), re-saved
+     * as ink only on a see-through background so no hidden data is kept, and stored with the school's own files.
+     * Without one, the cards print the principal's signature from the school's profile, as before.
+     */
+    @Transactional
+    public DesignView uploadSignature(byte[] content) {
+        com.schoolmanagement.common.storage.ImageType type = com.schoolmanagement.common.storage.ImageUpload
+                .check(content, "signature");
+        if (type != com.schoolmanagement.common.storage.ImageType.PNG
+                && type != com.schoolmanagement.common.storage.ImageType.JPEG) {
+            throw new com.schoolmanagement.common.error.BusinessRuleException("The signature must be a PNG or JPEG.");
+        }
+        var prepared = com.schoolmanagement.common.storage.ImagePreparer.prepare(content,
+                com.schoolmanagement.common.storage.ImagePreparer.Use.SIGNATURE, "signature");
+        School school = school();
+        String key = files.store(school.getId(), "idcardsignature", prepared.type().extension(), prepared.content());
+        IdCardDesign saved = school.getIdCardDesign();
+        String previous = saved == null ? null : saved.cardSignature();
+        writeSignature(school, key);
+        storedFiles.replaced(school.getId(), key, previous);
+        audit.record(SIGNATURE_CHANGED, "SCHOOL", school.getUuid().toString(), null, Map.of("signature", "ID cards"));
+        return view(school);
+    }
+
+    /** Removes it; the cards go back to the principal's signature from the school's profile. */
+    @Transactional
+    public DesignView removeSignature() {
+        School school = school();
+        IdCardDesign saved = school.getIdCardDesign();
+        String previous = saved == null ? null : saved.cardSignature();
+        if (previous == null) {
+            return view(school);
+        }
+        writeSignature(school, null);
+        storedFiles.removed(school.getId(), previous);
+        audit.record(SIGNATURE_REMOVED, "SCHOOL", school.getUuid().toString(), Map.of("signature", "ID cards"), null);
+        return view(school);
+    }
+
+    /** The ID card signature, or empty. Only ever this school's: read from its own files. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<Picture> signature() {
+        School school = school();
+        IdCardDesign saved = school.getIdCardDesign();
+        String key = saved == null ? null : saved.cardSignature();
+        if (key == null) {
+            return java.util.Optional.empty();
+        }
+        return files.read(school.getId(), key).flatMap(bytes -> com.schoolmanagement.common.storage.ImageType
+                .fromKey(key).map(t -> new Picture(bytes, t.contentType())));
+    }
+
+    private void writeSignature(School school, String key) {
+        IdCardDesign s = school.getIdCardDesign();
+        Chosen design = current(school);
+        User user = users.findById(currentUser.id()).orElseThrow();
+        school.setIdCardDesign(new IdCardDesign(design.brandColour(), design.logoPosition(), design.fields(),
+                design.staffFields(), user.getId(), user.fullName(), Instant.now(), design.look(), design.staffLook(),
+                design.staffBrandColour(), design.staffLogoPosition(), design.back(), design.staffBack(),
+                s == null ? null : s.studentPicture(), s == null ? null : s.staffPicture(),
+                design.photoShape(), design.staffPhotoShape(), design.textSize(), design.staffTextSize(),
+                s == null ? null : s.studentStyle(), s == null ? null : s.staffStyle(), key));
+        schools.save(school);
+    }
+
     private void writePicture(School school, BuiltInDesigns.Kind kind, String key, Chosen design) {
         IdCardDesign saved = school.getIdCardDesign();
         User user = users.findById(currentUser.id()).orElseThrow();
@@ -240,7 +313,8 @@ public class IdCardDesignService {
                 design.staffFields(), user.getId(), user.fullName(), Instant.now(), design.look(), design.staffLook(),
                 design.staffBrandColour(), design.staffLogoPosition(), design.back(), design.staffBack(), student, staff,
                 design.photoShape(), design.staffPhotoShape(), design.textSize(), design.staffTextSize(),
-                saved == null ? null : saved.studentStyle(), saved == null ? null : saved.staffStyle()));
+                saved == null ? null : saved.studentStyle(), saved == null ? null : saved.staffStyle(),
+                saved == null ? null : saved.cardSignature()));
         schools.save(school);
     }
 
@@ -254,7 +328,8 @@ public class IdCardDesignService {
                 design.staffBrandColour(), design.staffLogoPosition(), design.back(), design.staffBack(),
                 kept == null ? null : kept.studentPicture(), kept == null ? null : kept.staffPicture(),
                 design.photoShape(), design.staffPhotoShape(), design.textSize(), design.staffTextSize(),
-                kept == null ? null : kept.studentStyle(), kept == null ? null : kept.staffStyle()));
+                kept == null ? null : kept.studentStyle(), kept == null ? null : kept.staffStyle(),
+                kept == null ? null : kept.cardSignature()));
         schools.save(school);
         audit.record(action, "SCHOOL", school.getUuid().toString(), before, describe(design));
         log.info("School {}: ID card design {} by user {}", school.getId(),
@@ -275,7 +350,9 @@ public class IdCardDesignService {
                 com.schoolmanagement.common.storage.ImageUpload.apiPath("/settings/id-card-design/picture/STAFF",
                         saved == null ? null : saved.staffPicture()),
                 design.photoShape(), design.staffPhotoShape(), design.textSize(), design.staffTextSize(),
-                saved == null ? null : saved.studentStyle(), saved == null ? null : saved.staffStyle());
+                saved == null ? null : saved.studentStyle(), saved == null ? null : saved.staffStyle(),
+                com.schoolmanagement.common.storage.ImageUpload.apiPath("/settings/id-card-design/signature",
+                        saved == null ? null : saved.cardSignature()));
     }
 
     private Chosen current(School school) {

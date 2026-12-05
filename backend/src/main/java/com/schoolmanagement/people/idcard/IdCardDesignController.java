@@ -111,6 +111,32 @@ public class IdCardDesignController {
         return ResponseEntity.ok(service.removePicture(cardKind(kind)));
     }
 
+    @PostMapping(path = "/signature", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Set a signature for ID cards only (PNG or JPEG, up to 2 MB); without one, cards use the school profile's")
+    public ResponseEntity<DesignView> uploadSignature(
+            @org.springframework.web.bind.annotation.RequestParam("file") org.springframework.web.multipart.MultipartFile file)
+            throws java.io.IOException {
+        return ResponseEntity.ok(service.uploadSignature(file.getBytes()));
+    }
+
+    @GetMapping("/signature")
+    @Operation(summary = "The signature uploaded for ID cards")
+    public ResponseEntity<byte[]> signature() {
+        return service.signature()
+                .map(p -> ResponseEntity.ok()
+                        .contentType(MediaType.parseMediaType(p.contentType()))
+                        .cacheControl(CacheControl.maxAge(java.time.Duration.ofDays(1)).cachePrivate())
+                        .header("X-Content-Type-Options", "nosniff")
+                        .body(p.content()))
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/signature")
+    @Operation(summary = "Remove the ID card signature; cards use the school profile's signature again")
+    public ResponseEntity<DesignView> removeSignature() {
+        return ResponseEntity.ok(service.removeSignature());
+    }
+
     private static BuiltInDesigns.Kind cardKind(Kind kind) {
         return kind == Kind.STAFF ? BuiltInDesigns.Kind.STAFF : BuiltInDesigns.Kind.STUDENT;
     }

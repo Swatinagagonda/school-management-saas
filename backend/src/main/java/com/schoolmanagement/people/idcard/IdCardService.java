@@ -569,7 +569,9 @@ public class IdCardService {
         byte[] logo = Optional.ofNullable(school.getLogoUrl())
                 .flatMap(key -> files.read(schoolId, key))
                 .orElse(null);
-        byte[] signature = Optional.ofNullable(school.getSignatureUrl())
+        // A signature uploaded for ID cards (2026-12-05) comes first; else the principal's from the school's profile.
+        String cardSignature = school.getIdCardDesign() == null ? null : school.getIdCardDesign().cardSignature();
+        byte[] signature = Optional.ofNullable(cardSignature != null ? cardSignature : school.getSignatureUrl())
                 .flatMap(key -> files.read(schoolId, key))
                 .orElse(null);
         Optional<AcademicSession> session = sessions.findByCurrentTrue();

@@ -30,6 +30,8 @@ import java.util.List;
  * @param staffTextSize  the same for staff cards
  * @param studentStyle   the saved card style (V75) that prints on student cards, its id; null: the look above prints
  * @param staffStyle     the same for staff cards
+ * @param cardSignature  the storage key of a signature uploaded for ID cards only (2026-12-05); null: the cards use the
+ *                       principal's signature from the school's profile
  */
 public record IdCardDesign(
         String brandColour,
@@ -52,7 +54,8 @@ public record IdCardDesign(
         String textSize,
         String staffTextSize,
         String studentStyle,
-        String staffStyle
+        String staffStyle,
+        String cardSignature
 ) {
     public IdCardDesign {
         fields = fields == null ? List.of() : List.copyOf(fields);
@@ -92,6 +95,17 @@ public record IdCardDesign(
         this(brandColour, logoPosition, fields, staffFields, changedById, changedByName, changedAt, look, staffLook,
                 staffBrandColour, staffLogoPosition, back, staffBack, studentPicture, staffPicture, photoShape,
                 staffPhotoShape, textSize, staffTextSize, null, null);
+    }
+
+    /** A design as saved before the ID card signature (2026-12-05). */
+    public IdCardDesign(String brandColour, String logoPosition, List<String> fields, List<String> staffFields,
+                        Long changedById, String changedByName, Instant changedAt, String look, String staffLook,
+                        String staffBrandColour, String staffLogoPosition, Boolean back, Boolean staffBack,
+                        String studentPicture, String staffPicture, String photoShape, String staffPhotoShape,
+                        String textSize, String staffTextSize, String studentStyle, String staffStyle) {
+        this(brandColour, logoPosition, fields, staffFields, changedById, changedByName, changedAt, look, staffLook,
+                staffBrandColour, staffLogoPosition, back, staffBack, studentPicture, staffPicture, photoShape,
+                staffPhotoShape, textSize, staffTextSize, studentStyle, staffStyle, null);
     }
 
     /** The saved style that prints for this kind of card ("STUDENT" or "STAFF"), or null. */

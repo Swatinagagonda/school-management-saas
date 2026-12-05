@@ -18,10 +18,10 @@ import java.util.List;
  * @param photoShape       ROUND, SQUARE or ROUNDED
  * @param photoSize        SMALL, MEDIUM or LARGE
  * @param photoPosition    LEFT, CENTRE or RIGHT
- * @param photoBorder      a thin line round the photo
+ * @param photoBorder      a bold line round the photo in the main colour, instead of the thin one every photo has
  * @param logoPosition     LEFT, CENTRE or RIGHT
  * @param logoSize         SMALL, MEDIUM or LARGE
- * @param signature        print the principal's signature image
+ * @param signature        print the principal's signature on the front too (the back has its own)
  * @param corners          SQUARE or ROUNDED
  * @param border           NONE, THIN or THICK
  * @param back             print a back side

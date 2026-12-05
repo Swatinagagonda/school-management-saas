@@ -1,13 +1,16 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp } from 'lucide-react'
+import { ArrowDown, ArrowUp, ImageUp, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ApiError } from '@/api/client'
+import { ApiError, fetchImageDataUrl } from '@/api/client'
 import {
   changeIdCardStyle,
   fetchIdCardDesign,
   fetchIdCardStyles,
   previewIdCardStyle,
+  removeIdCardSignature,
+  uploadIdCardSignature,
+  type IdCardDesignView,
   type IdCardField,
   type IdCardStyle,
   type IdCardStyleOptions,
@@ -113,6 +116,14 @@ function Editor({ style }: { style: IdCardStyle }) {
     navigate('/id-cards/design')
   }
 
+  // Three boxes for the own lines; empty boxes are kept while typing and dropped by the server on save.
+  const lineAt = (i: number) => options.customLines?.[i] ?? ''
+  const setLine = (i: number, value: string) => {
+    const lines = [0, 1, 2].map((j) => (j === i ? value : lineAt(j)))
+    while (lines.length && !lines[lines.length - 1]) lines.pop()
+    set({ customLines: lines })
+  }
+  const sideways = options.orientation === 'SIDEWAYS'
   const hasPicture = Boolean(style.kind === 'STAFF' ? design.data?.staffPictureUrl : design.data?.studentPictureUrl)
   const allowed = (style.kind === 'STAFF' ? design.data?.choices.staffFields : design.data?.choices.fields) ?? []
   const shown = (options.details ?? []).filter((f) => allowed.includes(f))
@@ -213,6 +224,28 @@ function Editor({ style }: { style: IdCardStyle }) {
                       ))}
                     </ul>
                   </fieldset>
+                  <fieldset>
+                    <legend className="mb-1 text-sm font-medium text-ink-800">Your own lines</legend>
+                    <p className="mb-2 text-xs text-ink-600">
+                      Up to 3 short lines printed above the bottom of the card, such as a motto or an emergency number.
+                      Leave a box empty to skip it.
+                    </p>
+                    <div className="max-w-md space-y-2">
+                      {[0, 1, 2].map((i) => (
+                        <input key={i} value={lineAt(i)} maxLength={60} aria-label={`Own line ${i + 1}`}
+                          placeholder={i === 0 ? 'For example: Learn, lead, serve' : ''}
+                          onChange={(e) => setLine(i, e.target.value)}
+                          className="h-10 w-full rounded-lg border border-ink-200 px-3 text-sm" />
+                      ))}
+                    </div>
+                  </fieldset>
+                  <Choice label="Corners" value={options.corners ?? 'ROUNDED'}
+                    options={[{ value: 'ROUNDED', label: 'Rounded' }, { value: 'SQUARE', label: 'Square' }]}
+                    onChange={(v) => set({ corners: v })} />
+                  <Choice label="Border" value={options.border ?? 'NONE'}
+                    options={[{ value: 'NONE', label: 'None' }, { value: 'THIN', label: 'Thin' }, { value: 'THICK', label: 'Thick' }]}
+                    onChange={(v) => set({ border: v })} />
+                  <p className="-mt-3 text-xs text-ink-600">The border is drawn in the main colour, on both sides of the card.</p>
                 </>
               )}
 
@@ -221,9 +254,35 @@ function Editor({ style }: { style: IdCardStyle }) {
                   <Choice label="Photo shape" value={options.photoShape ?? 'ROUNDED'}
                     options={[{ value: 'ROUNDED', label: 'Rounded corners' }, { value: 'SQUARE', label: 'Square' }, { value: 'ROUND', label: 'Round' }]}
                     onChange={(v) => set({ photoShape: v })} />
+                  <Choice label="Photo size" value={options.photoSize ?? 'MEDIUM'}
+                    options={[{ value: 'SMALL', label: 'Small' }, { value: 'MEDIUM', label: 'Medium' }, { value: 'LARGE', label: 'Large' }]}
+                    onChange={(v) => set({ photoSize: v })} />
+                  <Choice label="Photo position" value={sideways && options.photoPosition !== 'RIGHT' ? 'LEFT' : options.photoPosition ?? 'CENTRE'}
+                    options={sideways
+                      ? [{ value: 'LEFT', label: 'Left' }, { value: 'RIGHT', label: 'Right' }]
+                      : [{ value: 'LEFT', label: 'Left' }, { value: 'CENTRE', label: 'Centre' }, { value: 'RIGHT', label: 'Right' }]}
+                    onChange={(v) => set({ photoPosition: v })} />
+                  {sideways && <p className="-mt-3 text-xs text-ink-600">On a sideways card the name and details move to the other side.</p>}
+                  <label className="flex items-center gap-3 text-sm">
+                    <input type="checkbox" className="size-4" checked={Boolean(options.photoBorder)}
+                      onChange={(e) => set({ photoBorder: e.target.checked })} />
+                    <span className="font-medium text-ink-900">Bold border round the photo, in the main colour</span>
+                  </label>
                   <Choice label="Logo" value={options.logoPosition === 'LEFT' ? 'LEFT' : 'RIGHT'}
                     options={[{ value: 'LEFT', label: 'Left' }, { value: 'RIGHT', label: 'Right' }]}
                     onChange={(v) => set({ logoPosition: v })} />
+                  <Choice label="Logo size" value={options.logoSize ?? 'MEDIUM'}
+                    options={[{ value: 'SMALL', label: 'Small' }, { value: 'MEDIUM', label: 'Medium' }, { value: 'LARGE', label: 'Large' }]}
+                    onChange={(v) => set({ logoSize: v })} />
+                  <label className="flex items-start gap-3 text-sm">
+                    <input type="checkbox" className="mt-0.5 size-4" checked={Boolean(options.signature)}
+                      onChange={(e) => set({ signature: e.target.checked })} />
+                    <span>
+                      <span className="font-medium text-ink-900">Principal's signature on the front</span>
+                      <span className="block text-xs text-ink-600">Printed above the bottom of the card, with "Principal" under it.</span>
+                    </span>
+                  </label>
+                  <CardSignature url={design.data?.cardSignatureUrl ?? null} onError={setError} />
                 </>
               )}
 
@@ -305,5 +364,93 @@ function ColourField({ label, note, value, onChange }: { label: string; note: st
       </span>
       <span className="mt-1 block text-xs text-ink-600">{note}</span>
     </label>
+  )
+}
+
+const SIGNATURE_TYPES = ['image/png', 'image/jpeg']
+const SIGNATURE_MAX = 2 * 1024 * 1024
+
+/**
+ * A signature for ID cards only (step 6, 2026-12-05): uploaded once for the school, used by every card. Without one,
+ * the cards print the principal's signature from the school's profile.
+ */
+function CardSignature({ url, onError }: { url: string | null; onError: (message: string | null) => void }) {
+  const queryClient = useQueryClient()
+  const confirm = useConfirm()
+  const toast = useToast()
+  const image = useQuery({
+    queryKey: ['image', url],
+    queryFn: () => fetchImageDataUrl(url!),
+    enabled: Boolean(url),
+    staleTime: Infinity,
+    retry: false,
+  })
+  const changed = (view: IdCardDesignView) => {
+    queryClient.setQueryData(['settings', 'id-card-design'], view)
+    void queryClient.invalidateQueries({ queryKey: ['settings', 'id-card-styles', 'preview'] })
+  }
+  const upload = useMutation({
+    mutationFn: (file: File) => uploadIdCardSignature(file),
+    onSuccess: (view) => { toast.success('The ID card signature is saved.'); changed(view) },
+    onError: (err) => onError(errorText(err, 'The signature could not be saved.')),
+  })
+  const remove = useMutation({
+    mutationFn: () => removeIdCardSignature(),
+    onSuccess: (view) => { toast.success('The ID card signature is removed.'); changed(view) },
+    onError: (err) => onError(errorText(err, 'The signature could not be removed.')),
+  })
+
+  function onFile(file: File | undefined) {
+    onError(null)
+    if (!file) return
+    if (!SIGNATURE_TYPES.includes(file.type)) {
+      onError('The signature must be a PNG or JPEG.')
+      return
+    }
+    if (file.size > SIGNATURE_MAX) {
+      onError('The signature must be 2 MB or smaller.')
+      return
+    }
+    upload.mutate(file)
+  }
+
+  async function onRemove() {
+    if (!(await confirm({
+      title: 'Remove the ID card signature?',
+      description: "The cards print the principal's signature from the school's profile instead.",
+      confirmLabel: 'Remove',
+      tone: 'danger',
+    }))) return
+    onError(null)
+    remove.mutate()
+  }
+
+  return (
+    <fieldset>
+      <legend className="mb-1 text-sm font-medium text-ink-800">Signature for ID cards (optional)</legend>
+      <p className="mb-2 text-xs text-ink-600">
+        Used on all your ID cards, front and back. Without one, the cards use the principal's signature from the
+        school's profile.
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        {url && image.data && (
+          <img src={image.data} alt="The ID card signature" className="h-12 w-auto rounded-md border border-ink-200 bg-white p-1" />
+        )}
+        <label className={cn('inline-flex cursor-pointer items-center gap-2 rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm font-medium text-ink-700 hover:bg-ink-50',
+          upload.isPending && 'pointer-events-none opacity-60')}>
+          <ImageUp className="size-4" aria-hidden="true" />
+          {upload.isPending ? 'Saving…' : url ? 'Change signature' : 'Upload signature'}
+          <input type="file" accept="image/png,image/jpeg" className="sr-only" aria-label="Upload a signature for ID cards"
+            onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = '' }} />
+        </label>
+        {url && (
+          <Button size="sm" variant="ghost" onClick={() => void onRemove()} isLoading={remove.isPending}
+            leftIcon={<Trash2 className="size-4" aria-hidden="true" />}>
+            Remove
+          </Button>
+        )}
+      </div>
+      <p className="mt-1.5 text-xs text-ink-600">PNG or JPEG, up to 2 MB. Saved as the ink only, on a see-through background.</p>
+    </fieldset>
   )
 }
