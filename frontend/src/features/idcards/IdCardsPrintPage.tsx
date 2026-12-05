@@ -14,10 +14,11 @@ const BASE_LOOKS: IdCardLook[] = ['CLASSIC', 'MODERN_UPRIGHT', 'MODERN_SIDEWAYS'
 const VALID_FOR: ValidFor[] = ['SESSION', 'ONE_YEAR', 'TWO_YEARS']
 
 /**
- * ID cards › Print (owner, 2026-11-30; choices on the tab, 2026-12-03): student cards for a class and section, and
- * every staff card, each in a look and valid for as long as chosen, then the same preview, PDF and print as the
- * Students and Staff lists. The saved look is where each Look starts; "My own picture" is offered only when the school
- * has one. Student cards never carry a QR code or barcode.
+ * ID cards › Print (owner, 2026-11-30; choices on the tab, 2026-12-03; side by side, 2026-12-05): a Student panel
+ * (Class, Section, Design, Valid for) and a Staff panel (Design, Valid for), side by side on a wide screen. Each
+ * Design lists the ready-made designs, then the school's own saved styles for that kind of card, the default marked
+ * and chosen to start. Then the same preview, PDF and print as the Students and Staff lists. "My own picture" is
+ * offered only when the school has one. Student cards never carry a QR code or barcode.
  */
 export function IdCardsPrintPage() {
   const { can } = useAuth()
@@ -36,21 +37,31 @@ export function IdCardsPrintPage() {
   const byDefault = (style?: string | null, look?: IdCardLook) => (style ? `STYLE:${style}` : look ?? 'CLASSIC')
   const studentLook: string = pickedStudentLook ?? byDefault(saved.data?.studentStyle, saved.data?.student)
   const staffLook: string = pickedStaffLook ?? byDefault(saved.data?.staffStyle, saved.data?.staff)
-  const stylesOf = (kind: 'STUDENT' | 'STAFF') => (saved.data?.styles ?? []).filter((s) => s.kind === kind)
-    .map((s) => ({ value: `STYLE:${s.id}`, label: s.name }))
-  const looksOf = (picture?: boolean) => (picture ? [...BASE_LOOKS, 'OWN_PICTURE' as const] : BASE_LOOKS)
-    .map((l) => ({ value: l as string, label: LOOK_LABELS[l] }))
-  const studentLooks = [...looksOf(saved.data?.studentPicture), ...stylesOf('STUDENT')]
-  const staffLooks = [...looksOf(saved.data?.staffPicture), ...stylesOf('STAFF')]
+  // The default is marked in the list, so the office knows which design prints unless they choose another.
+  const mark = (label: string, isDefault: boolean) => (isDefault ? `${label} (default)` : label)
+  const stylesOf = (kind: 'STUDENT' | 'STAFF', byDefault?: string | null) => (saved.data?.styles ?? [])
+    .filter((s) => s.kind === kind)
+    .map((s) => ({ value: `STYLE:${s.id}`, label: mark(s.name, s.id === byDefault) }))
+  const looksOf = (picture?: boolean, look?: IdCardLook, style?: string | null) =>
+    (picture ? [...BASE_LOOKS, 'OWN_PICTURE' as const] : BASE_LOOKS)
+      .map((l) => ({ value: l as string, label: mark(LOOK_LABELS[l], !style && l === (look ?? 'CLASSIC')) }))
+  const studentLooks = {
+    ready: looksOf(saved.data?.studentPicture, saved.data?.student, saved.data?.studentStyle),
+    mine: stylesOf('STUDENT', saved.data?.studentStyle),
+  }
+  const staffLooks = {
+    ready: looksOf(saved.data?.staffPicture, saved.data?.staff, saved.data?.staffStyle),
+    mine: stylesOf('STAFF', saved.data?.staffStyle),
+  }
   const chosenClass = classes.data?.find((c) => c.id === classId)
   const section = chosenClass?.sections.find((s) => s.id === sectionId)
 
   return (
     <PageContainer>
       <PageHeader title="ID cards" description="Print student and staff ID cards in the school's card design." />
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid items-start gap-4 md:grid-cols-2">
         <Card>
-          <CardHeader title="Student ID cards" description="Everyone studying in a class and section." />
+          <CardHeader title="Student cards" description="Everyone studying in one class and section." />
           <CardBody className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <Choice label="Class">
@@ -71,7 +82,7 @@ export function IdCardsPrintPage() {
                   </select>
                 )}
               </Choice>
-              <Choice label="Look">
+              <Choice label="Design">
                 {(id) => <LookSelect id={id} looks={studentLooks} value={studentLook} onChange={setStudentLook} />}
               </Choice>
               <Choice label="Valid for">
@@ -88,10 +99,10 @@ export function IdCardsPrintPage() {
         </Card>
         {canStaff && (
           <Card>
-            <CardHeader title="Staff ID cards" description="Everyone working here, those on leave included." />
+            <CardHeader title="Staff cards" description="Everyone working here, those on leave included." />
             <CardBody className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
-                <Choice label="Look">
+                <Choice label="Design">
                   {(id) => <LookSelect id={id} looks={staffLooks} value={staffLook} onChange={setStaffLook} />}
                 </Choice>
                 <Choice label="Valid for">
@@ -121,16 +132,25 @@ function Choice({ label, children }: { label: string; children: (id: string) => 
   )
 }
 
-/** The ready-made looks, then the school's saved styles ("STYLE:<id>"). */
+type Option = { value: string; label: string }
+
+/** The ready-made designs, then the school's saved styles ("STYLE:<id>"), each in its own group. */
 function LookSelect({ id, looks, value, onChange }: {
   id: string
-  looks: { value: string; label: string }[]
+  looks: { ready: Option[]; mine: Option[] }
   value: string
   onChange: (look: string) => void
 }) {
   return (
     <select id={id} className={fieldStyles} value={value} onChange={(e) => onChange(e.target.value)}>
-      {looks.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
+      <optgroup label="Ready-made designs">
+        {looks.ready.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
+      </optgroup>
+      {looks.mine.length > 0 && (
+        <optgroup label="My saved styles">
+          {looks.mine.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
+        </optgroup>
+      )}
     </select>
   )
 }
