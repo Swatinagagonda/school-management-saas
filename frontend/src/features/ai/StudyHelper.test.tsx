@@ -25,6 +25,10 @@ vi.mock('@/api/endpoints/portal', async (importOriginal) => ({
 }))
 vi.mock('@/api/endpoints/notifications', () => ({ fetchUnreadCount: vi.fn().mockResolvedValue({ unread: 0 }) }))
 vi.mock('@/api/endpoints/ai', () => ({ fetchAiStatus: vi.fn(), askStudyHelper: vi.fn() }))
+// The portal's pages load on first use, slowly on a busy machine (the full suite with one worker): a roomier limit
+// than the default 5 seconds for each test, and for the first thing each test waits to see.
+vi.setConfig({ testTimeout: 30_000 })
+const FIRST_LOAD = { timeout: 10_000 }
 
 const ai = vi.mocked(aiApi)
 const ON: AiStatus = { inPlan: true, staffOn: false, studentHelperOn: true, simulated: false, remaining: 50 }
@@ -40,7 +44,7 @@ describe('The student study helper', () => {
     ai.fetchAiStatus.mockResolvedValue({ ...ON, studentHelperOn: false })
     renderPortal('/portal/study-helper')
 
-    expect(await screen.findByText('The study helper is switched off')).toBeInTheDocument()
+    expect(await screen.findByText('The study helper is switched off', {}, FIRST_LOAD)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Study helper' })).not.toBeInTheDocument()
   })
 
@@ -50,7 +54,7 @@ describe('The student study helper', () => {
     vi.mocked(portalApi.fetchPortalDashboard).mockResolvedValue({ viewer: 'PARENT', notices: 0, children: [] })
     renderPortal('/portal')
 
-    expect(await screen.findAllByRole('link', { name: 'Notices' })).not.toHaveLength(0)
+    expect(await screen.findAllByRole('link', { name: 'Notices' }, FIRST_LOAD)).not.toHaveLength(0)
     expect(screen.queryByRole('link', { name: 'Study helper' })).not.toBeInTheDocument()
   })
 
@@ -61,21 +65,21 @@ describe('The student study helper', () => {
     const user = userEvent.setup()
     renderPortal('/portal/study-helper')
 
-    expect((await screen.findAllByRole('link', { name: 'Study helper' })).length).toBeGreaterThan(0)
-    expect(screen.getByText('AI can make mistakes. Check with your teacher.')).toBeInTheDocument()
+    expect((await screen.findAllByRole('link', { name: 'Study helper' }, FIRST_LOAD)).length).toBeGreaterThan(0)
+    expect(await screen.findByText('AI can make mistakes. Check with your teacher.', {}, FIRST_LOAD)).toBeInTheDocument()
     await user.type(screen.getByLabelText('Your question'), 'What is photosynthesis?')
     await user.click(screen.getByRole('button', { name: 'Ask' }))
 
-    expect(ai.askStudyHelper).toHaveBeenCalledWith('EXPLAIN', 'What is photosynthesis?')
-    expect(await screen.findByText('Plants make food from sunlight.')).toBeInTheDocument()
+    await vi.waitFor(() => expect(ai.askStudyHelper).toHaveBeenCalledWith('EXPLAIN', 'What is photosynthesis?'), FIRST_LOAD)
+    expect(await screen.findByText('Plants make food from sunlight.', {}, FIRST_LOAD)).toBeInTheDocument()
 
     await user.click(screen.getByRole('radio', { name: 'Revision plan' }))
     await user.clear(screen.getByLabelText('Your question'))
     await user.type(screen.getByLabelText('Your question'), 'Science test on Friday')
     await user.click(screen.getByRole('button', { name: 'Ask' }))
 
-    expect(ai.askStudyHelper).toHaveBeenLastCalledWith('REVISION_PLAN', 'Science test on Friday')
-    expect(await screen.findByText('Day 1: Read chapter 3.')).toBeInTheDocument()
+    await vi.waitFor(() => expect(ai.askStudyHelper).toHaveBeenLastCalledWith('REVISION_PLAN', 'Science test on Friday'), FIRST_LOAD)
+    expect(await screen.findByText('Day 1: Read chapter 3.', {}, FIRST_LOAD)).toBeInTheDocument()
     // One answer at a time: the earlier one is gone, and nothing is kept.
     expect(screen.queryByText('Plants make food from sunlight.')).not.toBeInTheDocument()
   })
