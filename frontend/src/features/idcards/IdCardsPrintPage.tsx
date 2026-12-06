@@ -9,6 +9,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { IdCardPreviewDialog, type IdCardTarget } from '@/features/students/IdCards'
+import { readLastPrint, rememberLastPrint, type LastPrint } from './lastPrint'
 
 const BASE_LOOKS: IdCardLook[] = ['CLASSIC', 'MODERN_UPRIGHT', 'MODERN_SIDEWAYS']
 const VALID_FOR: ValidFor[] = ['SESSION', 'ONE_YEAR', 'TWO_YEARS']
@@ -18,25 +19,30 @@ const VALID_FOR: ValidFor[] = ['SESSION', 'ONE_YEAR', 'TWO_YEARS']
  * (Class, Section, Design, Valid for) and a Staff panel (Design, Valid for), side by side on a wide screen. Each
  * Design lists the ready-made designs, then the school's own saved styles for that kind of card, the default marked
  * and chosen to start. Then the same preview, PDF and print as the Students and Staff lists. "My own picture" is
- * offered only when the school has one. Student cards never carry a QR code or barcode.
+ * offered only when the school has one. The last Class, Section, Design and Valid for are remembered in this browser
+ * (2026-12-06); one no longer there is skipped. Student cards never carry a QR code or barcode.
  */
 export function IdCardsPrintPage() {
-  const { can } = useAuth()
+  const { can, user } = useAuth()
   const canStaff = can('staff:read')
+  // Where this person left the tab last time, in this browser (2026-12-06).
+  const [last] = useState(() => readLastPrint(user?.schoolId, user?.id))
+  const remember = (change: Partial<LastPrint>) => rememberLastPrint(user?.schoolId, user?.id, change)
   const saved = useQuery({ queryKey: ['id-cards', 'looks'], queryFn: fetchSavedLooks, staleTime: 60_000 })
   const classes = useQuery({ queryKey: ['academics', 'classes'], queryFn: fetchClasses, staleTime: 5 * 60_000 })
-  const [classId, setClassId] = useState('')
-  const [sectionId, setSectionId] = useState('')
-  const [pickedStudentLook, setStudentLook] = useState<string | null>(null)
-  const [pickedStaffLook, setStaffLook] = useState<string | null>(null)
-  const [studentValid, setStudentValid] = useState<ValidFor>('SESSION')
-  const [staffValid, setStaffValid] = useState<ValidFor>('SESSION')
+  const [classId, setClassId] = useState(last.classId)
+  const [sectionId, setSectionId] = useState(last.sectionId)
+  const [pickedStudentLook, setStudentLook] = useState<string | null>(last.studentLook || null)
+  const [pickedStaffLook, setStaffLook] = useState<string | null>(last.staffLook || null)
+  const [studentValid, setStudentValid] = useState<ValidFor>(last.studentValid || 'SESSION')
+  const [staffValid, setStaffValid] = useState<ValidFor>(last.staffValid || 'SESSION')
   const [showing, setShowing] = useState<IdCardTarget | null>(null)
 
   // A saved style that prints by default starts its Look; else the saved look does (2026-12-03).
   const byDefault = (style?: string | null, look?: IdCardLook) => (style ? `STYLE:${style}` : look ?? 'CLASSIC')
-  const studentLook: string = pickedStudentLook ?? byDefault(saved.data?.studentStyle, saved.data?.student)
-  const staffLook: string = pickedStaffLook ?? byDefault(saved.data?.staffStyle, saved.data?.staff)
+  // A remembered or picked design that is not in the list (a style since deleted) gives way to the default.
+  const offered = (look: string | null, list: { ready: Option[]; mine: Option[] }) =>
+    look !== null && [...list.ready, ...list.mine].some((o) => o.value === look) ? look : null
   // The default is marked in the list, so the office knows which design prints unless they choose another.
   const mark = (label: string, isDefault: boolean) => (isDefault ? `${label} (default)` : label)
   const stylesOf = (kind: 'STUDENT' | 'STAFF', byDefault?: string | null) => (saved.data?.styles ?? [])
@@ -53,6 +59,9 @@ export function IdCardsPrintPage() {
     ready: looksOf(saved.data?.staffPicture, saved.data?.staff, saved.data?.staffStyle),
     mine: stylesOf('STAFF', saved.data?.staffStyle),
   }
+  const studentLook: string = offered(pickedStudentLook, studentLooks)
+    ?? byDefault(saved.data?.studentStyle, saved.data?.student)
+  const staffLook: string = offered(pickedStaffLook, staffLooks) ?? byDefault(saved.data?.staffStyle, saved.data?.staff)
   const chosenClass = classes.data?.find((c) => c.id === classId)
   const section = chosenClass?.sections.find((s) => s.id === sectionId)
 
@@ -66,8 +75,12 @@ export function IdCardsPrintPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <Choice label="Class">
                 {(id) => (
-                  <select id={id} className={fieldStyles} value={classId}
-                    onChange={(e) => { setClassId(e.target.value); setSectionId('') }}>
+                  <select id={id} className={fieldStyles} value={chosenClass ? classId : ''}
+                    onChange={(e) => {
+                      setClassId(e.target.value)
+                      setSectionId('')
+                      remember({ classId: e.target.value, sectionId: '' })
+                    }}>
                     <option value="">Choose a class</option>
                     {(classes.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
@@ -75,18 +88,20 @@ export function IdCardsPrintPage() {
               </Choice>
               <Choice label="Section">
                 {(id) => (
-                  <select id={id} className={fieldStyles} value={sectionId} disabled={!chosenClass}
-                    onChange={(e) => setSectionId(e.target.value)}>
+                  <select id={id} className={fieldStyles} value={section ? sectionId : ''} disabled={!chosenClass}
+                    onChange={(e) => { setSectionId(e.target.value); remember({ sectionId: e.target.value }) }}>
                     <option value="">{chosenClass ? 'Choose a section' : 'Choose a class first'}</option>
                     {(chosenClass?.sections ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </select>
                 )}
               </Choice>
               <Choice label="Design">
-                {(id) => <LookSelect id={id} looks={studentLooks} value={studentLook} onChange={setStudentLook} />}
+                {(id) => <LookSelect id={id} looks={studentLooks} value={studentLook}
+                  onChange={(look) => { setStudentLook(look); remember({ studentLook: look }) }} />}
               </Choice>
               <Choice label="Valid for">
-                {(id) => <ValidSelect id={id} value={studentValid} onChange={setStudentValid} />}
+                {(id) => <ValidSelect id={id} value={studentValid}
+                  onChange={(valid) => { setStudentValid(valid); remember({ studentValid: valid }) }} />}
               </Choice>
             </div>
             <Button leftIcon={<IdCard className="size-4" aria-hidden="true" />} disabled={!section}
@@ -103,10 +118,12 @@ export function IdCardsPrintPage() {
             <CardBody className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
                 <Choice label="Design">
-                  {(id) => <LookSelect id={id} looks={staffLooks} value={staffLook} onChange={setStaffLook} />}
+                  {(id) => <LookSelect id={id} looks={staffLooks} value={staffLook}
+                    onChange={(look) => { setStaffLook(look); remember({ staffLook: look }) }} />}
                 </Choice>
                 <Choice label="Valid for">
-                  {(id) => <ValidSelect id={id} value={staffValid} onChange={setStaffValid} />}
+                  {(id) => <ValidSelect id={id} value={staffValid}
+                    onChange={(valid) => { setStaffValid(valid); remember({ staffValid: valid }) }} />}
                 </Choice>
               </div>
               <Button leftIcon={<IdCard className="size-4" aria-hidden="true" />}
