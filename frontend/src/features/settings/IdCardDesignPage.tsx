@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Copy, ImageUp, Pencil, Printer, RotateCcw, Search, Trash2, X } from 'lucide-react'
-import { useState } from 'react'
+import { Check, Copy, ImageUp, Pencil, Plus, Printer, RotateCcw, Search, Trash2, X } from 'lucide-react'
+import { useState, type MouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, fetchImageDataUrl } from '@/api/client'
 import {
@@ -39,6 +39,7 @@ import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { Input } from '@/components/ui/Input'
 import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { newStyleName, startingOptions } from '@/features/idcards/newStyle'
 import { useToast } from '@/components/ui/ToastProvider'
 import { useDebounced } from '@/hooks/useDebounced'
 import { cn } from '@/lib/cn'
@@ -174,11 +175,15 @@ function optionsFrom(choice: IdCardDesignChoice, kind: IdCardKind): IdCardStyleO
 
 /**
  * "Your card styles" (owner, 2026-12-03): the school's saved copies for this kind, each with Default, Try print,
- * Make default, Rename and Delete. At most 20 per school; the server says so.
+ * Make default, Copy and edit (2026-12-06), Rename and Delete. At most 20 per school; the server says so too.
  */
-function SavedStyles({ kind, styles, defaultStyle, onChanged, onError }: {
+function SavedStyles({ kind, styles, total, starting, defaultStyle, onChanged, onError }: {
   kind: IdCardKind
   styles: IdCardStyle[]
+  /** What "New style" starts from (step 8). */
+  starting: IdCardStyleOptions
+  /** Every saved style the school has, student and staff: the limit of 20 counts them all. */
+  total: number
   defaultStyle: string | null
   onChanged: (view: IdCardDesignView) => void
   onError: (message: string | null) => void
@@ -188,6 +193,7 @@ function SavedStyles({ kind, styles, defaultStyle, onChanged, onError }: {
   const toast = useToast()
   const [renaming, setRenaming] = useState<string | null>(null)
   const [name, setName] = useState('')
+  const navigate = useNavigate()
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['settings', 'id-card-styles'] })
 
   const tryPrint = useMutation({
@@ -211,6 +217,47 @@ function SavedStyles({ kind, styles, defaultStyle, onChanged, onError }: {
     },
     onError: (err) => onError(errorText(err, 'Could not rename this style.')),
   })
+  // Copy and edit on a saved style (2026-12-06): the same kind and options under a free name, then the editor.
+  const copy = useMutation({
+    mutationFn: (style: IdCardStyle) => createIdCardStyle(style.kind, copyName(style.name, styles.map((x) => x.name)),
+      style.options),
+    onSuccess: (made) => {
+      toast.success(`Saved as "${made.name}". Change it as you like, then Save.`)
+      refresh()
+      navigate(`/id-cards/design/styles/${made.id}`)
+    },
+    onError: (err) => onError(errorText(err, 'The copy could not be saved.')),
+  })
+
+  // "New style" (easy flow step 8, 2026-12-06): good starting options under a free name, then the editor.
+  const create = useMutation({
+    mutationFn: () => createIdCardStyle(kind, newStyleName(kind, styles.map((x) => x.name)), starting),
+    onSuccess: (made) => {
+      toast.success(`Saved as "${made.name}". Change it as you like, then Save.`)
+      refresh()
+      navigate(`/id-cards/design/styles/${made.id}`)
+    },
+    onError: (err) => onError(errorText(err, 'The new style could not be saved.')),
+  })
+
+  function onNew() {
+    if (total >= MAX_STYLES) {
+      onError(TOO_MANY_STYLES)
+      return
+    }
+    onError(null)
+    create.mutate()
+  }
+
+  function onCopy(style: IdCardStyle) {
+    if (total >= MAX_STYLES) {
+      onError(TOO_MANY_STYLES)
+      return
+    }
+    onError(null)
+    copy.mutate(style)
+  }
+
   const remove = useMutation({
     mutationFn: (style: IdCardStyle) => deleteIdCardStyle(style.id),
     onSuccess: (_, style) => {
@@ -235,15 +282,26 @@ function SavedStyles({ kind, styles, defaultStyle, onChanged, onError }: {
     remove.mutate(style)
   }
 
-  if (styles.length === 0) return null
   return (
     <fieldset>
-      <legend className="mb-2 text-sm font-medium text-ink-800">Your card styles</legend>
+      <legend className="mb-2 flex w-full items-center justify-between gap-2 text-sm font-medium text-ink-800">
+        <span>Your card styles</span>
+        <Button size="sm" variant="secondary" onClick={onNew} isLoading={create.isPending}
+          leftIcon={<Plus className="size-3.5" aria-hidden="true" />} aria-label={`New ${kind === 'STAFF' ? 'staff' : 'student'} style`}>
+          New style
+        </Button>
+      </legend>
+      {styles.length === 0 && (
+        <p className="text-sm text-ink-600">No saved styles yet. Start a new one, or use Copy and edit on a design above.</p>
+      )}
+      {styles.length > 0 && (
       <ul className="grid gap-2 sm:grid-cols-2" aria-label="Your card styles">
         {styles.map((style) => {
           const isDefault = style.id === defaultStyle
           return (
-            <li key={style.id} className="rounded-lg border border-ink-200 p-3">
+            <li key={style.id} data-testid={`style-card-${style.id}`}
+              className={cn('rounded-lg border border-ink-200 p-3', renaming !== style.id && 'cursor-pointer hover:border-ink-300')}
+              onClick={(e) => { if (renaming !== style.id && onCardItself(e)) navigate(`/id-cards/design/styles/${style.id}`) }}>
               {renaming === style.id ? (
                 <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); onError(null); rename.mutate(style) }}>
                   <input aria-label={`New name for ${style.name}`} value={name} maxLength={60}
@@ -253,7 +311,10 @@ function SavedStyles({ kind, styles, defaultStyle, onChanged, onError }: {
                 </form>
               ) : (
                 <span className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-ink-900">{style.name}</span>
+                  <Link to={`/id-cards/design/styles/${style.id}`} aria-label={`Open ${style.name} in the editor`}
+                    className="text-sm font-semibold text-ink-900 hover:underline focus-visible:underline">
+                    {style.name}
+                  </Link>
                   {isDefault && (
                     <span className="rounded-full bg-success-50 px-2 py-0.5 text-xs font-semibold text-success-700 ring-1 ring-success-200">
                       Default
@@ -278,6 +339,11 @@ function SavedStyles({ kind, styles, defaultStyle, onChanged, onError }: {
                   className="inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-sm font-medium text-ink-700 hover:bg-ink-50">
                   <Pencil className="size-3.5" aria-hidden="true" /> Edit
                 </Link>
+                <Button size="sm" variant="ghost" onClick={() => onCopy(style)}
+                  isLoading={copy.isPending && copy.variables?.id === style.id}
+                  leftIcon={<Copy className="size-3.5" aria-hidden="true" />} aria-label={`Copy and edit ${style.name}`}>
+                  Copy and edit
+                </Button>
                 <Button size="sm" variant="ghost" onClick={() => { setRenaming(style.id); setName(style.name) }}
                   leftIcon={<Pencil className="size-3.5" aria-hidden="true" />} aria-label={`Rename ${style.name}`}>
                   Rename
@@ -291,8 +357,42 @@ function SavedStyles({ kind, styles, defaultStyle, onChanged, onError }: {
           )
         })}
       </ul>
+      )}
     </fieldset>
   )
+}
+
+/** The most saved styles a school may keep; the server refuses more with the same words (V75). */
+const MAX_STYLES = 20
+const TOO_MANY_STYLES = 'A school can keep up to 20 card styles. Delete one you no longer use, then try again.'
+
+/**
+ * A free name for a copy (2026-12-06): "X copy", then "X copy 2", "X copy 3" and on, the first one not used by a
+ * style of the same kind. A copy of a copy is named from the original ("Prize day copy 2", not "... copy copy").
+ * Kept within the 60 characters a name may have.
+ */
+function copyName(from: string, taken: string[]): string {
+  const base = from.replace(/ copy( \d+)?$/i, '').trim() || 'Card'
+  const used = new Set(taken.map((t) => t.toLowerCase()))
+  for (let n = 1; ; n++) {
+    const suffix = n === 1 ? ' copy' : ` copy ${n}`
+    const name = base.slice(0, 60 - suffix.length).trimEnd() + suffix
+    if (!used.has(name.toLowerCase())) return name
+  }
+}
+
+/**
+ * A click on a design card itself (2026-12-06), not on one of its buttons, links or boxes: those keep doing only
+ * their own job (Delete, Make default, Try print, Rename and the rest).
+ */
+function onCardItself(event: MouseEvent<HTMLElement>) {
+  const target = event.target as HTMLElement
+  return !target.closest('button, a, input, select, textarea, label, form') || target === event.currentTarget
+}
+
+/** The Preview panel, brought into view when a ready-made design is chosen (on a phone it is below). */
+function showPreview() {
+  document.getElementById('id-card-preview')?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
 }
 
 const PICTURE_TYPES = ['image/png', 'image/jpeg']
@@ -477,9 +577,7 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
   const copy = useMutation({
     mutationFn: (from: IdCardLook) => {
       const label = LOOKS.find((l) => l.look === from)?.label ?? 'Card'
-      const taken = new Set((styles.data ?? []).filter((x) => x.kind === kind).map((x) => x.name.toLowerCase()))
-      let name = `${label} copy`
-      for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${label} copy ${n}`
+      const name = copyName(label, (styles.data ?? []).filter((x) => x.kind === kind).map((x) => x.name))
       return createIdCardStyle(kind, name, optionsFrom(withLook(choice, kind, from), kind))
     },
     onSuccess: (style) => {
@@ -550,10 +648,11 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
                   const on = look === l.look
                   const isDefault = !defaultStyle && saved[keys.look] === l.look
                   return (
-                    <div key={l.look} className={cn('rounded-lg border',
-                      on ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-ink-200 hover:border-ink-300')}>
+                    <div key={l.look} data-testid={`look-card-${l.look}`} className={cn('cursor-pointer rounded-lg border',
+                      on ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-ink-200 hover:border-ink-300')}
+                      onClick={(e) => { if (onCardItself(e)) { set(withLook(choice, kind, l.look)); showPreview() } }}>
                       <button type="button" role="radio" aria-checked={on}
-                        onClick={() => set(withLook(choice, kind, l.look))}
+                        onClick={() => { set(withLook(choice, kind, l.look)); showPreview() }}
                         className="w-full p-3 pb-2 text-left">
                         <span className="flex items-center justify-between gap-2">
                           <span className="text-sm font-semibold text-ink-900">{l.label}</span>
@@ -590,7 +689,8 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
               </div>
             </fieldset>
 
-            <SavedStyles kind={kind} styles={(styles.data ?? []).filter((x) => x.kind === kind)} defaultStyle={defaultStyle}
+            <SavedStyles kind={kind} styles={(styles.data ?? []).filter((x) => x.kind === kind)}
+              total={styles.data?.length ?? 0} starting={startingOptions(saved, kind)} defaultStyle={defaultStyle}
               onChanged={updated} onError={setError} />
 
             <OwnPicture kind={kind} url={pictureUrl ?? null} onChanged={updated} onError={setError} />
@@ -751,7 +851,7 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
           </CardBody>
         </Card>
 
-        <Card className="h-fit">
+        <Card className="h-fit" id="id-card-preview">
           <CardHeader title="Preview" />
           <CardBody className="space-y-3">
             <LogoWarning check={saved.logo} />

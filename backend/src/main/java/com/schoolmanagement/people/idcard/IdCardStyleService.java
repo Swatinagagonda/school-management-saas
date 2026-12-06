@@ -51,6 +51,16 @@ public class IdCardStyleService {
         return design.makeStyleDefault(style.getKind(), style.getUuid());
     }
 
+    /**
+     * "Use for printing" (easy flow step 6, 2026-12-06): saves the style's name and options and makes it print for
+     * its kind of card, in one go. One transaction: if either part is refused, neither is kept.
+     */
+    @Transactional
+    public IdCardDesignService.DesignView saveAndUse(UUID id, String name, IdCardStyleOptions options) {
+        change(id, name, options);
+        return makeDefault(id);
+    }
+
     /** One sample card in this saved style, on A4. Saves nothing. */
     @Transactional(readOnly = true)
     public byte[] tryPrint(UUID id) {

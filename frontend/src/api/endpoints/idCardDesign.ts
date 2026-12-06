@@ -163,6 +163,15 @@ export async function changeIdCardStyle(id: string, name: string, options: IdCar
   return data
 }
 
+/**
+ * "Use for printing" (2026-12-06): saves the style and makes it print for its kind of card, in one call; if the
+ * server refuses either part, neither is kept.
+ */
+export async function saveAndUseIdCardStyle(id: string, name: string, options: IdCardStyleOptions): Promise<IdCardDesignView> {
+  const { data } = await apiClient.put<IdCardDesignView>(`${STYLES}/${encodeURIComponent(id)}/use`, { name, options })
+  return data
+}
+
 export async function deleteIdCardStyle(id: string): Promise<void> {
   await apiClient.delete(`${STYLES}/${encodeURIComponent(id)}`)
 }

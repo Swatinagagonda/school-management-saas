@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, ImageUp, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, ChevronDown, ImageUp, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ApiError, fetchImageDataUrl } from '@/api/client'
@@ -9,6 +9,7 @@ import {
   fetchIdCardStyles,
   previewIdCardStyle,
   removeIdCardSignature,
+  saveAndUseIdCardStyle,
   uploadIdCardSignature,
   type IdCardDesignView,
   type IdCardField,
@@ -24,6 +25,7 @@ import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useToast } from '@/components/ui/ToastProvider'
 import { useDebounced } from '@/hooks/useDebounced'
 import { cn } from '@/lib/cn'
+import { CARD_THEMES, themeOf, type CardTheme } from './cardThemes'
 
 type Tab = 'COLOURS' | 'DETAILS' | 'PHOTO' | 'BACK'
 const TABS: { id: Tab; label: string }[] = [
@@ -62,10 +64,10 @@ function errorText(err: unknown, fallback: string) {
 }
 
 /**
- * ID cards › Design › a saved style (owner, 2026-12-03, step 3): one page with four tabs of options -- Colours,
- * Details, Photo and logo, Back side -- and a live preview of the front and back on a sample card. Options only: no
- * free positions. Nothing is saved until Save. Student cards never get a QR code or barcode. Steps 4 to 7 add the
- * rest of each tab's choices.
+ * ID cards › Design › a saved style (owner, 2026-12-03, step 3): one page of options in four sections -- Colours,
+ * Details, Photo and logo, Back side (one page since 2026-12-06, Colours open at the start) -- and a live preview of
+ * the front and back on a sample card, always in view. Options only: no free positions. Nothing is saved until Save.
+ * Student cards never get a QR code or barcode.
  */
 export function IdCardStyleEditorPage() {
   const { id = '' } = useParams()
@@ -89,7 +91,14 @@ function Editor({ style }: { style: IdCardStyle }) {
   const confirm = useConfirm()
   const toast = useToast()
   const design = useQuery({ queryKey: ['settings', 'id-card-design'], queryFn: fetchIdCardDesign })
-  const [tab, setTab] = useState<Tab>('COLOURS')
+  // One page of sections (easy flow step 4, 2026-12-06): Colours open at the start, the rest a tap away.
+  const [open, setOpen] = useState<Set<Tab>>(() => new Set<Tab>(['COLOURS']))
+  const toggle = (id: Tab) => setOpen((now) => {
+    const next = new Set(now)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    return next
+  })
   const [name, setName] = useState(style.name)
   const [options, setOptions] = useState<IdCardStyleOptions>(style.options)
   const [error, setError] = useState<string | null>(null)
@@ -120,6 +129,30 @@ function Editor({ style }: { style: IdCardStyle }) {
     },
     onError: (err) => setError(errorText(err, 'The style could not be saved.')),
   })
+
+  // "Use for printing" (easy flow step 6, 2026-12-06): save and make this style the default, in one server call.
+  const whose = style.kind === 'STAFF' ? 'staff' : 'student'
+  const use = useMutation({
+    mutationFn: () => saveAndUseIdCardStyle(style.id, name, options),
+    onSuccess: (view) => {
+      queryClient.setQueryData(['settings', 'id-card-design'], view)
+      void queryClient.invalidateQueries({ queryKey: ['settings', 'id-card-styles'] })
+      void queryClient.invalidateQueries({ queryKey: ['id-cards', 'looks'] })
+      toast.success(`"${name.trim()}" is saved and now prints on ${whose} cards.`)
+      navigate('/id-cards/design')
+    },
+    onError: (err) => setError(errorText(err, 'Nothing was changed: the style could not be saved and used for printing.')),
+  })
+
+  async function onUse() {
+    if (!(await confirm({
+      title: `Use "${name.trim()}" for printing?`,
+      description: `It is saved and prints on all ${whose} cards from now on, instead of the design used now.`,
+      confirmLabel: 'Save and use',
+    }))) return
+    setError(null)
+    use.mutate()
+  }
 
   async function onCancel() {
     if (changed && !(await confirm({
@@ -184,19 +217,13 @@ function Editor({ style }: { style: IdCardStyle }) {
               <p className="mt-1 text-xs text-ink-600">{style.kind === 'STAFF' ? 'Staff cards' : 'Student cards'}</p>
             </div>
 
-            <div role="tablist" aria-label="Style options" className="flex flex-wrap gap-1 border-b border-ink-100">
-              {TABS.map((t) => (
-                <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-                  className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium',
-                    tab === t.id ? 'border-brand-600 text-brand-700' : 'border-transparent text-ink-600 hover:text-ink-900')}>
-                  {t.label}
-                </button>
-              ))}
-            </div>
-
-            <div role="tabpanel" aria-label={TABS.find((t) => t.id === tab)?.label} className="space-y-5">
-              {tab === 'COLOURS' && (
+            <div className="divide-y divide-ink-100 rounded-lg border border-ink-200">
+              <Section id="COLOURS" open={open} onToggle={toggle}>
                 <>
+                  <Themes chosen={themeOf(options)?.id ?? null}
+                    onChoose={(t) => set({ mainColour: t.mainColour, secondColour: t.secondColour, textColour: t.textColour,
+                      backgroundColour: t.backgroundColour })} />
+                  <h4 className="-mb-2 text-sm font-semibold text-ink-900">Custom colours</h4>
                   <ColourField label="Main colour" note="The band, with white writing on it."
                     value={options.mainColour ?? '#0D2B54'} onChange={(v) => set({ mainColour: v })} />
                   <ColourField label="Second colour" note="The line under the band."
@@ -222,9 +249,9 @@ function Editor({ style }: { style: IdCardStyle }) {
                     onChange={(v) => set({ font: v })} />
                   <p className="-mt-3 text-xs text-ink-600">Both write English, Kannada and Hindi names.</p>
                 </>
-              )}
+              </Section>
 
-              {tab === 'DETAILS' && (
+              <Section id="DETAILS" open={open} onToggle={toggle}>
                 <>
                   <Choice label="Card shape" value={options.orientation ?? 'UPRIGHT'}
                     options={[{ value: 'UPRIGHT', label: 'Upright' }, { value: 'SIDEWAYS', label: 'Sideways' }]}
@@ -279,9 +306,9 @@ function Editor({ style }: { style: IdCardStyle }) {
                     onChange={(v) => set({ border: v })} />
                   <p className="-mt-3 text-xs text-ink-600">The border is drawn in the main colour, on both sides of the card.</p>
                 </>
-              )}
+              </Section>
 
-              {tab === 'PHOTO' && (
+              <Section id="PHOTO" open={open} onToggle={toggle}>
                 <>
                   <Choice label="Photo shape" value={options.photoShape ?? 'ROUNDED'}
                     options={[{ value: 'ROUNDED', label: 'Rounded corners' }, { value: 'SQUARE', label: 'Square' }, { value: 'ROUND', label: 'Round' }]}
@@ -316,9 +343,9 @@ function Editor({ style }: { style: IdCardStyle }) {
                   </label>
                   <CardSignature url={design.data?.cardSignatureUrl ?? null} onError={setError} />
                 </>
-              )}
+              </Section>
 
-              {tab === 'BACK' && (
+              <Section id="BACK" open={open} onToggle={toggle}>
                 <>
                 <label className="flex items-start gap-3 text-sm">
                   <input type="checkbox" className="mt-0.5 size-4" checked={Boolean(options.back)}
@@ -385,19 +412,24 @@ function Editor({ style }: { style: IdCardStyle }) {
                   </>
                 )}
                 </>
-              )}
+              </Section>
             </div>
 
             <div className="flex justify-end gap-2 border-t border-ink-100 pt-4">
               <Button variant="secondary" onClick={() => void onCancel()}>Cancel</Button>
-              <Button onClick={() => { setError(null); save.mutate() }} isLoading={save.isPending} disabled={!changed || !name.trim()}>
+              <Button variant="secondary" onClick={() => { setError(null); save.mutate() }} isLoading={save.isPending}
+                disabled={!changed || !name.trim() || use.isPending}>
                 Save
+              </Button>
+              <Button onClick={() => void onUse()} isLoading={use.isPending} disabled={!name.trim() || save.isPending}>
+                Use for printing
               </Button>
             </div>
           </CardBody>
         </Card>
 
-        <Card className="h-fit">
+        {/* Always in view (step 4): beside the options on a wide screen, small at the top of a phone's screen. */}
+        <Card className="sticky top-0 z-10 order-first h-fit shadow-sm lg:top-4 lg:order-last" data-testid="style-preview">
           <CardHeader title="Preview" description="A sample card, never a real person." />
           <CardBody>
             <div data-fixed-colors className="flex flex-wrap items-start justify-center gap-3 rounded-lg border border-ink-200 bg-white p-3">
@@ -413,8 +445,64 @@ function Editor({ style }: { style: IdCardStyle }) {
 
 function Picture({ query, side }: { query: { data?: string; isError: boolean; error: unknown; isPending: boolean }; side: string }) {
   if (query.isError) return <p className="text-sm text-danger-700">{errorText(query.error, `The ${side.toLowerCase()} could not be drawn.`)}</p>
-  if (!query.data) return <Skeleton className="h-64 w-40" />
-  return <img src={query.data} alt={`${side} of the sample card`} className="max-h-80 w-auto" />
+  if (!query.data) return <Skeleton className="h-36 w-24 lg:h-64 lg:w-40" />
+  return <img src={query.data} alt={`${side} of the sample card`} className="max-h-36 w-auto lg:max-h-80" />
+}
+
+/** One section of options: its heading opens and closes it; closed, its options are kept as chosen. */
+function Section({ id, open, onToggle, children }: {
+  id: Tab
+  open: Set<Tab>
+  onToggle: (id: Tab) => void
+  children: ReactNode
+}) {
+  const label = TABS.find((t) => t.id === id)!.label
+  const shown = open.has(id)
+  const heading = `section-${id}`
+  return (
+    <section aria-labelledby={heading}>
+      <h3 className="m-0">
+        <button id={heading} type="button" aria-expanded={shown} aria-controls={`${heading}-body`} onClick={() => onToggle(id)}
+          className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-sm font-semibold text-ink-900 hover:bg-ink-50">
+          {label}
+          <ChevronDown className={cn('size-4 text-ink-500 transition-transform', shown && 'rotate-180')} aria-hidden="true" />
+        </button>
+      </h3>
+      {shown && <div id={`${heading}-body`} className="space-y-5 px-4 pb-4 pt-1">{children}</div>}
+    </section>
+  )
+}
+
+/**
+ * The colour themes (easy flow step 3, 2026-12-06): one tap sets the four colours; any can be changed after. A theme
+ * shows as chosen only while all four colours are exactly its own.
+ */
+function Themes({ chosen, onChoose }: { chosen: string | null; onChoose: (theme: CardTheme) => void }) {
+  return (
+    <div>
+      <span className="mb-1.5 block text-sm font-medium text-ink-800">Colour theme</span>
+      <div role="radiogroup" aria-label="Colour theme" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {CARD_THEMES.map((t) => {
+          const on = chosen === t.id
+          return (
+            <button key={t.id} type="button" role="radio" aria-checked={on} onClick={() => onChoose(t)}
+              className={cn('flex items-center gap-2 rounded-lg border p-2 text-left text-sm',
+                on ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-ink-200 hover:border-ink-300')}>
+              <span data-fixed-colors aria-hidden="true" className="flex h-8 w-6 shrink-0 flex-col overflow-hidden rounded border border-ink-200">
+                <span className="h-1/3" style={{ backgroundColor: t.mainColour }} />
+                <span className="h-1" style={{ backgroundColor: t.secondColour }} />
+                <span className="flex flex-1 items-center justify-center text-[8px] font-bold"
+                  style={{ backgroundColor: t.backgroundColour, color: t.textColour }}>Aa</span>
+              </span>
+              <span className="font-medium text-ink-900">{t.name}</span>
+              {on && <Check className="ml-auto size-4 text-brand-700" aria-hidden="true" />}
+            </button>
+          )
+        })}
+      </div>
+      <p className="mt-1.5 text-xs text-ink-600">One tap sets all four colours below; change any of them after if you like.</p>
+    </div>
+  )
 }
 
 function Choice<T extends string>({ label, value, options, onChange }: {

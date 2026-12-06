@@ -223,6 +223,58 @@ class IdCardStyleTest {
     }
 
     @Test
+    @DisplayName("easy flow step 6, Use for printing: one call saves the style and makes it the default")
+    void useForPrinting() throws Exception {
+        UUID mine = createWith(adminA, "STUDENT", "Prize day", "{\"orientation\":\"UPRIGHT\"}");
+        MockHttpServletResponse used = send(adminA, put(STYLES + "/" + mine + "/use").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Prize night\",\"options\":{\"orientation\":\"SIDEWAYS\"}}"));
+        assertThat(used.getStatus()).as(used.getContentAsString()).isEqualTo(200);
+        assertThat(json.readTree(used.getContentAsString()).get("studentStyle").asText()).isEqualTo(mine.toString());
+        JsonNode saved = styleNamed(adminA, "Prize night");
+        assertThat(saved.get("options").get("orientation").asText()).isEqualTo("SIDEWAYS");
+        assertThat(json.readTree(send(adminA, get("/api/v1/settings/id-card-design")).getContentAsString())
+                .get("studentStyle").asText()).isEqualTo(mine.toString());
+    }
+
+    @Test
+    @DisplayName("easy flow step 6: if the save is refused, nothing is kept -- not the change, not the default")
+    void useForPrintingAllOrNothing() throws Exception {
+        UUID mine = createWith(adminA, "STUDENT", "Prize day", "{\"orientation\":\"UPRIGHT\"}");
+        create(adminA, "STUDENT", "Gala");
+        MockHttpServletResponse clash = send(adminA, put(STYLES + "/" + mine + "/use").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Gala\",\"options\":{\"orientation\":\"SIDEWAYS\"}}"));
+        assertThat(clash.getStatus()).isEqualTo(422);
+        MockHttpServletResponse unreadable = send(adminA, put(STYLES + "/" + mine + "/use").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Prize day\",\"options\":{\"textColour\":\"#FEFEFE\"}}"));
+        assertThat(unreadable.getStatus()).isEqualTo(422);
+        assertThat(styleNamed(adminA, "Prize day").get("options").get("orientation").asText()).isEqualTo("UPRIGHT");
+        JsonNode designNow = json.readTree(send(adminA, get("/api/v1/settings/id-card-design")).getContentAsString());
+        assertThat(designNow.get("studentStyle") == null || designNow.get("studentStyle").isNull()).as("no default set").isTrue();
+    }
+
+    @Test
+    @DisplayName("easy flow step 6: only those who may change the card design; never another school's style")
+    void useForPrintingAccess() throws Exception {
+        UUID mine = create(adminA, "STUDENT", "Prize day");
+        Long principal = ready(fixture.accountWithRoles(schoolA, roleRepository.findSystemRoleByCode("PRINCIPAL").orElseThrow()));
+        assertThat(send(principal, put(STYLES + "/" + mine + "/use").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Prize day\",\"options\":{}}")).getStatus()).isEqualTo(403);
+        assertThat(send(adminB, put(STYLES + "/" + mine + "/use").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Prize day\",\"options\":{}}")).getStatus()).isEqualTo(404);
+        JsonNode theirs = json.readTree(send(adminB, get("/api/v1/settings/id-card-design")).getContentAsString());
+        assertThat(theirs.get("studentStyle") == null || theirs.get("studentStyle").isNull()).isTrue();
+    }
+
+    private JsonNode styleNamed(Long admin, String name) throws Exception {
+        for (JsonNode style : json.readTree(send(admin, get(STYLES)).getContentAsString())) {
+            if (name.equals(style.get("name").asText())) {
+                return style;
+            }
+        }
+        throw new AssertionError("no style called " + name);
+    }
+
+    @Test
     @DisplayName("step 8, the Print tab's Staff panel: staff cards print in a staff style; a student style is not for staff cards")
     void staffPanel() throws Exception {
         fixture.teacher(schoolA, "Meera");
