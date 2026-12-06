@@ -15,6 +15,7 @@ vi.mock('@/features/auth/AuthProvider', () => ({
 vi.mock('@/api/endpoints/idCardDesign', async (original) => ({
   ...(await original<typeof import('@/api/endpoints/idCardDesign')>()),
   fetchSavedLooks: vi.fn(),
+  fetchLookPreview: vi.fn(async () => 'data:image/png;base64,CARD'),
 }))
 vi.mock('@/api/endpoints/academics', () => ({ fetchClasses: vi.fn() }))
 vi.mock('@/features/students/IdCards', () => ({
@@ -117,13 +118,13 @@ describe('ID cards › Print, step 8 (2026-12-05): Student and Staff panels side
     const designs = await screen.findAllByLabelText('Design')
     await vi.waitFor(() => expect(designs[1]).toHaveValue('MODERN_SIDEWAYS'))
     const groups = within(designs[0]!).getAllByRole('group').map((g) => g.getAttribute('label'))
-    expect(groups).toEqual(['Ready-made designs', 'My saved styles'])
+    expect(groups).toEqual(['Ready-made designs', 'Your card styles'])
     expect(within(designs[1]!).getByRole('option', { name: 'Modern sideways (default)' })).toBeInTheDocument()
     expect(within(designs[1]!).getByRole('option', { name: 'Staff gala' })).toBeInTheDocument()
     expect(student.textContent).not.toMatch(/QR|barcode/i)
   })
 
-  it('without saved styles there is no empty "My saved styles" group', async () => {
+  it('without saved styles there is no empty "Your card styles" group', async () => {
     renderPage()
     const designs = await screen.findAllByLabelText('Design')
     await vi.waitFor(() => expect(designs[0]).toHaveValue('MODERN_UPRIGHT'))
@@ -218,5 +219,39 @@ describe('ID cards › Print remembers the last choices (2026-12-06)', () => {
     renderAgain()
     await vi.waitFor(() => expect(screen.getByRole('option', { name: 'Grade 5' })).toBeInTheDocument())
     expect(screen.getByLabelText('Class')).toHaveValue('')
+  })
+})
+
+describe('ID cards › Print (2026-12-06): a style whose own picture was removed', () => {
+  it('says so under the panel when that style is chosen, and not for others', async () => {
+    const user = userEvent.setup()
+    vi.mocked(designApi.fetchSavedLooks).mockResolvedValue({
+      student: 'CLASSIC', staff: 'CLASSIC',
+      styles: [{ id: 'st-1', kind: 'STUDENT', name: 'On picture', pictureMissing: true }, { id: 'st-2', kind: 'STUDENT', name: 'Plain one' }],
+    })
+    renderPage()
+    const designs = await screen.findAllByLabelText('Design')
+    await vi.waitFor(() => expect(within(designs[0]!).getByRole('option', { name: 'On picture' })).toBeInTheDocument())
+    expect(screen.queryByText(/which was removed, so it prints without it/)).toBeNull()
+    await user.selectOptions(designs[0]!, 'STYLE:st-1')
+    expect(screen.getByText(/which was removed, so it prints without it/)).toBeInTheDocument()
+    await user.selectOptions(designs[0]!, 'STYLE:st-2')
+    expect(screen.queryByText(/which was removed, so it prints without it/)).toBeNull()
+  })
+})
+
+describe('ID cards › Print (2026-12-06): a small preview of each chosen design', () => {
+  it('each panel shows a made-up sample card in its design, and follows a change of design', async () => {
+    const user = userEvent.setup()
+    vi.mocked(designApi.fetchSavedLooks).mockResolvedValue({
+      student: 'CLASSIC', staff: 'MODERN_UPRIGHT', styles: [{ id: 'st-1', kind: 'STUDENT', name: 'Prize day' }],
+    })
+    renderPage()
+    expect(await screen.findByAltText('A sample student card in this design')).toHaveAttribute('src', 'data:image/png;base64,CARD')
+    expect(await screen.findByAltText('A sample staff card in this design')).toBeInTheDocument()
+    await vi.waitFor(() => expect(designApi.fetchLookPreview).toHaveBeenCalledWith('STUDENT', 'CLASSIC'))
+    expect(designApi.fetchLookPreview).toHaveBeenCalledWith('STAFF', 'MODERN_UPRIGHT')
+    await user.selectOptions(screen.getAllByLabelText('Design')[0]!, 'STYLE:st-1')
+    await vi.waitFor(() => expect(designApi.fetchLookPreview).toHaveBeenCalledWith('STUDENT', 'STYLE:st-1'))
   })
 })

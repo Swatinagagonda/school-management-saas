@@ -162,7 +162,7 @@ describe('AI in the menu', () => {
 describe('ID cards in the menu', () => {
   const tabsFor = (role: string) => {
     const can = (p: string) => ROLE_PERMISSIONS[role]!.includes(p)
-    const item = visibleGroups(can, true).flatMap((g) => g.items).find((i) => i.label === 'ID cards')
+    const item = visibleGroups(can, true).flatMap((g) => g.items).find((i) => i.label === 'ID card management')
     return item ? visibleTabs(item, can, true).map((t) => t.label) : null
   }
 

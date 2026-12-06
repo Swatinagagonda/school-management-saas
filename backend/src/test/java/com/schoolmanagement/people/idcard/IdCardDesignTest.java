@@ -236,7 +236,8 @@ class IdCardDesignTest {
     @Test
     @DisplayName("only whoever configures the school; another school neither sees nor changes this one's design")
     void whoMay() throws Exception {
-        for (String role : List.of("PRINCIPAL", "OFFICE_CLERK", "TEACHER", "ACCOUNTANT")) {
+        // The principal has every feature since V77 (owner, 2026-12-06); these roles still do not design cards.
+        for (String role : List.of("OFFICE_CLERK", "TEACHER", "ACCOUNTANT")) {
             String t = tokenFor(login(schoolId, role, "Test", role));
             assertThat(call(get(DESIGN), t).getStatus()).as(role).isEqualTo(403);
             assertThat(call(post(DESIGN + "/reset"), t).getStatus()).as(role).isEqualTo(403);

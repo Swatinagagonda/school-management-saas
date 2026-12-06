@@ -292,8 +292,9 @@ class IdCardPdfTest {
     private static BufferedImage firstCard(byte[] pdf) throws IOException {
         try (PDDocument document = Loader.loadPDF(pdf)) {
             BufferedImage page = new PDFRenderer(document).renderImageWithDPI(0, 72);
-            int left = Math.round((595.28f - 3 * IdCardPdf.WIDTH) / 2);
-            int top = Math.round((841.89f - 3 * IdCardPdf.HEIGHT) / 2);
+            // The first card's corner, gaps between cards included (2026-12-06).
+            int left = Math.round(IdCardPdf.sheetLeft(IdCardPdf.ACROSS, IdCardPdf.WIDTH));
+            int top = Math.round(IdCardPdf.sheetTop(IdCardPdf.DOWN, IdCardPdf.HEIGHT));
             return page.getSubimage(left, top, Math.round(IdCardPdf.WIDTH), Math.round(IdCardPdf.HEIGHT));
         }
     }

@@ -142,10 +142,10 @@ class IdCardSignatureTest {
     }
 
     @Test
-    @DisplayName("only those who may change the card design: a principal without it is turned away")
+    @DisplayName("only those who may change the card design: a teacher is turned away (the principal may, since V77)")
     void sameAccess() throws Exception {
         Long principal = fixture.accountWithRoles(school, context.getBean(com.schoolmanagement.iam.role.RoleRepository.class)
-                .findSystemRoleByCode("PRINCIPAL").orElseThrow());
+                .findSystemRoleByCode("TEACHER").orElseThrow());
         jdbc.update("UPDATE users SET must_change_password = FALSE WHERE id = ?", principal);
         assertThat(upload(principal, "sign.png", "image/png", signature("png")).getStatus()).isEqualTo(403);
     }

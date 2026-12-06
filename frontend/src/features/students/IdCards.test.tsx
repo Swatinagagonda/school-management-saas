@@ -118,3 +118,34 @@ describe('Staff ID cards', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Gone Away has resigned.')
   })
 })
+
+describe('The ID card preview (2026-12-06): two-sided cards', () => {
+  it('with a back, it says to print on both sides, flipping on the long edge; without one it says nothing', async () => {
+    vi.mocked(pdfs.fetchSectionIdCardsPreview).mockResolvedValueOnce({ image: 'data:image/png;base64,AAAA', cards: 30, pages: 8, logo: 'OK', twoSided: true })
+    const first = renderIn(<IdCardPreviewDialog target={{ kind: 'section', id: 's-1', label: 'Grade 5 A' }} onClose={() => {}} />)
+    expect(await screen.findByText(/print on both sides of the paper, flipping\s+on the long edge/)).toBeInTheDocument()
+    first.unmount()
+    vi.mocked(pdfs.fetchSectionIdCardsPreview).mockResolvedValueOnce({ image: 'data:image/png;base64,AAAA', cards: 30, pages: 4, logo: 'OK', twoSided: false })
+    renderIn(<IdCardPreviewDialog target={{ kind: 'section', id: 's-1', label: 'Grade 5 A' }} onClose={() => {}} />)
+    expect(await screen.findByRole('img')).toBeInTheDocument()
+    expect(screen.queryByText(/print on both sides/)).toBeNull()
+  })
+})
+
+describe('The ID card preview (2026-12-06): missing photos', () => {
+  it('says how many students have no photo; nothing when all have one', async () => {
+    vi.mocked(pdfs.fetchSectionIdCardsPreview).mockResolvedValueOnce({ image: 'data:image/png;base64,AAAA', cards: 30, pages: 4, logo: 'OK', withoutPhoto: 3 })
+    const first = renderIn(<IdCardPreviewDialog target={{ kind: 'section', id: 's-1', label: 'Grade 5 A' }} onClose={() => {}} />)
+    expect(await screen.findByText(/3 students have no photo/)).toBeInTheDocument()
+    expect(screen.getByText(/empty Photo box/)).toBeInTheDocument()
+    first.unmount()
+    vi.mocked(pdfs.fetchAllStaffIdCardsPreview).mockResolvedValueOnce({ image: 'data:image/png;base64,AAAA', cards: 9, pages: 1, logo: 'OK', withoutPhoto: 1 })
+    const second = renderIn(<IdCardPreviewDialog target={{ kind: 'allStaff' }} onClose={() => {}} />)
+    expect(await screen.findByText(/1 staff member has no photo/)).toBeInTheDocument()
+    second.unmount()
+    vi.mocked(pdfs.fetchSectionIdCardsPreview).mockResolvedValueOnce({ image: 'data:image/png;base64,AAAA', cards: 30, pages: 4, logo: 'OK', withoutPhoto: 0 })
+    renderIn(<IdCardPreviewDialog target={{ kind: 'section', id: 's-1', label: 'Grade 5 A' }} onClose={() => {}} />)
+    expect(await screen.findByRole('img')).toBeInTheDocument()
+    expect(screen.queryByText(/no photo/)).toBeNull()
+  })
+})

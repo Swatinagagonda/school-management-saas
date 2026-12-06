@@ -128,7 +128,7 @@ describe('ID card style editor, step 4: Colours (2026-12-03)', () => {
     const text = await screen.findByLabelText('Text colour', {}, { timeout: 5000 })
     fireEvent.change(text, { target: { value: '#ffffff' } })
     fireEvent.change(screen.getByLabelText('Background colour'), { target: { value: '#102030' } })
-    expect(screen.queryByRole('radio', { name: 'Own picture' })).toBeNull()
+    expect(screen.queryByRole('radio', { name: 'My own picture' })).toBeNull()
     await user.click(screen.getByRole('radio', { name: 'Gradient' }))
     await user.click(screen.getByRole('radio', { name: 'Noto Serif' }))
     expect(screen.getByText('Both write English, Kannada and Hindi names.')).toBeInTheDocument()
@@ -142,7 +142,7 @@ describe('ID card style editor, step 4: Colours (2026-12-03)', () => {
     } as never)
     const user = userEvent.setup()
     renderPage()
-    await user.click(await screen.findByRole('radio', { name: 'Own picture' }, { timeout: 5000 }))
+    await user.click(await screen.findByRole('radio', { name: 'My own picture' }, { timeout: 5000 }))
     await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenLastCalledWith('STUDENT',
       expect.objectContaining({ background: 'PICTURE' }), 'FRONT'))
   })
@@ -458,9 +458,9 @@ describe('ID card style editor (2026-12-06): the school name and logo on your ow
       studentPictureUrl: '/pic', choices: { fields: ['CLASS_SECTION'], staffFields: [] },
     } as never)
     renderPage()
-    await screen.findByRole('radio', { name: 'Own picture' }, { timeout: 5000 })
+    await screen.findByRole('radio', { name: 'My own picture' }, { timeout: 5000 })
     expect(screen.queryByLabelText(/Print the school's name and logo at the top/)).toBeNull()
-    await user.click(screen.getByRole('radio', { name: 'Own picture' }))
+    await user.click(screen.getByRole('radio', { name: 'My own picture' }))
     const box = screen.getByLabelText(/Print the school's name and logo at the top/)
     expect(box).not.toBeChecked()
     await user.click(box)
@@ -566,5 +566,54 @@ describe('ID card style editor (2026-12-06): a member of staff’s further detai
     await user.click(screen.getByLabelText('Qualification'))
     await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenLastCalledWith('STAFF',
       expect.objectContaining({ details: ['EMPLOYEE_ID', 'QUALIFICATION'] }), 'FRONT'))
+  })
+})
+
+describe('ID card style editor (2026-12-06): an own picture that was removed', () => {
+  it('a style on the own picture says the picture was removed and how to fix it', async () => {
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options, background: 'PICTURE' } }])
+    renderPage()
+    expect(await screen.findByText(/Your own card picture was removed, so this prints without it/, {}, { timeout: 5000 })).toBeInTheDocument()
+  })
+})
+
+describe('ID card style editor (2026-12-06): the card-full guard', () => {
+  it('an upright card with more than four details takes one own line; sideways takes three', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options,
+      details: ['CLASS_SECTION', 'ROLL_NUMBER', 'BLOOD_GROUP', 'VALID_TILL', 'DATE_OF_BIRTH'] } }])
+    vi.mocked(api.fetchIdCardDesign).mockResolvedValue({ choices: { fields: [
+      'CLASS_SECTION', 'ROLL_NUMBER', 'BLOOD_GROUP', 'VALID_TILL', 'DATE_OF_BIRTH'], staffFields: [] } } as never)
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Details' }, { timeout: 5000 }))
+    expect(screen.getByText(/This upright card is full: with 5 details/)).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Own line 1' })).toBeEnabled()
+    expect(screen.getByRole('textbox', { name: 'Own line 2' })).toBeDisabled()
+    await user.click(screen.getByRole('radio', { name: 'Sideways' }))
+    expect(screen.queryByText(/This upright card is full/)).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Own line 2' })).toBeEnabled()
+  })
+})
+
+describe('ID card style editor (2026-12-06): one name per thing', () => {
+  it('says My own picture and Date of joining', async () => {
+    vi.mocked(api.fetchIdCardDesign).mockResolvedValue({ studentPictureUrl: '/p', choices: { fields: ['CLASS_SECTION'], staffFields: [] } } as never)
+    renderPage()
+    expect(await screen.findByRole('radio', { name: 'My own picture' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Own picture' })).toBeNull()
+  })
+})
+
+describe('ID card style editor (2026-12-06): the school name on its own line', () => {
+  it('offered on an upright card, not a sideways one; chosen, it reaches the preview', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Photo and logo' }, { timeout: 5000 }))
+    await user.click(screen.getByRole('radio', { name: 'On its own line, larger' }))
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenLastCalledWith('STUDENT',
+      expect.objectContaining({ schoolName: 'OWN_LINE' }), 'FRONT'))
+    await user.click(screen.getByRole('button', { name: 'Details' }))
+    await user.click(screen.getByRole('radio', { name: 'Sideways' }))
+    expect(screen.queryByRole('radiogroup', { name: 'School name' })).toBeNull()
   })
 })

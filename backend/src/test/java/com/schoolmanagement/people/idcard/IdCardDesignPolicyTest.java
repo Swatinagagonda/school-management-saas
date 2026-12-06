@@ -131,8 +131,9 @@ class IdCardDesignPolicyTest {
                     new IdCardPdf.Card("Asha Rao", "Grade 5 – A", "12", "B+", IdCardPdfTest.solid(new Color(200, 170, 140)))));
             try (var document = Loader.loadPDF(pdf)) {
                 BufferedImage page = new PDFRenderer(document).renderImageWithDPI(0, 72);
-                int left = Math.round((595.28f - 3 * IdCardPdf.WIDTH) / 2);
-                int top = Math.round((841.89f - 3 * IdCardPdf.HEIGHT) / 2);
+                // The first card's corner, gaps between cards included (2026-12-06).
+                int left = Math.round(IdCardPdf.sheetLeft(IdCardPdf.ACROSS, IdCardPdf.WIDTH));
+                int top = Math.round(IdCardPdf.sheetTop(IdCardPdf.DOWN, IdCardPdf.HEIGHT));
                 assertThat(new Color(page.getRGB(left + 6, top + 4))).as(colour.name()).isEqualTo(Color.decode(colour.hex()));
                 // The curve beside the strip, halfway down the card, in the colour's own first curve.
                 Color first = colour.curves().first;

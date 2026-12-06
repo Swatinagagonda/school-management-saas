@@ -55,10 +55,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class AdminAccessTest {
 
     /** What a school admin has with every switch off: nothing a switch controls (V65). */
+    // Student attendance and approving leave became switches, and sign-in accounts part of Settings (V77, 2026-12-06).
     private static final Set<String> BASICS = Set.of(
-            "academics:read", "attendance:mark", "attendance:read", "dashboard:admin", "dashboard:teacher",
-            "leave:approve", "leave:request", "notice:read", "school:read", "staff:read", "staff_card:verify",
-            "student:read", "timetable:read", "user:read");
+            "academics:read", "dashboard:admin", "dashboard:teacher",
+            "leave:request", "notice:read", "school:read", "staff:read", "staff_card:verify",
+            "student:read", "timetable:read");
 
     @Autowired private ApplicationContext context;
     @Autowired private MockMvc mvc;
@@ -160,7 +161,7 @@ class AdminAccessTest {
                 .containsExactlyInAnyOrder("exam:manage", "marks:enter", "marks:correct", "marks:publish", "result:read");
         assertThat(union(AdminFeature.SETTINGS, AdminFeature.MESSAGES, AdminFeature.TIMETABLE))
                 .containsExactlyInAnyOrder("school:configure", "academics:manage", "timetable:manage", "messaging:manage",
-                        "notice:manage", "portal:manage", "user:manage");
+                        "notice:manage", "portal:manage", "user:manage", "user:read");
     }
 
     @Test
