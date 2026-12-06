@@ -29,6 +29,8 @@ vi.mock('@/api/endpoints/idCardDesign', async (original) => ({
   uploadIdCardPicture: vi.fn(),
   removeIdCardPicture: vi.fn(),
   fetchIdCardStyles: vi.fn(),
+  removeIdCardBackPicture: vi.fn(),
+  uploadIdCardBackPicture: vi.fn(),
   createIdCardStyle: vi.fn(),
   changeIdCardStyle: vi.fn(),
   deleteIdCardStyle: vi.fn(),
@@ -648,5 +650,42 @@ describe('ID card design, easy flow step 8 (2026-12-06): New style starts well',
       orientation: 'UPRIGHT', mainColour: '#0D2B54', background: 'PLAIN', details: [...ALL], photoShape: 'ROUNDED',
       logoPosition: 'RIGHT', back: false,
     }))
+  })
+})
+
+describe('ID card design (2026-12-06): my own back picture', () => {
+  it('upload a back picture apart from the front one; a wrong kind of file is refused before sending; remove asks first', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    vi.mocked(api.uploadIdCardBackPicture).mockResolvedValue(view({ studentBackPictureUrl: '/settings/id-card-design/back-picture/STUDENT?v=1' }))
+    vi.mocked(api.removeIdCardBackPicture).mockResolvedValue(view())
+    renderPage()
+    const input = await screen.findByLabelText('Upload your student back picture')
+    expect(screen.getByText('Use my own back picture')).toBeInTheDocument()
+    await user.upload(input, new File(['gif'], 'back.gif', { type: 'image/gif' }))
+    expect(screen.getByText('The back picture must be a PNG or JPEG.')).toBeInTheDocument()
+    expect(api.uploadIdCardBackPicture).not.toHaveBeenCalled()
+    const picture = new File(['png'], 'back.png', { type: 'image/png' })
+    await user.upload(input, picture)
+    await waitFor(() => expect(api.uploadIdCardBackPicture).toHaveBeenCalledWith('STUDENT', picture))
+    expect(api.uploadIdCardPicture).not.toHaveBeenCalled()
+    await user.click(await screen.findByRole('button', { name: 'Remove your student back picture' }))
+    await waitFor(() => expect(api.removeIdCardBackPicture).toHaveBeenCalledWith('STUDENT'))
+  })
+})
+
+describe('ID card design (2026-12-06): a child’s further details', () => {
+  it('offered unticked; at six, the rest wait; phones and addresses note', async () => {
+    const user = userEvent.setup()
+    const more = [...ALL, 'DATE_OF_BIRTH', 'ADMISSION_NUMBER', 'GENDER', 'PARENT_PHONE', 'HOME_ADDRESS', 'ACADEMIC_YEAR'] as const
+    vi.mocked(api.fetchIdCardDesign).mockResolvedValue(view({
+      choices: { ...view().choices, fields: [...more] },
+    }))
+    renderPage()
+    expect(await screen.findByText(/Phone numbers, email and addresses start off/)).toBeInTheDocument()
+    expect(box('Date of birth')).not.toBeChecked()
+    await user.click(box('Date of birth'))
+    await user.click(box('Admission number'))
+    expect(box('Home address')).toBeDisabled()
+    expect(screen.getByText(/A card shows up to 6 details/)).toBeInTheDocument()
   })
 })

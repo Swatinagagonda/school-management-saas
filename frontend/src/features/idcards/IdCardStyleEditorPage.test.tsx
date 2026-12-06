@@ -450,3 +450,121 @@ describe('ID card style editor, easy flow step 8 (2026-12-06): saved styles and 
     expect(confirmed.last?.description).toContain('prints on all student cards from now on')
   })
 })
+
+describe('ID card style editor (2026-12-06): the school name and logo on your own picture', () => {
+  it('offered only with the own picture background, off at first; ticking it reaches the preview', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardDesign).mockResolvedValue({
+      studentPictureUrl: '/pic', choices: { fields: ['CLASS_SECTION'], staffFields: [] },
+    } as never)
+    renderPage()
+    await screen.findByRole('radio', { name: 'Own picture' }, { timeout: 5000 })
+    expect(screen.queryByLabelText(/Print the school's name and logo at the top/)).toBeNull()
+    await user.click(screen.getByRole('radio', { name: 'Own picture' }))
+    const box = screen.getByLabelText(/Print the school's name and logo at the top/)
+    expect(box).not.toBeChecked()
+    await user.click(box)
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenLastCalledWith('STUDENT',
+      expect.objectContaining({ background: 'PICTURE', pictureHeader: true }), 'FRONT'))
+  })
+})
+
+describe('ID card style editor (2026-12-06): own picture cards are upright', () => {
+  it('with the own picture background, Card shape offers Upright only, says why, and the photo can still go left, centre or right', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options, orientation: 'SIDEWAYS', background: 'PICTURE' } }])
+    vi.mocked(api.fetchIdCardDesign).mockResolvedValue({
+      studentPictureUrl: '/pic', choices: { fields: ['CLASS_SECTION'], staffFields: [] },
+    } as never)
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Details' }, { timeout: 5000 }))
+    const shape = screen.getByRole('radiogroup', { name: 'Card shape' })
+    expect(within(shape).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Upright'])
+    expect(within(shape).getByRole('radio', { name: 'Upright' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByText(/Cards on your own picture are upright/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Photo and logo' }))
+    expect(within(screen.getByRole('radiogroup', { name: 'Photo position' })).getAllByRole('radio').map((r) => r.textContent))
+      .toEqual(['Left', 'Centre', 'Right'])
+  })
+
+  it('on a plain background both shapes are offered, as before', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Details' }, { timeout: 5000 }))
+    expect(within(screen.getByRole('radiogroup', { name: 'Card shape' })).getAllByRole('radio').map((r) => r.textContent))
+      .toEqual(['Upright', 'Sideways'])
+    expect(screen.queryByText(/Cards on your own picture are upright/)).toBeNull()
+  })
+})
+
+describe('ID card style editor (2026-12-06): my back picture', () => {
+  it('Back background offers My back picture once one is uploaded; choosing it reaches the back preview', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options, back: true } }])
+    vi.mocked(api.fetchIdCardDesign).mockResolvedValue({
+      studentBackPictureUrl: '/back', choices: { fields: ['CLASS_SECTION'], staffFields: [] },
+    } as never)
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Back side' }, { timeout: 5000 }))
+    const group = await screen.findByRole('radiogroup', { name: 'Back background' })
+    expect(within(group).getByRole('radio', { name: 'Plain' })).toHaveAttribute('aria-checked', 'true')
+    await user.click(within(group).getByRole('radio', { name: 'My back picture' }))
+    expect(screen.getByText(/Your back picture fills the back/)).toBeInTheDocument()
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenLastCalledWith('STUDENT',
+      expect.objectContaining({ backBackground: 'PICTURE' }), 'BACK'))
+  })
+
+  it('without a back picture only Plain is offered, with where to upload one', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options, back: true } }])
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Back side' }, { timeout: 5000 }))
+    const group = await screen.findByRole('radiogroup', { name: 'Back background' })
+    expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Plain'])
+    expect(screen.getByText(/To use your own back picture, upload it on the Design page first/)).toBeInTheDocument()
+  })
+})
+
+describe('ID card style editor (2026-12-06): a child’s further details', () => {
+  const MORE = ['CLASS_SECTION', 'ROLL_NUMBER', 'BLOOD_GROUP', 'VALID_TILL', 'DATE_OF_BIRTH', 'ADMISSION_NUMBER', 'GENDER',
+    'STUDENT_PHONE', 'FATHER_NAME', 'MOTHER_NAME', 'PARENT_PHONE', 'EMERGENCY_CONTACT', 'HOME_ADDRESS', 'ACADEMIC_YEAR']
+
+  it('offered unticked with plain names; at six ticked, the rest wait; a note says phones and addresses start off', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardDesign).mockResolvedValue({ choices: { fields: MORE, staffFields: [] } } as never)
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Details' }, { timeout: 5000 }))
+    for (const label of ['Date of birth', 'Admission number', "Father's name", 'Parent phone', 'Emergency contact', 'Home address', 'Academic year']) {
+      expect(screen.getByLabelText(label)).not.toBeChecked()
+    }
+    expect(screen.getByText(/Phone numbers, email and addresses start off/)).toBeInTheDocument()
+    await user.click(screen.getByLabelText('Blood group'))
+    await user.click(screen.getByLabelText('Date of birth'))
+    await user.click(screen.getByLabelText('Admission number'))
+    await user.click(screen.getByLabelText("Father's name"))
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenLastCalledWith('STUDENT', expect.objectContaining({
+      details: ['CLASS_SECTION', 'ROLL_NUMBER', 'BLOOD_GROUP', 'DATE_OF_BIRTH', 'ADMISSION_NUMBER', 'FATHER_NAME'] }), 'FRONT'))
+    expect(screen.getByLabelText('Home address')).toBeDisabled()
+    expect(screen.getByText(/A card shows up to 6 details/)).toBeInTheDocument()
+    await user.click(screen.getByLabelText('Roll number'))
+    expect(screen.getByLabelText('Home address')).toBeEnabled()
+  })
+})
+
+describe('ID card style editor (2026-12-06): a member of staff’s further details', () => {
+  it('a staff style offers them unticked with plain names', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, kind: 'STAFF', options: { ...STYLE.options, details: ['EMPLOYEE_ID'] } }])
+    vi.mocked(api.fetchIdCardDesign).mockResolvedValue({ choices: { fields: [], staffFields: [
+      'EMPLOYEE_ID', 'DEPARTMENT', 'DATE_OF_BIRTH', 'STAFF_PHONE', 'EMAIL', 'QUALIFICATION', 'STAFF_TYPE', 'HOME_ADDRESS', 'ACADEMIC_YEAR'] } } as never)
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Details' }, { timeout: 5000 }))
+    for (const label of ['Date of birth', 'Phone', 'Email', 'Qualification', 'Teaching or non-teaching', 'Home address', 'Academic year']) {
+      expect(screen.getByLabelText(label)).not.toBeChecked()
+    }
+    expect(screen.getByText(/Phone numbers, email and addresses start off/)).toBeInTheDocument()
+    await user.click(screen.getByLabelText('Qualification'))
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenLastCalledWith('STAFF',
+      expect.objectContaining({ details: ['EMPLOYEE_ID', 'QUALIFICATION'] }), 'FRONT'))
+  })
+})

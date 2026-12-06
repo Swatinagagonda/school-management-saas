@@ -49,7 +49,8 @@ class IdCardDesignPolicyTest {
                 .hasMessageContaining("where the logo goes");
         assertThatThrownBy(() -> policy.check(null, new Chosen("#0D2B54", "HEADER_RIGHT", List.of())))
                 .hasMessageContaining("at least one detail");
-        assertThatThrownBy(() -> policy.check(null, new Chosen("#0D2B54", "HEADER_RIGHT", List.of("DATE_OF_BIRTH"))))
+        // Date of birth became a choice (owner, 2026-12-06); Aadhaar never is.
+        assertThatThrownBy(() -> policy.check(null, new Chosen("#0D2B54", "HEADER_RIGHT", List.of("AADHAAR"))))
                 .hasMessageContaining("cannot show that detail");
     }
 
@@ -58,7 +59,8 @@ class IdCardDesignPolicyTest {
     void staffDetails() {
         assertThat(IdCardDesignPolicy.DEFAULT.staffFields())
                 .containsExactly("EMPLOYEE_ID", "DEPARTMENT", "BLOOD_GROUP", "JOINING_DATE", "VALID_TILL");
-        assertThat(policy.choices(null).staffFields()).isEqualTo(IdCardDesignPolicy.DEFAULT.staffFields());
+        // Further staff details became choices (owner, 2026-12-06), each off by default.
+        assertThat(policy.choices(null).staffFields()).containsAll(IdCardDesignPolicy.DEFAULT.staffFields());
         List<String> student = IdCardDesignPolicy.DEFAULT.fields();
         // A design chosen without staff details (as before staff cards) keeps all of them.
         assertThat(policy.check(null, new Chosen("#0D2B54", "HEADER_RIGHT", student)).staffFields())
@@ -66,7 +68,7 @@ class IdCardDesignPolicyTest {
 
         assertThatThrownBy(() -> policy.check(null, new Chosen("#0D2B54", "HEADER_RIGHT", student, List.of())))
                 .hasMessage("Keep at least one detail on staff cards.");
-        for (String notAllowed : List.of("ROLL_NUMBER", "CLASS_SECTION", "PHONE", "ADDRESS", "DATE_OF_BIRTH",
+        for (String notAllowed : List.of("ROLL_NUMBER", "CLASS_SECTION", "PHONE", "ADDRESS", "FATHER_NAME",
                 "SALARY", "AADHAAR")) {
             assertThatThrownBy(() -> policy.check(null, new Chosen("#0D2B54", "HEADER_RIGHT", student, List.of(notAllowed))))
                     .as(notAllowed).hasMessage("A staff card cannot show that detail.");

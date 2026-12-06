@@ -163,7 +163,8 @@ class IdCardDesignTest {
         for (var body : List.of(
                 Map.of("brandColour", "#FFEB3B", "logoPosition", "HEADER_RIGHT", "fields", ALL),
                 Map.of("brandColour", "#0D2B54", "logoPosition", "HEADER_RIGHT", "fields", List.of()),
-                Map.of("brandColour", "#0D2B54", "logoPosition", "HEADER_RIGHT", "fields", List.of("ADMISSION_NUMBER")))) {
+                // Admission number became a choice (owner, 2026-12-06); Aadhaar never is.
+                Map.of("brandColour", "#0D2B54", "logoPosition", "HEADER_RIGHT", "fields", List.of("AADHAAR")))) {
             MockHttpServletResponse response = call(put(DESIGN).contentType(MediaType.APPLICATION_JSON)
                     .content(json.writeValueAsString(body)), admin);
             assertThat(response.getStatus()).as(body.toString()).isEqualTo(422);
