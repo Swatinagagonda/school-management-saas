@@ -22,6 +22,7 @@ vi.mock('@/api/endpoints/idCardDesign', async (original) => ({
   previewIdCardStyle: vi.fn(),
   changeIdCardStyle: vi.fn(),
   uploadIdCardSignature: vi.fn(),
+  saveAndUseIdCardStyle: vi.fn(),
   removeIdCardSignature: vi.fn(),
 }))
 // These pages load slowly on a busy machine: a roomier limit than the default 5 seconds.
@@ -366,5 +367,56 @@ describe('ID card style editor, easy flow step 3 (2026-12-06): colour themes', (
     renderPage()
     const themes = await screen.findByRole('radiogroup', { name: 'Colour theme' }, { timeout: 5000 })
     expect(within(themes).getByRole('radio', { name: 'Plum' })).toHaveAttribute('aria-checked', 'true')
+  })
+})
+
+describe('ID card style editor, easy flow step 6 (2026-12-06): Use for printing', () => {
+  it('asks once, then saves and makes the style the default in one call, and goes back to the Design page', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.saveAndUseIdCardStyle).mockResolvedValue({ studentStyle: 'st-1' } as never)
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Details' }, { timeout: 5000 }))
+    await user.click(screen.getByRole('radio', { name: 'Sideways' }))
+    await user.click(screen.getByRole('button', { name: 'Use for printing' }))
+    expect(confirmed.asked).toBe(1)
+    await waitFor(() => expect(api.saveAndUseIdCardStyle).toHaveBeenCalledWith('st-1', 'Prize day',
+      expect.objectContaining({ orientation: 'SIDEWAYS' })))
+    expect(api.changeIdCardStyle).not.toHaveBeenCalled()
+    expect(toast.success).toHaveBeenCalledWith('"Prize day" is saved and now prints on student cards.')
+    expect(await screen.findByText('Back on the Design page')).toBeInTheDocument()
+  })
+
+  it('saying no changes nothing', async () => {
+    const user = userEvent.setup()
+    confirmed.answer = false
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Use for printing' }, { timeout: 5000 }))
+    expect(api.saveAndUseIdCardStyle).not.toHaveBeenCalled()
+    expect(screen.queryByText('Back on the Design page')).toBeNull()
+  })
+
+  it('if the server refuses, its reason shows, the page stays with the changes on screen, and nothing is kept', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.saveAndUseIdCardStyle).mockRejectedValue(new ApiError(422, 'BUSINESS_RULE' as never,
+      'There is already a student card style called "Gala".'))
+    renderPage()
+    const name = await screen.findByLabelText('Name', {}, { timeout: 5000 })
+    await user.clear(name)
+    await user.type(name, 'Gala')
+    await user.click(screen.getByRole('button', { name: 'Use for printing' }))
+    expect(await screen.findByText('There is already a student card style called "Gala".')).toBeInTheDocument()
+    expect(screen.queryByText('Back on the Design page')).toBeNull()
+    expect(screen.getByLabelText('Name')).toHaveValue('Gala')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it('works for a staff style too, saying staff cards', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, kind: 'STAFF' }])
+    vi.mocked(api.saveAndUseIdCardStyle).mockResolvedValue({ staffStyle: 'st-1' } as never)
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Use for printing' }, { timeout: 5000 }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('"Prize day" is saved and now prints on staff cards.'))
   })
 })
