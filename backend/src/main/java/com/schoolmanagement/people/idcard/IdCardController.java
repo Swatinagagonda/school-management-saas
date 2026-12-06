@@ -53,15 +53,17 @@ public class IdCardController {
     @PreAuthorize("hasAuthority('id_card:bulk')")
     @Operation(summary = "A picture of the first page of a section's ID cards; X-Cards and X-Pages give the totals")
     public ResponseEntity<byte[]> previewForSection(@PathVariable UUID sectionId,
-                                                    @RequestParam(required = false) String look) {
-        return png(service.previewForSection(sectionId, look), service.logoCheck());
+                                                    @RequestParam(required = false) String look,
+                                                    @RequestParam(required = false) String validFor) {
+        return png(service.previewForSection(sectionId, look, IdCardService.ValidFor.of(validFor)), service.logoCheck());
     }
 
     @GetMapping("/academics/sections/{sectionId}/id-cards")
     @PreAuthorize("hasAuthority('id_card:bulk')")
     @Operation(summary = "ID cards for everyone studying in a section (PDF)")
-    public ResponseEntity<byte[]> forSection(@PathVariable UUID sectionId, @RequestParam(required = false) String look) {
-        return pdf(service.forSection(sectionId, look));
+    public ResponseEntity<byte[]> forSection(@PathVariable UUID sectionId, @RequestParam(required = false) String look,
+                                             @RequestParam(required = false) String validFor) {
+        return pdf(service.forSection(sectionId, look, IdCardService.ValidFor.of(validFor)));
     }
 
     @GetMapping("/id-cards/looks")
@@ -75,15 +77,17 @@ public class IdCardController {
     @GetMapping("/staff/id-cards/preview")
     @PreAuthorize("hasAuthority('staff:read') and hasAuthority('id_card:bulk')")
     @Operation(summary = "A picture of the first page of all the staff's ID cards; X-Cards and X-Pages give the totals")
-    public ResponseEntity<byte[]> previewForAllStaff(@RequestParam(required = false) String look) {
-        return png(service.previewForAllStaff(look), service.logoCheck());
+    public ResponseEntity<byte[]> previewForAllStaff(@RequestParam(required = false) String look,
+                                                     @RequestParam(required = false) String validFor) {
+        return png(service.previewForAllStaff(look, IdCardService.ValidFor.of(validFor)), service.logoCheck());
     }
 
     @GetMapping("/staff/id-cards")
     @PreAuthorize("hasAuthority('staff:read') and hasAuthority('id_card:bulk')")
     @Operation(summary = "ID cards for everyone working here, on leave included (PDF)")
-    public ResponseEntity<byte[]> forAllStaff(@RequestParam(required = false) String look) {
-        return pdf(service.forAllStaff(look));
+    public ResponseEntity<byte[]> forAllStaff(@RequestParam(required = false) String look,
+                                              @RequestParam(required = false) String validFor) {
+        return pdf(service.forAllStaff(look, IdCardService.ValidFor.of(validFor)));
     }
 
     @GetMapping("/staff/{id}/id-card")

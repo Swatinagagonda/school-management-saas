@@ -1,0 +1,261 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/api/client'
+import * as api from '@/api/endpoints/idCardDesign'
+import type { IdCardStyle } from '@/api/endpoints/idCardDesign'
+import { IdCardStyleEditorPage } from './IdCardStyleEditorPage'
+
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+const confirmed = vi.hoisted(() => ({ answer: true, asked: 0 }))
+vi.mock('@/components/ui/ToastProvider', () => ({ useToast: () => toast }))
+vi.mock('@/components/ui/ConfirmProvider', () => ({
+  useConfirm: () => () => { confirmed.asked++; return Promise.resolve(confirmed.answer) },
+}))
+vi.mock('@/hooks/useDebounced', () => ({ useDebounced: <T,>(value: T) => value }))
+vi.mock('@/api/endpoints/idCardDesign', async (original) => ({
+  ...(await original<typeof import('@/api/endpoints/idCardDesign')>()),
+  fetchIdCardStyles: vi.fn(),
+  fetchIdCardDesign: vi.fn(),
+  previewIdCardStyle: vi.fn(),
+  changeIdCardStyle: vi.fn(),
+  uploadIdCardSignature: vi.fn(),
+  removeIdCardSignature: vi.fn(),
+}))
+// These pages load slowly on a busy machine: a roomier limit than the default 5 seconds.
+vi.setConfig({ testTimeout: 20_000 })
+
+const STYLE: IdCardStyle = {
+  id: 'st-1', kind: 'STUDENT', name: 'Prize day',
+  options: { orientation: 'UPRIGHT', mainColour: '#0D2B54', details: ['CLASS_SECTION', 'ROLL_NUMBER'], back: false },
+}
+
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/id-cards/design/styles/st-1']}>
+        <Routes>
+          <Route path="/id-cards/design/styles/:id" element={<IdCardStyleEditorPage />} />
+          <Route path="/id-cards/design" element={<p>Back on the Design page</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  confirmed.answer = true
+  confirmed.asked = 0
+  vi.mocked(api.fetchIdCardStyles).mockResolvedValue([STYLE])
+  vi.mocked(api.fetchIdCardDesign).mockResolvedValue({
+    choices: { fields: ['CLASS_SECTION', 'ROLL_NUMBER', 'BLOOD_GROUP', 'VALID_TILL'], staffFields: [] },
+  } as never)
+  vi.mocked(api.previewIdCardStyle).mockResolvedValue('data:image/png;base64,AAAA')
+})
+
+describe('ID card style editor, step 3 (2026-12-03)', () => {
+  it('four tabs of options and a live preview of the front; the back shows only when on', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Edit "Prize day"' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Colours', 'Details', 'Photo and logo', 'Back side'])
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenCalledWith('STUDENT', STYLE.options, 'FRONT'))
+    expect(await screen.findByAltText('Front of the sample card')).toBeInTheDocument()
+    expect(screen.queryByAltText('Back of the sample card')).toBeNull()
+
+    await user.click(screen.getByRole('tab', { name: 'Back side' }))
+    await user.click(screen.getByLabelText(/Print the back side/))
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenCalledWith('STUDENT', expect.objectContaining({ back: true }), 'BACK'))
+    expect(screen.getByText("The school's return address and a signature line.")).toBeInTheDocument()
+  })
+
+  it('Details: show or hide each, and set the order with the arrows; the preview follows', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Details' }, { timeout: 5000 }))
+    await user.click(screen.getByRole('button', { name: 'Move Roll number up' }))
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenLastCalledWith('STUDENT',
+      expect.objectContaining({ details: ['ROLL_NUMBER', 'CLASS_SECTION'] }), 'FRONT'))
+    await user.click(screen.getByLabelText('Blood group'))
+    await user.click(screen.getByRole('radio', { name: 'Sideways' }))
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenLastCalledWith('STUDENT',
+      expect.objectContaining({ details: ['ROLL_NUMBER', 'CLASS_SECTION', 'BLOOD_GROUP'], orientation: 'SIDEWAYS' }), 'FRONT'))
+  })
+
+  it('Save sends the name and options and goes back to the Design page', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.changeIdCardStyle).mockResolvedValue({ ...STYLE, name: 'Prize night' })
+    renderPage()
+    const name = await screen.findByLabelText('Name', {}, { timeout: 5000 })
+    await user.clear(name)
+    await user.type(name, 'Prize night')
+    await user.click(screen.getByRole('tab', { name: 'Photo and logo' }))
+    await user.click(screen.getByRole('radio', { name: 'Round' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.changeIdCardStyle).toHaveBeenCalledWith('st-1', 'Prize night',
+      expect.objectContaining({ photoShape: 'ROUND' })))
+    expect(await screen.findByText('Back on the Design page')).toBeInTheDocument()
+  })
+
+  it('Cancel with unsaved changes asks first; saying no stays', async () => {
+    const user = userEvent.setup()
+    confirmed.answer = false
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Photo and logo' }, { timeout: 5000 }))
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Logo' })).getByRole('radio', { name: 'Left' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(confirmed.asked).toBe(1)
+    expect(screen.queryByText('Back on the Design page')).toBeNull()
+    expect(within(screen.getByRole('radiogroup', { name: 'Logo' })).getByRole('radio', { name: 'Left' }))
+      .toHaveAttribute('aria-checked', 'true')
+  })
+})
+
+describe('ID card style editor, step 4: Colours (2026-12-03)', () => {
+  it('text and background colours, a gradient and the font reach the preview; no own picture offered without one', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    const text = await screen.findByLabelText('Text colour', {}, { timeout: 5000 })
+    fireEvent.change(text, { target: { value: '#ffffff' } })
+    fireEvent.change(screen.getByLabelText('Background colour'), { target: { value: '#102030' } })
+    expect(screen.queryByRole('radio', { name: 'Own picture' })).toBeNull()
+    await user.click(screen.getByRole('radio', { name: 'Gradient' }))
+    await user.click(screen.getByRole('radio', { name: 'Noto Serif' }))
+    expect(screen.getByText('Both write English, Kannada and Hindi names.')).toBeInTheDocument()
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenLastCalledWith('STUDENT', expect.objectContaining({
+      textColour: '#FFFFFF', backgroundColour: '#102030', background: 'GRADIENT', font: 'NOTO_SERIF' }), 'FRONT'))
+  })
+
+  it('offers the own picture when the school has uploaded one for this kind of card', async () => {
+    vi.mocked(api.fetchIdCardDesign).mockResolvedValue({
+      studentPictureUrl: '/pic', choices: { fields: ['CLASS_SECTION'], staffFields: [] },
+    } as never)
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('radio', { name: 'Own picture' }, { timeout: 5000 }))
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenLastCalledWith('STUDENT',
+      expect.objectContaining({ background: 'PICTURE' }), 'FRONT'))
+  })
+
+  it('an unreadable text colour shows the reason in place of the preview', async () => {
+    vi.mocked(api.previewIdCardStyle).mockRejectedValue(
+      new ApiError(400, 'BUSINESS_RULE' as never, 'The text colour would be hard to read on this background. Choose a darker or lighter one.'))
+    renderPage()
+    expect(await screen.findByText(/hard to read on this background/, {}, { timeout: 5000 })).toBeInTheDocument()
+  })
+})
+
+describe('ID card style editor, step 5: Details (2026-12-03)', () => {
+  it('up to three own lines, corners and border reach the preview', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Details' }, { timeout: 5000 }))
+    expect(screen.getAllByRole('textbox', { name: /Own line/ })).toHaveLength(3)
+    await user.type(screen.getByRole('textbox', { name: 'Own line 1' }), 'Learn, lead, serve')
+    await user.type(screen.getByRole('textbox', { name: 'Own line 2' }), 'Call 080 2345 6789')
+    await user.click(screen.getByRole('radio', { name: 'Square' }))
+    await user.click(screen.getByRole('radio', { name: 'Thick' }))
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenLastCalledWith('STUDENT', expect.objectContaining({
+      customLines: ['Learn, lead, serve', 'Call 080 2345 6789'], corners: 'SQUARE', border: 'THICK' }), 'FRONT'))
+    expect(screen.getByRole('textbox', { name: 'Own line 1' })).toHaveAttribute('maxLength', '60')
+  })
+
+  it('emptying the last line leaves no empty line behind', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options, customLines: ['Motto', 'Old line'] } }])
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Details' }, { timeout: 5000 }))
+    expect(screen.getByRole('textbox', { name: 'Own line 2' })).toHaveValue('Old line')
+    await user.clear(screen.getByRole('textbox', { name: 'Own line 2' }))
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenLastCalledWith('STUDENT',
+      expect.objectContaining({ customLines: ['Motto'] }), 'FRONT'))
+  })
+})
+
+describe('ID card style editor, step 6: Photo and logo (2026-12-05)', () => {
+  it('photo size, position and bold border, logo size and the front signature reach the preview', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Photo and logo' }, { timeout: 5000 }))
+    expect(within(screen.getByRole('radiogroup', { name: 'Photo position' })).getAllByRole('radio').map((r) => r.textContent))
+      .toEqual(['Left', 'Centre', 'Right'])
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Photo size' })).getByRole('radio', { name: 'Large' }))
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Photo position' })).getByRole('radio', { name: 'Right' }))
+    await user.click(screen.getByLabelText(/Bold border round the photo/))
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Logo size' })).getByRole('radio', { name: 'Small' }))
+    await user.click(screen.getByLabelText(/Principal's signature on the front/))
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenLastCalledWith('STUDENT', expect.objectContaining({
+      photoSize: 'LARGE', photoPosition: 'RIGHT', photoBorder: true, logoSize: 'SMALL', signature: true }), 'FRONT'))
+  })
+
+  it('a sideways card offers the photo on the left or right only', async () => {
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options, orientation: 'SIDEWAYS' } }])
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Photo and logo' }, { timeout: 5000 }))
+    const group = screen.getByRole('radiogroup', { name: 'Photo position' })
+    expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Left', 'Right'])
+    expect(within(group).getByRole('radio', { name: 'Left' })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('the ID card signature: PNG or JPEG up to 2 MB is uploaded; other files are refused before sending', async () => {
+    vi.mocked(api.uploadIdCardSignature).mockResolvedValue({ choices: { fields: [], staffFields: [] }, cardSignatureUrl: null } as never)
+    const user = userEvent.setup({ applyAccept: false })
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Photo and logo' }, { timeout: 5000 }))
+    const input = screen.getByLabelText('Upload a signature for ID cards')
+    await user.upload(input, new File(['gif'], 'sign.gif', { type: 'image/gif' }))
+    expect(await screen.findByText('The signature must be a PNG or JPEG.')).toBeInTheDocument()
+    await user.upload(input, new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'big.png', { type: 'image/png' }))
+    expect(await screen.findByText('The signature must be 2 MB or smaller.')).toBeInTheDocument()
+    expect(api.uploadIdCardSignature).not.toHaveBeenCalled()
+    const good = new File(['png'], 'sign.png', { type: 'image/png' })
+    await user.upload(input, good)
+    await waitFor(() => expect(api.uploadIdCardSignature).toHaveBeenCalledWith(good))
+    expect(toast.success).toHaveBeenCalledWith('The ID card signature is saved.')
+  })
+})
+
+describe('ID card style editor, step 7: Back side (2026-12-05)', () => {
+  it('choose and order the parts and add up to two own lines; the back preview follows', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Back side' }, { timeout: 5000 }))
+    expect(screen.queryByRole('list', { name: 'Back parts shown' })).toBeNull()
+    await user.click(screen.getByLabelText(/Print the back side/))
+    const list = screen.getByRole('list', { name: 'Back parts shown' })
+    expect(within(list).getAllByRole('checkbox').map((c) => c.closest('label')?.textContent)).toEqual([
+      "Return address (the school's name and address)", 'Phone number', 'Card rules', 'Signature line'])
+    expect(within(list).queryByRole('button', { name: 'Move Signature line up' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Move Phone number up' }))
+    await user.click(screen.getByLabelText('Card rules'))
+    expect(screen.getAllByRole('textbox', { name: /Back line/ })).toHaveLength(2)
+    await user.type(screen.getByRole('textbox', { name: 'Back line 1' }), 'Valid only with the school stamp')
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenLastCalledWith('STUDENT', expect.objectContaining({
+      back: true, backDetails: ['PHONE', 'RETURN_ADDRESS', 'SIGNATURE_LINE'], backLines: ['Valid only with the school stamp'] }),
+    expect.anything()))
+    expect(api.previewIdCardStyle).toHaveBeenCalledWith('STUDENT', expect.objectContaining({
+      backDetails: ['PHONE', 'RETURN_ADDRESS', 'SIGNATURE_LINE'] }), 'BACK')
+  })
+
+  it('the last part cannot be left off; a student back says nothing about codes, a staff back mentions its check-in code', async () => {
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options, back: true, backDetails: ['PHONE'] } }])
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Back side' }, { timeout: 5000 }))
+    expect(screen.getByLabelText('Phone number')).toBeDisabled()
+    expect(screen.getByRole('tabpanel').textContent).not.toMatch(/QR|barcode|check-in code/i)
+  })
+
+  it('a staff style notes the check-in code on the back', async () => {
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, kind: 'STAFF', options: { ...STYLE.options, back: true } }])
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Back side' }, { timeout: 5000 }))
+    expect(screen.getByText("Staff cards always carry the staff member's check-in code on the back.")).toBeInTheDocument()
+  })
+})

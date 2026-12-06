@@ -167,6 +167,24 @@ class IdCardTest {
     }
 
     @Test
+    @DisplayName("Valid for (2026-12-03): this session, 1 year or 2 years changes only the Valid till date; anything else is refused")
+    void validFor() throws Exception {
+        admit("Asha", "Rao", "7", "B+", fiveA);
+        String path = "/academics/sections/" + fiveA.id() + "/id-cards";
+        assertThat(IdCardPdfTest.text(call(path, admin).getContentAsByteArray())).as("the session, as before")
+                .contains("VALID TILL", day(sessionEnd), "Asha Rao");
+        assertThat(IdCardPdfTest.text(call(path + "?validFor=SESSION", admin).getContentAsByteArray())).contains(day(sessionEnd));
+        String oneYear = IdCardPdfTest.text(call(path + "?validFor=ONE_YEAR", admin).getContentAsByteArray());
+        assertThat(oneYear).contains(day(today.plusYears(1)), "Asha Rao", "ROLL NO").doesNotContain(day(sessionEnd));
+        assertThat(IdCardPdfTest.text(call(path + "?validFor=TWO_YEARS", admin).getContentAsByteArray()))
+                .contains(day(today.plusYears(2)));
+        assertThat(call(path + "?validFor=FOREVER", admin).getStatus()).isEqualTo(422);
+        // The same for the preview, and for staff cards' path (the date itself is shared).
+        assertThat(call("/academics/sections/" + fiveA.id() + "/id-cards/preview?validFor=ONE_YEAR", admin).getStatus())
+                .isEqualTo(200);
+    }
+
+    @Test
     @DisplayName("refused, with the reason: a child who has left, and a section with nobody studying in it")
     void refused() throws Exception {
         StudentDetail left = admit("Gone", "Away", "1", null, fiveA);

@@ -119,6 +119,7 @@ const CampusesPage = page(() => import('@/features/settings/CampusesPage'), 'Cam
 const SessionsPage = page(() => import('@/features/settings/SessionsPage'), 'SessionsPage')
 const IdCardsPrintPage = page(() => import('@/features/idcards/IdCardsPrintPage'), 'IdCardsPrintPage')
 const IdCardDesignPage = page(() => import('@/features/settings/IdCardDesignPage'), 'IdCardDesignPage')
+const IdCardStyleEditorPage = page(() => import('@/features/idcards/IdCardStyleEditorPage'), 'IdCardStyleEditorPage')
 const DocumentsSettingsPage = page(() => import('@/features/settings/DocumentsSettingsPage'), 'DocumentsSettingsPage')
 const AdminAccessPage = page(() => import('@/features/adminaccess/AdminAccessPage'), 'AdminAccessPage')
 const AiSettingsPage = page(() => import('@/features/settings/AiSettingsPage'), 'AiSettingsPage')
@@ -365,6 +366,8 @@ export const router = createBrowserRouter([
       { path: 'settings/school', element: <RoleOnly permission="school:read"><SchoolProfilePage /></RoleOnly> },
       { path: 'id-cards', element: <RoleOnly permission="id_card:bulk"><IdCardsPrintPage /></RoleOnly> },
       { path: 'id-cards/design', element: <RoleOnly permission="id_card:design"><IdCardDesignPage /></RoleOnly> },
+      // A saved card style's editor (2026-12-03): the Design page's own permission.
+      { path: 'id-cards/design/styles/:id', element: <RoleOnly permission="id_card:design"><IdCardStyleEditorPage /></RoleOnly> },
       // The design was Settings › ID card design until 2026-11-30: old links still arrive.
       { path: 'settings/id-card-design', element: <Navigate to="/id-cards/design" replace /> },
       { path: 'settings/documents', element: <DocumentsSettingsPage /> },

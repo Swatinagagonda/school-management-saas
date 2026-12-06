@@ -22,6 +22,16 @@ import java.util.List;
  * @param staffLogoPosition the staff cards' logo corner; null means the same as the student cards'
  * @param back          whether student cards print a back; null means no
  * @param staffBack     whether staff cards print a back; null means no
+ * @param studentPicture the storage key of the school's own student card picture (2026-12-03); null for none
+ * @param staffPicture   the same for staff cards
+ * @param photoShape     student cards' photo, SQUARE or ROUND (2026-12-03); null means square
+ * @param staffPhotoShape the same for staff cards
+ * @param textSize       student cards' name and details, NORMAL or LARGE; null means normal
+ * @param staffTextSize  the same for staff cards
+ * @param studentStyle   the saved card style (V75) that prints on student cards, its id; null: the look above prints
+ * @param staffStyle     the same for staff cards
+ * @param cardSignature  the storage key of a signature uploaded for ID cards only (2026-12-05); null: the cards use the
+ *                       principal's signature from the school's profile
  */
 public record IdCardDesign(
         String brandColour,
@@ -36,7 +46,16 @@ public record IdCardDesign(
         String staffBrandColour,
         String staffLogoPosition,
         Boolean back,
-        Boolean staffBack
+        Boolean staffBack,
+        String studentPicture,
+        String staffPicture,
+        String photoShape,
+        String staffPhotoShape,
+        String textSize,
+        String staffTextSize,
+        String studentStyle,
+        String staffStyle,
+        String cardSignature
 ) {
     public IdCardDesign {
         fields = fields == null ? List.of() : List.copyOf(fields);
@@ -47,6 +66,55 @@ public record IdCardDesign(
     public IdCardDesign(String brandColour, String logoPosition, List<String> fields, List<String> staffFields,
                         Long changedById, String changedByName, Instant changedAt) {
         this(brandColour, logoPosition, fields, staffFields, changedById, changedByName, changedAt,
-                null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+    }
+
+    /** A design as saved before the school's own card pictures (2026-12-03). */
+    public IdCardDesign(String brandColour, String logoPosition, List<String> fields, List<String> staffFields,
+                        Long changedById, String changedByName, Instant changedAt, String look, String staffLook,
+                        String staffBrandColour, String staffLogoPosition, Boolean back, Boolean staffBack) {
+        this(brandColour, logoPosition, fields, staffFields, changedById, changedByName, changedAt, look, staffLook,
+                staffBrandColour, staffLogoPosition, back, staffBack, null, null);
+    }
+
+    /** A design as saved before the photo shape and text size (2026-12-03). */
+    public IdCardDesign(String brandColour, String logoPosition, List<String> fields, List<String> staffFields,
+                        Long changedById, String changedByName, Instant changedAt, String look, String staffLook,
+                        String staffBrandColour, String staffLogoPosition, Boolean back, Boolean staffBack,
+                        String studentPicture, String staffPicture) {
+        this(brandColour, logoPosition, fields, staffFields, changedById, changedByName, changedAt, look, staffLook,
+                staffBrandColour, staffLogoPosition, back, staffBack, studentPicture, staffPicture, null, null, null, null);
+    }
+
+    /** A design as saved before a saved style could be the default (2026-12-03). */
+    public IdCardDesign(String brandColour, String logoPosition, List<String> fields, List<String> staffFields,
+                        Long changedById, String changedByName, Instant changedAt, String look, String staffLook,
+                        String staffBrandColour, String staffLogoPosition, Boolean back, Boolean staffBack,
+                        String studentPicture, String staffPicture, String photoShape, String staffPhotoShape,
+                        String textSize, String staffTextSize) {
+        this(brandColour, logoPosition, fields, staffFields, changedById, changedByName, changedAt, look, staffLook,
+                staffBrandColour, staffLogoPosition, back, staffBack, studentPicture, staffPicture, photoShape,
+                staffPhotoShape, textSize, staffTextSize, null, null);
+    }
+
+    /** A design as saved before the ID card signature (2026-12-05). */
+    public IdCardDesign(String brandColour, String logoPosition, List<String> fields, List<String> staffFields,
+                        Long changedById, String changedByName, Instant changedAt, String look, String staffLook,
+                        String staffBrandColour, String staffLogoPosition, Boolean back, Boolean staffBack,
+                        String studentPicture, String staffPicture, String photoShape, String staffPhotoShape,
+                        String textSize, String staffTextSize, String studentStyle, String staffStyle) {
+        this(brandColour, logoPosition, fields, staffFields, changedById, changedByName, changedAt, look, staffLook,
+                staffBrandColour, staffLogoPosition, back, staffBack, studentPicture, staffPicture, photoShape,
+                staffPhotoShape, textSize, staffTextSize, studentStyle, staffStyle, null);
+    }
+
+    /** The saved style that prints for this kind of card ("STUDENT" or "STAFF"), or null. */
+    public String styleFor(String kind) {
+        return "STAFF".equals(kind) ? staffStyle : studentStyle;
+    }
+
+    /** The picture for this kind of card ("STUDENT" or "STAFF"), or null. */
+    public String pictureFor(String kind) {
+        return "STAFF".equals(kind) ? staffPicture : studentPicture;
     }
 }

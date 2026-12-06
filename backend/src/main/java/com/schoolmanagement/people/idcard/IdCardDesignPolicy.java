@@ -71,7 +71,16 @@ public class IdCardDesignPolicy {
      * How a card looks (owner, 2026-11-30): Classic, the card printed before, front only; or one of our two Modern
      * looks, which may also print a back.
      */
-    public enum Look { CLASSIC, MODERN_UPRIGHT, MODERN_SIDEWAYS }
+    /** OWN_PICTURE (2026-12-03): the school's own card picture, standing, the details printed on top. */
+    public enum Look { CLASSIC, MODERN_UPRIGHT, MODERN_SIDEWAYS, OWN_PICTURE }
+
+    /** Photo shape and text size (owner, 2026-12-03), for the Modern looks and the school's own picture. */
+    public static final String SQUARE = "SQUARE";
+    public static final String ROUND = "ROUND";
+    public static final String NORMAL = "NORMAL";
+    public static final String LARGE = "LARGE";
+    static final List<String> PHOTO_SHAPES = List.of(SQUARE, ROUND);
+    static final List<String> TEXT_SIZES = List.of(NORMAL, LARGE);
 
     /** What a school may choose from. */
     public record Choices(List<NamedColour> colours, boolean customColour, List<String> logoPositions,
@@ -85,7 +94,8 @@ public class IdCardDesignPolicy {
      */
     public record Chosen(String brandColour, String logoPosition, List<String> fields, List<String> staffFields,
                          String look, String staffLook, String staffBrandColour, String staffLogoPosition,
-                         Boolean back, Boolean staffBack) {
+                         Boolean back, Boolean staffBack, String photoShape, String staffPhotoShape,
+                         String textSize, String staffTextSize) {
 
         public Chosen {
             staffFields = staffFields == null ? STAFF_FIELDS : List.copyOf(staffFields);
@@ -96,6 +106,19 @@ public class IdCardDesignPolicy {
             // Left out (a page or test from before the looks): no back.
             back = Boolean.TRUE.equals(back);
             staffBack = Boolean.TRUE.equals(staffBack);
+            // Left out (2026-12-03): a square photo, normal text.
+            photoShape = photoShape == null || photoShape.isBlank() ? SQUARE : photoShape;
+            staffPhotoShape = staffPhotoShape == null || staffPhotoShape.isBlank() ? SQUARE : staffPhotoShape;
+            textSize = textSize == null || textSize.isBlank() ? NORMAL : textSize;
+            staffTextSize = staffTextSize == null || staffTextSize.isBlank() ? NORMAL : staffTextSize;
+        }
+
+        /** A design chosen before the photo shape and text size: a square photo, normal text. */
+        public Chosen(String brandColour, String logoPosition, List<String> fields, List<String> staffFields,
+                      String look, String staffLook, String staffBrandColour, String staffLogoPosition,
+                      Boolean back, Boolean staffBack) {
+            this(brandColour, logoPosition, fields, staffFields, look, staffLook, staffBrandColour, staffLogoPosition,
+                    back, staffBack, null, null, null, null);
         }
 
         /** A design chosen before the looks: Classic, front only, one colour and logo corner for both. */
@@ -121,9 +144,11 @@ public class IdCardDesignPolicy {
             boolean classic = other == Look.CLASSIC;
             return kind == BuiltInDesigns.Kind.STAFF
                     ? new Chosen(brandColour, logoPosition, fields, staffFields, look, other.name(), staffBrandColour,
-                            staffLogoPosition, back, !classic && staffBack)
+                            staffLogoPosition, back, !classic && staffBack, photoShape, staffPhotoShape, textSize,
+                            staffTextSize)
                     : new Chosen(brandColour, logoPosition, fields, staffFields, other.name(), staffLook,
-                            staffBrandColour, staffLogoPosition, !classic && back, staffBack);
+                            staffBrandColour, staffLogoPosition, !classic && back, staffBack, photoShape,
+                            staffPhotoShape, textSize, staffTextSize);
         }
     }
 
@@ -180,8 +205,26 @@ public class IdCardDesignPolicy {
         if ((chosen.back() && look == Look.CLASSIC) || (chosen.staffBack() && staffLook == Look.CLASSIC)) {
             throw new BusinessRuleException("Classic prints on the front only. Choose a Modern look to print the back.");
         }
+        IdCardDesign saved = school == null ? null : school.getIdCardDesign();
+        if (look == Look.OWN_PICTURE && (saved == null || saved.studentPicture() == null)) {
+            throw new BusinessRuleException("Upload your own student card picture first.");
+        }
+        if (staffLook == Look.OWN_PICTURE && (saved == null || saved.staffPicture() == null)) {
+            throw new BusinessRuleException("Upload your own staff card picture first.");
+        }
+        for (String shape : List.of(chosen.photoShape(), chosen.staffPhotoShape())) {
+            if (!PHOTO_SHAPES.contains(shape)) {
+                throw new BusinessRuleException("Choose a photo shape: square or round.");
+            }
+        }
+        for (String size : List.of(chosen.textSize(), chosen.staffTextSize())) {
+            if (!TEXT_SIZES.contains(size)) {
+                throw new BusinessRuleException("Choose a text size: normal or large.");
+            }
+        }
         return new Chosen(colour, chosen.logoPosition(), fields, staffFields, look.name(), staffLook.name(),
-                staffColour, chosen.staffLogoPosition(), chosen.back(), chosen.staffBack());
+                staffColour, chosen.staffLogoPosition(), chosen.back(), chosen.staffBack(), chosen.photoShape(),
+                chosen.staffPhotoShape(), chosen.textSize(), chosen.staffTextSize());
     }
 
     private static String colour(String chosen, Choices choices) {
@@ -209,7 +252,7 @@ public class IdCardDesignPolicy {
         try {
             return Look.valueOf(look);
         } catch (IllegalArgumentException | NullPointerException e) {
-            throw new BusinessRuleException("Choose a look: Classic, Modern upright or Modern sideways.");
+            throw new BusinessRuleException("Choose a look: Classic, Modern upright, Modern sideways or My own picture.");
         }
     }
 
@@ -234,7 +277,8 @@ public class IdCardDesignPolicy {
                 : new Chosen(saved.brandColour(), saved.logoPosition(), saved.fields(),
                         saved.staffFields().isEmpty() ? null : saved.staffFields(), saved.look(), saved.staffLook(),
                         saved.staffBrandColour(), saved.staffLogoPosition(), Boolean.TRUE.equals(saved.back()),
-                        Boolean.TRUE.equals(saved.staffBack()));
+                        Boolean.TRUE.equals(saved.staffBack()), saved.photoShape(), saved.staffPhotoShape(),
+                        saved.textSize(), saved.staffTextSize());
     }
 
     /** The school's cards: its saved design, or the default. */
@@ -262,8 +306,16 @@ public class IdCardDesignPolicy {
         BuiltInDesigns.Style style = new BuiltInDesigns.Style(colour,
                 String.format("#%02X%02X%02X", accent.getRed(), accent.getGreen(), accent.getBlue()),
                 IdCardTemplate.LogoPosition.HEADER_LEFT.name().equals(staff ? chosen.staffLogoPosition() : chosen.logoPosition()),
-                staff ? chosen.staffFields() : chosen.fields(), staff ? chosen.staffBack() : chosen.back());
-        return look == Look.MODERN_UPRIGHT ? BuiltInDesigns.upright(kind, style) : BuiltInDesigns.sideways(kind, style);
+                staff ? chosen.staffFields() : chosen.fields(), staff ? chosen.staffBack() : chosen.back(),
+                ROUND.equals(staff ? chosen.staffPhotoShape() : chosen.photoShape()),
+                LARGE.equals(staff ? chosen.staffTextSize() : chosen.textSize()));
+        CardLayout layout = switch (look) {
+            case MODERN_UPRIGHT -> BuiltInDesigns.upright(kind, style);
+            case MODERN_SIDEWAYS -> BuiltInDesigns.sideways(kind, style);
+            case OWN_PICTURE -> BuiltInDesigns.ownPicture(kind, style);
+            case CLASSIC -> null;
+        };
+        return layout == null ? null : BuiltInDesigns.shaped(layout, style);
     }
 
     /** A design as chosen, for a preview before it is saved, or a saved one. */

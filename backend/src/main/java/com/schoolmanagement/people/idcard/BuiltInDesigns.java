@@ -18,8 +18,53 @@ public final class BuiltInDesigns {
 
     public enum Kind { STUDENT, STAFF }
 
-    /** The school's choices for one kind of card. {@code details} are IdCardTemplate.Field names, in order. */
-    record Style(String colour, String accent, boolean logoLeft, List<String> details, boolean back) {
+    /**
+     * The school's choices for one kind of card. {@code details} are IdCardTemplate.Field names, in order.
+     * {@code roundPhoto} and {@code largeText} (2026-12-03): a round photo; the name and details a size larger.
+     */
+    record Style(String colour, String accent, boolean logoLeft, List<String> details, boolean back,
+                 boolean roundPhoto, boolean largeText) {
+
+        /** Square photo, normal text. */
+        Style(String colour, String accent, boolean logoLeft, List<String> details, boolean back) {
+            this(colour, accent, logoLeft, details, back, false, false);
+        }
+    }
+
+    /** How much larger "Large" text is: enough to read from further off, not so much a long name will not fit. */
+    static final double LARGE_TEXT = 1.15;
+
+    /** Layers whose text grows with "Large": the name, its line under it, and the details. */
+    private static final java.util.Set<String> GROWS = java.util.Set.of("Name", "Designation", "Class");
+
+    /**
+     * The photo shape and text size applied to a look (2026-12-03). A round photo is the largest circle that fits the
+     * photo's place, centred in it; large text is the name, the line under it and the details, 15% larger. The
+     * header, the back and everything else stay as they are.
+     */
+    static CardLayout shaped(CardLayout layout, Style style) {
+        if (!style.roundPhoto() && !style.largeText()) {
+            return layout;
+        }
+        List<Layer> front = layout.front().stream().map(layer -> shaped(layer, style)).toList();
+        return new CardLayout(layout.widthMm(), layout.heightMm(), layout.cornerMm(), layout.background(), front,
+                layout.back());
+    }
+
+    private static Layer shaped(Layer l, Style style) {
+        if (l.type() == Type.PHOTO && style.roundPhoto()) {
+            double side = Math.min(l.w(), l.h());
+            return new Layer(l.id(), l.type(), l.name(), l.x() + (l.w() - side) / 2, l.y() + (l.h() - side) / 2, side,
+                    side, l.text(), l.field(), l.fill(), l.stroke(), l.strokeWidth(), l.radius(), l.size(), l.color(),
+                    l.bold(), l.align(), "CIRCLE", l.hidden(), l.locked());
+        }
+        boolean detail = l.field() != null && FIELDS.containsValue(l.field());
+        if (style.largeText() && (l.type() == Type.TEXT || l.type() == Type.FIELD) && (GROWS.contains(l.name()) || detail)) {
+            return new Layer(l.id(), l.type(), l.name(), l.x(), l.y(), l.w(), l.h(), l.text(), l.field(), l.fill(),
+                    l.stroke(), l.strokeWidth(), l.radius(), l.size() * LARGE_TEXT, l.color(), l.bold(), l.align(),
+                    l.shape(), l.hidden(), l.locked());
+        }
+        return l;
     }
 
     private static final String INK = "#111827";
@@ -113,6 +158,41 @@ public final class BuiltInDesigns {
         }
         front.add(rect("Foot", 0, h - 2.5, w, 2.5, style.colour(), 0));
         return new CardLayout(w, h, 3, "#FFFFFF", front, style.back() ? sidewaysBack(w, h, staff, style) : null);
+    }
+
+    /**
+     * The school's own card picture (2026-12-03), standing: it fills the card, and the photo, the name and the details
+     * print on top, the name and details on white so they read on any picture. No QR code on a student card.
+     */
+    static CardLayout ownPicture(Kind kind, Style style) {
+        boolean staff = kind == Kind.STAFF;
+        double w = CardLayout.SHORT;
+        List<Layer> front = new ArrayList<>(List.of(
+                image(Type.PICTURE, "Card picture", 0, 0, w, CardLayout.LONG),
+                photo("Photo", (w - 24) / 2, 24, 24, 29, style.colour()),
+                rect("Name box", 3, 55, w - 6, staff || style.details().contains("CLASS_SECTION") ? 12 : 8, "#FFFFFF", 1.5),
+                field("Name", Field.NAME, 4, 56, w - 8, 6, 10, INK, true, "CENTER")));
+        List<String> rows = new ArrayList<>(style.details());
+        double top = 65;
+        if (staff) {
+            front.add(field("Designation", Field.DESIGNATION, 4, 61.5, w - 8, 4.5, 7, style.colour(), true, "CENTER"));
+            top = 68.5;
+        } else if (rows.remove("CLASS_SECTION")) {
+            front.add(field("Class", Field.CLASS_SECTION, 4, 61.5, w - 8, 4.5, 7, style.colour(), true, "CENTER"));
+            top = 68.5;
+        }
+        double foot = CardLayout.LONG - 3;
+        if (!rows.isEmpty()) {
+            double rowH = Math.min(4.6, (foot - top - 1.2) / rows.size());
+            front.add(rect("Details box", 3, top, w - 6, rows.size() * rowH + 1.2, "#FFFFFF", 1.5));
+            for (int i = 0; i < rows.size(); i++) {
+                double y = top + 0.6 + i * rowH;
+                front.add(label(rows.get(i), 5, y, 16, rowH - 0.2));
+                front.add(field(LABELS.get(rows.get(i)), FIELDS.get(rows.get(i)), 21, y, w - 26, rowH - 0.2, 6.5, INK,
+                        true, "LEFT"));
+            }
+        }
+        return new CardLayout(w, CardLayout.LONG, 3, "#FFFFFF", front, style.back() ? uprightBack(w, staff, style) : null);
     }
 
     /** The upright back: where to return a found card, the signature line, and on a staff card its QR code. */

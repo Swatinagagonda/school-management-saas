@@ -35,11 +35,12 @@ public class IdCardDesignController {
     public record PreviewRequest(String brandColour, String logoPosition, List<String> fields,
                                  List<String> staffFields, String look, String staffLook, String staffBrandColour,
                                  String staffLogoPosition, Boolean back, Boolean staffBack, Kind kind,
-                                 UUID studentId, UUID staffId, IdCardLayoutPdf.Side side) {
+                                 UUID studentId, UUID staffId, IdCardLayoutPdf.Side side, String photoShape,
+                                 String staffPhotoShape, String textSize, String staffTextSize) {
 
         Chosen chosen() {
             return new Chosen(brandColour, logoPosition, fields, staffFields, look, staffLook, staffBrandColour,
-                    staffLogoPosition, back, staffBack);
+                    staffLogoPosition, back, staffBack, photoShape, staffPhotoShape, textSize, staffTextSize);
         }
 
         BuiltInDesigns.Kind cardKind() {
@@ -82,6 +83,72 @@ public class IdCardDesignController {
                 .cacheControl(CacheControl.noStore())
                 .header("X-Content-Type-Options", "nosniff")
                 .body(picture.png());
+    }
+
+    @PostMapping(path = "/picture/{kind}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Set the school's own card picture for student or staff cards (PNG or JPEG, up to 2 MB)")
+    public ResponseEntity<DesignView> uploadPicture(@org.springframework.web.bind.annotation.PathVariable Kind kind,
+            @org.springframework.web.bind.annotation.RequestParam("file") org.springframework.web.multipart.MultipartFile file)
+            throws java.io.IOException {
+        return ResponseEntity.ok(service.uploadPicture(cardKind(kind), file.getBytes()));
+    }
+
+    @GetMapping("/picture/{kind}")
+    @Operation(summary = "The school's own card picture for student or staff cards")
+    public ResponseEntity<byte[]> picture(@org.springframework.web.bind.annotation.PathVariable Kind kind) {
+        return service.picture(cardKind(kind))
+                .map(p -> ResponseEntity.ok()
+                        .contentType(MediaType.parseMediaType(p.contentType()))
+                        .cacheControl(CacheControl.maxAge(java.time.Duration.ofDays(1)).cachePrivate())
+                        .header("X-Content-Type-Options", "nosniff")
+                        .body(p.content()))
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/picture/{kind}")
+    @Operation(summary = "Remove the school's own card picture; cards that used it print in Classic")
+    public ResponseEntity<DesignView> removePicture(@org.springframework.web.bind.annotation.PathVariable Kind kind) {
+        return ResponseEntity.ok(service.removePicture(cardKind(kind)));
+    }
+
+    @PostMapping(path = "/signature", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Set a signature for ID cards only (PNG or JPEG, up to 2 MB); without one, cards use the school profile's")
+    public ResponseEntity<DesignView> uploadSignature(
+            @org.springframework.web.bind.annotation.RequestParam("file") org.springframework.web.multipart.MultipartFile file)
+            throws java.io.IOException {
+        return ResponseEntity.ok(service.uploadSignature(file.getBytes()));
+    }
+
+    @GetMapping("/signature")
+    @Operation(summary = "The signature uploaded for ID cards")
+    public ResponseEntity<byte[]> signature() {
+        return service.signature()
+                .map(p -> ResponseEntity.ok()
+                        .contentType(MediaType.parseMediaType(p.contentType()))
+                        .cacheControl(CacheControl.maxAge(java.time.Duration.ofDays(1)).cachePrivate())
+                        .header("X-Content-Type-Options", "nosniff")
+                        .body(p.content()))
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/signature")
+    @Operation(summary = "Remove the ID card signature; cards use the school profile's signature again")
+    public ResponseEntity<DesignView> removeSignature() {
+        return ResponseEntity.ok(service.removeSignature());
+    }
+
+    private static BuiltInDesigns.Kind cardKind(Kind kind) {
+        return kind == Kind.STAFF ? BuiltInDesigns.Kind.STAFF : BuiltInDesigns.Kind.STUDENT;
+    }
+
+    /** "Make default" on a ready-made look: it prints for this kind of card, and no saved style does. */
+    public record DefaultLook(Kind kind, String look) {
+    }
+
+    @PostMapping("/default")
+    @Operation(summary = "A ready-made look prints for student or staff cards from now on, instead of any saved style")
+    public ResponseEntity<DesignView> makeLookDefault(@RequestBody DefaultLook request) {
+        return ResponseEntity.ok(service.makeLookDefault(cardKind(request.kind()), request.look()));
     }
 
     @PostMapping("/try-print")

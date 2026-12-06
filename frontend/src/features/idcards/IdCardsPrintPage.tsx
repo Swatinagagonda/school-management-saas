@@ -1,74 +1,164 @@
 import { useQuery } from '@tanstack/react-query'
-import { GraduationCap, Users } from 'lucide-react'
-import { useId, useState } from 'react'
-import { fetchSavedLooks, LOOK_LABELS, type IdCardLook } from '@/api/endpoints/idCardDesign'
+import { IdCard } from 'lucide-react'
+import { useId, useState, type ReactNode } from 'react'
+import { fetchClasses } from '@/api/endpoints/academics'
+import { fetchSavedLooks, LOOK_LABELS, VALID_FOR_LABELS, type IdCardLook, type ValidFor } from '@/api/endpoints/idCardDesign'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
-import { IdCardPreviewDialog, SectionIdCardsDialog } from '@/features/students/IdCards'
+import { IdCardPreviewDialog, type IdCardTarget } from '@/features/students/IdCards'
 
-const LOOKS: IdCardLook[] = ['CLASSIC', 'MODERN_UPRIGHT', 'MODERN_SIDEWAYS']
+const BASE_LOOKS: IdCardLook[] = ['CLASSIC', 'MODERN_UPRIGHT', 'MODERN_SIDEWAYS']
+const VALID_FOR: ValidFor[] = ['SESSION', 'ONE_YEAR', 'TWO_YEARS']
 
 /**
- * ID cards › Print (owner, 2026-11-30): student cards for a class and section, and every staff member's card, in
- * one place, with the same previews, PDFs and prints as the Students and Staff lists. A small Look dropdown on each
- * picks the look for this print; it starts on the look saved on the Design tab.
+ * ID cards › Print (owner, 2026-11-30; choices on the tab, 2026-12-03; side by side, 2026-12-05): a Student panel
+ * (Class, Section, Design, Valid for) and a Staff panel (Design, Valid for), side by side on a wide screen. Each
+ * Design lists the ready-made designs, then the school's own saved styles for that kind of card, the default marked
+ * and chosen to start. Then the same preview, PDF and print as the Students and Staff lists. "My own picture" is
+ * offered only when the school has one. Student cards never carry a QR code or barcode.
  */
 export function IdCardsPrintPage() {
   const { can } = useAuth()
-  const [students, setStudents] = useState(false)
-  const [staff, setStaff] = useState(false)
   const canStaff = can('staff:read')
   const saved = useQuery({ queryKey: ['id-cards', 'looks'], queryFn: fetchSavedLooks, staleTime: 60_000 })
-  // The saved looks, once known, are where the dropdowns start; a look picked here wins.
-  const [pickedStudentLook, setStudentLook] = useState<IdCardLook | null>(null)
-  const [pickedStaffLook, setStaffLook] = useState<IdCardLook | null>(null)
-  const studentLook: IdCardLook = pickedStudentLook ?? saved.data?.student ?? 'CLASSIC'
-  const staffLook: IdCardLook = pickedStaffLook ?? saved.data?.staff ?? 'CLASSIC'
+  const classes = useQuery({ queryKey: ['academics', 'classes'], queryFn: fetchClasses, staleTime: 5 * 60_000 })
+  const [classId, setClassId] = useState('')
+  const [sectionId, setSectionId] = useState('')
+  const [pickedStudentLook, setStudentLook] = useState<string | null>(null)
+  const [pickedStaffLook, setStaffLook] = useState<string | null>(null)
+  const [studentValid, setStudentValid] = useState<ValidFor>('SESSION')
+  const [staffValid, setStaffValid] = useState<ValidFor>('SESSION')
+  const [showing, setShowing] = useState<IdCardTarget | null>(null)
+
+  // A saved style that prints by default starts its Look; else the saved look does (2026-12-03).
+  const byDefault = (style?: string | null, look?: IdCardLook) => (style ? `STYLE:${style}` : look ?? 'CLASSIC')
+  const studentLook: string = pickedStudentLook ?? byDefault(saved.data?.studentStyle, saved.data?.student)
+  const staffLook: string = pickedStaffLook ?? byDefault(saved.data?.staffStyle, saved.data?.staff)
+  // The default is marked in the list, so the office knows which design prints unless they choose another.
+  const mark = (label: string, isDefault: boolean) => (isDefault ? `${label} (default)` : label)
+  const stylesOf = (kind: 'STUDENT' | 'STAFF', byDefault?: string | null) => (saved.data?.styles ?? [])
+    .filter((s) => s.kind === kind)
+    .map((s) => ({ value: `STYLE:${s.id}`, label: mark(s.name, s.id === byDefault) }))
+  const looksOf = (picture?: boolean, look?: IdCardLook, style?: string | null) =>
+    (picture ? [...BASE_LOOKS, 'OWN_PICTURE' as const] : BASE_LOOKS)
+      .map((l) => ({ value: l as string, label: mark(LOOK_LABELS[l], !style && l === (look ?? 'CLASSIC')) }))
+  const studentLooks = {
+    ready: looksOf(saved.data?.studentPicture, saved.data?.student, saved.data?.studentStyle),
+    mine: stylesOf('STUDENT', saved.data?.studentStyle),
+  }
+  const staffLooks = {
+    ready: looksOf(saved.data?.staffPicture, saved.data?.staff, saved.data?.staffStyle),
+    mine: stylesOf('STAFF', saved.data?.staffStyle),
+  }
+  const chosenClass = classes.data?.find((c) => c.id === classId)
+  const section = chosenClass?.sections.find((s) => s.id === sectionId)
 
   return (
     <PageContainer>
       <PageHeader title="ID cards" description="Print student and staff ID cards in the school's card design." />
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid items-start gap-4 md:grid-cols-2">
         <Card>
-          <CardHeader title="Student ID cards" description="Everyone studying in a class and section." />
-          <CardBody className="flex flex-wrap items-end gap-3">
-            <LookSelect label="Look" value={studentLook} onChange={setStudentLook} />
-            <Button leftIcon={<GraduationCap className="size-4" aria-hidden="true" />} onClick={() => setStudents(true)}>
-              Choose class and section
+          <CardHeader title="Student cards" description="Everyone studying in one class and section." />
+          <CardBody className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Choice label="Class">
+                {(id) => (
+                  <select id={id} className={fieldStyles} value={classId}
+                    onChange={(e) => { setClassId(e.target.value); setSectionId('') }}>
+                    <option value="">Choose a class</option>
+                    {(classes.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                )}
+              </Choice>
+              <Choice label="Section">
+                {(id) => (
+                  <select id={id} className={fieldStyles} value={sectionId} disabled={!chosenClass}
+                    onChange={(e) => setSectionId(e.target.value)}>
+                    <option value="">{chosenClass ? 'Choose a section' : 'Choose a class first'}</option>
+                    {(chosenClass?.sections ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select>
+                )}
+              </Choice>
+              <Choice label="Design">
+                {(id) => <LookSelect id={id} looks={studentLooks} value={studentLook} onChange={setStudentLook} />}
+              </Choice>
+              <Choice label="Valid for">
+                {(id) => <ValidSelect id={id} value={studentValid} onChange={setStudentValid} />}
+              </Choice>
+            </div>
+            <Button leftIcon={<IdCard className="size-4" aria-hidden="true" />} disabled={!section}
+              onClick={() => chosenClass && section && setShowing({
+                kind: 'section', id: section.id, label: `${chosenClass.name} ${section.name}`, look: studentLook, validFor: studentValid,
+              })}>
+              Print student cards
             </Button>
           </CardBody>
         </Card>
         {canStaff && (
           <Card>
-            <CardHeader title="Staff ID cards" description="Every active staff member, one card each." />
-            <CardBody className="flex flex-wrap items-end gap-3">
-              <LookSelect label="Look" value={staffLook} onChange={setStaffLook} />
-              <Button leftIcon={<Users className="size-4" aria-hidden="true" />} onClick={() => setStaff(true)}>
-                Staff ID cards
+            <CardHeader title="Staff cards" description="Everyone working here, those on leave included." />
+            <CardBody className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Choice label="Design">
+                  {(id) => <LookSelect id={id} looks={staffLooks} value={staffLook} onChange={setStaffLook} />}
+                </Choice>
+                <Choice label="Valid for">
+                  {(id) => <ValidSelect id={id} value={staffValid} onChange={setStaffValid} />}
+                </Choice>
+              </div>
+              <Button leftIcon={<IdCard className="size-4" aria-hidden="true" />}
+                onClick={() => setShowing({ kind: 'allStaff', look: staffLook, validFor: staffValid })}>
+                Print staff cards
               </Button>
             </CardBody>
           </Card>
         )}
       </div>
-      {students && (
-        <SectionIdCardsDialog initial={{ classId: '', sectionId: '' }} look={studentLook} onClose={() => setStudents(false)} />
-      )}
-      {staff && <IdCardPreviewDialog target={{ kind: 'allStaff', look: staffLook }} onClose={() => setStaff(false)} />}
+      {showing && <IdCardPreviewDialog target={showing} onClose={() => setShowing(null)} />}
     </PageContainer>
   )
 }
 
-function LookSelect({ label, value, onChange }: { label: string; value: IdCardLook; onChange: (look: IdCardLook) => void }) {
+function Choice({ label, children }: { label: string; children: (id: string) => ReactNode }) {
   const id = useId()
   return (
-    <div className="w-44">
-      <label htmlFor={id} className="mb-1 block text-xs font-medium text-ink-600">{label}</label>
-      <select id={id} className={`${fieldStyles} py-1.5`} value={value} onChange={(e) => onChange(e.target.value as IdCardLook)}>
-        {LOOKS.map((l) => <option key={l} value={l}>{LOOK_LABELS[l]}</option>)}
-      </select>
+    <div>
+      <label htmlFor={id} className="mb-1 block text-sm font-medium text-ink-700">{label}</label>
+      {children(id)}
     </div>
+  )
+}
+
+type Option = { value: string; label: string }
+
+/** The ready-made designs, then the school's saved styles ("STYLE:<id>"), each in its own group. */
+function LookSelect({ id, looks, value, onChange }: {
+  id: string
+  looks: { ready: Option[]; mine: Option[] }
+  value: string
+  onChange: (look: string) => void
+}) {
+  return (
+    <select id={id} className={fieldStyles} value={value} onChange={(e) => onChange(e.target.value)}>
+      <optgroup label="Ready-made designs">
+        {looks.ready.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
+      </optgroup>
+      {looks.mine.length > 0 && (
+        <optgroup label="My saved styles">
+          {looks.mine.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
+        </optgroup>
+      )}
+    </select>
+  )
+}
+
+function ValidSelect({ id, value, onChange }: { id: string; value: ValidFor; onChange: (valid: ValidFor) => void }) {
+  return (
+    <select id={id} className={fieldStyles} value={value} onChange={(e) => onChange(e.target.value as ValidFor)}>
+      {VALID_FOR.map((v) => <option key={v} value={v}>{VALID_FOR_LABELS[v]}</option>)}
+    </select>
   )
 }

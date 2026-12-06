@@ -52,7 +52,9 @@ public final class ImagePreparer {
         /** The school's logo: PNG, longest side at most 1000 px. */
         LOGO(1000, ImageType.PNG),
         /** The principal's signature: PNG, so a transparent background stays transparent. */
-        SIGNATURE(800, ImageType.PNG);
+        SIGNATURE(800, ImageType.PNG),
+        /** A school's own ID card picture (2026-12-03): PNG, so its colours stay exact; longest side 1400 px. */
+        CARD_PICTURE(1400, ImageType.PNG);
 
         private final int maxSide;
         private final ImageType output;

@@ -88,7 +88,7 @@ class IdCardLooksTest {
         assertThat(view.staffLook()).isEqualTo("CLASSIC");
         assertThat(view.back()).isFalse();
         assertThat(view.staffBrandColour()).isEqualTo(view.brandColour());
-        assertThat(view.choices().looks()).containsExactly("CLASSIC", "MODERN_UPRIGHT", "MODERN_SIDEWAYS");
+        assertThat(view.choices().looks()).containsExactly("CLASSIC", "MODERN_UPRIGHT", "MODERN_SIDEWAYS", "OWN_PICTURE");
         assertThat(pages(as(() -> cards.forStudent(asha.uuid()).pdf()))).isEqualTo(1);
     }
 
@@ -165,7 +165,7 @@ class IdCardLooksTest {
     @Test
     @DisplayName("the Print tab's look: the saved one by default, another for one print, a bad one refused")
     void lookPickedForOnePrint() throws IOException {
-        assertThat(as(cards::savedLooks)).isEqualTo(new IdCardService.SavedLooks("CLASSIC", "CLASSIC"));
+        assertThat(as(cards::savedLooks)).isEqualTo(new IdCardService.SavedLooks("CLASSIC", "CLASSIC", false, false, java.util.List.of(), null, null));
         as(() -> design.save(chosen("MODERN_UPRIGHT", true, "CLASSIC", false)));
         assertThat(as(cards::savedLooks).student()).isEqualTo("MODERN_UPRIGHT");
 

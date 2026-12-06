@@ -8,7 +8,7 @@ import java.util.List;
  * printed on one side only. Stored as JSON; the same shape the browser's designer edits.
  */
 public record CardLayout(double widthMm, double heightMm, double cornerMm, String background,
-                         List<Layer> front, List<Layer> back) {
+                         List<Layer> front, List<Layer> back, String font) {
 
     /** A PVC card standing up, as most school cards are: 54 x 85.6 mm (CR80). */
     public static final double SHORT = 53.98;
@@ -18,6 +18,14 @@ public record CardLayout(double widthMm, double heightMm, double cornerMm, Strin
         front = front == null ? List.of() : List.copyOf(front);
         back = back == null ? null : List.copyOf(back);
         background = background == null || background.isBlank() ? "#FFFFFF" : background;
+        // The typeface (2026-12-03): a PdfFonts.Family name; Noto Sans unless a card style chose another.
+        font = font == null || font.isBlank() ? "NOTO_SANS" : font;
+    }
+
+    /** A layout in Noto Sans, as every card was before the style editor's font choice. */
+    public CardLayout(double widthMm, double heightMm, double cornerMm, String background, List<Layer> front,
+                      List<Layer> back) {
+        this(widthMm, heightMm, cornerMm, background, front, back, null);
     }
 
     public boolean portrait() {
@@ -25,7 +33,7 @@ public record CardLayout(double widthMm, double heightMm, double cornerMm, Strin
     }
 
     public CardLayout withoutBack() {
-        return new CardLayout(widthMm, heightMm, cornerMm, background, front, null);
+        return new CardLayout(widthMm, heightMm, cornerMm, background, front, null, font);
     }
 
     /** One thing on a card. Which properties matter depends on the {@link Type}. */
@@ -57,7 +65,8 @@ public record CardLayout(double widthMm, double heightMm, double cornerMm, Strin
             boolean locked) {
     }
 
-    public enum Type { TEXT, FIELD, PHOTO, LOGO, SIGNATURE, RECT, CIRCLE, LINE, QR, BARCODE }
+    /** PICTURE (2026-12-03): the school's own card picture, filling its box; the details print on top. */
+    public enum Type { TEXT, FIELD, PHOTO, LOGO, SIGNATURE, RECT, CIRCLE, LINE, QR, BARCODE, PICTURE }
 
     /**
      * The details a card can show. On purpose there is no date of birth, admission number, parent or home address:

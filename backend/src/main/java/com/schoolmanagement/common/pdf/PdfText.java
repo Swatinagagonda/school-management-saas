@@ -35,11 +35,18 @@ public final class PdfText {
     private static final String ELLIPSIS = "…";
 
     private final PDDocument document;
+    private final PdfFonts.Family family;
     private final Map<Script, PDType0Font> hiddenRegular = new EnumMap<>(Script.class);
     private final Map<Script, PDType0Font> hiddenBold = new EnumMap<>(Script.class);
 
     public PdfText(PDDocument document) {
+        this(document, PdfFonts.Family.NOTO_SANS);
+    }
+
+    /** Text in this typeface (2026-12-03: an ID card style's font); Kannada and Devanagari in the same family. */
+    public PdfText(PDDocument document, PdfFonts.Family family) {
         this.document = document;
+        this.family = family;
     }
 
     /** How wide a line would be, in points. */
@@ -190,8 +197,8 @@ public final class PdfText {
         return runs;
     }
 
-    private static GlyphVector glyphs(Run run, float size, boolean bold) {
-        Font font = PdfFonts.awt(run.script(), bold, size);
+    private GlyphVector glyphs(Run run, float size, boolean bold) {
+        Font font = PdfFonts.awt(family, run.script(), bold, size);
         char[] chars = run.text().toCharArray();
         return font.layoutGlyphVector(CONTEXT, chars, 0, chars.length, Font.LAYOUT_LEFT_TO_RIGHT);
     }
@@ -271,7 +278,7 @@ public final class PdfText {
         if (font == null) {
             // PDFBox would join Devanagari letters itself, partly, and scramble the copied words:
             // this layer only needs each character as it is.
-            TrueTypeFont file = new TTFParser().parse(new RandomAccessReadBuffer(PdfFonts.file(script, bold)));
+            TrueTypeFont file = new TTFParser().parse(new RandomAccessReadBuffer(PdfFonts.file(family, script, bold)));
             file.setEnableGsub(false);
             font = PDType0Font.load(document, file, true);
             cache.put(script, font);
