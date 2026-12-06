@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/api/client'
 import * as api from '@/api/endpoints/idCardDesign'
 import type { IdCardDesignChoice, IdCardDesignView } from '@/api/endpoints/idCardDesign'
 import * as staffApi from '@/api/endpoints/staff'
@@ -388,5 +389,174 @@ describe('ID card design (2026-11-30)', () => {
     vi.mocked(api.fetchIdCardDesign).mockResolvedValue(view({ logo: 'LOW_QUALITY' }))
     renderPage()
     expect(await screen.findByText('The logo is small and may print blurry')).toBeInTheDocument()
+  })
+})
+
+describe('ID card design, easy flow step 7 (2026-12-06): clicking a design card', () => {
+  const PRIZE = { id: 'st-1', kind: 'STUDENT' as const, name: 'Prize day', options: { orientation: 'SIDEWAYS' as const } }
+
+  function EditorStandIn() {
+    const { id } = useParams()
+    return <p>Editor for {id}</p>
+  }
+
+  function renderWithEditor() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    return render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/id-cards/design']}>
+          <Routes>
+            <Route path="/id-cards/design" element={<IdCardDesignPage />} />
+            <Route path="/id-cards/design/styles/:id" element={<EditorStandIn />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  it("clicking a saved style's card opens it in the editor", async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([PRIZE])
+    renderWithEditor()
+    await user.click(await screen.findByTestId('style-card-st-1'))
+    expect(await screen.findByText('Editor for st-1')).toBeInTheDocument()
+  })
+
+  it('Try print, Make default, Rename and Delete on a saved style do only their own job, not open the editor', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([PRIZE])
+    vi.mocked(api.tryPrintIdCardStyle).mockResolvedValue(new Blob(['%PDF']))
+    vi.mocked(api.makeIdCardStyleDefault).mockResolvedValue(view({ studentStyle: 'st-1' }))
+    vi.mocked(api.deleteIdCardStyle).mockResolvedValue()
+    renderWithEditor()
+    await user.click(await screen.findByRole('button', { name: 'Try print Prize day' }))
+    await waitFor(() => expect(api.tryPrintIdCardStyle).toHaveBeenCalledWith('st-1'))
+    await user.click(screen.getByRole('button', { name: 'Make Prize day the default' }))
+    await waitFor(() => expect(api.makeIdCardStyleDefault).toHaveBeenCalledWith('st-1'))
+    await user.click(screen.getByRole('button', { name: 'Rename Prize day' }))
+    await user.click(screen.getByLabelText('New name for Prize day'))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: 'Delete Prize day' }))
+    await waitFor(() => expect(api.deleteIdCardStyle).toHaveBeenCalledWith('st-1'))
+    expect(screen.queryByText('Editor for st-1')).toBeNull()
+  })
+
+  it("keyboard: Tab to the style's name and press Enter to open the editor", async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([PRIZE])
+    renderWithEditor()
+    const open = await screen.findByRole('link', { name: 'Open Prize day in the editor' })
+    open.focus()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByText('Editor for st-1')).toBeInTheDocument()
+  })
+
+  it("clicking a ready-made design's card chooses it and shows it in the preview; its buttons do only their own job", async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.tryPrintIdCardDesign).mockResolvedValue(new Blob(['%PDF']))
+    renderWithEditor()
+    const card = await screen.findByTestId('look-card-MODERN_SIDEWAYS')
+    await user.click(card)
+    expect(screen.getByRole('radio', { name: /^Modern sideways/ })).toHaveAttribute('aria-checked', 'true')
+    await waitFor(() => expect(api.previewIdCardDesign).toHaveBeenLastCalledWith(
+      expect.objectContaining({ look: 'MODERN_SIDEWAYS' }), expect.anything()))
+    expect(screen.getByRole('heading', { name: 'Preview' }).closest('#id-card-preview')).not.toBeNull()
+
+    await user.click(screen.getByRole('radio', { name: /^Classic/ }))
+    await user.click(screen.getByRole('button', { name: 'Try print Modern upright' }))
+    await waitFor(() => expect(api.tryPrintIdCardDesign).toHaveBeenCalled())
+    expect(screen.getByRole('radio', { name: /^Classic/ })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('radio', { name: /^Modern upright/ })).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('keyboard: a ready-made design is chosen with Enter on its card', async () => {
+    const user = userEvent.setup()
+    renderWithEditor()
+    const radio = await screen.findByRole('radio', { name: /^Modern upright/ })
+    radio.focus()
+    await user.keyboard('{Enter}')
+    expect(radio).toHaveAttribute('aria-checked', 'true')
+  })
+})
+
+describe('ID card design, easy flow step 2 (2026-12-06): Copy and edit on a saved style', () => {
+  const PRIZE = { id: 'st-1', kind: 'STUDENT' as const, name: 'Prize day', options: { orientation: 'SIDEWAYS' as const, mainColour: '#7A1F2B' } }
+
+  function EditorStandIn() {
+    const { id } = useParams()
+    return <p>Editor for {id}</p>
+  }
+
+  function renderWithEditor() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    return render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/id-cards/design']}>
+          <Routes>
+            <Route path="/id-cards/design" element={<IdCardDesignPage />} />
+            <Route path="/id-cards/design/styles/:id" element={<EditorStandIn />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('one click saves a copy with the same kind and options under "X copy" and opens it in the editor', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([PRIZE])
+    vi.mocked(api.createIdCardStyle).mockResolvedValue({ ...PRIZE, id: 'st-9', name: 'Prize day copy' })
+    renderWithEditor()
+    await user.click(await screen.findByRole('button', { name: 'Copy and edit Prize day' }))
+    await waitFor(() => expect(api.createIdCardStyle).toHaveBeenCalledWith('STUDENT', 'Prize day copy', PRIZE.options))
+    expect(await screen.findByText('Editor for st-9')).toBeInTheDocument()
+    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('Saved as "Prize day copy"'))
+  })
+
+  it('takes the next free number; a copy of a copy is named from the original', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([
+      PRIZE, { ...PRIZE, id: 'st-2', name: 'Prize day copy' }, { ...PRIZE, id: 'st-3', name: 'Prize day copy 2' },
+      { ...PRIZE, id: 'st-4', name: 'Prize day copy 4' },
+    ])
+    vi.mocked(api.createIdCardStyle).mockResolvedValue({ ...PRIZE, id: 'st-9', name: 'Prize day copy 3' })
+    renderWithEditor()
+    await user.click(await screen.findByRole('button', { name: 'Copy and edit Prize day copy 2' }))
+    await waitFor(() => expect(api.createIdCardStyle).toHaveBeenCalledWith('STUDENT', 'Prize day copy 3', PRIZE.options))
+  })
+
+  it('a staff style is copied as a staff style; student names do not count against it', async () => {
+    const user = userEvent.setup()
+    const GALA = { id: 'sf-1', kind: 'STAFF' as const, name: 'Gala', options: { back: true } }
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([GALA, { ...PRIZE, id: 'st-5', name: 'Gala copy' }])
+    vi.mocked(api.createIdCardStyle).mockResolvedValue({ ...GALA, id: 'sf-9', name: 'Gala copy' })
+    renderWithEditor()
+    await user.click(await screen.findByRole('tab', { name: 'Staff cards' }))
+    await user.click(await screen.findByRole('button', { name: 'Copy and edit Gala' }))
+    await waitFor(() => expect(api.createIdCardStyle).toHaveBeenCalledWith('STAFF', 'Gala copy', GALA.options))
+  })
+
+  it('at 20 styles (student and staff together) it says so and creates nothing', async () => {
+    const user = userEvent.setup()
+    const many = Array.from({ length: 20 }, (_, i) => ({
+      ...PRIZE, id: `st-${i}`, kind: (i < 12 ? 'STUDENT' : 'STAFF') as 'STUDENT' | 'STAFF', name: `Style ${i}`,
+    }))
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue(many)
+    renderWithEditor()
+    await user.click(await screen.findByRole('button', { name: 'Copy and edit Style 0' }))
+    expect(screen.getByText('A school can keep up to 20 card styles. Delete one you no longer use, then try again.'))
+      .toBeInTheDocument()
+    expect(api.createIdCardStyle).not.toHaveBeenCalled()
+    expect(screen.queryByText(/Editor for/)).toBeNull()
+  })
+
+  it('if the server refuses (another person filled the last place), its message shows and nothing opens', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([PRIZE])
+    vi.mocked(api.createIdCardStyle).mockRejectedValue(new ApiError(422, 'BUSINESS_RULE' as never,
+      'A school can keep up to 20 card styles. Delete one you no longer use, then try again.'))
+    renderWithEditor()
+    await user.click(await screen.findByRole('button', { name: 'Copy and edit Prize day' }))
+    expect(await screen.findByText(/A school can keep up to 20 card styles/)).toBeInTheDocument()
+    expect(screen.queryByText(/Editor for/)).toBeNull()
   })
 })

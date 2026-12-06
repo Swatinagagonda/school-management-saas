@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,10 +7,10 @@ import * as academicsApi from '@/api/endpoints/academics'
 import * as designApi from '@/api/endpoints/idCardDesign'
 import { IdCardsPrintPage } from './IdCardsPrintPage'
 
-const auth = vi.hoisted(() => ({ permissions: [] as string[] }))
+const auth = vi.hoisted(() => ({ permissions: [] as string[], user: { id: 'u-1', schoolId: 'school-1' } }))
 
 vi.mock('@/features/auth/AuthProvider', () => ({
-  useAuth: () => ({ can: (p: string) => auth.permissions.includes(p) }),
+  useAuth: () => ({ can: (p: string) => auth.permissions.includes(p), user: auth.user }),
 }))
 vi.mock('@/api/endpoints/idCardDesign', async (original) => ({
   ...(await original<typeof import('@/api/endpoints/idCardDesign')>()),
@@ -32,6 +32,8 @@ function renderPage() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
+  auth.user = { id: 'u-1', schoolId: 'school-1' }
   auth.permissions = ['id_card:bulk', 'staff:read']
   vi.mocked(designApi.fetchSavedLooks).mockResolvedValue({ student: 'MODERN_UPRIGHT', staff: 'CLASSIC' })
   vi.mocked(academicsApi.fetchClasses).mockResolvedValue([
@@ -145,5 +147,76 @@ describe('ID cards › Print, step 8 (2026-12-05): Student and Staff panels side
     expect(screen.getByText('Preview of section Grade 5 A, look STYLE:st-1, valid SESSION')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Print staff cards' }))
     expect(screen.getByText(/Preview of allStaff\s*, look STYLE:st-2, valid SESSION/)).toBeInTheDocument()
+  })
+})
+
+describe('ID cards › Print remembers the last choices (2026-12-06)', () => {
+  const STYLES = {
+    student: 'CLASSIC' as const, staff: 'CLASSIC' as const,
+    styles: [{ id: 'st-1', kind: 'STUDENT' as const, name: 'Prize day' }, { id: 'st-2', kind: 'STAFF' as const, name: 'Staff gala' }],
+  }
+
+  async function choose() {
+    const user = userEvent.setup()
+    const view = renderAgain()
+    await vi.waitFor(() => expect(screen.getByRole('option', { name: 'Grade 5' })).toBeInTheDocument())
+    await vi.waitFor(() => expect(screen.getAllByRole('option', { name: 'Prize day' }).length).toBeGreaterThan(0))
+    await user.selectOptions(screen.getByLabelText('Class'), 'c5')
+    await user.selectOptions(screen.getByLabelText('Section'), 's5b')
+    const designs = screen.getAllByLabelText('Design')
+    await user.selectOptions(designs[0]!, 'STYLE:st-1')
+    await user.selectOptions(screen.getAllByLabelText('Valid for')[0]!, 'TWO_YEARS')
+    await user.selectOptions(designs[1]!, 'STYLE:st-2')
+    await user.selectOptions(screen.getAllByLabelText('Valid for')[1]!, 'ONE_YEAR')
+    view.unmount()
+  }
+
+  function renderAgain() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    return render(<QueryClientProvider client={client}><MemoryRouter><IdCardsPrintPage /></MemoryRouter></QueryClientProvider>)
+  }
+
+  it('opening the tab again brings back Class, Section, Design and Valid for, and stores nothing else', async () => {
+    vi.mocked(designApi.fetchSavedLooks).mockResolvedValue(STYLES)
+    await choose()
+    renderAgain()
+    await vi.waitFor(() => expect(screen.getByLabelText('Section')).toHaveValue('s5b'))
+    expect(screen.getByLabelText('Class')).toHaveValue('c5')
+    await vi.waitFor(() => expect(screen.getAllByLabelText('Design')[0]).toHaveValue('STYLE:st-1'))
+    expect(screen.getAllByLabelText('Design')[1]).toHaveValue('STYLE:st-2')
+    expect(screen.getAllByLabelText('Valid for')[0]).toHaveValue('TWO_YEARS')
+    expect(screen.getAllByLabelText('Valid for')[1]).toHaveValue('ONE_YEAR')
+    expect(screen.getByRole('button', { name: 'Print student cards' })).toBeEnabled()
+
+    expect(Object.keys(localStorage)).toEqual(['idcards:print:school-1:u-1'])
+    expect(Object.keys(JSON.parse(localStorage.getItem('idcards:print:school-1:u-1')!)).sort())
+      .toEqual(['classId', 'sectionId', 'staffLook', 'staffValid', 'studentLook', 'studentValid'])
+  })
+
+  it('a remembered class or style that is no longer there is skipped; the default design is used', async () => {
+    vi.mocked(designApi.fetchSavedLooks).mockResolvedValue({ ...STYLES, student: 'MODERN_UPRIGHT' })
+    localStorage.setItem('idcards:print:school-1:u-1', JSON.stringify({
+      classId: 'gone', sectionId: 'gone-a', studentLook: 'STYLE:deleted', studentValid: 'FOREVER', staffLook: '', staffValid: '',
+    }))
+    renderAgain()
+    await vi.waitFor(() => expect(screen.getByRole('option', { name: 'Grade 5' })).toBeInTheDocument())
+    expect(screen.getByLabelText('Class')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Print student cards' })).toBeDisabled()
+    await vi.waitFor(() => expect(screen.getAllByLabelText('Design')[0]).toHaveValue('MODERN_UPRIGHT'))
+    expect(screen.getAllByLabelText('Valid for')[0]).toHaveValue('SESSION')
+  })
+
+  it('each person and each school has their own; damaged storage starts fresh', async () => {
+    vi.mocked(designApi.fetchSavedLooks).mockResolvedValue(STYLES)
+    await choose()
+    auth.user = { id: 'u-2', schoolId: 'school-1' }
+    renderAgain()
+    await vi.waitFor(() => expect(screen.getByRole('option', { name: 'Grade 5' })).toBeInTheDocument())
+    expect(screen.getByLabelText('Class')).toHaveValue('')
+    cleanup()
+    localStorage.setItem('idcards:print:school-1:u-2', '{not json')
+    renderAgain()
+    await vi.waitFor(() => expect(screen.getByRole('option', { name: 'Grade 5' })).toBeInTheDocument())
+    expect(screen.getByLabelText('Class')).toHaveValue('')
   })
 })
