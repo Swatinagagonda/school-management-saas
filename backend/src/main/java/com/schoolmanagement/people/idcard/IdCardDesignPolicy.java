@@ -152,14 +152,36 @@ public class IdCardDesignPolicy {
         }
     }
 
-    /** What a child's card may show. */
+    /** A child's card's details as they always were: the default, and what "Reset to default" brings back. */
     static final List<String> STUDENT_FIELDS = names(IdCardTemplate.Field.CLASS_SECTION,
             IdCardTemplate.Field.ROLL_NUMBER, IdCardTemplate.Field.BLOOD_GROUP, IdCardTemplate.Field.VALID_TILL);
 
-    /** What a member of staff's card may show. Never their phone, address, date of birth, salary or Aadhaar. */
+    /**
+     * Everything a child's card may show (owner, 2026-12-06): the details above, then further ones from the child's
+     * own record and their parents', each off until the school turns it on. Never Aadhaar, religion or money.
+     */
+    static final List<String> STUDENT_CHOICES = java.util.stream.Stream.concat(STUDENT_FIELDS.stream(),
+            names(IdCardTemplate.Field.DATE_OF_BIRTH, IdCardTemplate.Field.ADMISSION_NUMBER, IdCardTemplate.Field.GENDER,
+                    IdCardTemplate.Field.STUDENT_PHONE, IdCardTemplate.Field.FATHER_NAME, IdCardTemplate.Field.MOTHER_NAME,
+                    IdCardTemplate.Field.PARENT_PHONE, IdCardTemplate.Field.EMERGENCY_CONTACT,
+                    IdCardTemplate.Field.HOME_ADDRESS, IdCardTemplate.Field.ACADEMIC_YEAR).stream()).toList();
+
+    /** The most details one card shows, so each stays readable. */
+    static final int MAX_DETAILS = 6;
+
+    /** A member of staff's card's details as they always were: the default, and what "Reset to default" brings back. */
     static final List<String> STAFF_FIELDS = names(IdCardTemplate.Field.EMPLOYEE_ID,
             IdCardTemplate.Field.DEPARTMENT, IdCardTemplate.Field.BLOOD_GROUP, IdCardTemplate.Field.JOINING_DATE,
             IdCardTemplate.Field.VALID_TILL);
+
+    /**
+     * Everything a member of staff's card may show (owner, 2026-12-06): the details above, then further ones from
+     * their record, each off until the school turns it on. Never salary, money or Aadhaar.
+     */
+    static final List<String> STAFF_CHOICES = java.util.stream.Stream.concat(STAFF_FIELDS.stream(),
+            names(IdCardTemplate.Field.DATE_OF_BIRTH, IdCardTemplate.Field.STAFF_PHONE, IdCardTemplate.Field.EMAIL,
+                    IdCardTemplate.Field.QUALIFICATION, IdCardTemplate.Field.STAFF_TYPE, IdCardTemplate.Field.HOME_ADDRESS,
+                    IdCardTemplate.Field.ACADEMIC_YEAR).stream()).toList();
 
     private static List<String> names(IdCardTemplate.Field... fields) {
         return Arrays.stream(fields).map(Enum::name).toList();
@@ -188,7 +210,7 @@ public class IdCardDesignPolicy {
     public Choices choices(School school) {
         return new Choices(COLOURS, true,
                 Arrays.stream(IdCardTemplate.LogoPosition.values()).map(Enum::name).toList(),
-                STUDENT_FIELDS, STAFF_FIELDS, Arrays.stream(Look.values()).map(Enum::name).toList());
+                STUDENT_CHOICES, STAFF_CHOICES, Arrays.stream(Look.values()).map(Enum::name).toList());
     }
 
     /** Refuses anything this school may not choose, saying what is wrong. Returns it tidied. */
@@ -266,6 +288,10 @@ public class IdCardDesignPolicy {
             if (!allowed.contains(field)) {
                 throw new BusinessRuleException("A " + whose + " card cannot show that detail.");
             }
+        }
+        if (fields.size() > MAX_DETAILS) {
+            throw new BusinessRuleException("A card can show up to " + MAX_DETAILS + " details, so each stays readable. "
+                    + "Untick one on " + whose + " cards, then try again.");
         }
         return fields;
     }

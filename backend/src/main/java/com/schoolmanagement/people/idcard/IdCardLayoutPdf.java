@@ -131,6 +131,9 @@ final class IdCardLayoutPdf {
         /** The school's own card picture, cropped to fill a box of one shape; made on first use. */
         PDImageXObject picture;
         float pictureShape;
+        /** The same for the back picture (2026-12-06). */
+        PDImageXObject backPicture;
+        float backPictureShape;
 
         Shared(PDDocument document, IdCardPdf.School school) throws IOException {
             this(document, school, com.schoolmanagement.common.pdf.PdfFonts.Family.NOTO_SANS);
@@ -214,7 +217,8 @@ final class IdCardLayoutPdf {
                     IdCardPdf.qr(page, card.qr(), x + (w - side) / 2, y + (h - side) / 2, side);
                 }
             }
-            case PICTURE -> picture(page, shared, x, y, w, h);
+            case PICTURE -> picture(page, shared, x, y, w, h, false);
+            case BACK_PICTURE -> picture(page, shared, x, y, w, h, true);
             case BARCODE -> {
                 String code = card.staff() ? card.details().get(IdCardTemplate.Field.EMPLOYEE_ID) : null;
                 if (code != null && !code.isBlank()) {
@@ -293,10 +297,12 @@ final class IdCardLayoutPdf {
 
     /** The person's photo, filling its frame (cropped to fit), round or square; a soft grey when there is none. */
     /** The school's own card picture, filling the box from its centre (like a photo), sharp at 300 dpi. */
-    private static void picture(PDPageContentStream page, Shared shared, float x, float y, float w, float h)
-            throws IOException {
-        if (shared.picture == null || shared.pictureShape != w / h) {
-            BufferedImage image = IdCardPdf.decode(shared.school.picture());
+    private static void picture(PDPageContentStream page, Shared shared, float x, float y, float w, float h,
+                                boolean back) throws IOException {
+        PDImageXObject made = back ? shared.backPicture : shared.picture;
+        float shape = back ? shared.backPictureShape : shared.pictureShape;
+        if (made == null || shape != w / h) {
+            BufferedImage image = IdCardPdf.decode(back ? shared.school.backPicture() : shared.school.picture());
             if (image == null) {
                 return;
             }
@@ -313,11 +319,17 @@ final class IdCardLayoutPdf {
             BufferedImage cropped = image.getSubimage((iw - cw) / 2, (ih - ch) / 2, cw, ch);
             int pw = Math.max(1, Math.round(w / MM / 25.4f * 300));
             int ph = Math.max(1, Math.round(h / MM / 25.4f * 300));
-            shared.picture = JPEGFactory.createFromImage(shared.document,
+            made = JPEGFactory.createFromImage(shared.document,
                     IdCardPdf.scaled(cropped, pw, ph, BufferedImage.TYPE_INT_RGB), 0.9f);
-            shared.pictureShape = want;
+            if (back) {
+                shared.backPicture = made;
+                shared.backPictureShape = want;
+            } else {
+                shared.picture = made;
+                shared.pictureShape = want;
+            }
         }
-        page.drawImage(shared.picture, x, y, w, h);
+        page.drawImage(made, x, y, w, h);
     }
 
     private static void photo(PDPageContentStream page, Shared shared, Layer layer, byte[] bytes,
@@ -399,6 +411,15 @@ final class IdCardLayoutPdf {
     }
 
     /** The details, as each FIELD layer prints them. */
+    /** A child's further details (2026-12-06), printed only when the school chose them. */
+    private static final List<Field> STUDENT_MORE = List.of(Field.DATE_OF_BIRTH, Field.ADMISSION_NUMBER, Field.GENDER,
+            Field.STUDENT_PHONE, Field.FATHER_NAME, Field.MOTHER_NAME, Field.PARENT_PHONE, Field.EMERGENCY_CONTACT,
+            Field.HOME_ADDRESS);
+
+    /** A member of staff's further details (2026-12-06), printed only when the school chose them. */
+    private static final List<Field> STAFF_MORE = List.of(Field.DATE_OF_BIRTH, Field.STAFF_PHONE, Field.EMAIL,
+            Field.QUALIFICATION, Field.STAFF_TYPE, Field.HOME_ADDRESS);
+
     static Map<Field, String> values(IdCardPdf.School school, IdCardPdf.Card card) {
         Map<Field, String> values = new EnumMap<>(Field.class);
         put(values, Field.SCHOOL_NAME, school.name());
@@ -413,10 +434,17 @@ final class IdCardLayoutPdf {
             put(values, Field.EMPLOYEE_ID, details.get(IdCardTemplate.Field.EMPLOYEE_ID));
             put(values, Field.DEPARTMENT, details.get(IdCardTemplate.Field.DEPARTMENT));
             put(values, Field.JOINING_DATE, details.get(IdCardTemplate.Field.JOINING_DATE));
+            for (Field more : STAFF_MORE) {
+                put(values, more, details.get(IdCardTemplate.Field.valueOf(more.name())));
+            }
         } else {
             put(values, Field.CLASS_SECTION, details.get(IdCardTemplate.Field.CLASS_SECTION));
             put(values, Field.ROLL_NUMBER, details.get(IdCardTemplate.Field.ROLL_NUMBER));
+            for (Field more : STUDENT_MORE) {
+                put(values, more, details.get(IdCardTemplate.Field.valueOf(more.name())));
+            }
         }
+        put(values, Field.ACADEMIC_YEAR, school.session());
         put(values, Field.BLOOD_GROUP, details.get(IdCardTemplate.Field.BLOOD_GROUP));
         return values;
     }

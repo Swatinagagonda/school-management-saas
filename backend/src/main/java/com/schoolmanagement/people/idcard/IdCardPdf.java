@@ -59,7 +59,13 @@ final class IdCardPdf {
 
     /** What the card needs from the school. */
     record School(String name, String address, String phone, byte[] logo, byte[] signature,
-                  String session, LocalDate validTill, byte[] picture) {
+                  String session, LocalDate validTill, byte[] picture, byte[] backPicture) {
+
+        /** Without a back picture (2026-12-06). */
+        School(String name, String address, String phone, byte[] logo, byte[] signature, String session,
+               LocalDate validTill, byte[] picture) {
+            this(name, address, phone, logo, signature, session, validTill, picture, null);
+        }
 
         /** Without the school's own card picture. */
         School(String name, String address, String phone, byte[] logo, byte[] signature, String session,
@@ -371,6 +377,7 @@ final class IdCardPdf {
         for (IdCardTemplate.Field field : card.staff() ? design.staffFields() : design.fields()) {
             String value = field == IdCardTemplate.Field.VALID_TILL
                     ? (school.validTill() == null ? null : DAY.format(school.validTill()))
+                    : field == IdCardTemplate.Field.ACADEMIC_YEAR ? school.session()
                     : card.details().get(field);
             if (value != null) {
                 rows.add(new String[] {field.label, value});

@@ -32,6 +32,9 @@ import java.util.List;
  * @param staffStyle     the same for staff cards
  * @param cardSignature  the storage key of a signature uploaded for ID cards only (2026-12-05); null: the cards use the
  *                       principal's signature from the school's profile
+ * @param studentBackPicture the storage key of the school's own picture for the back of student cards (2026-12-06);
+ *                       null for none
+ * @param staffBackPicture   the same for staff cards
  */
 public record IdCardDesign(
         String brandColour,
@@ -55,7 +58,9 @@ public record IdCardDesign(
         String staffTextSize,
         String studentStyle,
         String staffStyle,
-        String cardSignature
+        String cardSignature,
+        String studentBackPicture,
+        String staffBackPicture
 ) {
     public IdCardDesign {
         fields = fields == null ? List.of() : List.copyOf(fields);
@@ -106,6 +111,36 @@ public record IdCardDesign(
         this(brandColour, logoPosition, fields, staffFields, changedById, changedByName, changedAt, look, staffLook,
                 staffBrandColour, staffLogoPosition, back, staffBack, studentPicture, staffPicture, photoShape,
                 staffPhotoShape, textSize, staffTextSize, studentStyle, staffStyle, null);
+    }
+
+    /** A design as saved before the back pictures (2026-12-06). */
+    public IdCardDesign(String brandColour, String logoPosition, List<String> fields, List<String> staffFields,
+                        Long changedById, String changedByName, Instant changedAt, String look, String staffLook,
+                        String staffBrandColour, String staffLogoPosition, Boolean back, Boolean staffBack,
+                        String studentPicture, String staffPicture, String photoShape, String staffPhotoShape,
+                        String textSize, String staffTextSize, String studentStyle, String staffStyle,
+                        String cardSignature) {
+        this(brandColour, logoPosition, fields, staffFields, changedById, changedByName, changedAt, look, staffLook,
+                staffBrandColour, staffLogoPosition, back, staffBack, studentPicture, staffPicture, photoShape,
+                staffPhotoShape, textSize, staffTextSize, studentStyle, staffStyle, cardSignature, null, null);
+    }
+
+    /** The back picture for this kind of card ("STUDENT" or "STAFF"), or null. */
+    public String backPictureFor(String kind) {
+        return "STAFF".equals(kind) ? staffBackPicture : studentBackPicture;
+    }
+
+    /** This design with the back pictures of {@code kept} (they are uploaded and removed on their own). */
+    public IdCardDesign withBackPicturesOf(IdCardDesign kept) {
+        return withBackPictures(kept == null ? null : kept.studentBackPicture(), kept == null ? null : kept.staffBackPicture());
+    }
+
+    /** This design with these back pictures. */
+    public IdCardDesign withBackPictures(String student, String staff) {
+        return new IdCardDesign(brandColour, logoPosition, fields, staffFields, changedById, changedByName, changedAt,
+                look, staffLook, staffBrandColour, staffLogoPosition, back, staffBack, studentPicture, staffPicture,
+                photoShape, staffPhotoShape, textSize, staffTextSize, studentStyle, staffStyle, cardSignature, student,
+                staff);
     }
 
     /** The saved style that prints for this kind of card ("STUDENT" or "STAFF"), or null. */

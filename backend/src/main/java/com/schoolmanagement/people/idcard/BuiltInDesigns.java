@@ -73,15 +73,31 @@ public final class BuiltInDesigns {
     private static final String PALE = "#D6E2F3";
 
     /** The details' labels, short enough for the card. */
-    private static final Map<String, String> LABELS = Map.of(
-            "CLASS_SECTION", "CLASS", "ROLL_NUMBER", "ROLL NO", "BLOOD_GROUP", "BLOOD",
-            "VALID_TILL", "VALID TILL", "EMPLOYEE_ID", "EMP ID", "DEPARTMENT", "DEPT",
-            "JOINING_DATE", "JOINED");
+    private static final Map<String, String> LABELS = Map.ofEntries(
+            Map.entry("CLASS_SECTION", "CLASS"), Map.entry("ROLL_NUMBER", "ROLL NO"), Map.entry("BLOOD_GROUP", "BLOOD"),
+            Map.entry("VALID_TILL", "VALID TILL"), Map.entry("EMPLOYEE_ID", "EMP ID"), Map.entry("DEPARTMENT", "DEPT"),
+            Map.entry("JOINING_DATE", "JOINED"),
+            // A child's further details (2026-12-06), off until chosen.
+            Map.entry("DATE_OF_BIRTH", "BORN"), Map.entry("ADMISSION_NUMBER", "ADM NO"), Map.entry("GENDER", "GENDER"),
+            Map.entry("STUDENT_PHONE", "PHONE"), Map.entry("FATHER_NAME", "FATHER"), Map.entry("MOTHER_NAME", "MOTHER"),
+            Map.entry("PARENT_PHONE", "PARENT PH"), Map.entry("EMERGENCY_CONTACT", "EMERGENCY"),
+            Map.entry("HOME_ADDRESS", "ADDRESS"), Map.entry("ACADEMIC_YEAR", "YEAR"),
+            // A member of staff's further details (2026-12-06), off until chosen.
+            Map.entry("STAFF_PHONE", "PHONE"), Map.entry("EMAIL", "EMAIL"), Map.entry("QUALIFICATION", "QUALIF."),
+            Map.entry("STAFF_TYPE", "TYPE"));
 
-    private static final Map<String, Field> FIELDS = Map.of(
-            "CLASS_SECTION", Field.CLASS_SECTION, "ROLL_NUMBER", Field.ROLL_NUMBER, "BLOOD_GROUP", Field.BLOOD_GROUP,
-            "VALID_TILL", Field.VALID_TILL, "EMPLOYEE_ID", Field.EMPLOYEE_ID, "DEPARTMENT", Field.DEPARTMENT,
-            "JOINING_DATE", Field.JOINING_DATE);
+    private static final Map<String, Field> FIELDS = Map.ofEntries(
+            Map.entry("CLASS_SECTION", Field.CLASS_SECTION), Map.entry("ROLL_NUMBER", Field.ROLL_NUMBER),
+            Map.entry("BLOOD_GROUP", Field.BLOOD_GROUP), Map.entry("VALID_TILL", Field.VALID_TILL),
+            Map.entry("EMPLOYEE_ID", Field.EMPLOYEE_ID), Map.entry("DEPARTMENT", Field.DEPARTMENT),
+            Map.entry("JOINING_DATE", Field.JOINING_DATE),
+            Map.entry("DATE_OF_BIRTH", Field.DATE_OF_BIRTH), Map.entry("ADMISSION_NUMBER", Field.ADMISSION_NUMBER),
+            Map.entry("GENDER", Field.GENDER), Map.entry("STUDENT_PHONE", Field.STUDENT_PHONE),
+            Map.entry("FATHER_NAME", Field.FATHER_NAME), Map.entry("MOTHER_NAME", Field.MOTHER_NAME),
+            Map.entry("PARENT_PHONE", Field.PARENT_PHONE), Map.entry("EMERGENCY_CONTACT", Field.EMERGENCY_CONTACT),
+            Map.entry("HOME_ADDRESS", Field.HOME_ADDRESS), Map.entry("ACADEMIC_YEAR", Field.ACADEMIC_YEAR),
+            Map.entry("STAFF_PHONE", Field.STAFF_PHONE), Map.entry("EMAIL", Field.EMAIL),
+            Map.entry("QUALIFICATION", Field.QUALIFICATION), Map.entry("STAFF_TYPE", Field.STAFF_TYPE));
 
     private BuiltInDesigns() {
     }

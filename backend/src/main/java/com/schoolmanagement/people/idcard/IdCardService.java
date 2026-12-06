@@ -215,9 +215,30 @@ public class IdCardService {
                 .toList();
         return enrolled.stream().filter(e -> e.getStudent().getPhotoUrl() != null).findFirst()
                 .or(() -> enrolled.stream().findFirst())
-                .map(e -> card(e.getStudent(), e))
-                .orElse(new IdCardPdf.Card("Student Name", "Class – Section", "1", "B+", null));
+                .map(e -> card(e.getStudent(), e, true))
+                .orElse(new IdCardPdf.Card("Student Name", null, sampleDetails(), null, false));
     }
+
+    /** A made-up member of staff, when the school has none yet. */
+    private static IdCardPdf.Card sampleStaffCard() {
+        java.util.Map<IdCardTemplate.Field, String> details = new java.util.EnumMap<>(SAMPLE_STAFF_MORE);
+        details.put(IdCardTemplate.Field.EMPLOYEE_ID, "EMP-001");
+        details.put(IdCardTemplate.Field.DEPARTMENT, "Science");
+        details.put(IdCardTemplate.Field.BLOOD_GROUP, "O+");
+        details.put(IdCardTemplate.Field.JOINING_DATE, "01-06-2024");
+        return new IdCardPdf.Card("Staff Name", "Teacher", details, null, true);
+    }
+
+    /** A made-up child's details, when the school has no children yet. */
+    private static java.util.Map<IdCardTemplate.Field, String> sampleDetails() {
+        java.util.Map<IdCardTemplate.Field, String> details = new java.util.EnumMap<>(SAMPLE_MORE);
+        details.put(IdCardTemplate.Field.CLASS_SECTION, "Class – Section");
+        details.put(IdCardTemplate.Field.ROLL_NUMBER, "1");
+        details.put(IdCardTemplate.Field.BLOOD_GROUP, "B+");
+        return details;
+    }
+
+    private final com.schoolmanagement.people.guardian.StudentGuardianRepository guardians;
 
     private final StudentRepository students;
     private final SectionRepository sections;
@@ -236,7 +257,9 @@ public class IdCardService {
                          AcademicSessionRepository sessions, SchoolRepository schools, FileStorage files,
                          IdCardDesignPolicy designs, StaffRepository staffRepository, StaffCardLinks cardLinks,
                          com.schoolmanagement.platform.school.SchoolClock clock, IdCardStyleRepository styles,
-                         tools.jackson.databind.ObjectMapper json) {
+                         tools.jackson.databind.ObjectMapper json,
+                         com.schoolmanagement.people.guardian.StudentGuardianRepository guardians) {
+        this.guardians = guardians;
         this.clock = clock;
         this.styles = styles;
         this.json = json;
@@ -483,13 +506,16 @@ public class IdCardService {
         byte[] picture = Optional.ofNullable(design == null ? null : design.pictureFor(kind.name()))
                 .flatMap(key -> files.read(schoolId, key))
                 .orElse(null);
+        byte[] backPicture = Optional.ofNullable(design == null ? null : design.backPictureFor(kind.name()))
+                .flatMap(key -> files.read(schoolId, key))
+                .orElse(null);
         java.time.LocalDate validTill = switch (validFor == null ? ValidFor.SESSION : validFor) {
             case SESSION -> parts.validTill();
             case ONE_YEAR -> clock.today().plusYears(1);
             case TWO_YEARS -> clock.today().plusYears(2);
         };
         return new IdCardPdf.School(parts.name(), parts.address(), parts.phone(), parts.logo(), parts.signature(),
-                parts.session(), validTill, picture);
+                parts.session(), validTill, picture, backPicture);
     }
 
     private IdCardPdf.Card sample(BuiltInDesigns.Kind kind) {
@@ -500,12 +526,8 @@ public class IdCardService {
         List<Staff> working = working();
         return working.stream().filter(s -> s.getPhotoUrl() != null).findFirst()
                 .or(() -> working.stream().findFirst())
-                .map(this::card)
-                .orElse(IdCardPdf.Card.staff("Staff Name", "Teacher", Map.of(
-                        IdCardTemplate.Field.EMPLOYEE_ID, Optional.of("EMP-001"),
-                        IdCardTemplate.Field.DEPARTMENT, Optional.of("Science"),
-                        IdCardTemplate.Field.BLOOD_GROUP, Optional.of("O+"),
-                        IdCardTemplate.Field.JOINING_DATE, Optional.of("01-06-2024")), null));
+                .map(this::sampleCard)
+                .orElse(sampleStaffCard());
     }
 
     // =====================================================================
@@ -536,17 +558,113 @@ public class IdCardService {
         byte[] photo = Optional.ofNullable(member.getPhotoUrl())
                 .flatMap(key -> files.read(TenantContext.require(), key))
                 .orElse(null);
+        // Their further details (2026-12-06), each printed only if the school chose it.
+        details.put(IdCardTemplate.Field.DATE_OF_BIRTH, Optional.ofNullable(member.getDateOfBirth()).map(DAY::format));
+        details.put(IdCardTemplate.Field.STAFF_PHONE, Optional.ofNullable(blankToNull(member.getPhone())));
+        details.put(IdCardTemplate.Field.EMAIL, Optional.ofNullable(blankToNull(member.getEmail())));
+        details.put(IdCardTemplate.Field.QUALIFICATION, Optional.ofNullable(blankToNull(member.getQualification())));
+        details.put(IdCardTemplate.Field.STAFF_TYPE, Optional.ofNullable(member.getStaffType()).map(t -> switch (t.name()) {
+            case "TEACHING" -> "Teaching";
+            case "NON_TEACHING" -> "Non-teaching";
+            default -> t.name().charAt(0) + t.name().substring(1).toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
+        }));
+        details.put(IdCardTemplate.Field.HOME_ADDRESS, Optional.ofNullable(blankToNull(String.join(", ",
+                Stream.of(member.getAddress(), member.getCity()).filter(p -> p != null && !p.isBlank())
+                        .map(String::strip).toList()))));
         return IdCardPdf.Card.staff(name(member), blankToNull(member.getDesignation()), details, photo,
                 cardLinks.forCard(member));
     }
 
+    /** A sample staff card for a preview: the real member's name and photo, made-up further details. */
+    private IdCardPdf.Card sampleCard(Staff member) {
+        IdCardPdf.Card real = card(member);
+        java.util.Map<IdCardTemplate.Field, String> details = new java.util.EnumMap<>(IdCardTemplate.Field.class);
+        details.putAll(real.details());
+        details.putAll(SAMPLE_STAFF_MORE);
+        return new IdCardPdf.Card(real.name(), real.subtitle(), details, real.photo(), true, real.qr());
+    }
+
+    /** Made-up further details for a preview's sample staff card. */
+    private static final java.util.Map<IdCardTemplate.Field, String> SAMPLE_STAFF_MORE = java.util.Map.of(
+            IdCardTemplate.Field.DATE_OF_BIRTH, "20-05-1988", IdCardTemplate.Field.STAFF_PHONE, "98450 00002",
+            IdCardTemplate.Field.EMAIL, "teacher@example.com", IdCardTemplate.Field.QUALIFICATION, "M.Sc., B.Ed.",
+            IdCardTemplate.Field.STAFF_TYPE, "Teaching", IdCardTemplate.Field.HOME_ADDRESS, "4 Temple Street, Mysuru");
+
     private IdCardPdf.Card card(Student student, Enrollment now) {
+        return card(student, now, false);
+    }
+
+    /**
+     * A child's card. The further details (2026-12-06) come from the child's record and their parents': the father
+     * and mother by relationship; the parent phone from the main contact; the emergency contact from the parent marked
+     * so, else the main contact. Each prints only if the school chose it. A sample for a preview gets made-up further
+     * details, never the real child's.
+     */
+    private IdCardPdf.Card card(Student student, Enrollment now, boolean sample) {
         String placed = now == null ? null : now.getSchoolClass().getName() + " – " + now.getSection().getName();
         String roll = now == null ? null : blankToNull(now.getRollNumber());
         byte[] photo = Optional.ofNullable(student.getPhotoUrl())
                 .flatMap(key -> files.read(TenantContext.require(), key))
                 .orElse(null);
-        return new IdCardPdf.Card(name(student), placed, roll, blankToNull(student.getBloodGroup()), photo);
+        java.util.Map<IdCardTemplate.Field, String> details = new java.util.EnumMap<>(IdCardTemplate.Field.class);
+        put(details, IdCardTemplate.Field.CLASS_SECTION, placed);
+        put(details, IdCardTemplate.Field.ROLL_NUMBER, roll);
+        put(details, IdCardTemplate.Field.BLOOD_GROUP, blankToNull(student.getBloodGroup()));
+        if (sample) {
+            details.putAll(SAMPLE_MORE);
+        } else {
+            more(details, student);
+        }
+        return new IdCardPdf.Card(name(student), null, details, photo, false);
+    }
+
+    /** Made-up further details for a preview's sample card. */
+    private static final java.util.Map<IdCardTemplate.Field, String> SAMPLE_MORE = java.util.Map.of(
+            IdCardTemplate.Field.DATE_OF_BIRTH, "15-08-2014", IdCardTemplate.Field.ADMISSION_NUMBER, "ADM-2024-017",
+            IdCardTemplate.Field.GENDER, "Female", IdCardTemplate.Field.STUDENT_PHONE, "98450 00000",
+            IdCardTemplate.Field.FATHER_NAME, "Ramesh Kumar", IdCardTemplate.Field.MOTHER_NAME, "Lakshmi Kumar",
+            IdCardTemplate.Field.PARENT_PHONE, "98450 00001",
+            IdCardTemplate.Field.EMERGENCY_CONTACT, "Lakshmi Kumar (Mother) 98450 00001",
+            IdCardTemplate.Field.HOME_ADDRESS, "12 Lake Road, Mysuru");
+
+    private void more(java.util.Map<IdCardTemplate.Field, String> details, Student student) {
+        put(details, IdCardTemplate.Field.DATE_OF_BIRTH,
+                student.getDateOfBirth() == null ? null : DAY.format(student.getDateOfBirth()));
+        put(details, IdCardTemplate.Field.ADMISSION_NUMBER, blankToNull(student.getAdmissionNumber()));
+        put(details, IdCardTemplate.Field.GENDER, student.getGender() == null ? null
+                : student.getGender().name().charAt(0) + student.getGender().name().substring(1).toLowerCase(java.util.Locale.ROOT));
+        put(details, IdCardTemplate.Field.STUDENT_PHONE, blankToNull(student.getPhone()));
+        put(details, IdCardTemplate.Field.HOME_ADDRESS, blankToNull(String.join(", ",
+                Stream.of(student.getAddress(), student.getCity()).filter(p -> p != null && !p.isBlank())
+                        .map(String::strip).toList())));
+        List<com.schoolmanagement.people.guardian.StudentGuardian> parents = guardians.findByStudentId(student.getId())
+                .stream().filter(g -> !g.getGuardian().isDeleted()).toList();
+        parents.stream().filter(g -> g.getRelationship() == com.schoolmanagement.people.guardian.Relationship.FATHER)
+                .findFirst().ifPresent(g -> put(details, IdCardTemplate.Field.FATHER_NAME, g.getGuardian().fullName()));
+        parents.stream().filter(g -> g.getRelationship() == com.schoolmanagement.people.guardian.Relationship.MOTHER)
+                .findFirst().ifPresent(g -> put(details, IdCardTemplate.Field.MOTHER_NAME, g.getGuardian().fullName()));
+        Optional<com.schoolmanagement.people.guardian.StudentGuardian> main = parents.stream()
+                .filter(com.schoolmanagement.people.guardian.StudentGuardian::isPrimary).findFirst()
+                .or(() -> parents.stream().findFirst());
+        main.ifPresent(g -> put(details, IdCardTemplate.Field.PARENT_PHONE, blankToNull(g.getGuardian().getPhone())));
+        parents.stream().filter(com.schoolmanagement.people.guardian.StudentGuardian::isEmergencyContact).findFirst()
+                .or(() -> main)
+                .ifPresent(g -> put(details, IdCardTemplate.Field.EMERGENCY_CONTACT, emergency(g)));
+    }
+
+    /** "Lakshmi Kumar (Mother) 98450 12345": who to call, and how. */
+    private static String emergency(com.schoolmanagement.people.guardian.StudentGuardian g) {
+        String relation = g.getRelationship() == null ? null : g.getRelationship().name().charAt(0)
+                + g.getRelationship().name().substring(1).toLowerCase(java.util.Locale.ROOT);
+        String phone = blankToNull(g.getGuardian().getPhone());
+        String who = g.getGuardian().fullName() + (relation == null ? "" : " (" + relation + ")");
+        return phone == null ? who : who + " " + phone;
+    }
+
+    private static void put(java.util.Map<IdCardTemplate.Field, String> details, IdCardTemplate.Field field, String value) {
+        if (value != null && !value.isBlank()) {
+            details.put(field, value.strip());
+        }
     }
 
     /** The school as its cards need it, and the design they are drawn in (its own, or the default). */

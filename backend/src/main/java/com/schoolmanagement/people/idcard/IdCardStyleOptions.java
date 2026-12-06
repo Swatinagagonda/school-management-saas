@@ -27,6 +27,10 @@ import java.util.List;
  * @param back             print a back side
  * @param backDetails      the back's parts, in order: RETURN_ADDRESS, PHONE, SIGNATURE_LINE, RULES
  * @param backLines        up to 2 lines of the school's own words on the back
+ * @param backBackground   PLAIN or PICTURE: the back on the school's own back picture (2026-12-06); plain unless
+ *                         chosen, so styles saved before print as they did
+ * @param pictureHeader    on the school's own picture, print the school's name and logo in white at the top
+ *                         (2026-12-06); off unless chosen, so styles saved before print as they did
  */
 public record IdCardStyleOptions(
         String orientation,
@@ -49,7 +53,9 @@ public record IdCardStyleOptions(
         String border,
         Boolean back,
         List<String> backDetails,
-        List<String> backLines
+        List<String> backLines,
+        Boolean pictureHeader,
+        String backBackground
 ) {
     public IdCardStyleOptions {
         orientation = orDefault(orientation, "UPRIGHT");
@@ -73,6 +79,32 @@ public record IdCardStyleOptions(
         back = Boolean.TRUE.equals(back);
         backDetails = backDetails == null ? List.of() : List.copyOf(backDetails);
         backLines = backLines == null ? List.of() : List.copyOf(backLines);
+        pictureHeader = Boolean.TRUE.equals(pictureHeader);
+        backBackground = orDefault(backBackground, "PLAIN");
+    }
+
+    /** Options as saved before the back picture (2026-12-06): a plain back. */
+    public IdCardStyleOptions(String orientation, String mainColour, String secondColour, String textColour,
+                              String backgroundColour, String background, String font, List<String> details,
+                              List<String> customLines, String photoShape, String photoSize, String photoPosition,
+                              Boolean photoBorder, String logoPosition, String logoSize, Boolean signature,
+                              String corners, String border, Boolean back, List<String> backDetails,
+                              List<String> backLines, Boolean pictureHeader) {
+        this(orientation, mainColour, secondColour, textColour, backgroundColour, background, font, details,
+                customLines, photoShape, photoSize, photoPosition, photoBorder, logoPosition, logoSize, signature,
+                corners, border, back, backDetails, backLines, pictureHeader, null);
+    }
+
+    /** Options as saved before the picture's school name and logo (2026-12-06): without them. */
+    public IdCardStyleOptions(String orientation, String mainColour, String secondColour, String textColour,
+                              String backgroundColour, String background, String font, List<String> details,
+                              List<String> customLines, String photoShape, String photoSize, String photoPosition,
+                              Boolean photoBorder, String logoPosition, String logoSize, Boolean signature,
+                              String corners, String border, Boolean back, List<String> backDetails,
+                              List<String> backLines) {
+        this(orientation, mainColour, secondColour, textColour, backgroundColour, background, font, details,
+                customLines, photoShape, photoSize, photoPosition, photoBorder, logoPosition, logoSize, signature,
+                corners, border, back, backDetails, backLines, null);
     }
 
     private static String orDefault(String value, String fallback) {

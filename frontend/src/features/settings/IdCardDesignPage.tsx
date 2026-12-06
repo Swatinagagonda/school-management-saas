@@ -14,14 +14,18 @@ import {
   makeIdCardLookDefault,
   makeIdCardStyleDefault,
   previewIdCardDesign,
+  removeIdCardBackPicture,
   removeIdCardPicture,
   resetIdCardDesign,
   saveIdCardDesign,
   tryPrintIdCardDesign,
   tryPrintIdCardStyle,
+  uploadIdCardBackPicture,
   uploadIdCardPicture,
   type IdCardDesignChoice,
   type IdCardDesignView,
+  MAX_CARD_DETAILS,
+  PRIVATE_DETAILS,
   type IdCardField,
   type IdCardKind,
   type IdCardLook,
@@ -55,6 +59,20 @@ const FIELD_LABELS: Record<IdCardField, string> = {
   JOINING_DATE: 'Date of joining',
   BLOOD_GROUP: 'Blood group',
   VALID_TILL: 'Valid till',
+  DATE_OF_BIRTH: 'Date of birth',
+  ADMISSION_NUMBER: 'Admission number',
+  GENDER: 'Gender',
+  STUDENT_PHONE: "Student's phone",
+  FATHER_NAME: "Father's name",
+  MOTHER_NAME: "Mother's name",
+  PARENT_PHONE: 'Parent phone',
+  EMERGENCY_CONTACT: 'Emergency contact',
+  HOME_ADDRESS: 'Home address',
+  ACADEMIC_YEAR: 'Academic year',
+  STAFF_PHONE: 'Phone',
+  EMAIL: 'Email',
+  QUALIFICATION: 'Qualification',
+  STAFF_TYPE: 'Teaching or non-teaching',
 }
 
 type Person = { id: string; name: string }
@@ -403,15 +421,18 @@ const PICTURE_MAX = 2 * 1024 * 1024
  * The server checks it again, re-saves it without hidden data and keeps it with the school's own files. Once there,
  * the "My own picture" look can be chosen; removing it puts cards that used it back to Classic.
  */
-function OwnPicture({ kind, url, onChanged, onError }: {
+function OwnPicture({ kind, url, onChanged, onError, back = false }: {
   kind: IdCardKind
   url: string | null
   onChanged: (view: IdCardDesignView) => void
   onError: (message: string | null) => void
+  /** The picture for the back of the card (2026-12-06), with the same checks. */
+  back?: boolean
 }) {
   const confirm = useConfirm()
   const toast = useToast()
   const whose = kind === 'STAFF' ? 'staff' : 'student'
+  const what = back ? `${whose} back picture` : `${whose} card picture`
   const image = useQuery({
     queryKey: ['image', url],
     queryFn: () => fetchImageDataUrl(url!),
@@ -420,17 +441,19 @@ function OwnPicture({ kind, url, onChanged, onError }: {
     retry: false,
   })
   const upload = useMutation({
-    mutationFn: (file: File) => uploadIdCardPicture(kind, file),
+    mutationFn: (file: File) => (back ? uploadIdCardBackPicture(kind, file) : uploadIdCardPicture(kind, file)),
     onSuccess: (view) => {
-      toast.success(`Your ${whose} card picture is saved. Choose "My own picture" to use it.`)
+      toast.success(back
+        ? `Your ${what} is saved. In a card style's Back side, choose "My back picture" to use it.`
+        : `Your ${what} is saved. Choose "My own picture" to use it.`)
       onChanged(view)
     },
     onError: (err) => onError(errorText(err, 'The picture could not be saved.')),
   })
   const remove = useMutation({
-    mutationFn: () => removeIdCardPicture(kind),
+    mutationFn: () => (back ? removeIdCardBackPicture(kind) : removeIdCardPicture(kind)),
     onSuccess: (view) => {
-      toast.success(`Your ${whose} card picture is removed.`)
+      toast.success(`Your ${what} is removed.`)
       onChanged(view)
     },
     onError: (err) => onError(errorText(err, 'The picture could not be removed.')),
@@ -440,11 +463,11 @@ function OwnPicture({ kind, url, onChanged, onError }: {
     onError(null)
     if (!file) return
     if (!PICTURE_TYPES.includes(file.type)) {
-      onError('The card picture must be a PNG or JPEG.')
+      onError(back ? 'The back picture must be a PNG or JPEG.' : 'The card picture must be a PNG or JPEG.')
       return
     }
     if (file.size > PICTURE_MAX) {
-      onError('The card picture must be 2 MB or smaller.')
+      onError(back ? 'The back picture must be 2 MB or smaller.' : 'The card picture must be 2 MB or smaller.')
       return
     }
     upload.mutate(file)
@@ -452,8 +475,8 @@ function OwnPicture({ kind, url, onChanged, onError }: {
 
   async function onRemove() {
     if (!(await confirm({
-      title: `Remove your ${whose} card picture?`,
-      description: 'Cards that use it print in Classic from now on.',
+      title: `Remove your ${what}?`,
+      description: back ? 'Backs that use it print plain from now on.' : 'Cards that use it print in Classic from now on.',
       confirmLabel: 'Remove',
       tone: 'danger',
     }))) return
@@ -463,27 +486,30 @@ function OwnPicture({ kind, url, onChanged, onError }: {
 
   return (
     <fieldset>
-      <legend className="mb-2 text-sm font-medium text-ink-800">Use my own card picture</legend>
+      <legend className="mb-2 text-sm font-medium text-ink-800">{back ? 'Use my own back picture' : 'Use my own card picture'}</legend>
       <div className="flex flex-wrap items-center gap-3">
         {url && image.data && (
-          <img src={image.data} alt={`Your ${whose} card picture`} className="h-24 w-auto rounded-md border border-ink-200" />
+          <img src={image.data} alt={`Your ${what}`} className="h-24 w-auto rounded-md border border-ink-200" />
         )}
         <label className={cn('inline-flex cursor-pointer items-center gap-2 rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm font-medium text-ink-700 hover:bg-ink-50',
           upload.isPending && 'pointer-events-none opacity-60')}>
           <ImageUp className="size-4" aria-hidden="true" />
           {upload.isPending ? 'Saving…' : url ? 'Change picture' : 'Upload picture'}
-          <input type="file" accept="image/png,image/jpeg" className="sr-only" aria-label={`Upload your ${whose} card picture`}
+          <input type="file" accept="image/png,image/jpeg" className="sr-only" aria-label={`Upload your ${what}`}
             onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = '' }} />
         </label>
         {url && (
           <Button size="sm" variant="ghost" onClick={() => void onRemove()} isLoading={remove.isPending}
+            aria-label={back ? `Remove your ${what}` : undefined}
             leftIcon={<Trash2 className="size-4" aria-hidden="true" />}>
             Remove
           </Button>
         )}
       </div>
       <p className="mt-1.5 text-xs text-ink-600">
-        PNG or JPEG, up to 2 MB, shaped like a standing card. The photo, name and details print on top.
+        {back
+          ? 'PNG or JPEG, up to 2 MB, the same shape as the card. The words on the back print on a white box on top; without it, the back is plain.'
+          : 'PNG or JPEG, up to 2 MB, shaped like a standing card. The photo, name and details print on top.'}
       </p>
     </fieldset>
   )
@@ -694,6 +720,9 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
               onChanged={updated} onError={setError} />
 
             <OwnPicture kind={kind} url={pictureUrl ?? null} onChanged={updated} onError={setError} />
+
+            <OwnPicture back kind={kind} url={(kind === 'STAFF' ? saved.staffBackPictureUrl : saved.studentBackPictureUrl) ?? null}
+              onChanged={updated} onError={setError} />
 
 
             <fieldset>
@@ -909,6 +938,7 @@ function DetailBoxes({ legend, note, options, chosen, onToggle }: {
             <input
               type="checkbox"
               checked={chosen.includes(f)}
+              disabled={!chosen.includes(f) && chosen.length >= MAX_CARD_DETAILS}
               onChange={(e) => onToggle(f, e.target.checked)}
               className="size-4"
             />
@@ -918,6 +948,12 @@ function DetailBoxes({ legend, note, options, chosen, onToggle }: {
       </div>
       {chosen.length === 0 && (
         <p className="mt-2 text-sm text-danger-700" role="alert">Keep at least one detail on the card.</p>
+      )}
+      {chosen.length >= MAX_CARD_DETAILS && (
+        <p className="mt-2 text-xs text-ink-600">A card shows up to {MAX_CARD_DETAILS} details. Untick one to choose another.</p>
+      )}
+      {options.some((f) => PRIVATE_DETAILS.includes(f)) && (
+        <p className="mt-1 text-xs text-ink-600">Phone numbers, email and addresses start off: anyone who finds a lost card can read them.</p>
       )}
     </fieldset>
   )

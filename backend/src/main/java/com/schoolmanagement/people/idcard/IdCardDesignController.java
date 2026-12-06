@@ -137,6 +137,32 @@ public class IdCardDesignController {
         return ResponseEntity.ok(service.removeSignature());
     }
 
+    @PostMapping(path = "/back-picture/{kind}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Set the school's own picture for the back of student or staff cards (PNG or JPEG, up to 2 MB)")
+    public ResponseEntity<DesignView> uploadBackPicture(@org.springframework.web.bind.annotation.PathVariable Kind kind,
+            @org.springframework.web.bind.annotation.RequestParam("file") org.springframework.web.multipart.MultipartFile file)
+            throws java.io.IOException {
+        return ResponseEntity.ok(service.uploadBackPicture(cardKind(kind), file.getBytes()));
+    }
+
+    @GetMapping("/back-picture/{kind}")
+    @Operation(summary = "The school's own picture for the back of student or staff cards")
+    public ResponseEntity<byte[]> backPicture(@org.springframework.web.bind.annotation.PathVariable Kind kind) {
+        return service.backPicture(cardKind(kind))
+                .map(p -> ResponseEntity.ok()
+                        .contentType(MediaType.parseMediaType(p.contentType()))
+                        .cacheControl(CacheControl.maxAge(java.time.Duration.ofDays(1)).cachePrivate())
+                        .header("X-Content-Type-Options", "nosniff")
+                        .body(p.content()))
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/back-picture/{kind}")
+    @Operation(summary = "Remove the back picture; backs that used it print plain")
+    public ResponseEntity<DesignView> removeBackPicture(@org.springframework.web.bind.annotation.PathVariable Kind kind) {
+        return ResponseEntity.ok(service.removeBackPicture(cardKind(kind)));
+    }
+
     private static BuiltInDesigns.Kind cardKind(Kind kind) {
         return kind == Kind.STAFF ? BuiltInDesigns.Kind.STAFF : BuiltInDesigns.Kind.STUDENT;
     }

@@ -5,6 +5,17 @@ export type IdCardField =
   | 'CLASS_SECTION' | 'ROLL_NUMBER'
   | 'EMPLOYEE_ID' | 'DEPARTMENT' | 'JOINING_DATE'
   | 'BLOOD_GROUP' | 'VALID_TILL'
+  // A child's further details (2026-12-06): each off until the school turns it on.
+  | 'DATE_OF_BIRTH' | 'ADMISSION_NUMBER' | 'GENDER' | 'STUDENT_PHONE' | 'FATHER_NAME' | 'MOTHER_NAME'
+  | 'PARENT_PHONE' | 'EMERGENCY_CONTACT' | 'HOME_ADDRESS' | 'ACADEMIC_YEAR'
+  // A member of staff's further details (2026-12-06), with date of birth, address and year above.
+  | 'STAFF_PHONE' | 'EMAIL' | 'QUALIFICATION' | 'STAFF_TYPE'
+
+/** The most details one card shows, so each stays readable (2026-12-06); the server says the same. */
+export const MAX_CARD_DETAILS = 6
+/** Details anyone who finds a lost card can read: phone numbers and addresses. */
+export const PRIVATE_DETAILS: IdCardField[] = ['STUDENT_PHONE', 'PARENT_PHONE', 'EMERGENCY_CONTACT', 'HOME_ADDRESS',
+  'STAFF_PHONE', 'EMAIL']
 export type IdCardLogoPosition = 'HEADER_RIGHT' | 'HEADER_LEFT'
 /** How a card looks (2026-11-30): Classic, front only; or a Modern look, which may also print a back. */
 export type IdCardLook = 'CLASSIC' | 'MODERN_UPRIGHT' | 'MODERN_SIDEWAYS' | 'OWN_PICTURE'
@@ -57,6 +68,9 @@ export interface IdCardDesignView extends IdCardDesignChoice {
   staffStyle?: string | null
   /** A signature uploaded for ID cards only (2026-12-05): where it is fetched, or null (the profile's prints). */
   cardSignatureUrl?: string | null
+  /** The school's own back pictures (2026-12-06): where each is fetched, or null when there is none. */
+  studentBackPictureUrl?: string | null
+  staffBackPictureUrl?: string | null
 }
 
 export async function fetchIdCardDesign(): Promise<IdCardDesignView> {
@@ -134,6 +148,10 @@ export interface IdCardStyleOptions {
   back?: boolean
   backDetails?: ('RETURN_ADDRESS' | 'PHONE' | 'SIGNATURE_LINE' | 'RULES')[]
   backLines?: string[]
+  /** On the school's own picture: the school's name and logo in white at the top (2026-12-06). */
+  pictureHeader?: boolean
+  /** The back: plain, or the school's own back picture (2026-12-06). */
+  backBackground?: 'PLAIN' | 'PICTURE'
 }
 
 export interface IdCardStyle {
@@ -236,6 +254,22 @@ export async function uploadIdCardSignature(file: File): Promise<IdCardDesignVie
 /** Removes it; the cards print the principal's signature from the school's profile again. */
 export async function removeIdCardSignature(): Promise<IdCardDesignView> {
   const { data } = await apiClient.delete<IdCardDesignView>('/settings/id-card-design/signature')
+  return data
+}
+
+/** The school's own picture for the back of student or staff cards (2026-12-06): PNG or JPEG, up to 2 MB. */
+export async function uploadIdCardBackPicture(kind: IdCardKind, file: File): Promise<IdCardDesignView> {
+  const form = new FormData()
+  form.append('file', file)
+  const { data } = await apiClient.post<IdCardDesignView>(`/settings/id-card-design/back-picture/${kind}`, form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  return data
+}
+
+/** Removes it; backs that used it print plain. */
+export async function removeIdCardBackPicture(kind: IdCardKind): Promise<IdCardDesignView> {
+  const { data } = await apiClient.delete<IdCardDesignView>(`/settings/id-card-design/back-picture/${kind}`)
   return data
 }
 
