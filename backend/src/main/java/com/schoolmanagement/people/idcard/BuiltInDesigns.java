@@ -23,11 +23,17 @@ public final class BuiltInDesigns {
      * {@code roundPhoto} and {@code largeText} (2026-12-03): a round photo; the name and details a size larger.
      */
     record Style(String colour, String accent, boolean logoLeft, List<String> details, boolean back,
-                 boolean roundPhoto, boolean largeText) {
+                 boolean roundPhoto, boolean largeText, boolean nameOwnLine) {
+
+        /** The school name beside the logo, as before 2026-12-06. */
+        Style(String colour, String accent, boolean logoLeft, List<String> details, boolean back,
+              boolean roundPhoto, boolean largeText) {
+            this(colour, accent, logoLeft, details, back, roundPhoto, largeText, false);
+        }
 
         /** Square photo, normal text. */
         Style(String colour, String accent, boolean logoLeft, List<String> details, boolean back) {
-            this(colour, accent, logoLeft, details, back, false, false);
+            this(colour, accent, logoLeft, details, back, false, false, false);
         }
     }
 
@@ -109,12 +115,19 @@ public final class BuiltInDesigns {
         double nameX = style.logoLeft() ? 15.5 : 3;
         List<Layer> front = new ArrayList<>(List.of(
                 rect("Band", 0, 0, w, 23, style.colour(), 0),
-                rect("Band edge", 0, 23, w, 1.2, style.accent(), 0),
-                image(Type.LOGO, "Logo", logoX, 3, 11, 11),
-                field("School name", Field.SCHOOL_NAME, nameX, 3, w - 18.5, 9, 8.5, "#FFFFFF", true, "LEFT"),
-                text("Card title", staff ? "STAFF IDENTITY CARD" : "STUDENT IDENTITY CARD", nameX, 13, w - 18.5, 5,
-                        5.5, PALE, true, "LEFT"),
-                field("Session", Field.SESSION, 3, 17, w - 6, 4.5, 5.5, PALE, false, style.logoLeft() ? "RIGHT" : "LEFT"),
+                rect("Band edge", 0, 23, w, 1.2, style.accent(), 0)));
+        if (style.nameOwnLine()) {
+            front.addAll(nameOnItsOwnLine(w, staff, "#FFFFFF", PALE));
+        } else {
+            front.addAll(List.of(
+                    image(Type.LOGO, "Logo", logoX, 3, 11, 11),
+                    field("School name", Field.SCHOOL_NAME, nameX, 3, w - 18.5, 9, 8.5, "#FFFFFF", true, "LEFT"),
+                    text("Card title", staff ? "STAFF IDENTITY CARD" : "STUDENT IDENTITY CARD", nameX, 13, w - 18.5, 5,
+                            5.5, PALE, true, "LEFT"),
+                    field("Session", Field.SESSION, 3, 17, w - 6, 4.5, 5.5, PALE, false,
+                            style.logoLeft() ? "RIGHT" : "LEFT")));
+        }
+        front.addAll(List.of(
                 photo("Photo", (w - 24) / 2, 27, 24, 29, style.colour()),
                 field("Name", Field.NAME, 3, 57.5, w - 6, 6.5, 10, INK, true, "CENTER")));
         List<String> rows = new ArrayList<>(style.details());
@@ -209,6 +222,20 @@ public final class BuiltInDesigns {
             }
         }
         return new CardLayout(w, CardLayout.LONG, 3, "#FFFFFF", front, style.back() ? uprightBack(w, staff, style) : null);
+    }
+
+    /**
+     * The school name on its own line, larger (owner, 2026-12-06), at the top of an upright card: a small logo centred
+     * at the top, the school's name across the card's full width (on two lines when long), then the card's title and
+     * the session on one line. All within the top 22.6 mm, so the photo and everything under it stay where they are.
+     */
+    static List<Layer> nameOnItsOwnLine(double w, boolean staff, String nameColour, String smallColour) {
+        return List.of(
+                image(Type.LOGO, "Logo", (w - 9) / 2, 1.8, 9, 9),
+                field("School name", Field.SCHOOL_NAME, 3, 11.2, w - 6, 7.2, 8.5, nameColour, true, "CENTER"),
+                text("Card title", staff ? "STAFF IDENTITY CARD" : "STUDENT IDENTITY CARD", 3, 18.6, w - 6, 4, 5,
+                        smallColour, true, "LEFT"),
+                field("Session", Field.SESSION, 3, 18.6, w - 6, 4, 5, smallColour, false, "RIGHT"));
     }
 
     /** The upright back: where to return a found card, the signature line, and on a staff card its QR code. */

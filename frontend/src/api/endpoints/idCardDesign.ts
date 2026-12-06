@@ -41,7 +41,12 @@ export interface IdCardDesignChoice {
   staffPhotoShape?: IdCardPhotoShape
   textSize?: IdCardTextSize
   staffTextSize?: IdCardTextSize
+  /** Where the school name goes on an upright card (2026-12-06): beside the logo, or on its own line, larger. */
+  schoolName?: IdCardSchoolName
+  staffSchoolName?: IdCardSchoolName
 }
+
+export type IdCardSchoolName = 'BESIDE' | 'OWN_LINE'
 
 export type IdCardPhotoShape = 'SQUARE' | 'ROUND'
 export type IdCardTextSize = 'NORMAL' | 'LARGE'
@@ -120,7 +125,7 @@ export interface SavedLooks {
   studentPicture?: boolean
   staffPicture?: boolean
   /** The school's saved card styles (2026-12-03): offered on the Print tab as "STYLE:<id>". */
-  styles?: { id: string; kind: IdCardKind; name: string }[]
+  styles?: { id: string; kind: IdCardKind; name: string; pictureMissing?: boolean }[]
   studentStyle?: string | null
   staffStyle?: string | null
 }
@@ -152,6 +157,8 @@ export interface IdCardStyleOptions {
   pictureHeader?: boolean
   /** The back: plain, or the school's own back picture (2026-12-06). */
   backBackground?: 'PLAIN' | 'PICTURE'
+  /** On an upright card: the school name beside the logo, or on its own line, larger (2026-12-06). */
+  schoolName?: IdCardSchoolName
 }
 
 export interface IdCardStyle {
@@ -223,6 +230,20 @@ export async function tryPrintIdCardStyle(id: string): Promise<Blob> {
 export async function makeIdCardLookDefault(kind: IdCardKind, look: IdCardLook): Promise<IdCardDesignView> {
   const { data } = await apiClient.post<IdCardDesignView>('/settings/id-card-design/default', { kind, look })
   return data
+}
+
+/**
+ * The front of a made-up sample card in a design (2026-12-06), for the Print tab: a ready-made design or
+ * "STYLE:<id>". A data: URL for an <img>.
+ */
+export async function fetchLookPreview(kind: IdCardKind, look: string): Promise<string> {
+  const { data } = await apiClient.get<Blob>('/id-cards/looks/preview', { params: { kind, look }, responseType: 'blob' })
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error ?? new Error('Could not read the preview'))
+    reader.readAsDataURL(data)
+  })
 }
 
 export async function fetchSavedLooks(): Promise<SavedLooks> {

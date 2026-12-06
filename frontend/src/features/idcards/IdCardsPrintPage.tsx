@@ -2,9 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import { IdCard } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 import { fetchClasses } from '@/api/endpoints/academics'
-import { fetchSavedLooks, LOOK_LABELS, VALID_FOR_LABELS, type IdCardLook, type ValidFor } from '@/api/endpoints/idCardDesign'
+import { fetchLookPreview, fetchSavedLooks, LOOK_LABELS, VALID_FOR_LABELS, type IdCardLook, type ValidFor } from '@/api/endpoints/idCardDesign'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
+import { Alert } from '@/components/ui/Alert'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
@@ -62,12 +63,15 @@ export function IdCardsPrintPage() {
   const studentLook: string = offered(pickedStudentLook, studentLooks)
     ?? byDefault(saved.data?.studentStyle, saved.data?.student)
   const staffLook: string = offered(pickedStaffLook, staffLooks) ?? byDefault(saved.data?.staffStyle, saved.data?.staff)
+  // A chosen style whose own picture was removed prints without it (2026-12-06): say so before printing.
+  const missing = (look: string) => look.startsWith('STYLE:')
+    && Boolean(saved.data?.styles?.find((s) => `STYLE:${s.id}` === look)?.pictureMissing)
   const chosenClass = classes.data?.find((c) => c.id === classId)
   const section = chosenClass?.sections.find((s) => s.id === sectionId)
 
   return (
     <PageContainer>
-      <PageHeader title="ID cards" description="Print student and staff ID cards in the school's card design." />
+      <PageHeader title="ID card management" description="Print student and staff ID cards in the school's card design." />
       <div className="grid items-start gap-4 md:grid-cols-2">
         <Card>
           <CardHeader title="Student cards" description="Everyone studying in one class and section." />
@@ -104,6 +108,8 @@ export function IdCardsPrintPage() {
                   onChange={(valid) => { setStudentValid(valid); remember({ studentValid: valid }) }} />}
               </Choice>
             </div>
+            {missing(studentLook) && <PictureMissing />}
+            <DesignPreview kind="STUDENT" look={studentLook} ready={saved.isSuccess} />
             <Button leftIcon={<IdCard className="size-4" aria-hidden="true" />} disabled={!section}
               onClick={() => chosenClass && section && setShowing({
                 kind: 'section', id: section.id, label: `${chosenClass.name} ${section.name}`, look: studentLook, validFor: studentValid,
@@ -126,6 +132,8 @@ export function IdCardsPrintPage() {
                     onChange={(valid) => { setStaffValid(valid); remember({ staffValid: valid }) }} />}
                 </Choice>
               </div>
+              {missing(staffLook) && <PictureMissing />}
+              <DesignPreview kind="STAFF" look={staffLook} ready={saved.isSuccess} />
               <Button leftIcon={<IdCard className="size-4" aria-hidden="true" />}
                 onClick={() => setShowing({ kind: 'allStaff', look: staffLook, validFor: staffValid })}>
                 Print staff cards
@@ -136,6 +144,37 @@ export function IdCardsPrintPage() {
       </div>
       {showing && <IdCardPreviewDialog target={showing} onClose={() => setShowing(null)} />}
     </PageContainer>
+  )
+}
+
+/** A small sample card in the chosen design (2026-12-06), so the right design is printed. Made up, never a real person. */
+function DesignPreview({ kind, look, ready }: { kind: 'STUDENT' | 'STAFF'; look: string; ready: boolean }) {
+  const picture = useQuery({
+    queryKey: ['id-cards', 'look-preview', kind, look],
+    queryFn: () => fetchLookPreview(kind, look),
+    enabled: ready,
+    staleTime: 60_000,
+    retry: false,
+  })
+  if (picture.isError) return null
+  return (
+    <div className="flex items-center gap-3 rounded-lg border border-ink-100 bg-ink-50/60 p-2">
+      {picture.data
+        ? <img src={picture.data} alt={`A sample ${kind === 'STAFF' ? 'staff' : 'student'} card in this design`}
+            className="h-28 w-auto rounded border border-ink-200 bg-white" data-fixed-colors />
+        : <div className="h-28 w-20 animate-pulse rounded bg-ink-100" aria-hidden="true" />}
+      <p className="text-xs text-ink-600">A made-up sample card in this design: the front, as it will print.</p>
+    </div>
+  )
+}
+
+/** A chosen style needs the school's own picture, which was removed. */
+function PictureMissing() {
+  return (
+    <Alert tone="warning">
+      This style uses your own card picture, which was removed, so it prints without it. Upload the picture again on
+      the Design page, or choose another design.
+    </Alert>
   )
 }
 
@@ -164,7 +203,7 @@ function LookSelect({ id, looks, value, onChange }: {
         {looks.ready.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
       </optgroup>
       {looks.mine.length > 0 && (
-        <optgroup label="My saved styles">
+        <optgroup label="Your card styles">
           {looks.mine.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
         </optgroup>
       )}

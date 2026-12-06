@@ -35,6 +35,9 @@ import java.util.List;
  * @param studentBackPicture the storage key of the school's own picture for the back of student cards (2026-12-06);
  *                       null for none
  * @param staffBackPicture   the same for staff cards
+ * @param schoolName     student cards' school name (2026-12-06): BESIDE the logo, or on its OWN_LINE, larger;
+ *                       null means beside, as every card printed before
+ * @param staffSchoolName the same for staff cards
  */
 public record IdCardDesign(
         String brandColour,
@@ -60,7 +63,9 @@ public record IdCardDesign(
         String staffStyle,
         String cardSignature,
         String studentBackPicture,
-        String staffBackPicture
+        String staffBackPicture,
+        String schoolName,
+        String staffSchoolName
 ) {
     public IdCardDesign {
         fields = fields == null ? List.of() : List.copyOf(fields);
@@ -125,6 +130,27 @@ public record IdCardDesign(
                 staffPhotoShape, textSize, staffTextSize, studentStyle, staffStyle, cardSignature, null, null);
     }
 
+    /** A design as saved before the school name's place (2026-12-06): beside the logo. */
+    public IdCardDesign(String brandColour, String logoPosition, List<String> fields, List<String> staffFields,
+                        Long changedById, String changedByName, Instant changedAt, String look, String staffLook,
+                        String staffBrandColour, String staffLogoPosition, Boolean back, Boolean staffBack,
+                        String studentPicture, String staffPicture, String photoShape, String staffPhotoShape,
+                        String textSize, String staffTextSize, String studentStyle, String staffStyle,
+                        String cardSignature, String studentBackPicture, String staffBackPicture) {
+        this(brandColour, logoPosition, fields, staffFields, changedById, changedByName, changedAt, look, staffLook,
+                staffBrandColour, staffLogoPosition, back, staffBack, studentPicture, staffPicture, photoShape,
+                staffPhotoShape, textSize, staffTextSize, studentStyle, staffStyle, cardSignature, studentBackPicture,
+                staffBackPicture, null, null);
+    }
+
+    /** This design with the school name's place for each kind. */
+    public IdCardDesign withSchoolNames(String student, String staff) {
+        return new IdCardDesign(brandColour, logoPosition, fields, staffFields, changedById, changedByName, changedAt,
+                look, staffLook, staffBrandColour, staffLogoPosition, back, staffBack, studentPicture, staffPicture,
+                photoShape, staffPhotoShape, textSize, staffTextSize, studentStyle, staffStyle, cardSignature,
+                studentBackPicture, staffBackPicture, student, staff);
+    }
+
     /** The back picture for this kind of card ("STUDENT" or "STAFF"), or null. */
     public String backPictureFor(String kind) {
         return "STAFF".equals(kind) ? staffBackPicture : studentBackPicture;
@@ -140,7 +166,7 @@ public record IdCardDesign(
         return new IdCardDesign(brandColour, logoPosition, fields, staffFields, changedById, changedByName, changedAt,
                 look, staffLook, staffBrandColour, staffLogoPosition, back, staffBack, studentPicture, staffPicture,
                 photoShape, staffPhotoShape, textSize, staffTextSize, studentStyle, staffStyle, cardSignature, student,
-                staff);
+                staff, schoolName, staffSchoolName);
     }
 
     /** The saved style that prints for this kind of card ("STUDENT" or "STAFF"), or null. */

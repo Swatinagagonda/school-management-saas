@@ -15,7 +15,8 @@ import java.util.Set;
  *
  * <p>An admin's permissions are the school admin role's, minus every permission any switch controls, plus the ones
  * of the switches that are on. A permission no switch controls is part of the basics and stays: the dashboard,
- * notices, own leave, student attendance, and the read-only student, staff, class and timetable lists.
+ * notices, own leave, verifying a staff card, and the read-only student, staff, class and timetable lists. Student
+ * attendance and approving leave became switches on 2026-12-06 (V77), off for a new admin.
  *
  * <p>Owner, 2026-12-01 (V68): a General group first, "Dashboard details", one choice of three: Full school figures,
  * Self collection, or No money figures (neither on). The two that give something cannot both be on.
@@ -55,12 +56,18 @@ public enum AdminFeature {
             "student:delete"),
     ENQUIRIES(Group.STUDENTS, "Enquiries", "Admission enquiries.",
             "enquiry:manage", "enquiry:read"),
+    /** Owner, 2026-12-06 (V77): no longer always on; admins at the time kept it. */
+    STUDENT_ATTENDANCE(Group.STUDENTS, "Student attendance", "Mark and see student attendance.",
+            "attendance:mark", "attendance:read"),
 
     // Staff
     STAFF_RECORDS(Group.STAFF, "Staff records", "Add, change and remove staff, and their documents.",
             "staff:create", "staff:update", "staff:delete", "staff_document:manage"),
     STAFF_ATTENDANCE(Group.STAFF, "Staff attendance", "Mark and see staff attendance.",
             "staff_attendance:mark", "staff_attendance:read"),
+    /** Owner, 2026-12-06 (V77): no longer always on; admins at the time kept it. */
+    APPROVE_LEAVE(Group.STAFF, "Approve leave", "Approve or turn down staff leave.",
+            "leave:approve"),
 
     // Exams
     EXAMS(Group.EXAMS, "Exams", "Make exams, and see results.",
@@ -78,7 +85,7 @@ public enum AdminFeature {
     TIMETABLE(Group.SCHOOL, "Timetable", "Make and change the timetable.",
             "timetable:manage"),
     SETTINGS(Group.SCHOOL, "Settings", "School profile, classes and sessions, and staff sign-in accounts.",
-            "school:configure", "academics:manage", "user:manage"),
+            "school:configure", "academics:manage", "user:manage", "user:read"),
     ID_CARDS(Group.SCHOOL, "ID cards", "Print and design the ID cards.",
             "id_card:bulk", "id_card:design"),
     AI(Group.SCHOOL, "AI", "Switch AI on or off, save the school's key and set the limit.",

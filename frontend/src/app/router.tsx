@@ -247,7 +247,7 @@ export const router = createBrowserRouter([
       { path: 'my-salary-slip/:id', element: <MySalarySlipPrintPage /> },
       { path: 'salary-slips/:period', element: <SalarySlipPrintPage /> },
       { path: 'exam-timetable/:examId', element: <ExamTimetablePrintPage /> },
-      { path: 'timetable', element: <TimetablePrintPage /> },
+      { path: 'timetable', element: <RoleOnly permission="timetable:read"><TimetablePrintPage /></RoleOnly> },
       { path: 'admit-cards/:examId', element: <AdmitCardsPrintPage /> },
       { path: 'marksheets/:examId', element: <MarksheetsPrintPage /> },
       { path: 'tabulation/:examId', element: <TabulationPrintPage /> },
@@ -283,84 +283,84 @@ export const router = createBrowserRouter([
 
       // Students. ProtectedRoute wraps the shell, so these are guarded;
       // per-permission checks live on the endpoints they call.
-      { path: 'students', element: <StudentsListPage /> },
-      { path: 'students/former', element: <FormerStudentsPage /> },
-      { path: 'students/new', element: <StudentFormPage /> },
+      { path: 'students', element: <RoleOnly permission="student:read"><StudentsListPage /></RoleOnly> },
+      { path: 'students/former', element: <RoleOnly permission="student:read"><FormerStudentsPage /></RoleOnly> },
+      { path: 'students/new', element: <RoleOnly permission="student:create"><StudentFormPage /></RoleOnly> },
       // Admission steps 2 and 3 (owner, 2026-11-06): documents, then the papers for the family.
-      { path: 'students/admit/:id/documents', element: <AdmissionDocumentsStep /> },
-      { path: 'students/admit/:id/done', element: <AdmissionDonePage /> },
-      { path: 'students/bulk', element: <BulkAdmissionPage /> },
-      { path: 'students/:id', element: <StudentDetailPage /> },
-      { path: 'students/:id/edit', element: <StudentFormPage /> },
-      { path: 'students/:id/guardians/new', element: <AddGuardianPage /> },
-      { path: 'enquiries', element: <EnquiriesPage /> },
+      { path: 'students/admit/:id/documents', element: <RoleOnly permission="student:create"><AdmissionDocumentsStep /></RoleOnly> },
+      { path: 'students/admit/:id/done', element: <RoleOnly permission="student:create"><AdmissionDonePage /></RoleOnly> },
+      { path: 'students/bulk', element: <RoleOnly permission="student:create"><BulkAdmissionPage /></RoleOnly> },
+      { path: 'students/:id', element: <RoleOnly permission="student:read"><StudentDetailPage /></RoleOnly> },
+      { path: 'students/:id/edit', element: <RoleOnly permission="student:update"><StudentFormPage /></RoleOnly> },
+      { path: 'students/:id/guardians/new', element: <RoleOnly permission="student:update"><AddGuardianPage /></RoleOnly> },
+      { path: 'enquiries', element: <RoleOnly permission="enquiry:read"><EnquiriesPage /></RoleOnly> },
 
       // Teachers and staff.
-      { path: 'staff', element: <StaffListPage /> },
-      { path: 'staff/new', element: <StaffFormPage /> },
+      { path: 'staff', element: <RoleOnly permission="staff:read"><StaffListPage /></RoleOnly> },
+      { path: 'staff/new', element: <RoleOnly permission="staff:create"><StaffFormPage /></RoleOnly> },
       // Adding a staff member in four steps (owner, 2026-11-07).
-      { path: 'staff/join/:id/documents', element: <JoiningDocumentsStep /> },
-      { path: 'staff/join/:id/classes', element: <JoiningClassesStep /> },
-      { path: 'staff/join/:id/done', element: <JoiningDonePage /> },
+      { path: 'staff/join/:id/documents', element: <RoleOnly permission="staff:create"><JoiningDocumentsStep /></RoleOnly> },
+      { path: 'staff/join/:id/classes', element: <RoleOnly permission="staff:create"><JoiningClassesStep /></RoleOnly> },
+      { path: 'staff/join/:id/done', element: <RoleOnly permission="staff:create"><JoiningDonePage /></RoleOnly> },
       { path: 'staff/attendance', element: <RoleOnly permission="staff_attendance:read"><StaffAttendancePage /></RoleOnly> },
       // Staff attendance across a month, like the students' (owner, 2026-11-06).
-      { path: 'staff/attendance/monthly', element: <StaffMonthlyPage /> },
-      { path: 'staff/:id', element: <StaffDetailPage /> },
-      { path: 'staff/:id/edit', element: <StaffFormPage /> },
+      { path: 'staff/attendance/monthly', element: <RoleOnly permission="staff_attendance:read"><StaffMonthlyPage /></RoleOnly> },
+      { path: 'staff/:id', element: <RoleOnly permission="staff:read"><StaffDetailPage /></RoleOnly> },
+      { path: 'staff/:id/edit', element: <RoleOnly permission="staff:update"><StaffFormPage /></RoleOnly> },
       // Where a staff ID card's QR code leads (printed in capitals: routes ignore case).
-      { path: 'v', element: <VerifyStaffCardPage /> },
-      { path: 'v/:code', element: <VerifyStaffCardPage /> },
+      { path: 'v', element: <RoleOnly permission="staff_card:verify"><VerifyStaffCardPage /></RoleOnly> },
+      { path: 'v/:code', element: <RoleOnly permission="staff_card:verify"><VerifyStaffCardPage /></RoleOnly> },
 
       // Academics: classes and their sections, the subject catalogue, each
       // class's curriculum, and the register for one section.
-      { path: 'academics/classes', element: <ClassesPage /> },
-      { path: 'academics/classes/:id/curriculum', element: <CurriculumPage /> },
-      { path: 'academics/sections/:id', element: <SectionRosterPage /> },
-      { path: 'academics/subjects', element: <SubjectsPage /> },
+      { path: 'academics/classes', element: <RoleOnly permission="academics:read"><ClassesPage /></RoleOnly> },
+      { path: 'academics/classes/:id/curriculum', element: <RoleOnly permission="academics:read"><CurriculumPage /></RoleOnly> },
+      { path: 'academics/sections/:id', element: <RoleOnly permission="academics:read"><SectionRosterPage /></RoleOnly> },
+      { path: 'academics/subjects', element: <RoleOnly permission="academics:read"><SubjectsPage /></RoleOnly> },
 
       // Attendance: the outstanding-registers overview, the marking screen
       // and the monthly grid.
-      { path: 'attendance', element: <AttendanceOverviewPage /> },
-      { path: 'attendance/mark', element: <MarkAttendancePage /> },
-      { path: 'attendance/register', element: <AttendanceRegisterPage /> },
+      { path: 'attendance', element: <RoleOnly permission="attendance:read"><AttendanceOverviewPage /></RoleOnly> },
+      { path: 'attendance/mark', element: <RoleOnly permission="attendance:mark"><MarkAttendancePage /></RoleOnly> },
+      { path: 'attendance/register', element: <RoleOnly permission="attendance:read"><AttendanceRegisterPage /></RoleOnly> },
 
       // Fees and finance: the counter, the billing run, who owes what, and
       // the simple ledger.
-      { path: 'fees', element: <FeeCollectionPage /> },
-      { path: 'fees/invoices', element: <InvoicesPage /> },
-      { path: 'fees/setup', element: <FeeSetupPage /> },
-      { path: 'fees/receipts', element: <ReceiptsPage /> },
-      { path: 'fees/daily', element: <DailyCollectionsPage /> },
+      { path: 'fees', element: <RoleOnly permission="fee:collect"><FeeCollectionPage /></RoleOnly> },
+      { path: 'fees/invoices', element: <RoleOnly permission="invoice:read"><InvoicesPage /></RoleOnly> },
+      { path: 'fees/setup', element: <RoleOnly permission="invoice:read"><FeeSetupPage /></RoleOnly> },
+      { path: 'fees/receipts', element: <RoleOnly permission="invoice:read"><ReceiptsPage /></RoleOnly> },
+      { path: 'fees/daily', element: <RoleOnly permission="invoice:read"><DailyCollectionsPage /></RoleOnly> },
       { path: 'payroll', element: <RoleOnly permission="payroll:read"><SalaryPage /></RoleOnly> },
       // Leave: your own, and the requests whoever decides works through.
-      { path: 'leave/mine', element: <MyLeavePage /> },
+      { path: 'leave/mine', element: <RoleOnly permission="leave:request"><MyLeavePage /></RoleOnly> },
       { path: 'my/salary-slips', element: <MySalarySlipsPage /> },
-      { path: 'leave/requests', element: <LeaveRequestsPage /> },
-      { path: 'fees/defaulters', element: <DefaultersPage /> },
-      { path: 'finance', element: <FinanceOverviewPage /> },
+      { path: 'leave/requests', element: <RoleOnly anyPermission={['leave:approve', 'attendance:mark']}><LeaveRequestsPage /></RoleOnly> },
+      { path: 'fees/defaulters', element: <RoleOnly permission="report:financial"><DefaultersPage /></RoleOnly> },
+      { path: 'finance', element: <RoleOnly permission="report:financial"><FinanceOverviewPage /></RoleOnly> },
 
       // Exams: setup and papers, marks entry, ranked results.
-      { path: 'exams', element: <ExamsPage /> },
-      { path: 'exams/marks', element: <MarksEntryPage /> },
-      { path: 'exams/results', element: <ResultsPage /> },
-      { path: 'exams/grading', element: <GradingScalePage /> },
+      { path: 'exams', element: <RoleOnly permission="result:read"><ExamsPage /></RoleOnly> },
+      { path: 'exams/marks', element: <RoleOnly permission="marks:enter"><MarksEntryPage /></RoleOnly> },
+      { path: 'exams/results', element: <RoleOnly permission="result:read"><ResultsPage /></RoleOnly> },
+      { path: 'exams/grading', element: <RoleOnly permission="result:read"><GradingScalePage /></RoleOnly> },
 
       // Timetable: one section's week, one teacher's week, and the bell
       // schedule both are built from.
       { path: 'timetable', element: <TimetablePage /> },
-      { path: 'timetable/teacher', element: <TeacherTimetablePage /> },
-      { path: 'timetable/periods', element: <PeriodSlotsPage /> },
+      { path: 'timetable/teacher', element: <RoleOnly permission="timetable:read"><TeacherTimetablePage /></RoleOnly> },
+      { path: 'timetable/periods', element: <RoleOnly permission="timetable:manage"><PeriodSlotsPage /></RoleOnly> },
 
       // Homework: teachers post for their own class and subject; families read it in the portal.
       { path: 'homework', element: <RoleOnly anyPermission={['homework:read', 'homework:post']}><HomeworkPage /></RoleOnly> },
 
       // Reports: one hub for every report, driven by the server catalogue.
-      { path: 'reports', element: <ReportsPage /> },
+      { path: 'reports', element: <RoleOnly anyPermission={['report:academic', 'report:financial', 'staff_attendance:read']}><ReportsPage /></RoleOnly> },
 
       // Communication: the board everyone reads, the management screen
       // behind notice:manage, and the caller's own inbox.
-      { path: 'notices', element: <NoticeBoardPage /> },
-      { path: 'notices/manage', element: <NoticesPage /> },
+      { path: 'notices', element: <RoleOnly permission="notice:read"><NoticeBoardPage /></RoleOnly> },
+      { path: 'notices/manage', element: <RoleOnly permission="notice:manage"><NoticesPage /></RoleOnly> },
       { path: 'notifications', element: <InboxPage /> },
 
       { path: 'settings/school', element: <RoleOnly permission="school:read"><SchoolProfilePage /></RoleOnly> },
@@ -370,19 +370,19 @@ export const router = createBrowserRouter([
       { path: 'id-cards/design/styles/:id', element: <RoleOnly permission="id_card:design"><IdCardStyleEditorPage /></RoleOnly> },
       // The design was Settings › ID card design until 2026-11-30: old links still arrive.
       { path: 'settings/id-card-design', element: <Navigate to="/id-cards/design" replace /> },
-      { path: 'settings/documents', element: <DocumentsSettingsPage /> },
+      { path: 'settings/documents', element: <RoleOnly permission="school:configure"><DocumentsSettingsPage /></RoleOnly> },
       { path: 'help', element: <HelpPage /> },
       // Super Admin (2026-11-07): a platform account only; the server checks platform:manage on every call.
-      { path: 'platform/schools', element: <PlatformSchoolsPage /> },
-      { path: 'platform/schools/:id', element: <PlatformSchoolPage /> },
-      { path: 'platform/ending-soon', element: <PlatformEndingSoonPage /> },
-      { path: 'platform/payments', element: <PlatformPaymentsPage /> },
-      { path: 'platform/payments/record', element: <RecordPaymentPage /> },
-      { path: 'platform/plans', element: <PlatformPlansPage /> },
-      { path: 'platform/settings', element: <PlatformSettingsPage /> },
-      { path: 'platform/demo', element: <PlatformDemoPage /> },
+      { path: 'platform/schools', element: <RoleOnly permission="platform:manage"><PlatformSchoolsPage /></RoleOnly> },
+      { path: 'platform/schools/:id', element: <RoleOnly permission="platform:manage"><PlatformSchoolPage /></RoleOnly> },
+      { path: 'platform/ending-soon', element: <RoleOnly permission="platform:manage"><PlatformEndingSoonPage /></RoleOnly> },
+      { path: 'platform/payments', element: <RoleOnly permission="platform:manage"><PlatformPaymentsPage /></RoleOnly> },
+      { path: 'platform/payments/record', element: <RoleOnly permission="platform:manage"><RecordPaymentPage /></RoleOnly> },
+      { path: 'platform/plans', element: <RoleOnly permission="platform:manage"><PlatformPlansPage /></RoleOnly> },
+      { path: 'platform/settings', element: <RoleOnly permission="platform:manage"><PlatformSettingsPage /></RoleOnly> },
+      { path: 'platform/demo', element: <RoleOnly permission="platform:manage"><PlatformDemoPage /></RoleOnly> },
       { path: 'settings/campuses', element: <RoleOnly permission="school:read"><CampusesPage /></RoleOnly> },
-      { path: 'settings/sessions', element: <SessionsPage /> },
+      { path: 'settings/sessions', element: <RoleOnly permission="academics:manage"><SessionsPage /></RoleOnly> },
       { path: 'settings/parent-alerts', element: <RoleOnly permission="messaging:manage"><ParentAlertsSettingsPage /></RoleOnly> },
       { path: 'messages', element: <RoleOnly permission="messaging:manage"><MessagesPage /></RoleOnly> },
       // The principal chooses what each school admin may use (2026-11-30).

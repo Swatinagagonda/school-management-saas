@@ -12,9 +12,10 @@ final class IdCardStyleRenderer {
     }
 
     static CardLayout layout(BuiltInDesigns.Kind kind, IdCardStyleOptions options) {
+        boolean ownLine = "OWN_LINE".equals(options.schoolName());
         BuiltInDesigns.Style style = new BuiltInDesigns.Style(options.mainColour(), options.secondColour(),
                 "LEFT".equals(options.logoPosition()), options.details(), options.back(),
-                "ROUND".equals(options.photoShape()), false);
+                "ROUND".equals(options.photoShape()), false, ownLine && !"SIDEWAYS".equals(options.orientation()));
         CardLayout layout;
         if ("PICTURE".equals(options.background())) {
             layout = BuiltInDesigns.ownPicture(kind, style);
@@ -194,7 +195,9 @@ final class IdCardStyleRenderer {
         double w = layout.widthMm();
         double logoX = logoLeft ? 3 : w - 14;
         double nameX = logoLeft ? 15.5 : 3;
-        java.util.List<CardLayout.Layer> header = java.util.List.of(
+        java.util.List<CardLayout.Layer> header = "OWN_LINE".equals(options.schoolName())
+                ? BuiltInDesigns.nameOnItsOwnLine(w, staff, "#FFFFFF", "#FFFFFF")
+                : java.util.List.of(
                 BuiltInDesigns.image(CardLayout.Type.LOGO, "Logo", logoX, 2.5, 11, 11),
                 BuiltInDesigns.field("School name", CardLayout.Field.SCHOOL_NAME, nameX, 2.5, w - 18.5, 7.5, 8.5,
                         "#FFFFFF", true, "LEFT"),
@@ -244,6 +247,10 @@ final class IdCardStyleRenderer {
         boolean sideways = layout.widthMm() > layout.heightMm();
         CardLayout.Layer photo = layout.front().stream().filter(l -> l.type() == CardLayout.Type.PHOTO).findFirst()
                 .orElse(null);
+        // Where the card's body starts: under the band's edge (2026-12-06: a round photo sits lower than the name, so
+        // the photo's own top would leave the name behind, under the photo).
+        double bodyTop = layout.front().stream().filter(l -> "Band edge".equals(l.name()))
+                .mapToDouble(l -> l.y() + l.h()).max().orElse(photo == null ? 0 : photo.y());
         java.util.List<CardLayout.Layer> front = new java.util.ArrayList<>();
         for (CardLayout.Layer l : layout.front()) {
             if (l.type() == CardLayout.Type.PHOTO) {
@@ -260,7 +267,7 @@ final class IdCardStyleRenderer {
                 front.add(new CardLayout.Layer(l.id(), l.type(), l.name(), x, l.y() + (l.h() - h) / 2, w, h, l.text(),
                         l.field(), l.fill(), l.stroke(), options.photoBorder() ? 0.9 : l.strokeWidth(), l.radius(),
                         l.size(), l.color(), l.bold(), l.align(), l.shape(), l.hidden(), l.locked()));
-            } else if (sideways && "RIGHT".equals(options.photoPosition()) && photo != null && l.y() >= photo.y() - 0.01
+            } else if (sideways && "RIGHT".equals(options.photoPosition()) && photo != null && l.y() >= bodyTop - 0.01
                     && l.x() > photo.x() + photo.w() && !"Foot".equals(l.name())) {
                 front.add(moved(l, -SIDEWAYS_SHIFT));
             } else if (l.type() == CardLayout.Type.LOGO) {

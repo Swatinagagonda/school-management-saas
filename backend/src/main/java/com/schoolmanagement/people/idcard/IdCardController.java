@@ -66,6 +66,15 @@ public class IdCardController {
         return pdf(service.forSection(sectionId, look, IdCardService.ValidFor.of(validFor)));
     }
 
+    @GetMapping("/id-cards/looks/preview")
+    @PreAuthorize("hasAuthority('id_card:bulk') and (#kind != 'STAFF' or hasAuthority('staff:read'))")
+    @Operation(summary = "A made-up sample card's front in a design, for the Print tab: a ready-made design or a card style")
+    public ResponseEntity<byte[]> previewLook(@org.springframework.web.bind.annotation.RequestParam String kind,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String look) {
+        BuiltInDesigns.Kind which = "STAFF".equals(kind) ? BuiltInDesigns.Kind.STAFF : BuiltInDesigns.Kind.STUDENT;
+        return png(service.previewLook(which, look), service.logoCheck());
+    }
+
     @GetMapping("/id-cards/looks")
     @PreAuthorize("hasAuthority('id_card:bulk')")
     @Operation(summary = "The looks that print for student and staff cards unless another is picked when printing")
@@ -113,6 +122,8 @@ public class IdCardController {
                 .header("X-Cards", String.valueOf(preview.cards()))
                 .header("X-Pages", String.valueOf(preview.pages()))
                 .header("X-Logo-Check", logo.name())
+                .header("X-Two-Sided", String.valueOf(preview.twoSided()))
+                .header("X-Without-Photo", String.valueOf(preview.withoutPhoto()))
                 .body(preview.png());
     }
 

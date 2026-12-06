@@ -127,6 +127,41 @@ final class IdCardPdf {
     static final int ACROSS = 3;
     static final int DOWN = 3;
     static final int PER_PAGE = ACROSS * DOWN;
+    /** The gap between cards on a sheet (2026-12-06): room to cut, with cut marks at each corner. */
+    static final float GAP = 2 * MM;
+    /** How far a cut mark starts from the card, and how long it is: it stays within the gap. */
+    private static final float MARK_OFFSET = 0.4f * MM;
+    private static final float MARK_LENGTH = 1.5f * MM;
+
+    /** The first card's left edge on a sheet of {@code across} cards {@code w} wide, gaps between. */
+    static float sheetLeft(int across, float w) {
+        return (PDRectangle.A4.getWidth() - (across * w + (across - 1) * GAP)) / 2;
+    }
+
+    /** The first row's top edge, in points from the sheet's top, for {@code down} rows {@code h} tall. */
+    static float sheetTop(int down, float h) {
+        return (PDRectangle.A4.getHeight() - (down * h + (down - 1) * GAP)) / 2;
+    }
+
+    /**
+     * Cut marks at a card's four corners (2026-12-06): short lines along each edge's line, just outside the card, so
+     * the card can be cut exactly and nothing is printed on it.
+     */
+    static void cutMarks(PDPageContentStream page, float x, float y, float w, float h) throws IOException {
+        page.setStrokingColor(CUT);
+        page.setLineWidth(0.3f);
+        for (float cx : new float[] {x, x + w}) {
+            for (float cy : new float[] {y, y + h}) {
+                float out = cx == x ? -1 : 1;
+                float up = cy == y ? -1 : 1;
+                page.moveTo(cx + out * MARK_OFFSET, cy);
+                page.lineTo(cx + out * (MARK_OFFSET + MARK_LENGTH), cy);
+                page.moveTo(cx, cy + up * MARK_OFFSET);
+                page.lineTo(cx, cy + up * (MARK_OFFSET + MARK_LENGTH));
+            }
+        }
+        page.stroke();
+    }
 
     private static final float HEADER = 48;
     private static final float LOGO = 34;
@@ -174,14 +209,15 @@ final class IdCardPdf {
             for (int first = 0; first < cards.size(); first += PER_PAGE) {
                 PDPage page = new PDPage(PDRectangle.A4);
                 document.addPage(page);
-                float left = (PDRectangle.A4.getWidth() - ACROSS * WIDTH) / 2;
-                float top = PDRectangle.A4.getHeight() - (PDRectangle.A4.getHeight() - DOWN * HEIGHT) / 2;
+                float left = sheetLeft(ACROSS, WIDTH);
+                float top = PDRectangle.A4.getHeight() - sheetTop(DOWN, HEIGHT);
                 try (PDPageContentStream content = new PDPageContentStream(document, page)) {
                     for (int i = first; i < Math.min(first + PER_PAGE, cards.size()); i++) {
                         int slot = i - first;
-                        float x = left + (slot % ACROSS) * WIDTH;
-                        float y = top - (slot / ACROSS + 1) * HEIGHT;
+                        float x = left + (slot % ACROSS) * (WIDTH + GAP);
+                        float y = top - (slot / ACROSS) * (HEIGHT + GAP) - HEIGHT;
                         card(document, content, text, design, school, logo, signature, cards.get(i), x, y);
+                        cutMarks(content, x, y, WIDTH, HEIGHT);
                     }
                 }
             }
@@ -364,11 +400,7 @@ final class IdCardPdf {
             }
         }
 
-        // Where to cut.
-        page.setStrokingColor(CUT);
-        page.setLineWidth(0.4f);
-        page.addRect(x, y, WIDTH, HEIGHT);
-        page.stroke();
+        // Where to cut: marks at the corners (2026-12-06), drawn by the sheet; nothing on the card itself.
     }
 
     /** The template's details for this kind of card, in its order, leaving out any this one does not have. */

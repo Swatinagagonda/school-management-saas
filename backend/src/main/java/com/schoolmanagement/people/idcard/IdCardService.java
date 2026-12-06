@@ -72,11 +72,39 @@ public class IdCardService {
         }
     }
 
-    public record IdCardFile(String fileName, byte[] pdf, int cards) {
+    /** {@code twoSided} (2026-12-06): fronts and backs on alternate pages, to print on both sides of the paper. */
+    public record IdCardFile(String fileName, byte[] pdf, int cards, boolean twoSided, int withoutPhoto) {
+
+        public IdCardFile(String fileName, byte[] pdf, int cards) {
+            this(fileName, pdf, cards, false, 0);
+        }
+
+        public IdCardFile(String fileName, byte[] pdf, int cards, boolean twoSided) {
+            this(fileName, pdf, cards, twoSided, 0);
+        }
     }
 
-    /** A picture of the cards before they are downloaded or printed. */
-    public record IdCardPreviewImage(byte[] png, int cards, int pages) {
+    /** A picture of the cards before they are downloaded or printed; {@code withoutPhoto}: how many have no photo. */
+    public record IdCardPreviewImage(byte[] png, int cards, int pages, boolean twoSided, int withoutPhoto) {
+
+        public IdCardPreviewImage(byte[] png, int cards, int pages) {
+            this(png, cards, pages, false, 0);
+        }
+    }
+
+    /**
+     * The front of a made-up sample card in a design (2026-12-06), for the Print tab: a ready-made design or one of the
+     * school's card styles, as {@code look} names it (null: the one that prints unless another is picked).
+     */
+    @Transactional(readOnly = true)
+    public IdCardPreviewImage previewLook(BuiltInDesigns.Kind kind, String look) {
+        Printing printing = printing(kind, look);
+        IdCardPdf.School parts = partsFor(kind, ValidFor.SESSION);
+        IdCardPdf.Card card = sample(kind);
+        IdCardPreview.Picture picture = printing.layout() == null
+                ? IdCardPreview.ofCard(IdCardPdf.write(designs.template(printing.chosen(), kind), parts, List.of(card)))
+                : IdCardPreview.ofFirstPage(IdCardLayoutPdf.single(printing.layout(), parts, card, IdCardLayoutPdf.Side.FRONT));
+        return new IdCardPreviewImage(picture.png(), 1, picture.pages());
     }
 
     /** One child's card, as a picture. */
@@ -84,7 +112,7 @@ public class IdCardService {
     public IdCardPreviewImage previewForStudent(UUID studentId) {
         IdCardFile file = forStudent(studentId);
         IdCardPreview.Picture picture = firstCard(BuiltInDesigns.Kind.STUDENT, file.pdf());
-        return new IdCardPreviewImage(picture.png(), file.cards(), picture.pages());
+        return new IdCardPreviewImage(picture.png(), file.cards(), picture.pages(), file.twoSided(), file.withoutPhoto());
     }
 
     /** One member of staff's card, as a picture. */
@@ -92,7 +120,7 @@ public class IdCardService {
     public IdCardPreviewImage previewForStaffMember(UUID staffId) {
         IdCardFile file = forStaffMember(staffId);
         IdCardPreview.Picture picture = firstCard(BuiltInDesigns.Kind.STAFF, file.pdf());
-        return new IdCardPreviewImage(picture.png(), file.cards(), picture.pages());
+        return new IdCardPreviewImage(picture.png(), file.cards(), picture.pages(), file.twoSided(), file.withoutPhoto());
     }
 
     /** The first page of all the staff's cards, as a picture. */
@@ -112,7 +140,7 @@ public class IdCardService {
     public IdCardPreviewImage previewForAllStaff(String look, ValidFor validFor) {
         IdCardFile file = forAllStaff(look, validFor);
         IdCardPreview.Picture picture = IdCardPreview.ofFirstPage(file.pdf());
-        return new IdCardPreviewImage(picture.png(), file.cards(), picture.pages());
+        return new IdCardPreviewImage(picture.png(), file.cards(), picture.pages(), file.twoSided(), file.withoutPhoto());
     }
 
     /** The first page of a section's cards, as a picture. */
@@ -132,7 +160,7 @@ public class IdCardService {
     public IdCardPreviewImage previewForSection(UUID sectionId, String look, ValidFor validFor) {
         IdCardFile file = forSection(sectionId, look, validFor);
         IdCardPreview.Picture picture = IdCardPreview.ofFirstPage(file.pdf());
-        return new IdCardPreviewImage(picture.png(), file.cards(), picture.pages());
+        return new IdCardPreviewImage(picture.png(), file.cards(), picture.pages(), file.twoSided(), file.withoutPhoto());
     }
 
     /** Whether the school's logo will print well on every card. */
@@ -145,7 +173,7 @@ public class IdCardService {
 
     /**
      * One side of a card in a design that may not be saved yet, for the design page: the chosen person's card, or
-     * -- none chosen -- someone with a photo, else anyone at school, else a made-up one.
+     * -- none chosen -- a made-up sample (2026-12-06: never a real child or member of staff unless picked).
      */
     @Transactional(readOnly = true)
     public IdCardPreviewImage previewDesign(IdCardDesignPolicy.Chosen chosen, BuiltInDesigns.Kind kind, UUID personId,
@@ -206,34 +234,30 @@ public class IdCardService {
         }
     }
 
-    private IdCardPdf.Card sampleStudent() {
-        List<Enrollment> enrolled = sessions.findByCurrentTrue()
-                .map(session -> enrollments.findEnrolledInSession(session.getId()))
-                .orElse(List.of())
-                .stream()
-                .filter(e -> !e.getStudent().isDeleted() && e.getStudent().getStatus() == StudentStatus.ACTIVE)
-                .toList();
-        return enrolled.stream().filter(e -> e.getStudent().getPhotoUrl() != null).findFirst()
-                .or(() -> enrolled.stream().findFirst())
-                .map(e -> card(e.getStudent(), e, true))
-                .orElse(new IdCardPdf.Card("Student Name", null, sampleDetails(), null, false));
+    /**
+     * The sample student on a preview or a "Try print" (2026-12-06): made up from end to end -- a made-up name, no photo
+     * (the plain placeholder prints), made-up details -- never a real child of the school.
+     */
+    private static IdCardPdf.Card sampleStudent() {
+        return new IdCardPdf.Card("Sample Student", null, sampleDetails(), null, false);
     }
 
-    /** A made-up member of staff, when the school has none yet. */
+    /** The same for staff: a made-up member of staff, with a sample code to show where the real one prints. */
     private static IdCardPdf.Card sampleStaffCard() {
         java.util.Map<IdCardTemplate.Field, String> details = new java.util.EnumMap<>(SAMPLE_STAFF_MORE);
         details.put(IdCardTemplate.Field.EMPLOYEE_ID, "EMP-001");
         details.put(IdCardTemplate.Field.DEPARTMENT, "Science");
         details.put(IdCardTemplate.Field.BLOOD_GROUP, "O+");
         details.put(IdCardTemplate.Field.JOINING_DATE, "01-06-2024");
-        return new IdCardPdf.Card("Staff Name", "Teacher", details, null, true);
+        details.put(IdCardTemplate.Field.VALID_TILL, "31-03-2027");
+        return new IdCardPdf.Card("Sample Staff", "Teacher", details, null, true, "SAMPLE CARD");
     }
 
     /** A made-up child's details, when the school has no children yet. */
     private static java.util.Map<IdCardTemplate.Field, String> sampleDetails() {
         java.util.Map<IdCardTemplate.Field, String> details = new java.util.EnumMap<>(SAMPLE_MORE);
-        details.put(IdCardTemplate.Field.CLASS_SECTION, "Class – Section");
-        details.put(IdCardTemplate.Field.ROLL_NUMBER, "1");
+        details.put(IdCardTemplate.Field.CLASS_SECTION, "Class 5 – A");
+        details.put(IdCardTemplate.Field.ROLL_NUMBER, "12");
         details.put(IdCardTemplate.Field.BLOOD_GROUP, "B+");
         return details;
     }
@@ -287,7 +311,8 @@ public class IdCardService {
                 .findFirst().orElse(null);
         byte[] pdf = print(BuiltInDesigns.Kind.STUDENT, List.of(card(student, now)));
         log.info("ID card for student {}", student.getId());
-        return new IdCardFile("id-card-" + fileSafe(student.getAdmissionNumber()) + ".pdf", pdf, 1);
+        return new IdCardFile("id-card-" + fileSafe(student.getAdmissionNumber()) + ".pdf", pdf, 1,
+                twoSided(printing(BuiltInDesigns.Kind.STUDENT, null)));
     }
 
     @Transactional(readOnly = true)
@@ -317,9 +342,11 @@ public class IdCardService {
         if (cards.isEmpty()) {
             throw new BusinessRuleException("No students are studying in " + group + " this session.");
         }
-        byte[] pdf = print(BuiltInDesigns.Kind.STUDENT, printing(BuiltInDesigns.Kind.STUDENT, look), cards, validFor);
+        Printing printing = printing(BuiltInDesigns.Kind.STUDENT, look);
+        byte[] pdf = print(BuiltInDesigns.Kind.STUDENT, printing, cards, validFor);
         log.info("{} ID cards for section {}", cards.size(), section.getId());
-        return new IdCardFile("id-cards-" + fileSafe(group) + ".pdf", pdf, cards.size());
+        return new IdCardFile("id-cards-" + fileSafe(group) + ".pdf", pdf, cards.size(), twoSided(printing),
+                withoutPhoto(cards));
     }
 
     @Transactional(readOnly = true)
@@ -333,7 +360,8 @@ public class IdCardService {
         }
         byte[] pdf = print(BuiltInDesigns.Kind.STAFF, List.of(card(member)));
         log.info("ID card for staff {}", member.getId());
-        return new IdCardFile("staff-id-card-" + fileSafe(member.getEmployeeNumber()) + ".pdf", pdf, 1);
+        return new IdCardFile("staff-id-card-" + fileSafe(member.getEmployeeNumber()) + ".pdf", pdf, 1,
+                twoSided(printing(BuiltInDesigns.Kind.STAFF, null)));
     }
 
     /** Everyone working here, on leave included, by name. */
@@ -355,9 +383,10 @@ public class IdCardService {
         if (cards.isEmpty()) {
             throw new BusinessRuleException("No staff are working here yet.");
         }
-        byte[] pdf = print(BuiltInDesigns.Kind.STAFF, printing(BuiltInDesigns.Kind.STAFF, look), cards, validFor);
+        Printing printing = printing(BuiltInDesigns.Kind.STAFF, look);
+        byte[] pdf = print(BuiltInDesigns.Kind.STAFF, printing, cards, validFor);
         log.info("{} staff ID cards", cards.size());
-        return new IdCardFile("staff-id-cards.pdf", pdf, cards.size());
+        return new IdCardFile("staff-id-cards.pdf", pdf, cards.size(), twoSided(printing), withoutPhoto(cards));
     }
 
     // =====================================================================
@@ -369,6 +398,26 @@ public class IdCardService {
      * Classic, which has its own drawing.
      */
     private record Printing(IdCardDesignPolicy.Chosen chosen, CardLayout layout) {
+    }
+
+    /** Whether a style uses the school's own front or back picture for its kind, and that picture is not there. */
+    private boolean pictureMissing(IdCardStyle style, com.schoolmanagement.platform.school.IdCardDesign design) {
+        IdCardStyleOptions o = json.readValue(style.getOptions(), IdCardStyleOptions.class);
+        String kind = style.getKind().name();
+        boolean front = "PICTURE".equals(o.background()) && (design == null || design.pictureFor(kind) == null);
+        boolean back = o.back() && "PICTURE".equals(o.backBackground())
+                && (design == null || design.backPictureFor(kind) == null);
+        return front || back;
+    }
+
+    /** How many of these cards have no photo (2026-12-06): said before printing. */
+    private static int withoutPhoto(List<IdCardPdf.Card> cards) {
+        return (int) cards.stream().filter(c -> c.photo() == null || c.photo().length == 0).count();
+    }
+
+    /** Whether this printout has a back for every card. */
+    private static boolean twoSided(Printing printing) {
+        return printing.layout() != null && printing.layout().back() != null;
     }
 
     private Printing printing(BuiltInDesigns.Kind kind, String look) {
@@ -465,7 +514,8 @@ public class IdCardService {
     }
 
     /** A saved card style, for the Print tab's Look dropdown (its value: "STYLE:<id>"). */
-    public record StyleChoice(UUID id, String kind, String name) {
+    /** {@code pictureMissing} (2026-12-06): it uses the school's own front or back picture, which was removed. */
+    public record StyleChoice(UUID id, String kind, String name, boolean pictureMissing) {
     }
 
     @Transactional(readOnly = true)
@@ -477,7 +527,8 @@ public class IdCardService {
         return new SavedLooks(chosen.look(), chosen.staffLook(), design != null && design.studentPicture() != null,
                 design != null && design.staffPicture() != null,
                 styles.findAllByOrderByKindAscNameAsc().stream()
-                        .map(s -> new StyleChoice(s.getUuid(), s.getKind().name(), s.getName())).toList(),
+                        .map(s -> new StyleChoice(s.getUuid(), s.getKind().name(), s.getName(), pictureMissing(s, design)))
+                        .toList(),
                 design == null ? null : design.studentStyle(), design == null ? null : design.staffStyle());
     }
 
@@ -490,7 +541,8 @@ public class IdCardService {
         try {
             return chosen.withLook(kind, IdCardDesignPolicy.Look.valueOf(look));
         } catch (IllegalArgumentException e) {
-            throw new BusinessRuleException("Choose a look: Classic, Modern upright, Modern sideways or My own picture.");
+            throw new BusinessRuleException("Choose a design: Classic, Modern upright, Modern sideways, My own picture or one of "
+                    + "your card styles.");
         }
     }
 
@@ -522,12 +574,8 @@ public class IdCardService {
         return kind == BuiltInDesigns.Kind.STAFF ? sampleStaff() : sampleStudent();
     }
 
-    private IdCardPdf.Card sampleStaff() {
-        List<Staff> working = working();
-        return working.stream().filter(s -> s.getPhotoUrl() != null).findFirst()
-                .or(() -> working.stream().findFirst())
-                .map(this::sampleCard)
-                .orElse(sampleStaffCard());
+    private static IdCardPdf.Card sampleStaff() {
+        return sampleStaffCard();
     }
 
     // =====================================================================
@@ -573,15 +621,6 @@ public class IdCardService {
                         .map(String::strip).toList()))));
         return IdCardPdf.Card.staff(name(member), blankToNull(member.getDesignation()), details, photo,
                 cardLinks.forCard(member));
-    }
-
-    /** A sample staff card for a preview: the real member's name and photo, made-up further details. */
-    private IdCardPdf.Card sampleCard(Staff member) {
-        IdCardPdf.Card real = card(member);
-        java.util.Map<IdCardTemplate.Field, String> details = new java.util.EnumMap<>(IdCardTemplate.Field.class);
-        details.putAll(real.details());
-        details.putAll(SAMPLE_STAFF_MORE);
-        return new IdCardPdf.Card(real.name(), real.subtitle(), details, real.photo(), true, real.qr());
     }
 
     /** Made-up further details for a preview's sample staff card. */

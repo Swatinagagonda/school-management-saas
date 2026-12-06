@@ -54,7 +54,8 @@ public class IdCardDesignService {
                              IdCardService.LogoCheck logo, String studentPictureUrl, String staffPictureUrl,
                              String photoShape, String staffPhotoShape, String textSize, String staffTextSize,
                              String studentStyle, String staffStyle, String cardSignatureUrl,
-                             String studentBackPictureUrl, String staffBackPictureUrl) {
+                             String studentBackPictureUrl, String staffBackPictureUrl, String schoolName,
+                             String staffSchoolName) {
     }
 
     /** The school's own card picture's bytes and type. */
@@ -130,7 +131,7 @@ public class IdCardDesignService {
         try {
             chosen = IdCardDesignPolicy.Look.valueOf(look);
         } catch (IllegalArgumentException | NullPointerException e) {
-            throw new BusinessRuleException("Choose a look: Classic, Modern upright, Modern sideways or My own picture.");
+            throw new BusinessRuleException("Choose a design: Classic, Modern upright, Modern sideways or My own picture.");
         }
         Chosen design = policy.check(school, current(school).withLook(kind, chosen));
         return setDefaultStyle(school, design, kind, null);
@@ -164,7 +165,7 @@ public class IdCardDesignService {
         String student = kind == BuiltInDesigns.Kind.STUDENT ? style : saved == null ? null : saved.studentStyle();
         String staff = kind == BuiltInDesigns.Kind.STAFF ? style : saved == null ? null : saved.staffStyle();
         Map<String, Object> before = describe(current(school));
-        keepBack(school, new IdCardDesign(design.brandColour(), design.logoPosition(), design.fields(),
+        keepBack(school, design, new IdCardDesign(design.brandColour(), design.logoPosition(), design.fields(),
                 design.staffFields(), user.getId(), user.fullName(), Instant.now(), design.look(), design.staffLook(),
                 design.staffBrandColour(), design.staffLogoPosition(), design.back(), design.staffBack(),
                 saved == null ? null : saved.studentPicture(), saved == null ? null : saved.staffPicture(),
@@ -298,7 +299,7 @@ public class IdCardDesignService {
         IdCardDesign s = school.getIdCardDesign();
         Chosen design = current(school);
         User user = users.findById(currentUser.id()).orElseThrow();
-        keepBack(school, new IdCardDesign(design.brandColour(), design.logoPosition(), design.fields(),
+        keepBack(school, design, new IdCardDesign(design.brandColour(), design.logoPosition(), design.fields(),
                 design.staffFields(), user.getId(), user.fullName(), Instant.now(), design.look(), design.staffLook(),
                 design.staffBrandColour(), design.staffLogoPosition(), design.back(), design.staffBack(),
                 s == null ? null : s.studentPicture(), s == null ? null : s.staffPicture(),
@@ -307,9 +308,13 @@ public class IdCardDesignService {
         schools.save(school);
     }
 
-    /** Saves the design, keeping the back pictures as they are: they are uploaded and removed on their own. */
-    private void keepBack(School school, IdCardDesign next) {
-        school.setIdCardDesign(next.withBackPicturesOf(school.getIdCardDesign()));
+    /**
+     * Saves the design, keeping the back pictures as they are (they are uploaded and removed on their own), with the
+     * school name's place as chosen.
+     */
+    private void keepBack(School school, Chosen design, IdCardDesign next) {
+        school.setIdCardDesign(next.withBackPicturesOf(school.getIdCardDesign())
+                .withSchoolNames(design.schoolName(), design.staffSchoolName()));
     }
 
     // =====================================================================
@@ -391,7 +396,7 @@ public class IdCardDesignService {
         User user = users.findById(currentUser.id()).orElseThrow();
         String student = kind == BuiltInDesigns.Kind.STUDENT ? key : saved == null ? null : saved.studentPicture();
         String staff = kind == BuiltInDesigns.Kind.STAFF ? key : saved == null ? null : saved.staffPicture();
-        keepBack(school, new IdCardDesign(design.brandColour(), design.logoPosition(), design.fields(),
+        keepBack(school, design, new IdCardDesign(design.brandColour(), design.logoPosition(), design.fields(),
                 design.staffFields(), user.getId(), user.fullName(), Instant.now(), design.look(), design.staffLook(),
                 design.staffBrandColour(), design.staffLogoPosition(), design.back(), design.staffBack(), student, staff,
                 design.photoShape(), design.staffPhotoShape(), design.textSize(), design.staffTextSize(),
@@ -405,7 +410,7 @@ public class IdCardDesignService {
         User user = users.findById(currentUser.id()).orElseThrow();
         IdCardDesign kept = school.getIdCardDesign();
         // The school's own card pictures stay as they are: they are uploaded and removed on their own.
-        keepBack(school, new IdCardDesign(design.brandColour(), design.logoPosition(), design.fields(),
+        keepBack(school, design, new IdCardDesign(design.brandColour(), design.logoPosition(), design.fields(),
                 design.staffFields(), user.getId(), user.fullName(), Instant.now(), design.look(), design.staffLook(),
                 design.staffBrandColour(), design.staffLogoPosition(), design.back(), design.staffBack(),
                 kept == null ? null : kept.studentPicture(), kept == null ? null : kept.staffPicture(),
@@ -438,7 +443,8 @@ public class IdCardDesignService {
                 com.schoolmanagement.common.storage.ImageUpload.apiPath("/settings/id-card-design/back-picture/STUDENT",
                         saved == null ? null : saved.studentBackPicture()),
                 com.schoolmanagement.common.storage.ImageUpload.apiPath("/settings/id-card-design/back-picture/STAFF",
-                        saved == null ? null : saved.staffBackPicture()));
+                        saved == null ? null : saved.staffBackPicture()),
+                design.schoolName(), design.staffSchoolName());
     }
 
     private Chosen current(School school) {
@@ -461,6 +467,8 @@ public class IdCardDesignService {
         values.put("staffPhotoShape", design.staffPhotoShape());
         values.put("textSize", design.textSize());
         values.put("staffTextSize", design.staffTextSize());
+        values.put("schoolName", design.schoolName());
+        values.put("staffSchoolName", design.staffSchoolName());
         return values;
     }
 

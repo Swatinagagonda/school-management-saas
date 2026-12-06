@@ -34,7 +34,6 @@ final class IdCardLayoutPdf {
 
     private static final float MM = 72f / 25.4f;
     private static final float SHEET_MARGIN = 8 * MM;
-    private static final Color CUT = new Color(190, 195, 205);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd-MM-yyyy");
 
     enum Side { FRONT, BACK }
@@ -42,12 +41,13 @@ final class IdCardLayoutPdf {
     private IdCardLayoutPdf() {
     }
 
-    /** How many cards fit across and down an A4 sheet. */
+    /** How many cards fit across and down an A4 sheet, with the gap between them. */
     static int[] grid(CardLayout layout) {
         float w = (float) layout.widthMm() * MM;
         float h = (float) layout.heightMm() * MM;
-        int across = Math.max(1, (int) ((PDRectangle.A4.getWidth() - 2 * SHEET_MARGIN) / w));
-        int down = Math.max(1, (int) ((PDRectangle.A4.getHeight() - 2 * SHEET_MARGIN) / h));
+        float gap = IdCardPdf.GAP;
+        int across = Math.max(1, (int) ((PDRectangle.A4.getWidth() - 2 * SHEET_MARGIN + gap) / (w + gap)));
+        int down = Math.max(1, (int) ((PDRectangle.A4.getHeight() - 2 * SHEET_MARGIN + gap) / (h + gap)));
         return new int[] {across, down};
     }
 
@@ -56,8 +56,7 @@ final class IdCardLayoutPdf {
         int[] grid = grid(layout);
         float w = (float) layout.widthMm() * MM;
         float h = (float) layout.heightMm() * MM;
-        return new float[] {(PDRectangle.A4.getWidth() - grid[0] * w) / 2,
-                (PDRectangle.A4.getHeight() - grid[1] * h) / 2, w, h};
+        return new float[] {IdCardPdf.sheetLeft(grid[0], w), IdCardPdf.sheetTop(grid[1], h), w, h};
     }
 
     /** Every card on A4 sheets, ready to print and cut. */
@@ -70,8 +69,9 @@ final class IdCardLayoutPdf {
             int perPage = grid[0] * grid[1];
             float w = (float) layout.widthMm() * MM;
             float h = (float) layout.heightMm() * MM;
-            float left = (PDRectangle.A4.getWidth() - grid[0] * w) / 2;
-            float top = PDRectangle.A4.getHeight() - (PDRectangle.A4.getHeight() - grid[1] * h) / 2;
+            float left = IdCardPdf.sheetLeft(grid[0], w);
+            float top = PDRectangle.A4.getHeight() - IdCardPdf.sheetTop(grid[1], h);
+            float gap = IdCardPdf.GAP;
             for (int first = 0; first < cards.size(); first += perPage) {
                 int last = Math.min(first + perPage, cards.size());
                 for (Side side : layout.back() == null ? List.of(Side.FRONT) : List.of(Side.FRONT, Side.BACK)) {
@@ -85,13 +85,10 @@ final class IdCardLayoutPdf {
                             if (side == Side.BACK) {
                                 column = grid[0] - 1 - column;
                             }
-                            float x = left + column * w;
-                            float y = top - (slot / grid[0] + 1) * h;
+                            float x = left + column * (w + gap);
+                            float y = top - (slot / grid[0]) * (h + gap) - h;
                             card(content, shared, layout, side, cards.get(i), x, y);
-                            content.setStrokingColor(CUT);
-                            content.setLineWidth(0.4f);
-                            content.addRect(x, y, w, h);
-                            content.stroke();
+                            IdCardPdf.cutMarks(content, x, y, w, h);
                         }
                     }
                 }
@@ -348,6 +345,11 @@ final class IdCardLayoutPdf {
             page.setNonStrokingColor(new Color(226, 232, 240));
             page.addRect(x, y, w, h);
             page.fill();
+            // No photo yet (2026-12-06): say so, as Classic does, so a gap is not mistaken for a printing fault.
+            float size = Math.max(4, Math.min(7, w / 5));
+            float width = shared.text.width("Photo", size, false);
+            shared.text.drawFitted(page, "Photo", x + (w - Math.min(w, width)) / 2, y + h / 2 - size / 3, w, size, size,
+                    false, new Color(100, 116, 139));
         } else {
             float want = w / h;
             int iw = image.getWidth();

@@ -36,11 +36,13 @@ public class IdCardDesignController {
                                  List<String> staffFields, String look, String staffLook, String staffBrandColour,
                                  String staffLogoPosition, Boolean back, Boolean staffBack, Kind kind,
                                  UUID studentId, UUID staffId, IdCardLayoutPdf.Side side, String photoShape,
-                                 String staffPhotoShape, String textSize, String staffTextSize) {
+                                 String staffPhotoShape, String textSize, String staffTextSize, String schoolName,
+                                 String staffSchoolName) {
 
         Chosen chosen() {
             return new Chosen(brandColour, logoPosition, fields, staffFields, look, staffLook, staffBrandColour,
-                    staffLogoPosition, back, staffBack, photoShape, staffPhotoShape, textSize, staffTextSize);
+                    staffLogoPosition, back, staffBack, photoShape, staffPhotoShape, textSize, staffTextSize,
+                    schoolName, staffSchoolName);
         }
 
         BuiltInDesigns.Kind cardKind() {

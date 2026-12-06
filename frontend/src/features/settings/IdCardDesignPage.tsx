@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Copy, ImageUp, Pencil, Plus, Printer, RotateCcw, Search, Trash2, X } from 'lucide-react'
-import { useState, type MouseEvent } from 'react'
+import { Check, ChevronDown, Copy, ImageUp, Pencil, Plus, Printer, RotateCcw, Search, Trash2, X } from 'lucide-react'
+import { useId, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, fetchImageDataUrl } from '@/api/client'
 import {
@@ -52,10 +52,10 @@ import { printPdf } from '@/lib/printPdf'
 import { useSaved } from '@/lib/useSaved'
 
 const FIELD_LABELS: Record<IdCardField, string> = {
-  CLASS_SECTION: 'Class & section',
+  CLASS_SECTION: 'Class and section',
   ROLL_NUMBER: 'Roll number',
   EMPLOYEE_ID: 'Employee ID',
-  DEPARTMENT: 'Department or subject',
+  DEPARTMENT: 'Department',
   JOINING_DATE: 'Date of joining',
   BLOOD_GROUP: 'Blood group',
   VALID_TILL: 'Valid till',
@@ -108,6 +108,10 @@ export function LogoWarning({ check, linked = true }: { check: LogoCheck; linked
  */
 export function IdCardDesignPage() {
   const design = useQuery({ queryKey: ['settings', 'id-card-design'], queryFn: fetchIdCardDesign })
+  // Kept here, not in the form (2026-12-06): the form starts afresh after each save or upload, but the tab and the
+  // open sections stay as the admin left them.
+  const [kind, setKind] = useState<IdCardKind>('STUDENT')
+  const [open, setOpen] = useState<Record<string, boolean>>({})
 
   return (
     <PageContainer>
@@ -115,7 +119,10 @@ export function IdCardDesignPage() {
       {design.isPending && <Skeleton className="h-96 w-full" />}
       {design.isError && <ErrorState message="The ID card design could not be loaded." onRetry={() => void design.refetch()} />}
       {/* Fresh from each save or reset, so the form always starts from what is saved. */}
-      {design.data && <DesignForm key={JSON.stringify(design.data)} saved={design.data} />}
+      {design.data && (
+        <DesignForm key={JSON.stringify(design.data)} saved={design.data} kind={kind} setKind={setKind}
+          open={open} setOpen={(title, value) => setOpen((now) => ({ ...now, [title]: value }))} />
+      )}
     </PageContainer>
   )
 }
@@ -136,9 +143,9 @@ function withLook(choice: IdCardDesignChoice, kind: IdCardKind, look: IdCardLook
 /** Where each choice lives for student cards and for staff cards. */
 const KEYS = {
   STUDENT: { colour: 'brandColour', logo: 'logoPosition', look: 'look', back: 'back', fields: 'fields',
-    shape: 'photoShape', size: 'textSize' },
+    shape: 'photoShape', size: 'textSize', name: 'schoolName' },
   STAFF: { colour: 'staffBrandColour', logo: 'staffLogoPosition', look: 'staffLook', back: 'staffBack', fields: 'staffFields',
-    shape: 'staffPhotoShape', size: 'staffTextSize' },
+    shape: 'staffPhotoShape', size: 'staffTextSize', name: 'staffSchoolName' },
 } as const
 
 function choiceOf(view: IdCardDesignView): IdCardDesignChoice {
@@ -148,6 +155,7 @@ function choiceOf(view: IdCardDesignView): IdCardDesignChoice {
     staffLogoPosition: view.staffLogoPosition, back: view.back, staffBack: view.staffBack,
     photoShape: view.photoShape ?? 'SQUARE', staffPhotoShape: view.staffPhotoShape ?? 'SQUARE',
     textSize: view.textSize ?? 'NORMAL', staffTextSize: view.staffTextSize ?? 'NORMAL',
+    schoolName: view.schoolName ?? 'BESIDE', staffSchoolName: view.staffSchoolName ?? 'BESIDE',
   }
 }
 
@@ -195,7 +203,10 @@ function optionsFrom(choice: IdCardDesignChoice, kind: IdCardKind): IdCardStyleO
  * "Your card styles" (owner, 2026-12-03): the school's saved copies for this kind, each with Default, Try print,
  * Make default, Copy and edit (2026-12-06), Rename and Delete. At most 20 per school; the server says so too.
  */
-function SavedStyles({ kind, styles, total, starting, defaultStyle, onChanged, onError }: {
+function SavedStyles({ kind, styles, total, starting, defaultStyle, hasPicture, hasBackPicture, onChanged, onError }: {
+  /** Whether this kind's own front and back pictures are there (2026-12-06): a style needing a missing one says so. */
+  hasPicture: boolean
+  hasBackPicture: boolean
   kind: IdCardKind
   styles: IdCardStyle[]
   /** What "New style" starts from (step 8). */
@@ -235,6 +246,9 @@ function SavedStyles({ kind, styles, total, starting, defaultStyle, onChanged, o
     },
     onError: (err) => onError(errorText(err, 'Could not rename this style.')),
   })
+  const pictureMissing = (style: IdCardStyle) => (style.options.background === 'PICTURE' && !hasPicture)
+    || (Boolean(style.options.back) && style.options.backBackground === 'PICTURE' && !hasBackPicture)
+
   // Copy and edit on a saved style (2026-12-06): the same kind and options under a free name, then the editor.
   const copy = useMutation({
     mutationFn: (style: IdCardStyle) => createIdCardStyle(style.kind, copyName(style.name, styles.map((x) => x.name)),
@@ -292,7 +306,7 @@ function SavedStyles({ kind, styles, total, starting, defaultStyle, onChanged, o
       title: `Delete "${style.name}"?`,
       description: style.id === defaultStyle
         ? 'It prints at the moment: the chosen look prints again instead.'
-        : 'This saved style is removed for good.',
+        : 'This card style is removed for good.',
       confirmLabel: 'Delete',
       tone: 'danger',
     }))) return
@@ -310,7 +324,7 @@ function SavedStyles({ kind, styles, total, starting, defaultStyle, onChanged, o
         </Button>
       </legend>
       {styles.length === 0 && (
-        <p className="text-sm text-ink-600">No saved styles yet. Start a new one, or use Copy and edit on a design above.</p>
+        <p className="text-sm text-ink-600">No card styles yet. Start a new one, or use Copy and edit on a design above.</p>
       )}
       {styles.length > 0 && (
       <ul className="grid gap-2 sm:grid-cols-2" aria-label="Your card styles">
@@ -333,12 +347,22 @@ function SavedStyles({ kind, styles, total, starting, defaultStyle, onChanged, o
                     className="text-sm font-semibold text-ink-900 hover:underline focus-visible:underline">
                     {style.name}
                   </Link>
-                  {isDefault && (
-                    <span className="rounded-full bg-success-50 px-2 py-0.5 text-xs font-semibold text-success-700 ring-1 ring-success-200">
-                      Default
-                    </span>
-                  )}
+                  <span className="flex flex-wrap justify-end gap-1">
+                    {pictureMissing(style) && (
+                      <span className="rounded-full bg-warning-50 px-2 py-0.5 text-xs font-semibold text-warning-700 ring-1 ring-warning-200">
+                        Picture missing
+                      </span>
+                    )}
+                    {isDefault && (
+                      <span className="rounded-full bg-success-50 px-2 py-0.5 text-xs font-semibold text-success-700 ring-1 ring-success-200">
+                        Default
+                      </span>
+                    )}
+                  </span>
                 </span>
+              )}
+              {pictureMissing(style) && renaming !== style.id && (
+                <p className="mt-1 text-xs text-warning-700">Its own picture was removed, so it prints without it.</p>
               )}
               <div className="mt-2 flex flex-wrap gap-1">
                 <Button size="sm" variant="ghost" onClick={() => { onError(null); tryPrint.mutate(style.id) }}
@@ -519,7 +543,15 @@ function colourOk(hex: string) {
   return HEX.test(hex) && contrastWithWhite(hex) >= MIN_CONTRAST
 }
 
-function DesignForm({ saved }: { saved: IdCardDesignView }) {
+/** Which sections are open, by title; one not yet opened or closed has its own default. */
+type OpenSections = { open: Record<string, boolean>; setOpen: (title: string, open: boolean) => void }
+
+function DesignForm({ saved, kind, setKind, open, setOpen }: {
+  saved: IdCardDesignView
+  kind: IdCardKind
+  setKind: (kind: IdCardKind) => void
+} & OpenSections) {
+  const sections: OpenSections = { open, setOpen }
   const queryClient = useQueryClient()
   const confirm = useConfirm()
   const toast = useToast()
@@ -527,7 +559,6 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
   const { can } = useAuth()
   const [choice, setChoice] = useState<IdCardDesignChoice>(() => choiceOf(saved))
   const [error, setError] = useState<string | null>(null)
-  const [kind, setKind] = useState<IdCardKind>('STUDENT')
   const [student, setStudent] = useState<Person | null>(null)
   const [member, setMember] = useState<Person | null>(null)
   const person = kind === 'STAFF' ? member : student
@@ -593,7 +624,7 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
       toast.success(`${LOOKS.find((l) => l.look === only)?.label} now prints on ${kind === 'STAFF' ? 'staff' : 'student'} cards.`)
       updated(view)
     },
-    onError: (err) => setError(errorText(err, 'Could not make this look the default.')),
+    onError: (err) => setError(errorText(err, 'Could not make this design the default.')),
   })
   const pictureUrl = kind === 'STAFF' ? saved.staffPictureUrl : saved.studentPictureUrl
   // A saved style that prints for this kind (2026-12-03): then no ready-made look carries the Default badge.
@@ -666,10 +697,11 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <Card>
           <CardHeader title={kind === 'STUDENT' ? 'Student cards' : 'Staff cards'} />
-          <CardBody className="space-y-6">
+          <CardBody className="space-y-3">
+            <Section {...sections} title="Design" summary={looks.find((l) => l.look === look)?.label ?? ''}>
             <fieldset>
-              <legend className="mb-2 text-sm font-medium text-ink-800">Look</legend>
-              <div role="radiogroup" aria-label="Look" className="grid gap-2 sm:grid-cols-2">
+              <legend className="sr-only">Design</legend>
+              <div role="radiogroup" aria-label="Design" className="grid gap-2 sm:grid-cols-2">
                 {looks.map((l) => {
                   const on = look === l.look
                   const isDefault = !defaultStyle && saved[keys.look] === l.look
@@ -717,14 +749,13 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
 
             <SavedStyles kind={kind} styles={(styles.data ?? []).filter((x) => x.kind === kind)}
               total={styles.data?.length ?? 0} starting={startingOptions(saved, kind)} defaultStyle={defaultStyle}
+              hasPicture={Boolean(pictureUrl)}
+              hasBackPicture={Boolean(kind === 'STAFF' ? saved.staffBackPictureUrl : saved.studentBackPictureUrl)}
               onChanged={updated} onError={setError} />
+            </Section>
 
-            <OwnPicture kind={kind} url={pictureUrl ?? null} onChanged={updated} onError={setError} />
-
-            <OwnPicture back kind={kind} url={(kind === 'STAFF' ? saved.staffBackPictureUrl : saved.studentBackPictureUrl) ?? null}
-              onChanged={updated} onError={setError} />
-
-
+            <Section {...sections} title="Colour and logo"
+              summary={`${ready?.name ?? colour} · logo ${choice[keys.logo] === 'HEADER_LEFT' ? 'top left' : 'top right'}`}>
             <fieldset>
               <legend className="mb-2 text-sm font-medium text-ink-800">Colour</legend>
               <div role="radiogroup" aria-label="Colour" className="flex flex-wrap gap-2">
@@ -797,25 +828,45 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
                 ))}
               </div>
             </fieldset>
+            <fieldset>
+              <legend className="sr-only">School name</legend>
+              <div className={cn(look !== 'MODERN_UPRIGHT' && 'opacity-60')}>
+                <Pair label="School name" value={choice[keys.name] ?? 'BESIDE'} disabled={look !== 'MODERN_UPRIGHT'}
+                  options={[{ value: 'BESIDE', label: 'Beside the logo' }, { value: 'OWN_LINE', label: 'On its own line, larger' }]}
+                  onChange={(v) => set({ [keys.name]: v })} />
+              </div>
+              <p className="mt-1.5 text-xs text-ink-600">
+                {look === 'MODERN_UPRIGHT'
+                  ? 'On its own line, a long school name prints larger and in full, on up to two lines.'
+                  : 'For Modern upright. Sideways cards already give the name room; Classic keeps its own.'}
+              </p>
+            </fieldset>
+            </Section>
 
+            <Section {...sections} title="Details" summary={`${(kind === 'STUDENT' ? choice.fields : choice.staffFields).length} of ${MAX_CARD_DETAILS} chosen`}>
             {kind === 'STUDENT' ? (
               <DetailBoxes
                 legend="Details"
-                note="The photo and name are always there. Date of birth, admission number and parents' details never are."
+                note="The photo and name are always there."
                 options={saved.choices.fields}
                 chosen={choice.fields}
+                groups={STUDENT_GROUPS}
                 onToggle={toggle}
               />
             ) : (
               <DetailBoxes
                 legend="Details"
-                note="The photo, name and designation are always there. Personal phone, home address, date of birth, salary and Aadhaar never are."
+                note="The photo, name and designation are always there. Never salary or Aadhaar."
                 options={saved.choices.staffFields}
                 chosen={choice.staffFields}
+                groups={STAFF_GROUPS}
                 onToggle={toggle}
               />
             )}
+            </Section>
 
+            <Section {...sections} title="Photo and text" summary={look === 'CLASSIC' ? "Classic's own"
+              : `${choice[keys.shape] === 'ROUND' ? 'Round' : 'Square'} photo · ${choice[keys.size] === 'LARGE' ? 'large' : 'normal'} text`}>
             <fieldset>
               <legend className="sr-only">Photo and text</legend>
               <div className={cn('flex flex-wrap gap-6', look === 'CLASSIC' && 'opacity-60')}>
@@ -826,9 +877,13 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
                   options={[{ value: 'NORMAL', label: 'Normal' }, { value: 'LARGE', label: 'Large' }]}
                   onChange={(v) => set({ [keys.size]: v })} />
               </div>
-              {look === 'CLASSIC' && <p className="mt-1.5 text-xs text-ink-600">Classic keeps its own photo and text.</p>}
+              {look === 'CLASSIC' && (
+                <p className="mt-1.5 text-xs text-ink-600">Classic keeps its own photo and text. Choose a Modern design above to change these.</p>
+              )}
             </fieldset>
+            </Section>
 
+            <Section {...sections} title="Back side" summary={back && look !== 'CLASSIC' ? 'Printed' : 'Front only'}>
             <fieldset>
               <legend className="sr-only">Back side</legend>
               <label className={cn('flex items-start gap-3 text-sm', look === 'CLASSIC' && 'opacity-60')}>
@@ -838,7 +893,7 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
                   <span className="font-medium text-ink-900">Print the back side</span>
                   <span className="block text-xs text-ink-600">
                     {look === 'CLASSIC'
-                      ? 'Classic prints the front only.'
+                      ? 'Classic prints the front only. Choose a Modern design above to print a back.'
                       : kind === 'STAFF'
                         ? "The school's return address, a signature line, and the staff member's QR code."
                         : "The school's return address and a signature line."}
@@ -846,8 +901,17 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
                 </span>
               </label>
             </fieldset>
+            </Section>
 
-            <div className="flex flex-wrap justify-between gap-3 border-t border-ink-100 pt-4">
+            <Section {...sections} title="Your pictures" defaultOpen={false}
+              summary={`Front: ${pictureUrl ? 'uploaded' : 'none'} · back: ${(kind === 'STAFF' ? saved.staffBackPictureUrl : saved.studentBackPictureUrl) ? 'uploaded' : 'none'}`}>
+              <OwnPicture kind={kind} url={pictureUrl ?? null} onChanged={updated} onError={setError} />
+              <OwnPicture back kind={kind} url={(kind === 'STAFF' ? saved.staffBackPictureUrl : saved.studentBackPictureUrl) ?? null}
+                onChanged={updated} onError={setError} />
+            </Section>
+
+            {/* Always in reach (2026-12-06): Reset, Try print and Save stay at the bottom of the screen while scrolling. */}
+            <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 bg-white/95 px-1 py-3 backdrop-blur">
               <Button
                 variant="secondary"
                 onClick={() => void onReset()}
@@ -857,7 +921,8 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
               >
                 Reset to default
               </Button>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {changed && <span className="text-xs font-medium text-warning-700">Not saved yet</span>}
                 <Button
                   variant="secondary"
                   onClick={() => { setError(null); tryPrint.mutate(undefined) }}
@@ -899,6 +964,33 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
   )
 }
 
+/** One part of the form (2026-12-06): a heading that opens and closes it, showing what is chosen when closed. */
+function Section({ title, summary, defaultOpen = true, children, open: opened, setOpen: setOpened }: {
+  title: string
+  summary: string
+  defaultOpen?: boolean
+  children: ReactNode
+} & OpenSections) {
+  const open = opened[title] ?? defaultOpen
+  const setOpen = (value: boolean) => setOpened(title, value)
+  const id = useId()
+  return (
+    <section aria-labelledby={id} className="rounded-lg border border-ink-200">
+      <h3 className="m-0">
+        <button id={id} type="button" aria-expanded={open} onClick={() => setOpen(!open)}
+          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-ink-50">
+          <span className="text-sm font-semibold text-ink-900">{title}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            {!open && <span className="truncate text-xs text-ink-600">{summary}</span>}
+            <ChevronDown className={cn('size-4 shrink-0 text-ink-500 transition-transform', open && 'rotate-180')} aria-hidden="true" />
+          </span>
+        </button>
+      </h3>
+      {open && <div className="space-y-5 px-4 pb-4">{children}</div>}
+    </section>
+  )
+}
+
 function PreviewPicture({ query, side, kind, person }: {
   query: { data?: string; isError: boolean; isFetching: boolean; error: unknown }
   side: 'Front' | 'Back'
@@ -921,29 +1013,58 @@ function PreviewPicture({ query, side, kind, person }: {
   return <Skeleton className="h-80 w-52" />
 }
 
-function DetailBoxes({ legend, note, options, chosen, onToggle }: {
+/** The details in short groups (2026-12-06), so the one wanted is quick to find. */
+type DetailGroup = { title: string; fields: IdCardField[] }
+const STUDENT_GROUPS: DetailGroup[] = [
+  { title: 'Usual', fields: ['CLASS_SECTION', 'ROLL_NUMBER', 'BLOOD_GROUP', 'VALID_TILL'] },
+  { title: "From the student's record", fields: ['DATE_OF_BIRTH', 'ADMISSION_NUMBER', 'GENDER', 'ACADEMIC_YEAR'] },
+  { title: 'Parents and contacts', fields: ['FATHER_NAME', 'MOTHER_NAME', 'PARENT_PHONE', 'EMERGENCY_CONTACT', 'STUDENT_PHONE', 'HOME_ADDRESS'] },
+]
+const STAFF_GROUPS: DetailGroup[] = [
+  { title: 'Usual', fields: ['EMPLOYEE_ID', 'DEPARTMENT', 'BLOOD_GROUP', 'JOINING_DATE', 'VALID_TILL'] },
+  { title: 'From the staff record', fields: ['DATE_OF_BIRTH', 'QUALIFICATION', 'STAFF_TYPE', 'ACADEMIC_YEAR'] },
+  { title: 'Contacts', fields: ['STAFF_PHONE', 'EMAIL', 'HOME_ADDRESS'] },
+]
+
+function DetailBoxes({ legend, note, options, chosen, groups, onToggle }: {
   legend: string
   note: string
   options: IdCardField[]
   chosen: IdCardField[]
+  groups: DetailGroup[]
   onToggle: (field: IdCardField, on: boolean) => void
 }) {
+  // Every offered detail is in a group; one the groups do not name joins the first.
+  const grouped = groups.map((g, i) => ({
+    ...g,
+    fields: [...g.fields, ...(i === 0 ? options.filter((f) => !groups.some((x) => x.fields.includes(f))) : [])]
+      .filter((f) => options.includes(f)),
+  })).filter((g) => g.fields.length > 0)
   return (
     <fieldset>
-      <legend className="mb-2 text-sm font-medium text-ink-800">{legend}</legend>
-      <p className="mb-2 text-xs text-ink-600">{note}</p>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {options.map((f) => (
-          <label key={f} className="flex items-center gap-2 text-sm text-ink-700">
-            <input
-              type="checkbox"
-              checked={chosen.includes(f)}
-              disabled={!chosen.includes(f) && chosen.length >= MAX_CARD_DETAILS}
-              onChange={(e) => onToggle(f, e.target.checked)}
-              className="size-4"
-            />
-            {FIELD_LABELS[f]}
-          </label>
+      <legend className="sr-only">{legend}</legend>
+      <p className="mb-2 text-xs text-ink-600">
+        {note} <span className="font-medium text-ink-800">{chosen.length} of {MAX_CARD_DETAILS} chosen.</span>
+      </p>
+      <div className="space-y-3">
+        {grouped.map((g) => (
+          <div key={g.title}>
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-500">{g.title}</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {g.fields.map((f) => (
+                <label key={f} className="flex items-center gap-2 text-sm text-ink-700">
+                  <input
+                    type="checkbox"
+                    checked={chosen.includes(f)}
+                    disabled={!chosen.includes(f) && chosen.length >= MAX_CARD_DETAILS}
+                    onChange={(e) => onToggle(f, e.target.checked)}
+                    className="size-4"
+                  />
+                  {FIELD_LABELS[f]}
+                </label>
+              ))}
+            </div>
+          </div>
         ))}
       </div>
       {chosen.length === 0 && (

@@ -29,6 +29,8 @@ import java.util.List;
  * @param backLines        up to 2 lines of the school's own words on the back
  * @param backBackground   PLAIN or PICTURE: the back on the school's own back picture (2026-12-06); plain unless
  *                         chosen, so styles saved before print as they did
+ * @param schoolName       on an upright card: BESIDE the logo, or on its OWN_LINE, larger (2026-12-06); beside
+ *                         unless chosen, so styles saved before print as they did
  * @param pictureHeader    on the school's own picture, print the school's name and logo in white at the top
  *                         (2026-12-06); off unless chosen, so styles saved before print as they did
  */
@@ -55,7 +57,8 @@ public record IdCardStyleOptions(
         List<String> backDetails,
         List<String> backLines,
         Boolean pictureHeader,
-        String backBackground
+        String backBackground,
+        String schoolName
 ) {
     public IdCardStyleOptions {
         orientation = orDefault(orientation, "UPRIGHT");
@@ -81,6 +84,19 @@ public record IdCardStyleOptions(
         backLines = backLines == null ? List.of() : List.copyOf(backLines);
         pictureHeader = Boolean.TRUE.equals(pictureHeader);
         backBackground = orDefault(backBackground, "PLAIN");
+        schoolName = orDefault(schoolName, "BESIDE");
+    }
+
+    /** Options as saved before the school name's place (2026-12-06): beside the logo. */
+    public IdCardStyleOptions(String orientation, String mainColour, String secondColour, String textColour,
+                              String backgroundColour, String background, String font, List<String> details,
+                              List<String> customLines, String photoShape, String photoSize, String photoPosition,
+                              Boolean photoBorder, String logoPosition, String logoSize, Boolean signature,
+                              String corners, String border, Boolean back, List<String> backDetails,
+                              List<String> backLines, Boolean pictureHeader, String backBackground) {
+        this(orientation, mainColour, secondColour, textColour, backgroundColour, background, font, details,
+                customLines, photoShape, photoSize, photoPosition, photoBorder, logoPosition, logoSize, signature,
+                corners, border, back, backDetails, backLines, pictureHeader, backBackground, null);
     }
 
     /** Options as saved before the back picture (2026-12-06): a plain back. */

@@ -178,6 +178,20 @@ export function IdCardPreviewDialog({ target, onClose, onBack }: {
         {error && <Alert tone="danger">{error}</Alert>}
         {/* The logo prints on every card: say so before anyone prints a section's worth. */}
         {preview.data && <LogoWarning check={preview.data.logo} linked={false} />}
+        {Boolean(preview.data?.withoutPhoto) && (
+          <Alert tone="warning">
+            {target.kind === 'allStaff'
+              ? `${preview.data!.withoutPhoto} ${preview.data!.withoutPhoto === 1 ? 'staff member has' : 'staff members have'} no photo`
+              : `${preview.data!.withoutPhoto} ${preview.data!.withoutPhoto === 1 ? 'student has' : 'students have'} no photo`}
+            : their {preview.data!.withoutPhoto === 1 ? 'card shows' : 'cards show'} an empty Photo box. Add the photos first if you can.
+          </Alert>
+        )}
+        {preview.data?.twoSided && (
+          <Alert tone="info">
+            These cards have a back. Fronts and backs are on alternate pages: print on both sides of the paper, flipping
+            on the long edge, so each back lands behind its own front.
+          </Alert>
+        )}
         {preview.isError && <Alert tone="danger">{errorText(preview.error, 'Could not make the ID cards.')}</Alert>}
         {preview.isPending && <Skeleton className={info.single ? 'mx-auto h-80 w-52' : 'mx-auto h-96 w-72'} />}
         {preview.data && (

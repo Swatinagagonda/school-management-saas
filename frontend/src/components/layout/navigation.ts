@@ -172,10 +172,10 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     // ID cards, a line of their own in the menu (owner, 2026-11-30), not folded inside Students: printing for
     // whoever prints a section's cards, the design for the school admin. The design was a Settings tab before.
-    label: 'ID cards',
+    label: 'ID card management',
     icon: IdCard,
     items: [
-      tabbed('ID cards', IdCard, [
+      tabbed('ID card management', IdCard, [
         { label: 'Print', to: '/id-cards', icon: IdCard, permission: 'id_card:bulk' },
         { label: 'Design', to: '/id-cards/design', icon: IdCard, permission: 'id_card:design' },
       ]),
