@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Copy, ImageUp, Pencil, Printer, RotateCcw, Search, Trash2, X } from 'lucide-react'
+import { Check, Copy, ImageUp, Pencil, Plus, Printer, RotateCcw, Search, Trash2, X } from 'lucide-react'
 import { useState, type MouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, fetchImageDataUrl } from '@/api/client'
@@ -39,6 +39,7 @@ import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { Input } from '@/components/ui/Input'
 import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { newStyleName, startingOptions } from '@/features/idcards/newStyle'
 import { useToast } from '@/components/ui/ToastProvider'
 import { useDebounced } from '@/hooks/useDebounced'
 import { cn } from '@/lib/cn'
@@ -176,9 +177,11 @@ function optionsFrom(choice: IdCardDesignChoice, kind: IdCardKind): IdCardStyleO
  * "Your card styles" (owner, 2026-12-03): the school's saved copies for this kind, each with Default, Try print,
  * Make default, Copy and edit (2026-12-06), Rename and Delete. At most 20 per school; the server says so too.
  */
-function SavedStyles({ kind, styles, total, defaultStyle, onChanged, onError }: {
+function SavedStyles({ kind, styles, total, starting, defaultStyle, onChanged, onError }: {
   kind: IdCardKind
   styles: IdCardStyle[]
+  /** What "New style" starts from (step 8). */
+  starting: IdCardStyleOptions
   /** Every saved style the school has, student and staff: the limit of 20 counts them all. */
   total: number
   defaultStyle: string | null
@@ -226,6 +229,26 @@ function SavedStyles({ kind, styles, total, defaultStyle, onChanged, onError }: 
     onError: (err) => onError(errorText(err, 'The copy could not be saved.')),
   })
 
+  // "New style" (easy flow step 8, 2026-12-06): good starting options under a free name, then the editor.
+  const create = useMutation({
+    mutationFn: () => createIdCardStyle(kind, newStyleName(kind, styles.map((x) => x.name)), starting),
+    onSuccess: (made) => {
+      toast.success(`Saved as "${made.name}". Change it as you like, then Save.`)
+      refresh()
+      navigate(`/id-cards/design/styles/${made.id}`)
+    },
+    onError: (err) => onError(errorText(err, 'The new style could not be saved.')),
+  })
+
+  function onNew() {
+    if (total >= MAX_STYLES) {
+      onError(TOO_MANY_STYLES)
+      return
+    }
+    onError(null)
+    create.mutate()
+  }
+
   function onCopy(style: IdCardStyle) {
     if (total >= MAX_STYLES) {
       onError(TOO_MANY_STYLES)
@@ -259,10 +282,19 @@ function SavedStyles({ kind, styles, total, defaultStyle, onChanged, onError }: 
     remove.mutate(style)
   }
 
-  if (styles.length === 0) return null
   return (
     <fieldset>
-      <legend className="mb-2 text-sm font-medium text-ink-800">Your card styles</legend>
+      <legend className="mb-2 flex w-full items-center justify-between gap-2 text-sm font-medium text-ink-800">
+        <span>Your card styles</span>
+        <Button size="sm" variant="secondary" onClick={onNew} isLoading={create.isPending}
+          leftIcon={<Plus className="size-3.5" aria-hidden="true" />} aria-label={`New ${kind === 'STAFF' ? 'staff' : 'student'} style`}>
+          New style
+        </Button>
+      </legend>
+      {styles.length === 0 && (
+        <p className="text-sm text-ink-600">No saved styles yet. Start a new one, or use Copy and edit on a design above.</p>
+      )}
+      {styles.length > 0 && (
       <ul className="grid gap-2 sm:grid-cols-2" aria-label="Your card styles">
         {styles.map((style) => {
           const isDefault = style.id === defaultStyle
@@ -325,6 +357,7 @@ function SavedStyles({ kind, styles, total, defaultStyle, onChanged, onError }: 
           )
         })}
       </ul>
+      )}
     </fieldset>
   )
 }
@@ -657,7 +690,7 @@ function DesignForm({ saved }: { saved: IdCardDesignView }) {
             </fieldset>
 
             <SavedStyles kind={kind} styles={(styles.data ?? []).filter((x) => x.kind === kind)}
-              total={styles.data?.length ?? 0} defaultStyle={defaultStyle}
+              total={styles.data?.length ?? 0} starting={startingOptions(saved, kind)} defaultStyle={defaultStyle}
               onChanged={updated} onError={setError} />
 
             <OwnPicture kind={kind} url={pictureUrl ?? null} onChanged={updated} onError={setError} />
