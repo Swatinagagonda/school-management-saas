@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, ChevronDown, ImageUp, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, ChevronDown, ImageUp, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ApiError, fetchImageDataUrl } from '@/api/client'
@@ -24,6 +24,7 @@ import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useToast } from '@/components/ui/ToastProvider'
 import { useDebounced } from '@/hooks/useDebounced'
 import { cn } from '@/lib/cn'
+import { CARD_THEMES, themeOf, type CardTheme } from './cardThemes'
 
 type Tab = 'COLOURS' | 'DETAILS' | 'PHOTO' | 'BACK'
 const TABS: { id: Tab; label: string }[] = [
@@ -194,6 +195,10 @@ function Editor({ style }: { style: IdCardStyle }) {
             <div className="divide-y divide-ink-100 rounded-lg border border-ink-200">
               <Section id="COLOURS" open={open} onToggle={toggle}>
                 <>
+                  <Themes chosen={themeOf(options)?.id ?? null}
+                    onChoose={(t) => set({ mainColour: t.mainColour, secondColour: t.secondColour, textColour: t.textColour,
+                      backgroundColour: t.backgroundColour })} />
+                  <h4 className="-mb-2 text-sm font-semibold text-ink-900">Custom colours</h4>
                   <ColourField label="Main colour" note="The band, with white writing on it."
                     value={options.mainColour ?? '#0D2B54'} onChange={(v) => set({ mainColour: v })} />
                   <ColourField label="Second colour" note="The line under the band."
@@ -436,6 +441,38 @@ function Section({ id, open, onToggle, children }: {
       </h3>
       {shown && <div id={`${heading}-body`} className="space-y-5 px-4 pb-4 pt-1">{children}</div>}
     </section>
+  )
+}
+
+/**
+ * The colour themes (easy flow step 3, 2026-12-06): one tap sets the four colours; any can be changed after. A theme
+ * shows as chosen only while all four colours are exactly its own.
+ */
+function Themes({ chosen, onChoose }: { chosen: string | null; onChoose: (theme: CardTheme) => void }) {
+  return (
+    <div>
+      <span className="mb-1.5 block text-sm font-medium text-ink-800">Colour theme</span>
+      <div role="radiogroup" aria-label="Colour theme" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {CARD_THEMES.map((t) => {
+          const on = chosen === t.id
+          return (
+            <button key={t.id} type="button" role="radio" aria-checked={on} onClick={() => onChoose(t)}
+              className={cn('flex items-center gap-2 rounded-lg border p-2 text-left text-sm',
+                on ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-ink-200 hover:border-ink-300')}>
+              <span data-fixed-colors aria-hidden="true" className="flex h-8 w-6 shrink-0 flex-col overflow-hidden rounded border border-ink-200">
+                <span className="h-1/3" style={{ backgroundColor: t.mainColour }} />
+                <span className="h-1" style={{ backgroundColor: t.secondColour }} />
+                <span className="flex flex-1 items-center justify-center text-[8px] font-bold"
+                  style={{ backgroundColor: t.backgroundColour, color: t.textColour }}>Aa</span>
+              </span>
+              <span className="font-medium text-ink-900">{t.name}</span>
+              {on && <Check className="ml-auto size-4 text-brand-700" aria-hidden="true" />}
+            </button>
+          )
+        })}
+      </div>
+      <p className="mt-1.5 text-xs text-ink-600">One tap sets all four colours below; change any of them after if you like.</p>
+    </div>
   )
 }
 
