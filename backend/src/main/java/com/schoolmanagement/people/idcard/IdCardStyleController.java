@@ -83,6 +83,12 @@ public class IdCardStyleController {
         return service.change(id, request.name(), options(request.options()));
     }
 
+    @PutMapping("/{id}/use")
+    @Operation(summary = "Save a card style and make it print for its kind of card, in one go")
+    public IdCardDesignService.DesignView saveAndUse(@PathVariable UUID id, @RequestBody ChangedStyle request) {
+        return service.saveAndUse(id, request.name(), options(request.options()));
+    }
+
     @org.springframework.web.bind.annotation.PostMapping("/{id}/default")
     @Operation(summary = "This saved style prints for its kind of card from now on")
     public IdCardDesignService.DesignView makeDefault(@PathVariable UUID id) {

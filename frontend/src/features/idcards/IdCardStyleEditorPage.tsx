@@ -9,6 +9,7 @@ import {
   fetchIdCardStyles,
   previewIdCardStyle,
   removeIdCardSignature,
+  saveAndUseIdCardStyle,
   uploadIdCardSignature,
   type IdCardDesignView,
   type IdCardField,
@@ -128,6 +129,30 @@ function Editor({ style }: { style: IdCardStyle }) {
     },
     onError: (err) => setError(errorText(err, 'The style could not be saved.')),
   })
+
+  // "Use for printing" (easy flow step 6, 2026-12-06): save and make this style the default, in one server call.
+  const whose = style.kind === 'STAFF' ? 'staff' : 'student'
+  const use = useMutation({
+    mutationFn: () => saveAndUseIdCardStyle(style.id, name, options),
+    onSuccess: (view) => {
+      queryClient.setQueryData(['settings', 'id-card-design'], view)
+      void queryClient.invalidateQueries({ queryKey: ['settings', 'id-card-styles'] })
+      void queryClient.invalidateQueries({ queryKey: ['id-cards', 'looks'] })
+      toast.success(`"${name.trim()}" is saved and now prints on ${whose} cards.`)
+      navigate('/id-cards/design')
+    },
+    onError: (err) => setError(errorText(err, 'Nothing was changed: the style could not be saved and used for printing.')),
+  })
+
+  async function onUse() {
+    if (!(await confirm({
+      title: `Use "${name.trim()}" for printing?`,
+      description: `It is saved and prints on all ${whose} cards from now on, instead of the design used now.`,
+      confirmLabel: 'Save and use',
+    }))) return
+    setError(null)
+    use.mutate()
+  }
 
   async function onCancel() {
     if (changed && !(await confirm({
@@ -392,8 +417,12 @@ function Editor({ style }: { style: IdCardStyle }) {
 
             <div className="flex justify-end gap-2 border-t border-ink-100 pt-4">
               <Button variant="secondary" onClick={() => void onCancel()}>Cancel</Button>
-              <Button onClick={() => { setError(null); save.mutate() }} isLoading={save.isPending} disabled={!changed || !name.trim()}>
+              <Button variant="secondary" onClick={() => { setError(null); save.mutate() }} isLoading={save.isPending}
+                disabled={!changed || !name.trim() || use.isPending}>
                 Save
+              </Button>
+              <Button onClick={() => void onUse()} isLoading={use.isPending} disabled={!name.trim() || save.isPending}>
+                Use for printing
               </Button>
             </div>
           </CardBody>
