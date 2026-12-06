@@ -192,3 +192,23 @@ describe('Admin access in the menu', () => {
     }
   })
 })
+
+/** The principal has no "My leave" (owner, 2026-12-07); other staff keep it. */
+describe('My leave in the menu', () => {
+  const labels = (role: string) => {
+    const can = (p: string) => ROLE_PERMISSIONS[role]!.includes(p)
+    return visibleGroups(can, true, [role]).flatMap((g) => g.items).map((i) => i.label)
+  }
+
+  it('the principal does not see it, even holding leave:request', () => {
+    const can = (p: string) => p === 'leave:request' || ROLE_PERMISSIONS.PRINCIPAL!.includes(p)
+    const items = visibleGroups(can, true, ['PRINCIPAL']).flatMap((g) => g.items).map((i) => i.label)
+    expect(items).not.toContain('My leave')
+  })
+
+  it('a teacher, the clerk, the accountant and general staff still do', () => {
+    for (const role of ['TEACHER', 'OFFICE_CLERK', 'ACCOUNTANT', 'STAFF']) {
+      expect(labels(role), role).toContain('My leave')
+    }
+  })
+})

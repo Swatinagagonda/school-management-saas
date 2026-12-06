@@ -477,6 +477,45 @@ class LeaveTest {
         }
 
         @Test
+        @DisplayName("the principal has no My leave (owner, 2026-12-07): refused asking, previewing, listing and calling off; a teacher still can")
+        void principalHasNoOwnLeave() throws Exception {
+            Person usha = staffWithLogin("Usha", StaffType.TEACHING, "PRINCIPAL");
+            String body = """
+                    {"leaveType":"CASUAL","fromDate":"%s","toDate":"%s","halfDay":false,"reason":"Family function"}
+                    """.formatted(monday, monday);
+            String preview = """
+                    {"leaveType":"CASUAL","fromDate":"%s","toDate":"%s","halfDay":false}
+                    """.formatted(monday, monday);
+
+            mvc.perform(get("/api/v1/leave/mine").header("Authorization", token(usha.userId())))
+                    .andExpect(status().isForbidden());
+            mvc.perform(post("/api/v1/leave/preview").header("Authorization", token(usha.userId()))
+                    .contentType(MediaType.APPLICATION_JSON).content(preview))
+                    .andExpect(status().isForbidden());
+            mvc.perform(post("/api/v1/leave").header("Authorization", token(usha.userId()))
+                    .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isForbidden());
+            LeaveDetail kavithas = ask(kavitha, LeaveType.CASUAL, monday.plusDays(1), monday.plusDays(1));
+            mvc.perform(post("/api/v1/leave/{id}/cancel", kavithas.summary().id()).header("Authorization", token(usha.userId())))
+                    .andExpect(status().isForbidden());
+            // Deciding is untouched: the principal still lists and approves others' leave.
+            mvc.perform(get("/api/v1/leave/requests").header("Authorization", token(usha.userId())))
+                    .andExpect(status().isOk());
+
+            // The teacher keeps My leave over the wire.
+            mvc.perform(get("/api/v1/leave/mine").header("Authorization", token(kavitha.userId())))
+                    .andExpect(status().isOk());
+            mvc.perform(post("/api/v1/leave/preview").header("Authorization", token(kavitha.userId()))
+                    .contentType(MediaType.APPLICATION_JSON).content(preview))
+                    .andExpect(status().isOk());
+            mvc.perform(post("/api/v1/leave").header("Authorization", token(kavitha.userId()))
+                    .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().is2xxSuccessful());
+            mvc.perform(post("/api/v1/leave/{id}/cancel", kavithas.summary().id()).header("Authorization", token(kavitha.userId())))
+                    .andExpect(status().isOk());
+        }
+
+        @Test
         @DisplayName("signed in, a login says whether it is a staff member: an office-only admin is not")
         void staffMemberFlag() throws Exception {
             mvc.perform(get("/api/v1/auth/me").header("Authorization", token(kavitha.userId())))
