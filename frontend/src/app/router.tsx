@@ -333,7 +333,7 @@ export const router = createBrowserRouter([
       { path: 'fees/daily', element: <RoleOnly permission="invoice:read"><DailyCollectionsPage /></RoleOnly> },
       { path: 'payroll', element: <RoleOnly permission="payroll:read"><SalaryPage /></RoleOnly> },
       // Leave: your own, and the requests whoever decides works through.
-      { path: 'leave/mine', element: <RoleOnly permission="leave:request"><MyLeavePage /></RoleOnly> },
+      { path: 'leave/mine', element: <RoleOnly permission="leave:request" notForRole="PRINCIPAL"><MyLeavePage /></RoleOnly> },
       { path: 'my/salary-slips', element: <MySalarySlipsPage /> },
       { path: 'leave/requests', element: <RoleOnly anyPermission={['leave:approve', 'attendance:mark']}><LeaveRequestsPage /></RoleOnly> },
       { path: 'fees/defaulters', element: <RoleOnly permission="report:financial"><DefaultersPage /></RoleOnly> },
