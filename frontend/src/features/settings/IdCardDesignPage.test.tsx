@@ -560,3 +560,93 @@ describe('ID card design, easy flow step 2 (2026-12-06): Copy and edit on a save
     expect(screen.queryByText(/Editor for/)).toBeNull()
   })
 })
+
+describe('ID card design, easy flow step 8 (2026-12-06): New style starts well', () => {
+  function EditorStandIn() {
+    const { id } = useParams()
+    return <p>Editor for {id}</p>
+  }
+
+  function renderWithEditor() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    return render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/id-cards/design']}>
+          <Routes>
+            <Route path="/id-cards/design" element={<IdCardDesignPage />} />
+            <Route path="/id-cards/design/styles/:id" element={<EditorStandIn />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  const made = { id: 'st-new', kind: 'STUDENT' as const, name: 'New student style', options: {} }
+
+  it("starts in the school's own colour (with its theme's colours), upright, a round photo, today's details, the back on", async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardDesign).mockResolvedValue(view({ brandColour: '#7A1F2B', fields: ['CLASS_SECTION', 'BLOOD_GROUP'] }))
+    vi.mocked(api.createIdCardStyle).mockResolvedValue(made)
+    renderWithEditor()
+    expect(await screen.findByText(/No saved styles yet/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'New student style' }))
+    await waitFor(() => expect(api.createIdCardStyle).toHaveBeenCalledWith('STUDENT', 'New student style', {
+      orientation: 'UPRIGHT', mainColour: '#7A1F2B', secondColour: '#F3C9A5', textColour: '#2A0E12', backgroundColour: '#FFF8F3',
+      background: 'PLAIN', font: 'NOTO_SANS', details: ['CLASS_SECTION', 'BLOOD_GROUP'], photoShape: 'ROUND',
+      back: true, backDetails: ['RETURN_ADDRESS', 'PHONE', 'RULES', 'SIGNATURE_LINE'],
+    }))
+    expect(await screen.findByText('Editor for st-new')).toBeInTheDocument()
+  })
+
+  it('a colour that is not one of the themes gets the usual gold and dark text on white; the name takes the next number', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardDesign).mockResolvedValue(view({ brandColour: '#1E6B3A' }))
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...made, id: 'st-1' }])
+    vi.mocked(api.createIdCardStyle).mockResolvedValue({ ...made, name: 'New student style 2' })
+    renderWithEditor()
+    await user.click(await screen.findByRole('button', { name: 'New student style' }))
+    await waitFor(() => expect(api.createIdCardStyle).toHaveBeenCalledWith('STUDENT', 'New student style 2', expect.objectContaining({
+      mainColour: '#1E6B3A', secondColour: '#F2B705', textColour: '#111827', backgroundColour: '#FFFFFF' })))
+  })
+
+  it("a staff style: the staff cards' own colour, the staff details, named for staff", async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardDesign).mockResolvedValue(view({ brandColour: '#7A1F2B', staffBrandColour: '#0F5E63' }))
+    vi.mocked(api.createIdCardStyle).mockResolvedValue({ ...made, kind: 'STAFF', name: 'New staff style' })
+    renderWithEditor()
+    await user.click(await screen.findByRole('tab', { name: 'Staff cards' }))
+    await user.click(await screen.findByRole('button', { name: 'New staff style' }))
+    await waitFor(() => expect(api.createIdCardStyle).toHaveBeenCalledWith('STAFF', 'New staff style', expect.objectContaining({
+      mainColour: '#0F5E63', secondColour: '#9ED9D5', details: [...STAFF], photoShape: 'ROUND', back: true })))
+  })
+
+  it('a school colour too light for white writing falls back to navy', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardDesign).mockResolvedValue(view({ brandColour: '#FFEE99' }))
+    vi.mocked(api.createIdCardStyle).mockResolvedValue(made)
+    renderWithEditor()
+    await user.click(await screen.findByRole('button', { name: 'New student style' }))
+    await waitFor(() => expect(api.createIdCardStyle).toHaveBeenCalledWith('STUDENT', 'New student style',
+      expect.objectContaining({ mainColour: '#0D2B54', secondColour: '#F2B705' })))
+  })
+
+  it('at 20 styles it says so and creates nothing', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue(Array.from({ length: 20 }, (_, i) => ({ ...made, id: `st-${i}`, name: `S ${i}` })))
+    renderWithEditor()
+    await user.click(await screen.findByRole('button', { name: 'New student style' }))
+    expect(screen.getByText(/A school can keep up to 20 card styles/)).toBeInTheDocument()
+    expect(api.createIdCardStyle).not.toHaveBeenCalled()
+  })
+
+  it('Copy and edit still copies the design exactly: the new defaults are only for New style', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.createIdCardStyle).mockResolvedValue(made)
+    renderWithEditor()
+    await user.click(await screen.findByRole('button', { name: 'Copy and edit Classic' }))
+    await waitFor(() => expect(api.createIdCardStyle).toHaveBeenCalledWith('STUDENT', 'Classic copy', {
+      orientation: 'UPRIGHT', mainColour: '#0D2B54', background: 'PLAIN', details: [...ALL], photoShape: 'ROUNDED',
+      logoPosition: 'RIGHT', back: false,
+    }))
+  })
+})

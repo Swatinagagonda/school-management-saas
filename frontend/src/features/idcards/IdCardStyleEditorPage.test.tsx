@@ -9,10 +9,14 @@ import type { IdCardStyle } from '@/api/endpoints/idCardDesign'
 import { IdCardStyleEditorPage } from './IdCardStyleEditorPage'
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
-const confirmed = vi.hoisted(() => ({ answer: true, asked: 0 }))
+const confirmed = vi.hoisted(() => ({ answer: true, asked: 0, last: null as null | { title?: string; description?: string } }))
 vi.mock('@/components/ui/ToastProvider', () => ({ useToast: () => toast }))
 vi.mock('@/components/ui/ConfirmProvider', () => ({
-  useConfirm: () => () => { confirmed.asked++; return Promise.resolve(confirmed.answer) },
+  useConfirm: () => (options: { title?: string; description?: string }) => {
+    confirmed.asked++
+    confirmed.last = options
+    return Promise.resolve(confirmed.answer)
+  },
 }))
 vi.mock('@/hooks/useDebounced', () => ({ useDebounced: <T,>(value: T) => value }))
 vi.mock('@/api/endpoints/idCardDesign', async (original) => ({
@@ -35,7 +39,7 @@ const STYLE: IdCardStyle = {
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
+  return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/id-cards/design/styles/st-1']}>
         <Routes>
@@ -373,7 +377,7 @@ describe('ID card style editor, easy flow step 3 (2026-12-06): colour themes', (
 describe('ID card style editor, easy flow step 6 (2026-12-06): Use for printing', () => {
   it('asks once, then saves and makes the style the default in one call, and goes back to the Design page', async () => {
     const user = userEvent.setup()
-    vi.mocked(api.saveAndUseIdCardStyle).mockResolvedValue({ studentStyle: 'st-1' } as never)
+    vi.mocked(api.saveAndUseIdCardStyle).mockResolvedValue({ choices: { fields: [], staffFields: [] }, studentStyle: 'st-1' } as never)
     renderPage()
     await user.click(await screen.findByRole('button', { name: 'Details' }, { timeout: 5000 }))
     await user.click(screen.getByRole('radio', { name: 'Sideways' }))
@@ -414,9 +418,35 @@ describe('ID card style editor, easy flow step 6 (2026-12-06): Use for printing'
   it('works for a staff style too, saying staff cards', async () => {
     const user = userEvent.setup()
     vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, kind: 'STAFF' }])
-    vi.mocked(api.saveAndUseIdCardStyle).mockResolvedValue({ staffStyle: 'st-1' } as never)
+    vi.mocked(api.saveAndUseIdCardStyle).mockResolvedValue({ choices: { fields: [], staffFields: [] }, staffStyle: 'st-1' } as never)
     renderPage()
     await user.click(await screen.findByRole('button', { name: 'Use for printing' }, { timeout: 5000 }))
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('"Prize day" is saved and now prints on staff cards.'))
+  })
+})
+
+describe('ID card style editor, easy flow step 8 (2026-12-06): saved styles and the Use for printing question', () => {
+  it('an existing style opens exactly as saved: the preview gets its own options, and there is nothing to save', async () => {
+    renderPage()
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenCalledWith('STUDENT', STYLE.options, 'FRONT'))
+    expect(vi.mocked(api.previewIdCardStyle).mock.calls.every(([, options]) => options === STYLE.options)).toBe(true)
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(api.changeIdCardStyle).not.toHaveBeenCalled()
+  })
+
+  it('the Use for printing question says staff cards for a staff style, and student cards for a student style', async () => {
+    const user = userEvent.setup()
+    confirmed.answer = false
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, kind: 'STAFF' }])
+    const first = renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Use for printing' }, { timeout: 5000 }))
+    expect(confirmed.last?.description).toContain('prints on all staff cards from now on')
+    expect(confirmed.last?.description).not.toContain('student')
+    first.unmount()
+
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([STYLE])
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Use for printing' }, { timeout: 5000 }))
+    expect(confirmed.last?.description).toContain('prints on all student cards from now on')
   })
 })
