@@ -330,3 +330,41 @@ describe('ID card style editor, easy flow step 4 (2026-12-06): one page of secti
     expect(await screen.findByText(/hard to read on this background/, {}, { timeout: 5000 })).toBeInTheDocument()
   })
 })
+
+describe('ID card style editor, easy flow step 3 (2026-12-06): colour themes', () => {
+  it('one tap sets all four colours; changing one after that leaves no theme chosen', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    const themes = await screen.findByRole('radiogroup', { name: 'Colour theme' }, { timeout: 5000 })
+    expect(within(themes).getAllByRole('radio')).toHaveLength(8)
+    expect(screen.getByRole('heading', { name: 'Custom colours' })).toBeInTheDocument()
+    await user.click(within(themes).getByRole('radio', { name: 'Forest' }))
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenLastCalledWith('STUDENT', expect.objectContaining({
+      mainColour: '#1F5130', secondColour: '#A7D7B0', textColour: '#10261A', backgroundColour: '#F4FAF5' }), 'FRONT'))
+    expect(within(themes).getByRole('radio', { name: 'Forest' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByLabelText('Main colour')).toHaveValue('#1f5130')
+
+    fireEvent.change(screen.getByLabelText('Text colour'), { target: { value: '#000000' } })
+    expect(within(themes).getAllByRole('radio').filter((r) => r.getAttribute('aria-checked') === 'true')).toHaveLength(0)
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenLastCalledWith('STUDENT', expect.objectContaining({
+      mainColour: '#1F5130', textColour: '#000000' }), 'FRONT'))
+  })
+
+  it('a saved style in its own colours opens unchanged: no theme chosen and nothing to save', async () => {
+    const own = { ...STYLE, options: { ...STYLE.options, mainColour: '#123456', secondColour: '#ABCDEF', textColour: '#101010', backgroundColour: '#FAFAFA' } }
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([own])
+    renderPage()
+    const themes = await screen.findByRole('radiogroup', { name: 'Colour theme' }, { timeout: 5000 })
+    expect(within(themes).getAllByRole('radio').filter((r) => r.getAttribute('aria-checked') === 'true')).toHaveLength(0)
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenCalledWith('STUDENT', own.options, 'FRONT'))
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
+
+  it('a style in a theme’s exact colours shows that theme as chosen', async () => {
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options,
+      mainColour: '#5B2A6E', secondColour: '#E2C6EE', textColour: '#241029', backgroundColour: '#FBF6FD' } }])
+    renderPage()
+    const themes = await screen.findByRole('radiogroup', { name: 'Colour theme' }, { timeout: 5000 })
+    expect(within(themes).getByRole('radio', { name: 'Plum' })).toHaveAttribute('aria-checked', 'true')
+  })
+})
