@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { fetchFeeHeads } from '@/api/endpoints/finance'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
-import { Button } from '@/components/ui/Button'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { ConcessionsSection } from './setup/ConcessionsSection'
 import { FeeHeadsSection } from './setup/FeeHeadsSection'
@@ -12,16 +11,6 @@ import { LateFeeSection } from './setup/LateFeeSection'
 import { PaymentPlansSection } from './setup/PaymentPlansSection'
 
 type Tab = SetupTab
-
-// In the order a new school does them (owner, 2026-12-07): the kinds of charge first, then what each class pays.
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'heads', label: 'Fee heads' },
-  { id: 'structures', label: 'Class fees' },
-  // Payment plans for yearly class fees (owner, 2026-12-07).
-  { id: 'plans', label: 'Payment plans' },
-  { id: 'concessions', label: 'Concessions' },
-  { id: 'late', label: 'Late fee and bank' },
-]
 
 /**
  * Fee setup (FEE-1, FEE-2, FEE-4): what the school charges, per class, and
@@ -52,20 +41,6 @@ export function FeeSetupPage() {
 
       <FeeSetupGuide current={tab} onOpen={open} showDiscounts={can('invoice:read')} />
 
-      <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Fee setup sections">
-        {TABS.filter((t) => t.id !== 'concessions' || can('invoice:read')).map((t) => (
-          <Button
-            key={t.id}
-            size="sm"
-            role="tab"
-            aria-selected={tab === t.id}
-            variant={tab === t.id ? 'primary' : 'secondary'}
-            onClick={() => open(t.id)}
-          >
-            {t.label}
-          </Button>
-        ))}
-      </div>
 
       {tab === 'structures' && <FeeStructuresSection onNeedHeads={() => open('heads')} />}
       {tab === 'heads' && <FeeHeadsSection />}
