@@ -21,7 +21,9 @@ export function RoleOnly({ permission, anyPermission, notForRole, children }: {
   children: ReactNode
 }) {
   const { can, hasRole } = useAuth()
-  const allowed = (permission ? can(permission) : (anyPermission ?? []).some((p) => can(p))) &&
+  // No permission named: anyone signed in, except the role refused ("My salary slips", 2026-12-07).
+  const byPermission = permission ? can(permission) : anyPermission ? anyPermission.some((p) => can(p)) : true
+  const allowed = byPermission &&
     !(notForRole && hasRole(notForRole))
   if (allowed) return <>{children}</>
   return <NotForYourRole />
