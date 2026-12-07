@@ -12,6 +12,7 @@ import { ErrorState, TableSkeleton } from '@/components/ui/States'
 import { useToast } from '@/components/ui/ToastProvider'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { SaveStatus } from './SaveStatus'
 
 const PLAN_LABELS: Record<Exclude<FeePlan, 'OWN'>, { label: string; hint: string }> = {
   MONTHLY: { label: 'Monthly', hint: 'The year in equal parts, one a month' },
@@ -33,11 +34,13 @@ export function PaymentPlansSection() {
   const query = useQuery({ queryKey: ['fees', 'plans', 'settings'], queryFn: fetchPlanSettings })
   const [draft, setDraft] = useState<PlanSettings | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
+  const [justSaved, setJustSaved] = useState(false)
   const save = useMutation({
     mutationFn: updatePlanSettings,
     onSuccess: () => {
       setDraft(null)
       setProblem(null)
+      setJustSaved(true)
       toast.success('Payment plans saved.')
       void queryClient.invalidateQueries({ queryKey: ['fees', 'plans'] })
     },
@@ -45,7 +48,11 @@ export function PaymentPlansSection() {
   })
 
   const current = draft ?? query.data
-  const set = (patch: Partial<PlanSettings>) => current && setDraft({ ...current, ...patch })
+  const set = (patch: Partial<PlanSettings>) => {
+    if (!current) return
+    setJustSaved(false)
+    setDraft({ ...current, ...patch })
+  }
   function toggle(plan: FeePlan) {
     if (!current) return
     const allowed = current.allowed.includes(plan) ? current.allowed.filter((p) => p !== plan) : [...current.allowed, plan]
@@ -91,9 +98,14 @@ export function PaymentPlansSection() {
                 value={String(current.billingMonths)} onChange={(e) => set({ billingMonths: Number(e.target.value) || 0 })} />
               {current.allowed.includes('TWO_TERMS') && (
                 <>
-                  <Input label="Term 1 due on" type="date" disabled={!canEdit} value={current.term1Due ?? ''}
+                  {/* Two terms needs both dates (owner, 2026-12-07): marked required, and said beside the box. */}
+                  <Input label="Term 1 due on" type="date" required disabled={!canEdit} value={current.term1Due ?? ''}
+                    hint="The date Term 1's half is due, e.g. 15 June"
+                    error={!current.term1Due ? 'Choose the Term 1 due date' : undefined}
                     onChange={(e) => set({ term1Due: e.target.value || null })} />
-                  <Input label="Term 2 due on" type="date" disabled={!canEdit} value={current.term2Due ?? ''}
+                  <Input label="Term 2 due on" type="date" required disabled={!canEdit} value={current.term2Due ?? ''}
+                    hint="The date Term 2's half is due, e.g. 15 November"
+                    error={!current.term2Due ? 'Choose the Term 2 due date' : undefined}
                     onChange={(e) => set({ term2Due: e.target.value || null })} />
                 </>
               )}
@@ -103,9 +115,15 @@ export function PaymentPlansSection() {
               so the parts always add up to the year. A student who joins mid-year pays only for the months left.
             </p>
             {canEdit && (
-              <div className="flex gap-2">
-                <Button onClick={() => save.mutate(current)} isLoading={save.isPending} disabled={!draft}>Save plans</Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button onClick={() => save.mutate(current)} isLoading={save.isPending}
+                  disabled={!draft || (current.allowed.includes('TWO_TERMS') && (!current.term1Due || !current.term2Due))}>
+                  Save plans
+                </Button>
                 {draft && <Button variant="secondary" onClick={() => { setDraft(null); setProblem(null) }}>Cancel</Button>}
+                <SaveStatus changed={draft !== null} saved={justSaved}
+                  missing={current.allowed.includes('TWO_TERMS') && (!current.term1Due || !current.term2Due)
+                    ? 'choose both term due dates first' : undefined} />
               </div>
             )}
           </>

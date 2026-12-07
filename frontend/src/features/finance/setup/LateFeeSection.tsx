@@ -13,6 +13,7 @@ import { useToast } from '@/components/ui/ToastProvider'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useSaved } from '@/lib/useSaved'
+import { SaveStatus } from './SaveStatus'
 import { describeLateFee } from '../print/format'
 import { isAmount } from './labels'
 import { type LateFeeForm, validateLateFee } from './lateFeeForm'
@@ -176,11 +177,13 @@ export function LateFeeSection() {
       </Card>
 
       {canEdit && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button onClick={onSave} isLoading={save.isPending} disabled={form === null} saved={button.saved}>Save fee settings</Button>
           {form !== null && (
             <Button variant="secondary" onClick={() => { setForm(null); setError(null) }}>Discard changes</Button>
           )}
+          {/* Plain words beside the button (owner, 2026-12-07): a faded button only means nothing changed yet. */}
+          <SaveStatus changed={form !== null} saved={button.saved} />
         </div>
       )}
     </div>
