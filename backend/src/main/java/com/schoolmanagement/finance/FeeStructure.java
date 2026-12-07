@@ -50,6 +50,18 @@ public class FeeStructure extends TenantAware {
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
 
+    /** The amounts are for the whole year and billed by each student's plan (owner, 2026-12-07; V79). */
+    @Column(name = "amounts_yearly", nullable = false)
+    private boolean amountsYearly;
+
+    public boolean isAmountsYearly() {
+        return amountsYearly;
+    }
+
+    public void setAmountsYearly(boolean amountsYearly) {
+        this.amountsYearly = amountsYearly;
+    }
+
     @OneToMany(mappedBy = "feeStructure", cascade = CascadeType.ALL, orphanRemoval = true,
             fetch = FetchType.LAZY)
     @OrderBy("id ASC")

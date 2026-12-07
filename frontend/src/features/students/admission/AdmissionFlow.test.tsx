@@ -26,6 +26,8 @@ vi.mock('@/api/endpoints/finance', () => ({
   makeFirstBill: vi.fn(),
   recordPayment: vi.fn(),
   grantConcession: vi.fn(),
+  fetchStudentPlan: vi.fn(),
+  chooseStudentPlan: vi.fn(),
 }))
 vi.mock('@/api/endpoints/students', () => ({ fetchStudent: vi.fn() }))
 vi.mock('@/api/endpoints/documents', () => ({
@@ -68,6 +70,8 @@ function renderAt(path: string) {
 beforeEach(() => {
   vi.resetAllMocks()
   auth.permissions = ['student:create']
+  // Per-charge class fees: no plan to choose, unless a test says so (2026-12-07).
+  vi.mocked(financeApi.fetchStudentPlan).mockResolvedValue({ plan: 'MONTHLY', chosen: false, allowed: ['MONTHLY'], yearToPay: null, parts: [], settled: false })
   vi.mocked(studentsApi.fetchStudent).mockResolvedValue(STUDENT as never)
   vi.mocked(documentsApi.fetchDocumentTypes).mockResolvedValue([{ id: 'tc', name: 'Previous school TC', displayOrder: 1 }] as never)
   vi.mocked(documentsApi.fetchStudentDocuments).mockResolvedValue([])
@@ -178,6 +182,13 @@ describe('Admission step Fees', () => {
     expect(financeApi.makeFirstBill).toHaveBeenCalledWith('st-21')
   })
 
+  it('a mid-year joiner on yearly class fees sees which months are billed (2026-12-07)', async () => {
+    auth.permissions = ['student:create', 'fee:generate']
+    vi.mocked(financeApi.fetchFirstBill).mockResolvedValue({ ...PREVIEW, planNote: 'Billed from December: 2 of 10 months' } as never)
+    renderAt('/students/admit/st-21/fees')
+    expect(await screen.findByText('Billed from December: 2 of 10 months')).toBeInTheDocument()
+  })
+
   it('without fee:collect the bill is made but nothing is collected here', async () => {
     auth.permissions = ['student:create', 'fee:generate']
     vi.mocked(financeApi.fetchFirstBill).mockResolvedValue({ ...PREVIEW, existing: BILL } as never)
@@ -235,5 +246,62 @@ describe('Done: every paper for the family (owner, 2026-12-07)', () => {
     await user.click(await screen.findByRole('button', { name: 'Download all papers' }))
     await waitFor(() => expect(pdfApi.downloadStudentIdCard).toHaveBeenCalled())
     expect(pdfApi.downloadDocumentsProof).not.toHaveBeenCalled()
+  })
+})
+
+/* How the family pays (owner, 2026-12-07, steps 6 and 7). */
+describe('Admission: the payment plan', () => {
+  const YEARLY_VIEW = { plan: 'MONTHLY' as const, chosen: false, allowed: ['MONTHLY', 'TWO_TERMS', 'YEARLY'] as ('MONTHLY' | 'TWO_TERMS' | 'YEARLY')[],
+    yearToPay: '41500.07', parts: [], settled: false }
+
+  beforeEach(() => {
+    auth.permissions = ['student:create', 'fee:collect']
+    vi.mocked(financeApi.fetchFirstBill).mockResolvedValue(PREVIEW as never)
+  })
+
+  it('per-charge class fees: no plan to choose', async () => {
+    renderAt('/students/admit/st-21/fees')
+    expect(await screen.findByText('Admission fee')).toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: 'Payment plan' })).not.toBeInTheDocument()
+  })
+
+  it('yearly class fees: the school default is marked, and another school plan is saved in one tap', async () => {
+    vi.mocked(financeApi.fetchStudentPlan).mockResolvedValue(YEARLY_VIEW as never)
+    vi.mocked(financeApi.chooseStudentPlan).mockResolvedValue({ ...YEARLY_VIEW, plan: 'TWO_TERMS', chosen: true } as never)
+    const user = userEvent.setup()
+    renderAt('/students/admit/st-21/fees')
+    expect(await screen.findByText('The year to pay is ₹41,500.07, after discounts.')).toBeInTheDocument()
+    expect(screen.getByText('(school default)')).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'Two terms' }))
+    await user.click(screen.getByRole('button', { name: 'Use Two terms' }))
+    await waitFor(() => expect(financeApi.chooseStudentPlan).toHaveBeenCalledWith('st-21', 'TWO_TERMS', undefined))
+  })
+
+  it('an own plan: split equally puts the leftover paise in the last part, and saving sends the parts', async () => {
+    vi.mocked(financeApi.fetchStudentPlan).mockResolvedValue(YEARLY_VIEW as never)
+    vi.mocked(financeApi.chooseStudentPlan).mockResolvedValue({ ...YEARLY_VIEW, plan: 'OWN', chosen: true } as never)
+    const user = userEvent.setup()
+    renderAt('/students/admit/st-21/fees')
+    await user.click(await screen.findByRole('radio', { name: /Own plan/ }))
+    const save = screen.getByRole('button', { name: 'Use Own plan' })
+    expect(save).toBeDisabled()
+    expect(screen.getByText('₹41,500.07 still to place.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Split equally' }))
+    expect(screen.getByRole('textbox', { name: 'Part 1 amount' })).toHaveValue('20750.03')
+    expect(screen.getByRole('textbox', { name: 'Part 2 amount' })).toHaveValue('20750.04')
+    expect(screen.getByText('Adds up to the year exactly.')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Part 1 due on'), '2026-12-10')
+    await user.type(screen.getByLabelText('Part 2 due on'), '2027-01-10')
+    await user.click(save)
+    await waitFor(() => expect(financeApi.chooseStudentPlan).toHaveBeenCalledWith('st-21', 'OWN', [
+      { amount: '20750.03', dueDate: '2026-12-10' }, { amount: '20750.04', dueDate: '2027-01-10' },
+    ]))
+  })
+
+  it('once a bill is made the plan is settled and no longer shown', async () => {
+    vi.mocked(financeApi.fetchStudentPlan).mockResolvedValue({ ...YEARLY_VIEW, settled: true } as never)
+    renderAt('/students/admit/st-21/fees')
+    expect(await screen.findByText('Admission fee')).toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: 'Payment plan' })).not.toBeInTheDocument()
   })
 })

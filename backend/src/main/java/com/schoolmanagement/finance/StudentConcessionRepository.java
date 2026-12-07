@@ -30,6 +30,14 @@ public interface StudentConcessionRepository extends JpaRepository<StudentConces
                                             @Param("sessionId") Long sessionId);
 
     /**
+     * Every discount of a school year, for the discounts list (owner, 2026-12-07). Joined to the student, so a
+     * student out of reach (another campus, for an admin of one) leaves their discount out.
+     */
+    @Query("SELECT c FROM StudentConcession c JOIN FETCH c.student s LEFT JOIN FETCH c.feeHead "
+            + "WHERE c.session.id = :sessionId ORDER BY s.firstName, s.lastName")
+    List<StudentConcession> findAllForSession(@Param("sessionId") Long sessionId);
+
+    /**
      * Students the late-fee rule must skip on a date: those holding an active
      * concession marked "also exempt from late fee".
      */

@@ -1,13 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Layers, Pencil, Plus, PowerOff, Trash2 } from 'lucide-react'
+import { Copy, History, Layers, Pencil, Plus, PowerOff, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError } from '@/api/client'
 import { fetchClasses } from '@/api/endpoints/academics'
 import {
+  copyLastYearFees,
   createFeeStructure,
   deactivateFeeStructure,
   fetchFeeHeads,
   fetchFeeStructures,
+  fetchLastYearFees,
   updateFeeStructure,
 } from '@/api/endpoints/finance'
 import { fetchCampuses } from '@/api/endpoints/schoolAdmin'
@@ -25,6 +27,9 @@ import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { useSaved } from '@/lib/useSaved'
 import { formatMoney } from '../money'
+import { CopyClassFeesDialog } from './CopyClassFeesDialog'
+import { PlanPreview } from './PlanPreview'
+import { classesWithoutFees } from './copyTargets'
 import { FREQUENCY_LABELS, isAmount } from './labels'
 
 interface ItemRow {
@@ -39,6 +44,8 @@ interface StructureForm {
   classId: string
   campusId: string
   items: ItemRow[]
+  /** Yearly amounts, billed by each student's plan (owner, 2026-12-07). */
+  amountsYearly: boolean
 }
 
 const EMPTY_ROW: ItemRow = { feeHeadId: '', amount: '', frequency: 'MONTHLY', dueDayOfMonth: '10' }
@@ -57,7 +64,7 @@ export function FeeStructuresSection({ onNeedHeads }: { onNeedHeads: () => void 
   const toast = useToast()
 
   const [editing, setEditing] = useState<FeeStructureResponse | 'new' | null>(null)
-  const [form, setForm] = useState<StructureForm>({ name: '', classId: '', campusId: '', items: [] })
+  const [form, setForm] = useState<StructureForm>({ name: '', classId: '', campusId: '', items: [], amountsYearly: false })
   const [formError, setFormError] = useState<string | null>(null)
 
   const structuresQuery = useQuery({ queryKey: ['fees', 'structures'], queryFn: fetchFeeStructures })
@@ -65,7 +72,20 @@ export function FeeStructuresSection({ onNeedHeads }: { onNeedHeads: () => void 
   const classesQuery = useQuery({ queryKey: ['academics', 'classes'], queryFn: fetchClasses, enabled: canManage })
   const campusesQuery = useQuery({ queryKey: ['settings', 'campuses'], queryFn: fetchCampuses, enabled: canManage })
 
+  // Copy from last year, and to other classes (owner, 2026-12-07).
+  const lastYearQuery = useQuery({ queryKey: ['fees', 'last-year'], queryFn: fetchLastYearFees, enabled: canManage })
+  const [copying, setCopying] = useState<FeeStructureResponse | null>(null)
+
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['fees'] })
+  const copyLastYear = useMutation({
+    mutationFn: copyLastYearFees,
+    onSuccess: (result) => {
+      invalidate()
+      const left = result.skipped.length > 0 ? ` Left out: ${result.skipped.join('; ')}.` : ''
+      toast.success(`${result.copied} class fee ${result.copied === 1 ? 'list' : 'lists'} copied from last year.${left}`)
+    },
+    onError: (err) => toast.error(err instanceof ApiError ? err.message : 'Could not copy last year\'s fees.'),
+  })
 
   const button = useSaved()
   const save = useMutation({
@@ -74,6 +94,7 @@ export function FeeStructuresSection({ onNeedHeads }: { onNeedHeads: () => void 
         name: values.name.trim(),
         classId: values.classId,
         campusId: values.campusId || undefined,
+        amountsYearly: values.amountsYearly,
         items: values.items.map((row) => ({
           feeHeadId: row.feeHeadId,
           amount: row.amount.trim(),
@@ -95,12 +116,13 @@ export function FeeStructuresSection({ onNeedHeads }: { onNeedHeads: () => void 
   function open(structure: FeeStructureResponse | 'new') {
     setFormError(null)
     if (structure === 'new') {
-      setForm({ name: '', classId: '', campusId: '', items: [{ ...EMPTY_ROW }] })
+      setForm({ name: '', classId: '', campusId: '', items: [{ ...EMPTY_ROW }], amountsYearly: false })
     } else {
       setForm({
         name: structure.name,
         classId: structure.classId,
         campusId: structure.campusId ?? '',
+        amountsYearly: structure.amountsYearly === true,
         items: structure.items.map((item) => ({
           feeHeadId: item.feeHeadId,
           amount: item.amount,
@@ -192,6 +214,20 @@ export function FeeStructuresSection({ onNeedHeads }: { onNeedHeads: () => void 
         }
       />
       <CardBody className={structures.length > 0 ? 'space-y-4' : 'p-0'}>
+        {canManage && lastYearQuery.data && lastYearQuery.data.copyable > 0 && (
+          <div className={structures.length > 0 ? '' : 'p-4'}>
+            <Alert tone="info" title={`Copy from ${lastYearQuery.data.sessionName}?`}>
+              <span className="flex flex-wrap items-center gap-3">
+                {lastYearQuery.data.copyable} {lastYearQuery.data.copyable === 1 ? 'class has' : 'classes have'} fees
+                last year but none this year. Copy them as they were; change any amount afterwards with Edit.
+                <Button size="sm" onClick={() => copyLastYear.mutate()} isLoading={copyLastYear.isPending}
+                  leftIcon={<History className="size-4" aria-hidden="true" />}>
+                  Copy {lastYearQuery.data.copyable} from last year
+                </Button>
+              </span>
+            </Alert>
+          </div>
+        )}
         {structuresQuery.isPending && <TableSkeleton rows={3} columns={3} />}
         {structuresQuery.isError && (
           <ErrorState message="Class fees could not be loaded." onRetry={() => void structuresQuery.refetch()} />
@@ -228,8 +264,11 @@ export function FeeStructuresSection({ onNeedHeads }: { onNeedHeads: () => void 
                   {!structure.active && <Badge tone="warning">not in use</Badge>}
                 </p>
                 <p className="mt-0.5 text-sm text-ink-500">
-                  {structure.name} · {formatMoney(structure.monthlyTotal)} a month
+                  {structure.amountsYearly
+                    ? <>{structure.name} · {formatMoney(structure.yearlyTotal)} a year · <Badge tone="info">by plan</Badge></>
+                    : <>{structure.name} · {formatMoney(structure.monthlyTotal)} a month</>}
                 </p>
+                {structure.amountsYearly && <PlanPreview structure={structure} />}
               </div>
               {canManage && structure.active && (
                 <div className="flex gap-1">
@@ -237,6 +276,14 @@ export function FeeStructuresSection({ onNeedHeads }: { onNeedHeads: () => void 
                     leftIcon={<Pencil className="size-4" aria-hidden="true" />}>
                     Edit
                   </Button>
+                  {/* Only while some class has no fees yet: a copy never overwrites (owner, 2026-12-07). */}
+                  {classesQuery.data && classesWithoutFees(structure, classesQuery.data, structures).length > 0 && (
+                    <Button size="sm" variant="ghost" aria-label={`Copy ${structure.className}'s fees to other classes`}
+                      onClick={() => setCopying(structure)}
+                      leftIcon={<Copy className="size-4" aria-hidden="true" />}>
+                      Copy to other classes
+                    </Button>
+                  )}
                   <Button size="sm" variant="dangerGhost" aria-label={`Stop using ${structure.name}`}
                     onClick={() => void onDeactivate(structure)}
                     leftIcon={<PowerOff className="size-4" aria-hidden="true" />}>
@@ -251,7 +298,9 @@ export function FeeStructuresSection({ onNeedHeads }: { onNeedHeads: () => void 
                   <span className="min-w-0">
                     <span className="text-ink-900">{item.feeHeadName}</span>
                     <span className="block text-xs text-ink-500">
-                      {FREQUENCY_LABELS[item.frequency]} · due on day {item.dueDayOfMonth}
+                      {structure.amountsYearly
+                        ? (item.frequency === 'ONE_TIME' ? 'Once, with the first bill' : 'For the year, split by plan')
+                        : FREQUENCY_LABELS[item.frequency]} · due on day {item.dueDayOfMonth}
                     </span>
                   </span>
                   <span className="shrink-0 font-medium text-ink-900 tabular">{formatMoney(item.amount)}</span>
@@ -261,6 +310,21 @@ export function FeeStructuresSection({ onNeedHeads }: { onNeedHeads: () => void 
           </section>
         ))}
       </CardBody>
+
+      {copying && classesQuery.data && (
+        <CopyClassFeesDialog
+          source={copying}
+          classes={classesQuery.data}
+          structures={structures}
+          onClose={() => setCopying(null)}
+          onCopied={(copied, failed) => {
+            setCopying(null)
+            invalidate()
+            if (failed.length > 0) toast.error(`Copied to ${copied}; not to ${failed.join(', ')}.`)
+            else toast.success(`${copying.className}'s fees copied to ${copied} ${copied === 1 ? 'class' : 'classes'}.`)
+          }}
+        />
+      )}
 
       <Modal
         open={editing !== null}
@@ -326,6 +390,18 @@ export function FeeStructuresSection({ onNeedHeads }: { onNeedHeads: () => void 
             onChange={(e) => setForm({ ...form, name: e.target.value })}
           />
 
+          <label className="flex items-start gap-2.5 rounded-lg border border-ink-200 p-3 text-sm text-ink-700">
+            <input type="checkbox" className="mt-0.5 size-4" checked={form.amountsYearly}
+              onChange={(e) => setForm({ ...form, amountsYearly: e.target.checked })} />
+            <span>
+              Amounts are for the whole year
+              <span className="block text-xs text-ink-500">
+                Each family pays the year by their plan (Monthly, Two terms or Yearly, under Payment plans). A fee set
+                to &ldquo;Once&rdquo; is billed whole with the first bill. Leave this off to enter amounts per charge, as before.
+              </span>
+            </span>
+          </label>
+
           <fieldset className="space-y-3">
             <legend className="text-sm font-medium text-ink-700">Fees</legend>
             {form.items.map((row, index) => (
@@ -345,7 +421,7 @@ export function FeeStructuresSection({ onNeedHeads }: { onNeedHeads: () => void 
                   </select>
                 </div>
                 <Input
-                  label="Amount"
+                  label={form.amountsYearly ? 'Yearly amount' : 'Amount'}
                   inputMode="decimal"
                   value={row.amount}
                   onChange={(e) => setRow(index, { amount: e.target.value })}
@@ -358,7 +434,12 @@ export function FeeStructuresSection({ onNeedHeads }: { onNeedHeads: () => void 
                     value={row.frequency}
                     onChange={(e) => setRow(index, { frequency: e.target.value as FeeFrequency })}
                   >
-                    {(Object.keys(FREQUENCY_LABELS) as FeeFrequency[]).map((f) => (
+                    {form.amountsYearly ? (
+                      <>
+                        <option value="MONTHLY">Split by plan</option>
+                        <option value="ONE_TIME">Once</option>
+                      </>
+                    ) : (Object.keys(FREQUENCY_LABELS) as FeeFrequency[]).map((f) => (
                       <option key={f} value={f}>{FREQUENCY_LABELS[f]}</option>
                     ))}
                   </select>

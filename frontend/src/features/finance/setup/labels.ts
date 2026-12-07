@@ -3,7 +3,7 @@ import type { ConcessionType, FeeFrequency, FeeHeadType } from '@/api/types'
 export const HEAD_TYPE_LABELS: Record<FeeHeadType, { label: string; hint: string }> = {
   RECURRING: { label: 'Recurring', hint: 'Billed on a schedule, e.g. tuition every month' },
   ONE_TIME: { label: 'One time', hint: 'Billed once, e.g. admission fee' },
-  OPTIONAL: { label: 'Optional', hint: 'Only for students who opt in; never billed automatically' },
+  OPTIONAL: { label: 'Optional', hint: 'Only for the students on its list, e.g. transport (tap "students" to choose them)' },
 }
 
 export const FREQUENCY_LABELS: Record<FeeFrequency, string> = {

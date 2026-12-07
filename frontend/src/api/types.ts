@@ -887,6 +887,10 @@ export interface FeeStructureResponse {
   active: boolean
   items: FeeStructureItemResponse[]
   monthlyTotal: string
+  /** The amounts are for the whole year, billed by each student's plan (2026-12-07). */
+  amountsYearly?: boolean
+  /** On a yearly list: the year's total. */
+  yearlyTotal?: string | null
 }
 
 export interface FeeStructureRequest {
@@ -894,6 +898,33 @@ export interface FeeStructureRequest {
   classId: string
   campusId?: string
   items: FeeStructureItemRequest[]
+  /** The amounts are for the whole year, billed by each student's plan (2026-12-07). */
+  amountsYearly?: boolean
+}
+
+/** A payment plan for class fee lists of yearly amounts (owner, 2026-12-07). */
+export type FeePlan = 'MONTHLY' | 'TWO_TERMS' | 'YEARLY' | 'OWN'
+
+/** One student's plan (owner, 2026-12-07): the plan in force, the year to pay, an own plan's parts. */
+export interface StudentPlanView {
+  plan: FeePlan
+  /** False: the school's default, not chosen yet. */
+  chosen: boolean
+  allowed: FeePlan[]
+  /** The year after discounts (months left for a mid-year joiner); null when the class fees are not yearly. */
+  yearToPay: string | null
+  parts: { amount: string; dueDate: string }[]
+  /** A bill was made this school year: the plan can no longer change. */
+  settled: boolean
+}
+
+/** The school's plans: allowed, the default, billing months, the two term dates. */
+export interface PlanSettings {
+  allowed: FeePlan[]
+  defaultPlan: FeePlan
+  billingMonths: number
+  term1Due?: string | null
+  term2Due?: string | null
 }
 
 export interface ConcessionResponse {
@@ -1001,6 +1032,43 @@ export interface PaymentAllocationRequest {
   amount: string
 }
 
+/** Who takes one optional fee this school year (owner, 2026-12-07). */
+export interface OptionalFeeTakers {
+  feeHeadName: string
+  /** Class fee lists carrying it with an amount; none, and nobody is billed for it. */
+  onClassFeeLists: number
+  takers: { studentId: string; name: string; admissionNumber: string }[]
+}
+
+/** Every discount this school year, with the total taken off bills so far (owner, 2026-12-07). */
+export interface ConcessionList {
+  rows: { concession: ConcessionResponse; admissionNumber: string; needsCheck: boolean }[]
+  totalGiven: string
+  /** Old discounts of a fixed amount on every fee: they come off each fee line of every bill. */
+  needCheck: number
+}
+
+/** Class fees: last school year's fee lists, ready to copy (owner, 2026-12-07). */
+export interface LastYearFees {
+  sessionName: string | null
+  lists: number
+  copyable: number
+}
+
+/** What a copy of class fees made, and what it left out with the reason. */
+export interface CopyResult {
+  copied: number
+  skipped: string[]
+}
+
+/** Fee setup's guide (owner, 2026-12-07): were the year's one-time and annual items billed with the first month? */
+export interface FirstMonthCheck {
+  firstMonth: string | null
+  hasYearlyItems: boolean
+  firstMonthBilled: boolean
+  firstMonthPassed: boolean
+}
+
 /** Admission step Fees (owner, 2026-12-07): a new student's first fee bill, before or after it is made. */
 export interface FirstBillPreview {
   billingPeriod: string
@@ -1011,6 +1079,8 @@ export interface FirstBillPreview {
   netAmount: string
   /** The bill already made for this month; null until it is. */
   existing: InvoiceSummary | null
+  /** A yearly list and a mid-year joiner: "Billed from December: 4 of 10 months". */
+  planNote?: string | null
 }
 
 export interface RecordPaymentRequest {

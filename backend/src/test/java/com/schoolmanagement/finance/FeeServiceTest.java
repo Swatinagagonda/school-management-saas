@@ -399,7 +399,8 @@ class FeeServiceTest {
             StudentDetail ayesha = enrolledStudent("Ayesha");
 
             as(() -> setup.grantConcession(new ConcessionRequest(
-                    ayesha.id(), null, ConcessionType.FIXED, new BigDecimal("9999.00"),
+                    // On the fee item: since 2026-12-07 a fixed amount names one (owner's choice (a)).
+                    ayesha.id(), tuition.id(), ConcessionType.FIXED, new BigDecimal("9999.00"),
                     "Full scholarship", SESSION_START, null, null)));
 
             generate(APRIL);

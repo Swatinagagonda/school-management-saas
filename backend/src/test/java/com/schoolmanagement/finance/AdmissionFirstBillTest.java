@@ -306,6 +306,20 @@ class AdmissionFirstBillTest {
         assertThat(pdfText(pdf)).doesNotContain("Fees at admission");
     }
 
+    @Test
+    @DisplayName("Fee setup's check (2026-12-07): the first month not billed means the once-a-year fees were never charged")
+    void firstMonthCheck() {
+        com.schoolmanagement.finance.dto.FirstMonthCheck before = as(() -> invoices.firstMonthCheck());
+        assertThat(before.firstMonth()).isEqualTo(thisMonth.minusMonths(8).toString());
+        assertThat(before.hasYearlyItems()).isTrue();
+        assertThat(before.firstMonthPassed()).isTrue();
+        assertThat(before.firstMonthBilled()).isFalse();
+
+        enrolled("Asha");
+        generate(thisMonth.minusMonths(8));
+        assertThat(as(() -> invoices.firstMonthCheck()).firstMonthBilled()).isTrue();
+    }
+
     // =====================================================================
 
     private static String pdfText(byte[] pdf) throws java.io.IOException {

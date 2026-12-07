@@ -15,6 +15,7 @@ import com.schoolmanagement.finance.dto.FeeStructureResponse;
 import com.schoolmanagement.finance.dto.GenerateInvoicesRequest;
 import com.schoolmanagement.finance.dto.GenerateInvoicesResponse;
 import com.schoolmanagement.finance.dto.FirstBillPreview;
+import com.schoolmanagement.finance.dto.FirstMonthCheck;
 import com.schoolmanagement.finance.dto.InvoiceResponse;
 import com.schoolmanagement.finance.dto.InvoiceSummary;
 import com.schoolmanagement.people.enrollment.ClassScope;
@@ -135,6 +136,20 @@ public class FeeController {
         return ResponseEntity.ok(setupService.listStructures());
     }
 
+    @GetMapping("/structures/last-year")
+    @PreAuthorize("hasAuthority('invoice:read')")
+    @Operation(summary = "Last school year's class fee lists, and how many could be copied into this one")
+    public ResponseEntity<com.schoolmanagement.finance.dto.LastYearFees> lastYearFees() {
+        return ResponseEntity.ok(setupService.lastYear());
+    }
+
+    @PostMapping("/structures/copy-last-year")
+    @PreAuthorize("hasAuthority('fee:manage')")
+    @Operation(summary = "Copy last school year's class fee lists into this one, for classes without fees yet")
+    public ResponseEntity<com.schoolmanagement.finance.dto.CopyResult> copyLastYear() {
+        return ResponseEntity.ok(setupService.copyFromLastYear());
+    }
+
     @PostMapping("/structures")
     @PreAuthorize("hasAuthority('fee:manage')")
     @Operation(summary = "Define what a class pays this session")
@@ -179,11 +194,20 @@ public class FeeController {
         return ResponseEntity.ok(setupService.grantConcession(request));
     }
 
+    @GetMapping("/concessions")
+    @PreAuthorize("hasAuthority('invoice:read')")
+    @Operation(summary = "Every discount this school year, with the total taken off bills so far")
+    public ResponseEntity<com.schoolmanagement.finance.dto.ConcessionList> allConcessions() {
+        return ResponseEntity.ok(setupService.allConcessions());
+    }
+
     @DeleteMapping("/concessions/{id}")
     @PreAuthorize("hasAuthority('fee:waive')")
     @Operation(summary = "Revoke a concession; issued invoices keep their discount")
-    public ResponseEntity<Void> revokeConcession(@PathVariable UUID id) {
-        setupService.revokeConcession(id);
+    public ResponseEntity<Void> revokeConcession(@PathVariable UUID id,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String reason) {
+        // The reason is checked by the service, so a missing one gets a plain answer, not a bare 400.
+        setupService.revokeConcession(id, reason);
         return ResponseEntity.noContent().build();
     }
 
@@ -202,6 +226,13 @@ public class FeeController {
     @Operation(summary = "Last month and this month: fees due in the fee setup, and whether bills were made")
     public ResponseEntity<List<BillingMonth>> billingCheck() {
         return ResponseEntity.ok(invoiceService.billingCheck());
+    }
+
+    @GetMapping("/invoices/first-month-check")
+    @PreAuthorize("hasAuthority('invoice:read')")
+    @Operation(summary = "Whether the year's one-time and annual items were billed with the first month")
+    public ResponseEntity<FirstMonthCheck> firstMonthCheck() {
+        return ResponseEntity.ok(invoiceService.firstMonthCheck());
     }
 
     @GetMapping("/invoices")

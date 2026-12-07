@@ -1,15 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BadgePercent, Plus, Search, X } from 'lucide-react'
+import { BadgePercent, Plus, Search, TriangleAlert, X } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError } from '@/api/client'
-import { fetchConcessions, fetchFeeHeads, grantConcession, revokeConcession } from '@/api/endpoints/finance'
+import { fetchAllConcessions, fetchConcessions, fetchFeeHeads, grantConcession, revokeConcession } from '@/api/endpoints/finance'
 import { fetchStudents } from '@/api/endpoints/students'
 import type { ConcessionResponse, ConcessionType, StudentSummary } from '@/api/types'
 import { Alert } from '@/components/ui/Alert'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
-import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { Input } from '@/components/ui/Input'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { useToast } from '@/components/ui/ToastProvider'
@@ -35,6 +34,9 @@ interface GrantForm {
   exemptLateFee: boolean
 }
 
+/** Ready reasons (owner, 2026-12-07): one tap fills the reason; it can still be typed. */
+const READY_REASONS = ['Sibling discount', 'Staff child', 'Right to Education seat', 'Merit scholarship', 'Financial help']
+
 function describe(concession: ConcessionResponse): string {
   const amount = concession.concessionType === 'PERCENTAGE'
     ? `${concession.value.replace(/\.?0+$/, '')}% off`
@@ -52,8 +54,11 @@ export function ConcessionsSection() {
   const queryClient = useQueryClient()
   const { can } = useAuth()
   const canGrant = can('fee:waive')
-  const confirm = useConfirm()
   const toast = useToast()
+  // Removing asks for a reason, recorded with who removed it (owner, 2026-12-07).
+  const [removing, setRemoving] = useState<ConcessionResponse | null>(null)
+  const [removeReason, setRemoveReason] = useState('')
+  const allQuery = useQuery({ queryKey: ['fees', 'concessions', 'all'], queryFn: fetchAllConcessions })
 
   const [search, setSearch] = useState('')
   const debounced = useDebounced(search.trim(), 300)
@@ -95,7 +100,7 @@ export function ConcessionsSection() {
     },
   })
   const revoke = useMutation({
-    mutationFn: revokeConcession,
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => revokeConcession(id, reason),
     onSuccess: () => {
       invalidate()
       void queryClient.invalidateQueries({ queryKey: ['finance'] })
@@ -118,6 +123,11 @@ export function ConcessionsSection() {
       setFormError('A percentage cannot be more than 100.')
       return
     }
+    // Owner, 2026-12-07 (a): a fixed amount on all fees would come off every fee line, so it names one fee.
+    if (form.concessionType === 'FIXED' && !form.feeHeadId && Number(form.value) > 0) {
+      setFormError('A fixed amount must be on one fee. Choose the fee under "Applies to", or use a percentage for all fees.')
+      return
+    }
     if (!form.reason.trim()) {
       setFormError('Give a reason. It is shown to anyone who later asks why this family pays less.')
       return
@@ -132,17 +142,13 @@ export function ConcessionsSection() {
     }
   }
 
-  async function onRevoke(concession: ConcessionResponse) {
-    const ok = await confirm({
-      title: 'Remove this concession?',
-      description: `${describe(concession)}. Fee bills made from now on charge the full amount; earlier fee bills are not changed.`,
-      confirmLabel: 'Remove',
-      tone: 'danger',
-    })
-    if (!ok) return
+  async function onRevoke() {
+    if (!removing || !removeReason.trim()) return
     try {
-      await revoke.mutateAsync(concession.id)
+      await revoke.mutateAsync({ id: removing.id, reason: removeReason.trim() })
       toast.success('Concession removed.')
+      setRemoving(null)
+      setRemoveReason('')
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Could not remove this concession.')
     }
@@ -187,6 +193,9 @@ export function ConcessionsSection() {
                 ))}
               </ul>
             )}
+            <AllDiscounts data={allQuery.data} onOpen={(row) => choose({
+              id: row.concession.studentId, fullName: row.concession.studentName, admissionNumber: row.admissionNumber,
+            } as StudentSummary)} />
           </div>
         ) : (
           <>
@@ -226,7 +235,7 @@ export function ConcessionsSection() {
                     <label htmlFor="concession-head" className="mb-1.5 block text-sm font-medium text-ink-700">Applies to</label>
                     <select id="concession-head" className={fieldStyles} value={form.feeHeadId}
                       onChange={(e) => setForm({ ...form, feeHeadId: e.target.value })}>
-                      <option value="">All fees</option>
+                      <option value="">{form.concessionType === 'FIXED' ? 'All fees (only 0, to excuse the late fee)' : 'All fees'}</option>
                       {headsQuery.data?.map((h) => (
                         <option key={h.id} value={h.id}>{h.name}</option>
                       ))}
@@ -248,14 +257,24 @@ export function ConcessionsSection() {
                     value={form.value}
                     onChange={(e) => setForm({ ...form, value: e.target.value })}
                   />
-                  <Input
-                    label="Reason"
-                    required
-                    maxLength={255}
-                    placeholder="e.g. Second child in the school"
-                    value={form.reason}
-                    onChange={(e) => setForm({ ...form, reason: e.target.value })}
-                  />
+                  <div>
+                    <Input
+                      label="Reason"
+                      required
+                      maxLength={255}
+                      placeholder="e.g. Second child in the school"
+                      value={form.reason}
+                      onChange={(e) => setForm({ ...form, reason: e.target.value })}
+                    />
+                    <div className="mt-1.5 flex flex-wrap gap-1.5" aria-label="Ready reasons">
+                      {READY_REASONS.map((r) => (
+                        <button key={r} type="button" onClick={() => setForm({ ...form, reason: r })}
+                          className="rounded-full border border-ink-200 px-2.5 py-0.5 text-xs text-ink-700 hover:bg-ink-50">
+                          {r}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <Input label="From" type="date" required value={form.validFrom}
                     onChange={(e) => setForm({ ...form, validFrom: e.target.value })} />
                   <Input label="Until" type="date" hint="Leave blank to keep it until removed" value={form.validTo}
@@ -273,6 +292,10 @@ export function ConcessionsSection() {
                     <span className="block text-xs text-ink-500">
                       While this concession is active, no late fee is charged to this student. Enter 0 above for an
                       exemption with no discount.
+                    </span>
+                    <span className="block text-xs text-ink-500">
+                      On class fees entered as yearly amounts, a fixed amount comes off the year (per year) before the
+                      year is split by the family&apos;s plan. On other class fees it comes off every bill, as before.
                     </span>
                   </span>
                 </label>
@@ -303,8 +326,22 @@ export function ConcessionsSection() {
                         {c.reason} · from {showDate(c.validFrom)}{c.validTo ? ` until ${showDate(c.validTo)}` : ''}
                       </p>
                     </div>
-                    {canGrant && (
-                      <Button size="sm" variant="dangerGhost" onClick={() => void onRevoke(c)}>Remove</Button>
+                    {canGrant && removing?.id !== c.id && (
+                      <Button size="sm" variant="dangerGhost" onClick={() => { setRemoving(c); setRemoveReason('') }}>Remove</Button>
+                    )}
+                    {removing?.id === c.id && (
+                      <div className="w-full space-y-2 rounded-lg bg-danger-50 p-3">
+                        <p className="text-sm text-ink-800">
+                          Remove {describe(c)}? Fee bills made from now on charge the full amount; earlier bills stay as they are.
+                        </p>
+                        <Input label="Why is it removed?" required value={removeReason} maxLength={255}
+                          placeholder="e.g. Sibling left the school" onChange={(e) => setRemoveReason(e.target.value)} />
+                        <div className="flex gap-2">
+                          <Button size="sm" variant="danger" onClick={() => void onRevoke()} isLoading={revoke.isPending}
+                            disabled={!removeReason.trim()}>Remove discount</Button>
+                          <Button size="sm" variant="secondary" onClick={() => setRemoving(null)}>Keep it</Button>
+                        </div>
+                      </div>
                     )}
                   </li>
                 ))}
@@ -314,5 +351,51 @@ export function ConcessionsSection() {
         )}
       </CardBody>
     </Card>
+  )
+}
+
+/**
+ * Every discount this school year (owner, 2026-12-07): who, how much, why, and what bills have taken off so far.
+ * Old discounts of a fixed amount on all fees are marked: they come off each fee line of every bill.
+ */
+function AllDiscounts({ data, onOpen }: {
+  data: import('@/api/types').ConcessionList | undefined
+  onOpen: (row: import('@/api/types').ConcessionList['rows'][number]) => void
+}) {
+  if (!data) return null
+  return (
+    <section aria-label="All discounts this year" className="mt-5 space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-sm font-semibold text-ink-900">All discounts this year ({data.rows.length})</h3>
+        <p className="text-sm text-ink-600">Taken off fee bills so far: <span className="font-semibold text-ink-900">{formatMoney(data.totalGiven)}</span></p>
+      </div>
+      {data.needCheck > 0 && (
+        <Alert tone="warning" title={`${data.needCheck} ${data.needCheck === 1 ? 'discount needs' : 'discounts need'} a look`}>
+          A fixed amount on all fees comes off every fee line of every bill, not once. Open each one marked below and,
+          if that is not what was meant, remove it and add it again on one fee.
+        </Alert>
+      )}
+      {data.rows.length === 0 ? (
+        <p className="text-sm text-ink-500">No discounts this year. Find a student above to add one.</p>
+      ) : (
+        <ul className="divide-y divide-ink-100 rounded-lg border border-ink-200">
+          {data.rows.map((row) => (
+            <li key={row.concession.id}>
+              <button type="button" onClick={() => onOpen(row)} className="flex w-full flex-wrap items-start gap-3 px-4 py-2.5 text-left hover:bg-ink-50">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-ink-900">
+                    {row.concession.studentName} <span className="font-normal text-ink-500">{row.admissionNumber}</span>
+                  </span>
+                  <span className="block text-xs text-ink-600">{describe(row.concession)} · {row.concession.reason}</span>
+                </span>
+                {row.needsCheck && (
+                  <Badge tone="warning"><TriangleAlert className="mr-1 inline size-3" aria-hidden="true" />Check</Badge>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }

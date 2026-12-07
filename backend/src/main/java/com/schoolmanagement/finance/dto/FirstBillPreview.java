@@ -19,7 +19,9 @@ public record FirstBillPreview(
         String totalAmount,
         String discountAmount,
         String netAmount,
-        InvoiceSummary existing
+        InvoiceSummary existing,
+        /** A yearly-amount list and a student who joined mid-year: "Billed from December: 4 of 10 months". */
+        String planNote
 ) {
 
     /** One fee item: one-time items (an admission fee) are billed on the student's first bill only. */

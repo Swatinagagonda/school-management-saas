@@ -384,7 +384,7 @@ class LateFeeAndPrintTest {
 
             // Revoking it brings the rule back for him.
             as(() -> {
-                setup.revokeConcession(exemption.id());
+                setup.revokeConcession(exemption.id(), "Left the staff"); // a reason since 2026-12-07
                 return null;
             });
             assertThat(invoiceOf(ravi).fineAmount()).isEqualTo("200.00");
