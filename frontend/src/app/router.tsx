@@ -49,6 +49,7 @@ const JoiningDocumentsStep = page(() => import('@/features/staff/joining/Joining
 const JoiningClassesStep = page(() => import('@/features/staff/joining/JoiningClassesStep'), 'JoiningClassesStep')
 const JoiningDonePage = page(() => import('@/features/staff/joining/JoiningDonePage'), 'JoiningDonePage')
 const AdmissionDocumentsStep = page(() => import('@/features/students/admission/AdmissionDocumentsStep'), 'AdmissionDocumentsStep')
+const AdmissionFeesStep = page(() => import('@/features/students/admission/AdmissionFeesStep'), 'AdmissionFeesStep')
 const AdmissionDonePage = page(() => import('@/features/students/admission/AdmissionDonePage'), 'AdmissionDonePage')
 const FormerStudentsPage = page(() => import('@/features/students/FormerStudentsPage'), 'FormerStudentsPage')
 const StudentFormPage = page(() => import('@/features/students/StudentFormPage'), 'StudentFormPage')
@@ -288,6 +289,8 @@ export const router = createBrowserRouter([
       { path: 'students/new', element: <RoleOnly permission="student:create"><StudentFormPage /></RoleOnly> },
       // Admission steps 2 and 3 (owner, 2026-11-06): documents, then the papers for the family.
       { path: 'students/admit/:id/documents', element: <RoleOnly permission="student:create"><AdmissionDocumentsStep /></RoleOnly> },
+      // Admission step Fees (owner, 2026-12-07): for whoever makes fee bills or collects fees.
+      { path: 'students/admit/:id/fees', element: <RoleOnly anyPermission={['fee:generate', 'fee:collect']}><AdmissionFeesStep /></RoleOnly> },
       { path: 'students/admit/:id/done', element: <RoleOnly permission="student:create"><AdmissionDonePage /></RoleOnly> },
       { path: 'students/bulk', element: <RoleOnly permission="student:create"><BulkAdmissionPage /></RoleOnly> },
       { path: 'students/:id', element: <RoleOnly permission="student:read"><StudentDetailPage /></RoleOnly> },

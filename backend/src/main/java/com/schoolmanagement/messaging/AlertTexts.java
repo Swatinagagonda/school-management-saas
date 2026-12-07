@@ -71,7 +71,7 @@ public final class AlertTexts {
      * "Rs 1,25,000.00": the last three digits, then pairs, as amounts are
      * written in India. (Java's number format groups in threes only.)
      */
-    static String rupees(BigDecimal amount) {
+    public static String rupees(BigDecimal amount) {
         String plain = amount.setScale(2, RoundingMode.HALF_UP).abs().toPlainString();
         String whole = plain.substring(0, plain.indexOf('.'));
         StringBuilder grouped = new StringBuilder();

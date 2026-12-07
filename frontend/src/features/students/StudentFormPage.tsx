@@ -23,6 +23,7 @@ import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useSaved } from '@/lib/useSaved'
 import { GuardianMatchPrompt } from './GuardianMatchPrompt'
 import { PhotoCard } from '@/components/data/PhotoCard'
+import { afterProfile, canBillAtAdmission } from './admission/admissionPaths'
 import { AdmissionSteps } from './admission/AdmissionSteps'
 
 /**
@@ -229,8 +230,8 @@ export function StudentFormPage() {
       void queryClient.invalidateQueries({ queryKey: ['students'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       if (enquiryId) void queryClient.invalidateQueries({ queryKey: ['enquiries'] })
-      // A new admission goes on to step 2, Documents (owner, 2026-11-06).
-      button.markSavedThen(() => navigate(isEdit ? `/students/${student.id}` : `/students/admit/${student.id}/documents`))
+      // A new admission goes on to Fees for whoever bills (owner, 2026-12-07), else Documents (2026-11-06).
+      button.markSavedThen(() => navigate(isEdit ? `/students/${student.id}` : afterProfile(student.id, canBillAtAdmission(can))))
     },
   })
 
@@ -323,7 +324,7 @@ export function StudentFormPage() {
 
   return (
     <PageContainer width="narrow">
-      {!isEdit && <AdmissionSteps current={1} />}
+      {!isEdit && <AdmissionSteps current="profile" />}
       <PageHeader
         title={isEdit ? 'Edit student' : 'Admit student'}
         description={

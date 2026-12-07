@@ -1001,6 +1001,18 @@ export interface PaymentAllocationRequest {
   amount: string
 }
 
+/** Admission step Fees (owner, 2026-12-07): a new student's first fee bill, before or after it is made. */
+export interface FirstBillPreview {
+  billingPeriod: string
+  className: string
+  lines: { feeHeadId: string; name: string; amount: string; discount: string; net: string; oneTime: boolean }[]
+  totalAmount: string
+  discountAmount: string
+  netAmount: string
+  /** The bill already made for this month; null until it is. */
+  existing: InvoiceSummary | null
+}
+
 export interface RecordPaymentRequest {
   studentId: string
   amount: string

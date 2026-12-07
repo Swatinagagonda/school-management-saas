@@ -42,7 +42,7 @@ export function AdmissionDocumentsStep() {
 
   return (
     <PageContainer width="narrow">
-      <AdmissionSteps current={2} studentId={id} />
+      <AdmissionSteps current="documents" studentId={id} />
       <PageHeader
         title="Documents"
         description={student.data ? `${student.data.fullName} · ${student.data.admissionNumber}` : 'What the family handed in.'}

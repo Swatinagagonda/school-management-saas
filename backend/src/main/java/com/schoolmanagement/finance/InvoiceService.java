@@ -11,6 +11,7 @@ import com.schoolmanagement.finance.dto.BillingMonth;
 import com.schoolmanagement.finance.dto.GenerateInvoicesRequest;
 import com.schoolmanagement.finance.dto.GenerateInvoicesResponse;
 import com.schoolmanagement.finance.dto.InvoiceItemResponse;
+import com.schoolmanagement.finance.dto.FirstBillPreview;
 import com.schoolmanagement.finance.dto.InvoiceResponse;
 import com.schoolmanagement.finance.dto.InvoiceSummary;
 import com.schoolmanagement.finance.dto.VoidInvoiceRequest;
@@ -322,6 +323,121 @@ public class InvoiceService {
             total = total.add(concession.discountOn(amount));
         }
         return total.min(amount);
+    }
+
+    // =====================================================================
+    // A just-admitted student's first bill (owner, 2026-12-07)
+    // =====================================================================
+
+    /**
+     * What the student's first bill would hold this month, or the bill already made. Read only.
+     */
+    @Transactional(readOnly = true)
+    public FirstBillPreview firstBillPreview(UUID studentId) {
+        FirstBill plan = planFirstBill(studentId);
+        LocalDate today = clock.today();
+        List<FirstBillPreview.Line> lines = new ArrayList<>();
+        BigDecimal total = BigDecimal.ZERO;
+        BigDecimal discount = BigDecimal.ZERO;
+        for (FeeStructureItem item : plan.due()) {
+            BigDecimal amount = item.getAmount();
+            BigDecimal off = discountFor(plan.concessions(), item.getFeeHead(), amount, today);
+            total = total.add(amount);
+            discount = discount.add(off);
+            lines.add(new FirstBillPreview.Line(item.getFeeHead().getUuid(),
+                    item.getFeeHead().getName(), Money.format(amount), Money.format(off),
+                    Money.format(amount.subtract(off)), oneTimeOnFirstBill(item)));
+        }
+        InvoiceSummary existing = plan.existing() == null ? null : toSummary(plan.existing());
+        return new FirstBillPreview(plan.period().toString(),
+                plan.enrollment().getSchoolClass().getName(), lines, Money.format(total), Money.format(discount),
+                Money.format(total.subtract(discount)), existing);
+    }
+
+    /**
+     * Makes the student's first bill for this month from their class's fee list, with their discounts.
+     *
+     * <p>Unlike the monthly run, one-time and annual items are included even mid-year: this is the
+     * student's first bill of the session, so an admission fee is not missed. Never twice: a student
+     * already billed for this month is refused (the database also holds one bill per student per month),
+     * and the monthly run later skips them for this month as it skips anyone already billed.
+     */
+    @Transactional
+    public InvoiceResponse billFirst(UUID studentId) {
+        FirstBill plan = planFirstBill(studentId);
+        if (plan.existing() != null) {
+            throw new BusinessRuleException("%s already has a fee bill for %s (%s)."
+                    .formatted(plan.enrollment().getStudent().fullName(), plan.period(),
+                            plan.existing().getInvoiceNumber()));
+        }
+        if (plan.due().isEmpty()) {
+            throw new BusinessRuleException("Nothing on the fee list of %s is due this month."
+                    .formatted(plan.enrollment().getSchoolClass().getName()));
+        }
+        LocalDate today = clock.today();
+        GenerateInvoicesRequest request = new GenerateInvoicesRequest(plan.period().toString(), today, null, null);
+        Invoice invoice = invoiceRepository.save(buildInvoice(plan.enrollment().getStudent(), plan.enrollment(),
+                plan.session(), request, plan.period(), plan.due(), plan.concessions()));
+        log.info("First bill {} made for student {}", invoice.getInvoiceNumber(), plan.enrollment().getStudent().getId());
+        events.publishEvent(new SystemEvents.InvoicesGenerated(plan.session().getSchoolId(), 1,
+                plan.period().toString(), List.of(plan.enrollment().getStudent().getId())));
+        return toResponse(invoice);
+    }
+
+    private record FirstBill(AcademicSession session, Enrollment enrollment, YearMonth period,
+                             List<FeeStructureItem> due, List<StudentConcession> concessions, Invoice existing) {
+    }
+
+    /** Shared by the preview and the bill, so what is shown is exactly what is made. */
+    private FirstBill planFirstBill(UUID studentId) {
+        AcademicSession session = academics.requireCurrentSession();
+        // Found through the school wall and the campus limit, as every student lookup is.
+        Student student = studentRepository.findByUuid(studentId)
+                .filter(candidate -> !candidate.isDeleted())
+                .orElseThrow(() -> ResourceNotFoundException.of("Student", studentId));
+        Enrollment enrollment = enrollmentRepository.findByStudentIdAndSessionId(student.getId(), session.getId())
+                .orElseThrow(() -> new BusinessRuleException(
+                        "%s is not in a class this school year yet. Place them in a section first."
+                                .formatted(student.fullName())));
+
+        YearMonth period = YearMonth.from(clock.today());
+        YearMonth first = YearMonth.from(session.getStartDate());
+        if (period.isBefore(first)) {
+            period = first;
+        }
+        if (period.isAfter(YearMonth.from(session.getEndDate()))) {
+            throw new BusinessRuleException("This school year has ended; there is no month left to bill.");
+        }
+
+        List<FeeStructureItem> items = loadStructureItems(List.of(enrollment), session).get(scopeKey(enrollment));
+        if (items == null || items.isEmpty()) {
+            throw new BusinessRuleException("%s has no fee list this school year. Set one up in Fee setup."
+                    .formatted(enrollment.getSchoolClass().getName()));
+        }
+
+        List<Invoice> earlier = invoiceRepository.findForStudent(student.getId()).stream()
+                .filter(invoice -> invoice.getSession().getId().equals(session.getId()))
+                .toList();
+        String billingPeriod = period.toString();
+        Invoice existing = earlier.stream()
+                .filter(invoice -> invoice.getBillingPeriod().equals(billingPeriod))
+                .findFirst().orElse(null);
+        boolean firstOfSession = earlier.isEmpty();
+        int monthIndex = monthIndexWithinSession(session, period);
+        List<FeeStructureItem> due = items.stream()
+                .filter(item -> item.getFeeHead().getHeadType().isAutomaticallyBilled())
+                .filter(item -> item.getFrequency().billableInMonth(monthIndex)
+                        || (firstOfSession && oneTimeOnFirstBill(item)))
+                .toList();
+
+        List<StudentConcession> concessions = concessionRepository
+                .findForStudents(List.of(student.getId()), session.getId());
+        return new FirstBill(session, enrollment, period, due, concessions, existing);
+    }
+
+    /** One-time and annual items: billed once, on the session's first month or a new student's first bill. */
+    private static boolean oneTimeOnFirstBill(FeeStructureItem item) {
+        return item.getFrequency() == FeeFrequency.ONE_TIME || item.getFrequency() == FeeFrequency.ANNUAL;
     }
 
     private List<Enrollment> resolveCohort(GenerateInvoicesRequest request,

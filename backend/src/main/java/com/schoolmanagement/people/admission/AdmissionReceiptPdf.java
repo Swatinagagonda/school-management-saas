@@ -23,8 +23,9 @@ import java.util.List;
 /**
  * The admission receipt: one A4 page for the family, confirming the child
  * was admitted -- the school's header, the child and where they sit, their
- * parents, and a line for the office to sign. Not a fee receipt; those are
- * made when fees are paid.
+ * parents, and a line for the office to sign. When a fee bill was made at admission, a second page shows
+ * it with what was paid and the fee receipt numbers (owner, 2026-12-07); the fee receipts themselves are made
+ * when fees are paid.
  */
 final class AdmissionReceiptPdf {
 
@@ -55,6 +56,12 @@ final class AdmissionReceiptPdf {
 
     /** The school's letterhead, watermark and "Printed on … by …" are the shared ones (owner, 2026-11-06). */
     static byte[] write(PdfLetterhead.Head school, String studentName, List<Row> admission, List<Parent> parents) {
+        return write(school, studentName, admission, parents, List.of());
+    }
+
+    /** With the fees paid at admission (owner, 2026-12-07); none, and the page is exactly as before. */
+    static byte[] write(PdfLetterhead.Head school, String studentName, List<Row> admission, List<Parent> parents,
+                        List<Row> fees) {
         try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             document.getDocumentInformation().setTitle("Admission receipt - " + studentName);
             document.getDocumentInformation().setCreator("EasyFlowSchool");
@@ -115,12 +122,47 @@ final class AdmissionReceiptPdf {
                 float w = text.width("Received by (school office)", 10, false);
                 text.draw(content, "Received by (school office)", signLeft + (190 - w) / 2, bottom + 6, 10, false, MUTED);
 
-                PdfLetterhead.footer(text, content, school, MARGIN, right, MARGIN - 18, 1, 1);
+                PdfLetterhead.footer(text, content, school, MARGIN, right, MARGIN - 18, 1, fees.isEmpty() ? 1 : 2);
+            }
+            if (!fees.isEmpty()) {
+                feesPage(document, text, images, school, studentName, fees);
             }
             document.save(out);
             return out.toByteArray();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * Page 2, the fees paid at admission (owner, 2026-12-07): the same letterhead, the student, the first fee bill
+     * line by line, what was paid with the receipt numbers, and the balance.
+     */
+    private static void feesPage(PDDocument document, PdfText text, PdfLetterhead.Images images, PdfLetterhead.Head school,
+                                 String studentName, List<Row> fees) throws IOException {
+        PDPage page = new PDPage(PDRectangle.A4);
+        document.addPage(page);
+        float right = WIDTH - MARGIN;
+        try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+            PdfLetterhead.watermark(text, content, school, images, PDRectangle.A4);
+            float y = PdfLetterhead.draw(text, content, school, images, MARGIN, right, HEIGHT - MARGIN);
+            y -= 36;
+            centred(text, content, "Fees at admission", y, 18, true, INK);
+            y -= 22;
+            centred(text, content, studentName, y, 11, false, MUTED);
+            y -= 34;
+            rows(text, content, fees, y, right - MARGIN);
+
+            float bottom = MARGIN + 40;
+            float signLeft = right - 190;
+            content.setStrokingColor(MUTED);
+            content.setLineWidth(0.8f);
+            content.moveTo(signLeft, bottom + 20);
+            content.lineTo(right, bottom + 20);
+            content.stroke();
+            float w = text.width("Received by (school office)", 10, false);
+            text.draw(content, "Received by (school office)", signLeft + (190 - w) / 2, bottom + 6, 10, false, MUTED);
+            PdfLetterhead.footer(text, content, school, MARGIN, right, MARGIN - 18, 2, 2);
         }
     }
 
