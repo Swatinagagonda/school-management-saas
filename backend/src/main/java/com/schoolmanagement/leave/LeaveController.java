@@ -26,11 +26,18 @@ import java.util.UUID;
 /**
  * Staff leave. Asking for and calling off your own needs leave:request;
  * deciding needs leave:approve. Nobody decides on their own.
+ *
+ * <p>The principal has no "My leave" (owner, 2026-12-07): the Principal role
+ * keeps leave:request (no migration) but is refused asking, previewing,
+ * listing or calling off their own leave here.
  */
 @RestController
 @RequestMapping("/api/v1/leave")
 @Tag(name = "Leave", description = "Staff asking for leave, and the principal deciding")
 public class LeaveController {
+
+    /** Your own leave: leave:request, and not the principal (owner, 2026-12-07). */
+    static final String OWN_LEAVE = "hasAuthority('leave:request') and !hasRole('PRINCIPAL')";
 
     private final LeaveService service;
 
@@ -39,28 +46,28 @@ public class LeaveController {
     }
 
     @GetMapping("/mine")
-    @PreAuthorize("hasAuthority('leave:request')")
+    @PreAuthorize(OWN_LEAVE)
     @Operation(summary = "Your own leave requests, and the days taken this year")
     public ResponseEntity<MyLeave> mine() {
         return ResponseEntity.ok(service.mine());
     }
 
     @PostMapping("/preview")
-    @PreAuthorize("hasAuthority('leave:request')")
+    @PreAuthorize(OWN_LEAVE)
     @Operation(summary = "The working days some dates would be, without asking")
     public ResponseEntity<LeavePreview> preview(@Valid @RequestBody LeavePreviewRequest request) {
         return ResponseEntity.ok(service.preview(request));
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('leave:request')")
+    @PreAuthorize(OWN_LEAVE)
     @Operation(summary = "Ask for your own leave")
     public ResponseEntity<LeaveDetail> ask(@Valid @RequestBody AskLeaveRequest request) {
         return ResponseEntity.ok(service.ask(request));
     }
 
     @PostMapping("/{id}/cancel")
-    @PreAuthorize("hasAuthority('leave:request')")
+    @PreAuthorize(OWN_LEAVE)
     @Operation(summary = "Withdraw your request, or call off approved leave not yet taken")
     public ResponseEntity<LeaveDetail> cancel(@PathVariable UUID id) {
         return ResponseEntity.ok(service.cancel(id));

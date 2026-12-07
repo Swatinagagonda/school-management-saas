@@ -6,13 +6,14 @@ import { ROLE_PERMISSIONS } from '@/test/rolePermissions'
 import { NAV_GROUPS, visibleTabs } from './navigation'
 import { RoleOnly } from './RoleOnly'
 
-const who = vi.hoisted(() => ({ permissions: [] as string[] }))
+const who = vi.hoisted(() => ({ permissions: [] as string[], roles: [] as string[] }))
 vi.mock('@/features/auth/AuthProvider', () => ({
-  useAuth: () => ({ can: (p: string) => who.permissions.includes(p) }),
+  useAuth: () => ({ can: (p: string) => who.permissions.includes(p), hasRole: (r: string) => who.roles.includes(r) }),
 }))
 
 beforeEach(() => {
   who.permissions = []
+  who.roles = []
 })
 
 /** A page that would ask the server for its data the moment it shows. */
@@ -92,4 +93,34 @@ describe('The timetable tab reads "My timetable" for a teacher (2026-11-19)', ()
     expect(labels('PRINCIPAL')).toContain('Teacher timetable')
     expect(labels('SCHOOL_ADMIN')).toContain('Teacher timetable')
   })
+})
+
+/** The principal has no "My leave" (owner, 2026-12-07); every other role keeps it. */
+describe("My leave is not the principal's", () => {
+  const myLeave = <RoleOnly permission="leave:request" notForRole="PRINCIPAL"><PageThatLoads /></RoleOnly>
+
+  it('the principal, typing the address, sees one calm line and the page never asks the server', () => {
+    askServer.mockClear()
+    who.permissions = ['leave:request', 'leave:approve']
+    who.roles = ['PRINCIPAL']
+    render(<MemoryRouter>{myLeave}</MemoryRouter>)
+    expect(screen.getByRole('heading', { name: 'This page is not part of your role' })).toBeInTheDocument()
+    expect(askServer).not.toHaveBeenCalled()
+  })
+
+  it('a teacher still opens it', () => {
+    who.permissions = ROLE_PERMISSIONS.TEACHER!
+    who.roles = ['TEACHER']
+    render(<MemoryRouter>{myLeave}</MemoryRouter>)
+    expect(screen.getByRole('heading', { name: 'The real page' })).toBeInTheDocument()
+  })
+
+  it('the route is wrapped that way', async () => {
+    const { router } = await import('@/app/router')
+    const route = router.routes.flatMap((r) => [r, ...(r.children ?? [])]).find((r) => r.path === 'leave/mine')!
+    const element = route.element as ReactElement<{ permission?: string; notForRole?: string }>
+    expect(isValidElement(element) && element.type === RoleOnly).toBe(true)
+    expect(element.props.permission).toBe('leave:request')
+    expect(element.props.notForRole).toBe('PRINCIPAL')
+  }, 30_000)
 })

@@ -13,13 +13,16 @@ import { useAuth } from '@/features/auth/AuthProvider'
  * calm line instead of "Something went wrong", using the same permission as the menu, and does not
  * load the page, so nothing is asked of the server.
  */
-export function RoleOnly({ permission, anyPermission, children }: {
+export function RoleOnly({ permission, anyPermission, notForRole, children }: {
   permission?: string
   anyPermission?: string[]
+  /** A role refused even with the permission: the principal has no "My leave" (owner, 2026-12-07). */
+  notForRole?: string
   children: ReactNode
 }) {
-  const { can } = useAuth()
-  const allowed = permission ? can(permission) : (anyPermission ?? []).some((p) => can(p))
+  const { can, hasRole } = useAuth()
+  const allowed = (permission ? can(permission) : (anyPermission ?? []).some((p) => can(p))) &&
+    !(notForRole && hasRole(notForRole))
   if (allowed) return <>{children}</>
   return <NotForYourRole />
 }
