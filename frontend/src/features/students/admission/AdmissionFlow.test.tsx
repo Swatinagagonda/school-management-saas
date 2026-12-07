@@ -178,6 +178,13 @@ describe('Admission step Fees', () => {
     expect(financeApi.makeFirstBill).toHaveBeenCalledWith('st-21')
   })
 
+  it('a mid-year joiner on yearly class fees sees which months are billed (2026-12-07)', async () => {
+    auth.permissions = ['student:create', 'fee:generate']
+    vi.mocked(financeApi.fetchFirstBill).mockResolvedValue({ ...PREVIEW, planNote: 'Billed from December: 2 of 10 months' } as never)
+    renderAt('/students/admit/st-21/fees')
+    expect(await screen.findByText('Billed from December: 2 of 10 months')).toBeInTheDocument()
+  })
+
   it('without fee:collect the bill is made but nothing is collected here', async () => {
     auth.permissions = ['student:create', 'fee:generate']
     vi.mocked(financeApi.fetchFirstBill).mockResolvedValue({ ...PREVIEW, existing: BILL } as never)
