@@ -1,8 +1,9 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { CheckCircle2, FileDown, IdCard, UserPlus, UserRound } from 'lucide-react'
+import { CheckCircle2, Download, FileDown, IdCard, Receipt, UserPlus, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { downloadAdmissionFormPdf } from '@/api/endpoints/studentPdfs'
+import { fetchStudentDocuments } from '@/api/endpoints/documents'
+import { downloadAdmissionFormPdf, downloadAdmissionReceipt, downloadDocumentsProof, downloadStudentIdCard } from '@/api/endpoints/studentPdfs'
 import { fetchStudent } from '@/api/endpoints/students'
 import { PageContainer } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
@@ -15,10 +16,11 @@ import { errorText } from '../useStudentPdfs'
 import { AdmissionSteps } from './AdmissionSteps'
 
 /**
- * Admission step 3, Done (owner, 2026-11-06): the student is admitted, and the papers for the family are one
+ * Admission's last step, Done (owner, 2026-11-06): the student is admitted, and the papers for the family are one
  * tap each. The admission form as a PDF, the ID card (the existing preview, with Download PDF and Print),
  * the document receipt once at least one document was received, then the student's page or the next
- * admission.
+ * admission. Since 2026-12-07 also the admission receipt (with the fees paid at admission, for whoever may see
+ * fees) and "Download all papers": the admission receipt, the document receipt and the ID card in one tap.
  */
 export function AdmissionDonePage() {
   const { id = '' } = useParams()
@@ -30,11 +32,39 @@ export function AdmissionDonePage() {
     onSuccess: () => toast.success('The admission form is in your downloads.'),
     onError: (err) => toast.error(errorText(err, 'Could not make the admission form.')),
   })
+  const documents = useQuery({ queryKey: ['students', id, 'documents'], queryFn: () => fetchStudentDocuments(id), enabled: Boolean(id) })
+  const receipt = useMutation({
+    mutationFn: () => downloadAdmissionReceipt(id),
+    onSuccess: () => toast.success('The admission receipt is in your downloads.'),
+    onError: (err) => toast.error(errorText(err, 'Could not make the admission receipt.')),
+  })
   const s = student.data
+  const anyDocument = documents.data?.some((d) => d.status !== 'NOT_RECEIVED') ?? false
+  const all = useMutation({
+    // One after another, so the browser saves each file; a paper that fails is named, the rest still saved.
+    mutationFn: async () => {
+      const papers: [string, () => Promise<void>][] = [['admission receipt', () => downloadAdmissionReceipt(id)]]
+      if (anyDocument) papers.push(['document receipt', () => downloadDocumentsProof(id)])
+      if (s?.status === 'ACTIVE') papers.push(['ID card', () => downloadStudentIdCard(id)])
+      const failed: string[] = []
+      for (const [name, save] of papers) {
+        try {
+          await save()
+        } catch {
+          failed.push(name)
+        }
+      }
+      return { saved: papers.length - failed.length, failed }
+    },
+    onSuccess: ({ saved, failed }) => {
+      if (failed.length > 0) toast.error(`Could not make the ${failed.join(' and ')}. The others are in your downloads.`)
+      else toast.success(`${saved} papers are in your downloads.`)
+    },
+  })
 
   return (
     <PageContainer width="narrow">
-      <AdmissionSteps current={3} studentId={id} />
+      <AdmissionSteps current="done" studentId={id} />
       <Card>
         <CardBody className="space-y-5">
           <div className="flex items-start gap-3">
@@ -51,9 +81,18 @@ export function AdmissionDonePage() {
             </div>
           </div>
 
+          <Button size="lg" className="w-full" onClick={() => all.mutate()} isLoading={all.isPending} disabled={!s}
+            leftIcon={<Download className="size-5" aria-hidden="true" />}>
+            Download all papers
+          </Button>
+
           {/* One tap each, full width on a phone. */}
           <div className="grid gap-2.5 sm:grid-cols-2">
-            <Button size="lg" onClick={() => form.mutate()} isLoading={form.isPending} leftIcon={<FileDown className="size-5" aria-hidden="true" />}>
+            <Button size="lg" variant="secondary" onClick={() => receipt.mutate()} isLoading={receipt.isPending}
+              leftIcon={<Receipt className="size-5" aria-hidden="true" />}>
+              Download admission receipt
+            </Button>
+            <Button size="lg" variant="secondary" onClick={() => form.mutate()} isLoading={form.isPending} leftIcon={<FileDown className="size-5" aria-hidden="true" />}>
               Download admission form
             </Button>
             {s?.status === 'ACTIVE' && (

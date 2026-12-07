@@ -130,6 +130,12 @@ export async function downloadDocumentsProof(studentId: string): Promise<void> {
   saveBlob(file.blob, file.fileName)
 }
 
+/** One child's ID card, saved straight away (Done's "Download all", owner, 2026-12-07). */
+export async function downloadStudentIdCard(studentId: string): Promise<void> {
+  const file = await fetchStudentIdCard(studentId)
+  saveBlob(file.blob, file.fileName)
+}
+
 /** The admission receipt for the family, saved straight away. */
 export async function downloadAdmissionReceipt(studentId: string): Promise<void> {
   const file = await fetchPdf(`/students/${studentId}/admission-receipt`, 'admission-receipt.pdf')

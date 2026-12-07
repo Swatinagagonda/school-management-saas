@@ -7,6 +7,7 @@ import type {
   DayCash,
   FeeSettings,
   FeeSettingsRequest,
+  FirstBillPreview,
   ReceiptPrint,
   VoucherSheet,
   ConcessionResponse,
@@ -106,6 +107,18 @@ export async function generateInvoices(
     '/fees/invoices/generate',
     payload,
   )
+  return data
+}
+
+/** Admission step Fees (owner, 2026-12-07): what the new student's first bill holds, or the bill already made. */
+export async function fetchFirstBill(studentId: string): Promise<FirstBillPreview> {
+  const { data } = await apiClient.get<FirstBillPreview>(`/fees/invoices/students/${studentId}/first-bill`)
+  return data
+}
+
+/** Makes the new student's first bill from the class's fee list; the server refuses a second one. */
+export async function makeFirstBill(studentId: string): Promise<InvoiceResponse> {
+  const { data } = await apiClient.post<InvoiceResponse>(`/fees/invoices/students/${studentId}/first-bill`)
   return data
 }
 

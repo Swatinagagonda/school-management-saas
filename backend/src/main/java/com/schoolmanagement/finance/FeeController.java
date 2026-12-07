@@ -14,6 +14,7 @@ import com.schoolmanagement.finance.dto.FeeStructureRequest;
 import com.schoolmanagement.finance.dto.FeeStructureResponse;
 import com.schoolmanagement.finance.dto.GenerateInvoicesRequest;
 import com.schoolmanagement.finance.dto.GenerateInvoicesResponse;
+import com.schoolmanagement.finance.dto.FirstBillPreview;
 import com.schoolmanagement.finance.dto.InvoiceResponse;
 import com.schoolmanagement.finance.dto.InvoiceSummary;
 import com.schoolmanagement.people.enrollment.ClassScope;
@@ -23,6 +24,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -229,6 +231,27 @@ public class FeeController {
     @Operation(summary = "Every invoice for one student")
     public ResponseEntity<List<InvoiceSummary>> studentInvoices(@PathVariable UUID studentId) {
         return ResponseEntity.ok(invoiceService.forStudent(studentId));
+    }
+
+    /**
+     * A new student's first bill, from the class's fee list as it stands: whoever makes the monthly bills, or
+     * whoever collects fees (owner, 2026-12-07: in a village school one admin admits and collects, and "Collect
+     * fees" must be enough; changing the fee list stays with Fee setup).
+     */
+    static final String FIRST_BILL = "hasAnyAuthority('fee:generate', 'fee:collect')";
+
+    @GetMapping("/invoices/students/{studentId}/first-bill")
+    @PreAuthorize(FIRST_BILL)
+    @Operation(summary = "Admission: what a new student's first fee bill holds this month, or the bill already made")
+    public ResponseEntity<FirstBillPreview> firstBillPreview(@PathVariable UUID studentId) {
+        return ResponseEntity.ok(invoiceService.firstBillPreview(studentId));
+    }
+
+    @PostMapping("/invoices/students/{studentId}/first-bill")
+    @PreAuthorize(FIRST_BILL)
+    @Operation(summary = "Admission: make a new student's first fee bill from the class's fee list; never twice")
+    public ResponseEntity<InvoiceResponse> billFirst(@PathVariable UUID studentId) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(invoiceService.billFirst(studentId));
     }
 
     @PostMapping("/invoices/{id}/void")
