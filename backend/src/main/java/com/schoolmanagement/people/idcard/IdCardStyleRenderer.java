@@ -12,20 +12,28 @@ final class IdCardStyleRenderer {
     }
 
     static CardLayout layout(BuiltInDesigns.Kind kind, IdCardStyleOptions options) {
+        boolean ownLine = "OWN_LINE".equals(options.schoolName());
         BuiltInDesigns.Style style = new BuiltInDesigns.Style(options.mainColour(), options.secondColour(),
                 "LEFT".equals(options.logoPosition()), options.details(), options.back(),
-                "ROUND".equals(options.photoShape()), false);
+                "ROUND".equals(options.photoShape()), false, ownLine && !"SIDEWAYS".equals(options.orientation()));
         CardLayout layout;
         if ("PICTURE".equals(options.background())) {
             layout = BuiltInDesigns.ownPicture(kind, style);
+            if (options.pictureHeader()) {
+                layout = withPictureHeader(layout, kind, options);
+            }
         } else if ("SIDEWAYS".equals(options.orientation())) {
             layout = BuiltInDesigns.sideways(kind, style);
         } else {
             layout = BuiltInDesigns.upright(kind, style);
         }
         if (options.back()) {
+            java.util.List<CardLayout.Layer> back = backSide(kind, options, layout.widthMm(), layout.heightMm());
+            if ("PICTURE".equals(options.backBackground())) {
+                back = onBackPicture(back, layout.widthMm(), layout.heightMm());
+            }
             layout = new CardLayout(layout.widthMm(), layout.heightMm(), layout.cornerMm(), layout.background(),
-                    layout.front(), backSide(kind, options, layout.widthMm(), layout.heightMm()), layout.font());
+                    layout.front(), back, layout.font());
         }
         CardLayout placed = photoAndLogo(BuiltInDesigns.shaped(layout, style), options);
         CardLayout lined = withLines(placed, options.customLines(), "PICTURE".equals(options.background()),
@@ -136,11 +144,76 @@ final class IdCardStyleRenderer {
         return back;
     }
 
+    /**
+     * The back on the school's own back picture (owner, 2026-12-06): the picture fills the back; our band and foot
+     * are left off so its design shows; the heading, logo, chosen parts, own lines and signature sit on one white box,
+     * and a staff card's QR code on a white square of its own, so they read on any picture. Without a picture
+     * uploaded the back prints plain behind the same boxes.
+     */
+    static java.util.List<CardLayout.Layer> onBackPicture(java.util.List<CardLayout.Layer> back, double w, double h) {
+        java.util.List<CardLayout.Layer> kept = back.stream()
+                .filter(l -> !"Band".equals(l.name()) && !"Foot".equals(l.name()))
+                .map(l -> "Heading".equals(l.name()) ? recolour(l, INK) : l)
+                .toList();
+        java.util.List<CardLayout.Layer> words = kept.stream().filter(l -> l.type() != CardLayout.Type.QR).toList();
+        java.util.List<CardLayout.Layer> out = new java.util.ArrayList<>();
+        out.add(BuiltInDesigns.image(CardLayout.Type.BACK_PICTURE, "Back picture", 0, 0, w, h));
+        if (!words.isEmpty()) {
+            double pad = 1.5;
+            double x0 = Math.max(1.5, words.stream().mapToDouble(CardLayout.Layer::x).min().orElse(0) - pad);
+            double y0 = Math.max(1.5, words.stream().mapToDouble(CardLayout.Layer::y).min().orElse(0) - pad);
+            double x1 = Math.min(w - 1.5, words.stream().mapToDouble(l -> l.x() + l.w()).max().orElse(w) + pad);
+            double y1 = Math.min(h - 1.5, words.stream().mapToDouble(l -> l.y() + l.h()).max().orElse(h) + pad);
+            out.add(BuiltInDesigns.rect("Back box", x0, y0, x1 - x0, y1 - y0, "#FFFFFF", 2));
+        }
+        for (CardLayout.Layer l : kept) {
+            if (l.type() == CardLayout.Type.QR) {
+                out.add(BuiltInDesigns.rect("QR box", l.x() - 1, l.y() - 1, l.w() + 2, l.h() + 2, "#FFFFFF", 1));
+            }
+        }
+        // The words over the box; the QR code over its own square.
+        out.addAll(kept);
+        return out;
+    }
+
     /** The principal's signature, the line under it and the word "Principal". */
     private static void signature(java.util.List<CardLayout.Layer> back, double x, double y, double width) {
         back.add(BuiltInDesigns.image(CardLayout.Type.SIGNATURE, "Signature", x, y, width, 7));
         back.add(BuiltInDesigns.rect("Signature line", x, y + 7.4, width, 0.25, INK, 0));
         back.add(BuiltInDesigns.text("Principal", "Principal", x, y + 7.8, width, 3.5, 5.5, MUTED, false, "CENTER"));
+    }
+
+    /**
+     * The school's name and logo on its own picture (owner, 2026-12-06): written straight onto the top of the picture,
+     * in white, with no band of our own, so the school's own design shows as it is: the logo on the chosen side, the
+     * school's name, the card's title and the session, all within the top 18 mm, above the photo. Best on a picture
+     * whose top is dark, as most card designs are.
+     */
+    static CardLayout withPictureHeader(CardLayout layout, BuiltInDesigns.Kind kind, IdCardStyleOptions options) {
+        boolean staff = kind == BuiltInDesigns.Kind.STAFF;
+        boolean logoLeft = "LEFT".equals(options.logoPosition());
+        double w = layout.widthMm();
+        double logoX = logoLeft ? 3 : w - 14;
+        double nameX = logoLeft ? 15.5 : 3;
+        java.util.List<CardLayout.Layer> header = "OWN_LINE".equals(options.schoolName())
+                ? BuiltInDesigns.nameOnItsOwnLine(w, staff, "#FFFFFF", "#FFFFFF")
+                : java.util.List.of(
+                BuiltInDesigns.image(CardLayout.Type.LOGO, "Logo", logoX, 2.5, 11, 11),
+                BuiltInDesigns.field("School name", CardLayout.Field.SCHOOL_NAME, nameX, 2.5, w - 18.5, 7.5, 8.5,
+                        "#FFFFFF", true, "LEFT"),
+                BuiltInDesigns.text("Card title", staff ? "STAFF IDENTITY CARD" : "STUDENT IDENTITY CARD", nameX, 10,
+                        w - 18.5, 4, 5.5, "#FFFFFF", true, "LEFT"),
+                BuiltInDesigns.field("Session", CardLayout.Field.SESSION, nameX, 14, w - 18.5, 4, 5.5, "#FFFFFF",
+                        false, "LEFT"));
+        java.util.List<CardLayout.Layer> front = new java.util.ArrayList<>();
+        for (CardLayout.Layer l : layout.front()) {
+            front.add(l);
+            if (l.type() == CardLayout.Type.PICTURE) {
+                front.addAll(header);
+            }
+        }
+        return new CardLayout(w, layout.heightMm(), layout.cornerMm(), layout.background(), front, layout.back(),
+                layout.font());
     }
 
     /** One line of the school's own words: tall enough for 6-point writing. */
@@ -174,6 +247,10 @@ final class IdCardStyleRenderer {
         boolean sideways = layout.widthMm() > layout.heightMm();
         CardLayout.Layer photo = layout.front().stream().filter(l -> l.type() == CardLayout.Type.PHOTO).findFirst()
                 .orElse(null);
+        // Where the card's body starts: under the band's edge (2026-12-06: a round photo sits lower than the name, so
+        // the photo's own top would leave the name behind, under the photo).
+        double bodyTop = layout.front().stream().filter(l -> "Band edge".equals(l.name()))
+                .mapToDouble(l -> l.y() + l.h()).max().orElse(photo == null ? 0 : photo.y());
         java.util.List<CardLayout.Layer> front = new java.util.ArrayList<>();
         for (CardLayout.Layer l : layout.front()) {
             if (l.type() == CardLayout.Type.PHOTO) {
@@ -190,7 +267,7 @@ final class IdCardStyleRenderer {
                 front.add(new CardLayout.Layer(l.id(), l.type(), l.name(), x, l.y() + (l.h() - h) / 2, w, h, l.text(),
                         l.field(), l.fill(), l.stroke(), options.photoBorder() ? 0.9 : l.strokeWidth(), l.radius(),
                         l.size(), l.color(), l.bold(), l.align(), l.shape(), l.hidden(), l.locked()));
-            } else if (sideways && "RIGHT".equals(options.photoPosition()) && photo != null && l.y() >= photo.y() - 0.01
+            } else if (sideways && "RIGHT".equals(options.photoPosition()) && photo != null && l.y() >= bodyTop - 0.01
                     && l.x() > photo.x() + photo.w() && !"Foot".equals(l.name())) {
                 front.add(moved(l, -SIDEWAYS_SHIFT));
             } else if (l.type() == CardLayout.Type.LOGO) {
@@ -315,7 +392,7 @@ final class IdCardStyleRenderer {
     private static final String INK = "#111827";
     private static final String MUTED = "#4B5563";
     private static final String SOFT = "#EEF2F7";
-    private static final java.util.Set<String> BOXES = java.util.Set.of("Name box", "Details box", "Lines box");
+    private static final java.util.Set<String> BOXES = java.util.Set.of("Name box", "Details box", "Lines box", "Back box");
     /** How many bands make a gradient: smooth enough at card size. */
     private static final int BANDS = 32;
 

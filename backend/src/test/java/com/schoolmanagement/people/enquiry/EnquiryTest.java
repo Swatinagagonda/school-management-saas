@@ -328,9 +328,10 @@ class EnquiryTest {
         assertThat(status(get("/api/v1/enquiries"), teacher)).isEqualTo(403);
         assertThat(status(get("/api/v1/enquiries"), principal)).isEqualTo(200);
         assertThat(status(get("/api/v1/enquiries/" + id), principal)).isEqualTo(200);
-        assertThat(status(post("/api/v1/enquiries").contentType("application/json").content(json("Arjun")), principal)).isEqualTo(403);
+        // The principal manages enquiries since V77 (owner, 2026-12-06).
+        assertThat(status(post("/api/v1/enquiries").contentType("application/json").content(json("Arjun")), principal)).isNotEqualTo(403);
         assertThat(status(post("/api/v1/enquiries/" + id + "/status").contentType("application/json")
-                .content("{\"status\":\"CONTACTED\"}"), principal)).isEqualTo(403);
+                .content("{\"status\":\"CONTACTED\"}"), principal)).isNotEqualTo(403);
 
         assertThat(status(post("/api/v1/enquiries").contentType("application/json").content(json("Arjun")), clerk)).isEqualTo(201);
         assertThat(status(post("/api/v1/students").param("enquiryId", id.toString())

@@ -125,4 +125,22 @@ class IdCardStylePhotoTest {
             }
         }
     }
+
+    @Test
+    @DisplayName("audit fix 1: sideways with a round photo on the right, the name moves left too and never runs under the photo")
+    void roundPhotoOnTheRight() {
+        for (String shape : List.of("ROUND", "ROUNDED", "SQUARE")) {
+            IdCardStyleOptions o = new IdCardStyleOptions("SIDEWAYS", "#0D2B54", null, null, null, null, null,
+                    List.of("CLASS_SECTION", "ROLL_NUMBER"), null, shape, "LARGE", "RIGHT", null, null, null, null, null,
+                    null, false, null, null);
+            CardLayout card = IdCardStyleRenderer.layout(BuiltInDesigns.Kind.STUDENT, o);
+            CardLayout.Layer photo = one(card.front(), "Photo");
+            CardLayout.Layer name = one(card.front(), "Name");
+            assertThat(name.x()).as(shape + ": the name on the left").isLessThan(photo.x());
+            assertThat(name.x() + name.w()).as(shape + ": the name ends before the photo").isLessThanOrEqualTo(photo.x() + 0.01);
+            assertThat(card.front()).filteredOn(l -> l.y() >= 15 && l != photo && !"Foot".equals(l.name()))
+                    .as(shape + ": nothing under the band runs into the photo").noneMatch(l -> overlap(l, photo));
+            assertThat(one(card.front(), "School name").x()).as(shape + ": the band stays as it is").isLessThan(card.widthMm() / 2);
+        }
+    }
 }

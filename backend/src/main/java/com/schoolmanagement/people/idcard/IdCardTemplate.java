@@ -54,7 +54,23 @@ record IdCardTemplate(
         DEPARTMENT("DEPT / SUBJECT"),
         BLOOD_GROUP("BLOOD GROUP"),
         JOINING_DATE("JOINED"),
-        VALID_TILL("VALID TILL");
+        VALID_TILL("VALID TILL"),
+        // A child's further details (owner, 2026-12-06): each off until the school chooses it.
+        DATE_OF_BIRTH("DATE OF BIRTH"),
+        ADMISSION_NUMBER("ADMISSION NO"),
+        GENDER("GENDER"),
+        STUDENT_PHONE("PHONE"),
+        FATHER_NAME("FATHER"),
+        MOTHER_NAME("MOTHER"),
+        PARENT_PHONE("PARENT PHONE"),
+        EMERGENCY_CONTACT("EMERGENCY"),
+        HOME_ADDRESS("ADDRESS"),
+        ACADEMIC_YEAR("ACADEMIC YEAR"),
+        // A member of staff's further details (owner, 2026-12-06), with date of birth, address and year above.
+        STAFF_PHONE("PHONE"),
+        EMAIL("EMAIL"),
+        QUALIFICATION("QUALIFICATION"),
+        STAFF_TYPE("STAFF TYPE");
 
         final String label;
 

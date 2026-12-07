@@ -103,7 +103,9 @@ class CampusLimitSchoolDayTest {
         UUID adminUuid = as(() -> userRepository.findById(branchAdmin).orElseThrow().getUuid());
         TenantContext.runAs(school.id(), () -> access.change(adminUuid, EnumSet.of(AdminFeature.ADMISSIONS,
                 AdminFeature.ENQUIRIES, AdminFeature.EXAMS, AdminFeature.MARKS, AdminFeature.STAFF_ATTENDANCE,
-                AdminFeature.STAFF_RECORDS, AdminFeature.TIMETABLE), a));
+                AdminFeature.STAFF_RECORDS, AdminFeature.TIMETABLE,
+                // Switches since V77 (2026-12-06); admins at the time kept them.
+                AdminFeature.STUDENT_ATTENDANCE, AdminFeature.APPROVE_LEAVE), a));
         TenantContext.clear();
     }
 

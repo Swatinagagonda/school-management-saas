@@ -34,7 +34,6 @@ final class IdCardLayoutPdf {
 
     private static final float MM = 72f / 25.4f;
     private static final float SHEET_MARGIN = 8 * MM;
-    private static final Color CUT = new Color(190, 195, 205);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd-MM-yyyy");
 
     enum Side { FRONT, BACK }
@@ -42,12 +41,13 @@ final class IdCardLayoutPdf {
     private IdCardLayoutPdf() {
     }
 
-    /** How many cards fit across and down an A4 sheet. */
+    /** How many cards fit across and down an A4 sheet, with the gap between them. */
     static int[] grid(CardLayout layout) {
         float w = (float) layout.widthMm() * MM;
         float h = (float) layout.heightMm() * MM;
-        int across = Math.max(1, (int) ((PDRectangle.A4.getWidth() - 2 * SHEET_MARGIN) / w));
-        int down = Math.max(1, (int) ((PDRectangle.A4.getHeight() - 2 * SHEET_MARGIN) / h));
+        float gap = IdCardPdf.GAP;
+        int across = Math.max(1, (int) ((PDRectangle.A4.getWidth() - 2 * SHEET_MARGIN + gap) / (w + gap)));
+        int down = Math.max(1, (int) ((PDRectangle.A4.getHeight() - 2 * SHEET_MARGIN + gap) / (h + gap)));
         return new int[] {across, down};
     }
 
@@ -56,8 +56,7 @@ final class IdCardLayoutPdf {
         int[] grid = grid(layout);
         float w = (float) layout.widthMm() * MM;
         float h = (float) layout.heightMm() * MM;
-        return new float[] {(PDRectangle.A4.getWidth() - grid[0] * w) / 2,
-                (PDRectangle.A4.getHeight() - grid[1] * h) / 2, w, h};
+        return new float[] {IdCardPdf.sheetLeft(grid[0], w), IdCardPdf.sheetTop(grid[1], h), w, h};
     }
 
     /** Every card on A4 sheets, ready to print and cut. */
@@ -70,8 +69,9 @@ final class IdCardLayoutPdf {
             int perPage = grid[0] * grid[1];
             float w = (float) layout.widthMm() * MM;
             float h = (float) layout.heightMm() * MM;
-            float left = (PDRectangle.A4.getWidth() - grid[0] * w) / 2;
-            float top = PDRectangle.A4.getHeight() - (PDRectangle.A4.getHeight() - grid[1] * h) / 2;
+            float left = IdCardPdf.sheetLeft(grid[0], w);
+            float top = PDRectangle.A4.getHeight() - IdCardPdf.sheetTop(grid[1], h);
+            float gap = IdCardPdf.GAP;
             for (int first = 0; first < cards.size(); first += perPage) {
                 int last = Math.min(first + perPage, cards.size());
                 for (Side side : layout.back() == null ? List.of(Side.FRONT) : List.of(Side.FRONT, Side.BACK)) {
@@ -85,13 +85,10 @@ final class IdCardLayoutPdf {
                             if (side == Side.BACK) {
                                 column = grid[0] - 1 - column;
                             }
-                            float x = left + column * w;
-                            float y = top - (slot / grid[0] + 1) * h;
+                            float x = left + column * (w + gap);
+                            float y = top - (slot / grid[0]) * (h + gap) - h;
                             card(content, shared, layout, side, cards.get(i), x, y);
-                            content.setStrokingColor(CUT);
-                            content.setLineWidth(0.4f);
-                            content.addRect(x, y, w, h);
-                            content.stroke();
+                            IdCardPdf.cutMarks(content, x, y, w, h);
                         }
                     }
                 }
@@ -131,6 +128,9 @@ final class IdCardLayoutPdf {
         /** The school's own card picture, cropped to fill a box of one shape; made on first use. */
         PDImageXObject picture;
         float pictureShape;
+        /** The same for the back picture (2026-12-06). */
+        PDImageXObject backPicture;
+        float backPictureShape;
 
         Shared(PDDocument document, IdCardPdf.School school) throws IOException {
             this(document, school, com.schoolmanagement.common.pdf.PdfFonts.Family.NOTO_SANS);
@@ -214,7 +214,8 @@ final class IdCardLayoutPdf {
                     IdCardPdf.qr(page, card.qr(), x + (w - side) / 2, y + (h - side) / 2, side);
                 }
             }
-            case PICTURE -> picture(page, shared, x, y, w, h);
+            case PICTURE -> picture(page, shared, x, y, w, h, false);
+            case BACK_PICTURE -> picture(page, shared, x, y, w, h, true);
             case BARCODE -> {
                 String code = card.staff() ? card.details().get(IdCardTemplate.Field.EMPLOYEE_ID) : null;
                 if (code != null && !code.isBlank()) {
@@ -293,10 +294,12 @@ final class IdCardLayoutPdf {
 
     /** The person's photo, filling its frame (cropped to fit), round or square; a soft grey when there is none. */
     /** The school's own card picture, filling the box from its centre (like a photo), sharp at 300 dpi. */
-    private static void picture(PDPageContentStream page, Shared shared, float x, float y, float w, float h)
-            throws IOException {
-        if (shared.picture == null || shared.pictureShape != w / h) {
-            BufferedImage image = IdCardPdf.decode(shared.school.picture());
+    private static void picture(PDPageContentStream page, Shared shared, float x, float y, float w, float h,
+                                boolean back) throws IOException {
+        PDImageXObject made = back ? shared.backPicture : shared.picture;
+        float shape = back ? shared.backPictureShape : shared.pictureShape;
+        if (made == null || shape != w / h) {
+            BufferedImage image = IdCardPdf.decode(back ? shared.school.backPicture() : shared.school.picture());
             if (image == null) {
                 return;
             }
@@ -313,11 +316,17 @@ final class IdCardLayoutPdf {
             BufferedImage cropped = image.getSubimage((iw - cw) / 2, (ih - ch) / 2, cw, ch);
             int pw = Math.max(1, Math.round(w / MM / 25.4f * 300));
             int ph = Math.max(1, Math.round(h / MM / 25.4f * 300));
-            shared.picture = JPEGFactory.createFromImage(shared.document,
+            made = JPEGFactory.createFromImage(shared.document,
                     IdCardPdf.scaled(cropped, pw, ph, BufferedImage.TYPE_INT_RGB), 0.9f);
-            shared.pictureShape = want;
+            if (back) {
+                shared.backPicture = made;
+                shared.backPictureShape = want;
+            } else {
+                shared.picture = made;
+                shared.pictureShape = want;
+            }
         }
-        page.drawImage(shared.picture, x, y, w, h);
+        page.drawImage(made, x, y, w, h);
     }
 
     private static void photo(PDPageContentStream page, Shared shared, Layer layer, byte[] bytes,
@@ -336,6 +345,11 @@ final class IdCardLayoutPdf {
             page.setNonStrokingColor(new Color(226, 232, 240));
             page.addRect(x, y, w, h);
             page.fill();
+            // No photo yet (2026-12-06): say so, as Classic does, so a gap is not mistaken for a printing fault.
+            float size = Math.max(4, Math.min(7, w / 5));
+            float width = shared.text.width("Photo", size, false);
+            shared.text.drawFitted(page, "Photo", x + (w - Math.min(w, width)) / 2, y + h / 2 - size / 3, w, size, size,
+                    false, new Color(100, 116, 139));
         } else {
             float want = w / h;
             int iw = image.getWidth();
@@ -399,6 +413,15 @@ final class IdCardLayoutPdf {
     }
 
     /** The details, as each FIELD layer prints them. */
+    /** A child's further details (2026-12-06), printed only when the school chose them. */
+    private static final List<Field> STUDENT_MORE = List.of(Field.DATE_OF_BIRTH, Field.ADMISSION_NUMBER, Field.GENDER,
+            Field.STUDENT_PHONE, Field.FATHER_NAME, Field.MOTHER_NAME, Field.PARENT_PHONE, Field.EMERGENCY_CONTACT,
+            Field.HOME_ADDRESS);
+
+    /** A member of staff's further details (2026-12-06), printed only when the school chose them. */
+    private static final List<Field> STAFF_MORE = List.of(Field.DATE_OF_BIRTH, Field.STAFF_PHONE, Field.EMAIL,
+            Field.QUALIFICATION, Field.STAFF_TYPE, Field.HOME_ADDRESS);
+
     static Map<Field, String> values(IdCardPdf.School school, IdCardPdf.Card card) {
         Map<Field, String> values = new EnumMap<>(Field.class);
         put(values, Field.SCHOOL_NAME, school.name());
@@ -413,10 +436,17 @@ final class IdCardLayoutPdf {
             put(values, Field.EMPLOYEE_ID, details.get(IdCardTemplate.Field.EMPLOYEE_ID));
             put(values, Field.DEPARTMENT, details.get(IdCardTemplate.Field.DEPARTMENT));
             put(values, Field.JOINING_DATE, details.get(IdCardTemplate.Field.JOINING_DATE));
+            for (Field more : STAFF_MORE) {
+                put(values, more, details.get(IdCardTemplate.Field.valueOf(more.name())));
+            }
         } else {
             put(values, Field.CLASS_SECTION, details.get(IdCardTemplate.Field.CLASS_SECTION));
             put(values, Field.ROLL_NUMBER, details.get(IdCardTemplate.Field.ROLL_NUMBER));
+            for (Field more : STUDENT_MORE) {
+                put(values, more, details.get(IdCardTemplate.Field.valueOf(more.name())));
+            }
         }
+        put(values, Field.ACADEMIC_YEAR, school.session());
         put(values, Field.BLOOD_GROUP, details.get(IdCardTemplate.Field.BLOOD_GROUP));
         return values;
     }

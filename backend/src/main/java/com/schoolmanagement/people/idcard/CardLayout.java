@@ -66,15 +66,20 @@ public record CardLayout(double widthMm, double heightMm, double cornerMm, Strin
     }
 
     /** PICTURE (2026-12-03): the school's own card picture, filling its box; the details print on top. */
-    public enum Type { TEXT, FIELD, PHOTO, LOGO, SIGNATURE, RECT, CIRCLE, LINE, QR, BARCODE, PICTURE }
+    public enum Type { TEXT, FIELD, PHOTO, LOGO, SIGNATURE, RECT, CIRCLE, LINE, QR, BARCODE, PICTURE, BACK_PICTURE }
 
     /**
-     * The details a card can show. On purpose there is no date of birth, admission number, parent or home address:
-     * a lost card is read by strangers (owner, 2026-10-30). Staff details print only on staff cards.
+     * The details a card can show. Until 2026-12-06 there was on purpose no date of birth, admission number, parent
+     * or home address, as a lost card is read by strangers (owner, 2026-10-30). The owner then asked for them as
+     * choices: each is off until a school turns it on, phone numbers and addresses included, and never Aadhaar.
+     * Staff details print only on staff cards.
      */
     public enum Field {
         SCHOOL_NAME, SCHOOL_ADDRESS, SCHOOL_PHONE, SESSION, VALID_TILL,
         NAME, CLASS_SECTION, ROLL_NUMBER, BLOOD_GROUP,
-        DESIGNATION, EMPLOYEE_ID, DEPARTMENT, JOINING_DATE
+        DESIGNATION, EMPLOYEE_ID, DEPARTMENT, JOINING_DATE,
+        DATE_OF_BIRTH, ADMISSION_NUMBER, GENDER, STUDENT_PHONE, FATHER_NAME, MOTHER_NAME, PARENT_PHONE,
+        EMERGENCY_CONTACT, HOME_ADDRESS, ACADEMIC_YEAR,
+        STAFF_PHONE, EMAIL, QUALIFICATION, STAFF_TYPE
     }
 }

@@ -11,6 +11,8 @@ import {
   removeIdCardSignature,
   saveAndUseIdCardStyle,
   uploadIdCardSignature,
+  MAX_CARD_DETAILS,
+  PRIVATE_DETAILS,
   type IdCardDesignView,
   type IdCardField,
   type IdCardStyle,
@@ -42,7 +44,21 @@ const FIELD_LABELS: Record<IdCardField, string> = {
   VALID_TILL: 'Valid till',
   EMPLOYEE_ID: 'Employee ID',
   DEPARTMENT: 'Department',
-  JOINING_DATE: 'Joining date',
+  JOINING_DATE: 'Date of joining',
+  DATE_OF_BIRTH: 'Date of birth',
+  ADMISSION_NUMBER: 'Admission number',
+  GENDER: 'Gender',
+  STUDENT_PHONE: "Student's phone",
+  FATHER_NAME: "Father's name",
+  MOTHER_NAME: "Mother's name",
+  PARENT_PHONE: 'Parent phone',
+  EMERGENCY_CONTACT: 'Emergency contact',
+  HOME_ADDRESS: 'Home address',
+  ACADEMIC_YEAR: 'Academic year',
+  STAFF_PHONE: 'Phone',
+  EMAIL: 'Email',
+  QUALIFICATION: 'Qualification',
+  STAFF_TYPE: 'Teaching or non-teaching',
 }
 
 type BackPart = 'RETURN_ADDRESS' | 'PHONE' | 'SIGNATURE_LINE' | 'RULES'
@@ -188,7 +204,12 @@ function Editor({ style }: { style: IdCardStyle }) {
     while (lines.length && !lines[lines.length - 1]) lines.pop()
     set({ backLines: lines })
   }
-  const sideways = options.orientation === 'SIDEWAYS'
+  // Cards on the school's own picture are upright (the picture is a standing card), whatever was chosen before.
+  const onPicture = options.background === 'PICTURE'
+  const sideways = options.orientation === 'SIDEWAYS' && !onPicture
+  // An upright card with more than four details has room for one own line (2026-12-06); the server says the same.
+  const full = !sideways && (options.details ?? []).length > 4
+  const hasBackPicture = Boolean(style.kind === 'STAFF' ? design.data?.staffBackPictureUrl : design.data?.studentBackPictureUrl)
   const hasPicture = Boolean(style.kind === 'STAFF' ? design.data?.staffPictureUrl : design.data?.studentPictureUrl)
   const allowed = (style.kind === 'STAFF' ? design.data?.choices.staffFields : design.data?.choices.fields) ?? []
   const shown = (options.details ?? []).filter((f) => allowed.includes(f))
@@ -223,7 +244,7 @@ function Editor({ style }: { style: IdCardStyle }) {
                   <Themes chosen={themeOf(options)?.id ?? null}
                     onChoose={(t) => set({ mainColour: t.mainColour, secondColour: t.secondColour, textColour: t.textColour,
                       backgroundColour: t.backgroundColour })} />
-                  <h4 className="-mb-2 text-sm font-semibold text-ink-900">Custom colours</h4>
+                  <h4 className="pt-1 text-sm font-semibold text-ink-900">Custom colours</h4>
                   <ColourField label="Main colour" note="The band, with white writing on it."
                     value={options.mainColour ?? '#0D2B54'} onChange={(v) => set({ mainColour: v })} />
                   <ColourField label="Second colour" note="The line under the band."
@@ -236,14 +257,28 @@ function Editor({ style }: { style: IdCardStyle }) {
                     options={[
                       { value: 'PLAIN', label: 'Plain' },
                       { value: 'GRADIENT', label: 'Gradient' },
-                      ...(hasPicture || options.background === 'PICTURE' ? [{ value: 'PICTURE' as const, label: 'Own picture' }] : []),
+                      ...(hasPicture || options.background === 'PICTURE' ? [{ value: 'PICTURE' as const, label: 'My own picture' }] : []),
                     ]}
                     onChange={(v) => set({ background: v })} />
                   <p className="-mt-3 text-xs text-ink-600">
                     {options.background === 'GRADIENT' ? 'Runs from the background colour at the top to the second colour at the bottom.'
-                      : options.background === 'PICTURE' ? 'Your school\'s own card picture, uploaded on the Design page.'
+                      : options.background === 'PICTURE' ? (hasPicture ? 'Your school\'s own card picture, uploaded on the Design page.'
+                        : 'Your own card picture was removed, so this prints without it. Upload it again on the Design page, or choose Plain.')
                         : hasPicture ? 'One colour.' : 'One colour. To use your own picture, upload it on the Design page first.'}
                   </p>
+                  {options.background === 'PICTURE' && (
+                    <label className="flex items-start gap-3 text-sm">
+                      <input type="checkbox" className="mt-0.5 size-4" checked={Boolean(options.pictureHeader)}
+                        onChange={(e) => set({ pictureHeader: e.target.checked })} />
+                      <span>
+                        <span className="font-medium text-ink-900">Print the school's name and logo at the top</span>
+                        <span className="block text-xs text-ink-600">
+                          In white, straight onto the top of your picture; your design stays as it is. Best when the top
+                          of your picture is dark. Leave it off if your picture already shows the school's name.
+                        </span>
+                      </span>
+                    </label>
+                  )}
                   <Choice label="Font" value={options.font ?? 'NOTO_SANS'}
                     options={[{ value: 'NOTO_SANS', label: 'Noto Sans' }, { value: 'NOTO_SERIF', label: 'Noto Serif' }]}
                     onChange={(v) => set({ font: v })} />
@@ -253,9 +288,16 @@ function Editor({ style }: { style: IdCardStyle }) {
 
               <Section id="DETAILS" open={open} onToggle={toggle}>
                 <>
-                  <Choice label="Card shape" value={options.orientation ?? 'UPRIGHT'}
-                    options={[{ value: 'UPRIGHT', label: 'Upright' }, { value: 'SIDEWAYS', label: 'Sideways' }]}
+                  <Choice label="Card shape" value={onPicture ? 'UPRIGHT' : options.orientation ?? 'UPRIGHT'}
+                    options={onPicture ? [{ value: 'UPRIGHT', label: 'Upright' }]
+                      : [{ value: 'UPRIGHT', label: 'Upright' }, { value: 'SIDEWAYS', label: 'Sideways' }]}
                     onChange={(v) => set({ orientation: v })} />
+                  {onPicture && (
+                    <p className="-mt-3 text-xs text-ink-600">
+                      Cards on your own picture are upright, like the picture. For a sideways card, choose a plain or
+                      gradient background in Colours.
+                    </p>
+                  )}
                   <fieldset>
                     <legend className="mb-2 text-sm font-medium text-ink-800">Details on the card, in order</legend>
                     <ul className="divide-y divide-ink-100 rounded-lg border border-ink-200" aria-label="Details shown">
@@ -276,12 +318,19 @@ function Editor({ style }: { style: IdCardStyle }) {
                       {hidden.map((f) => (
                         <li key={f} className="px-3 py-2 text-sm text-ink-600">
                           <label className="flex items-center gap-2">
-                            <input type="checkbox" checked={false} onChange={() => set({ details: [...shown, f] })} />
+                            <input type="checkbox" checked={false} disabled={shown.length >= MAX_CARD_DETAILS}
+                              onChange={() => set({ details: [...shown, f] })} />
                             {FIELD_LABELS[f]}
                           </label>
                         </li>
                       ))}
                     </ul>
+                    {shown.length >= MAX_CARD_DETAILS && (
+                      <p className="mt-1.5 text-xs text-ink-600">A card shows up to {MAX_CARD_DETAILS} details. Untick one to choose another.</p>
+                    )}
+                    {hidden.some((f) => PRIVATE_DETAILS.includes(f)) && (
+                      <p className="mt-1 text-xs text-ink-600">Phone numbers, email and addresses start off: anyone who finds a lost card can read them.</p>
+                    )}
                   </fieldset>
                   <fieldset>
                     <legend className="mb-1 text-sm font-medium text-ink-800">Your own lines</legend>
@@ -293,10 +342,18 @@ function Editor({ style }: { style: IdCardStyle }) {
                       {[0, 1, 2].map((i) => (
                         <input key={i} value={lineAt(i)} maxLength={60} aria-label={`Own line ${i + 1}`}
                           placeholder={i === 0 ? 'For example: Learn, lead, serve' : ''}
+                          disabled={full && i > 0 && !lineAt(i)}
                           onChange={(e) => setLine(i, e.target.value)}
-                          className="h-10 w-full rounded-lg border border-ink-200 px-3 text-sm" />
+                          className="h-10 w-full rounded-lg border border-ink-200 px-3 text-sm disabled:bg-ink-50" />
                       ))}
                     </div>
+                    {full && (
+                      <p className={cn('mt-1.5 text-xs', (options.customLines ?? []).filter((l) => l.trim()).length > 1
+                        ? 'text-danger-700' : 'text-ink-600')}>
+                        This upright card is full: with {shown.length} details it has room for one line of your own.
+                        Remove a line or a detail, or choose Sideways.
+                      </p>
+                    )}
                   </fieldset>
                   <Choice label="Corners" value={options.corners ?? 'ROUNDED'}
                     options={[{ value: 'ROUNDED', label: 'Rounded' }, { value: 'SQUARE', label: 'Square' }]}
@@ -333,6 +390,14 @@ function Editor({ style }: { style: IdCardStyle }) {
                   <Choice label="Logo size" value={options.logoSize ?? 'MEDIUM'}
                     options={[{ value: 'SMALL', label: 'Small' }, { value: 'MEDIUM', label: 'Medium' }, { value: 'LARGE', label: 'Large' }]}
                     onChange={(v) => set({ logoSize: v })} />
+                  {!sideways && (!onPicture || options.pictureHeader) && (
+                    <>
+                      <Choice label="School name" value={options.schoolName ?? 'BESIDE'}
+                        options={[{ value: 'BESIDE', label: 'Beside the logo' }, { value: 'OWN_LINE', label: 'On its own line, larger' }]}
+                        onChange={(v) => set({ schoolName: v })} />
+                      <p className="-mt-3 text-xs text-ink-600">On its own line, a long school name prints larger and in full, on up to two lines.</p>
+                    </>
+                  )}
                   <label className="flex items-start gap-3 text-sm">
                     <input type="checkbox" className="mt-0.5 size-4" checked={Boolean(options.signature)}
                       onChange={(e) => set({ signature: e.target.checked })} />
@@ -361,6 +426,19 @@ function Editor({ style }: { style: IdCardStyle }) {
                 </label>
                 {options.back && (
                   <>
+                    <Choice label="Back background" value={options.backBackground ?? 'PLAIN'}
+                      options={[
+                        { value: 'PLAIN', label: 'Plain' },
+                        ...(hasBackPicture || options.backBackground === 'PICTURE' ? [{ value: 'PICTURE' as const, label: 'My back picture' }] : []),
+                      ]}
+                      onChange={(v) => set({ backBackground: v })} />
+                    <p className="-mt-3 text-xs text-ink-600">
+                      {options.backBackground === 'PICTURE'
+                        ? (hasBackPicture
+                          ? 'Your back picture fills the back; the words below print on a white box over it.'
+                          : 'No back picture is uploaded now, so the back prints plain. Upload one on the Design page.')
+                        : hasBackPicture ? 'A plain back in your colours.' : 'A plain back in your colours. To use your own back picture, upload it on the Design page first.'}
+                    </p>
                     <fieldset>
                       <legend className="mb-2 text-sm font-medium text-ink-800">On the back, in order</legend>
                       <ul className="divide-y divide-ink-100 rounded-lg border border-ink-200" aria-label="Back parts shown">

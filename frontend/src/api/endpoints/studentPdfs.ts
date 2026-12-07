@@ -20,6 +20,10 @@ export interface IdCardPreview {
   pages: number
   /** Whether the school's logo will print well: OK, MISSING or LOW_QUALITY. */
   logo: 'OK' | 'MISSING' | 'LOW_QUALITY'
+  /** Fronts and backs on alternate pages (2026-12-06): to print on both sides of the paper. */
+  twoSided?: boolean
+  /** How many of the cards have no photo (2026-12-06): said before printing. */
+  withoutPhoto?: number
 }
 
 async function fetchPdf(path: string, fallback: string): Promise<PdfFile> {
@@ -46,6 +50,8 @@ async function fetchPreview(path: string): Promise<IdCardPreview> {
     cards: Number(response.headers['x-cards'] ?? 1),
     pages: Number(response.headers['x-pages'] ?? 1),
     logo: (response.headers['x-logo-check'] as IdCardPreview['logo'] | undefined) ?? 'OK',
+    twoSided: response.headers['x-two-sided'] === 'true',
+    withoutPhoto: Number(response.headers['x-without-photo'] ?? 0),
   }
 }
 

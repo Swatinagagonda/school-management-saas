@@ -61,8 +61,8 @@ final class IdCardPreview {
             BufferedImage page = new PDFRenderer(document).renderImageWithDPI(0, DPI, ImageType.RGB);
             if (cardOnly) {
                 float scale = DPI / 72f;
-                int left = Math.round((595.28f - IdCardPdf.ACROSS * IdCardPdf.WIDTH) / 2 * scale);
-                int top = Math.round((841.89f - IdCardPdf.DOWN * IdCardPdf.HEIGHT) / 2 * scale);
+                int left = Math.round(IdCardPdf.sheetLeft(IdCardPdf.ACROSS, IdCardPdf.WIDTH) * scale);
+                int top = Math.round(IdCardPdf.sheetTop(IdCardPdf.DOWN, IdCardPdf.HEIGHT) * scale);
                 page = page.getSubimage(left, top,
                         Math.min(Math.round(IdCardPdf.WIDTH * scale) + 1, page.getWidth() - left),
                         Math.min(Math.round(IdCardPdf.HEIGHT * scale) + 1, page.getHeight() - top));

@@ -1,0 +1,1688 @@
+=== STUDENT CLASSIC default
+template IdCardTemplate[id=classic, brand=java.awt.Color[r=13,g=43,b=84], accent=java.awt.Color[r=46,g=158,b=68], accent2=java.awt.Color[r=242,g=183,b=5], body=java.awt.Color[r=241,g=246,b=252], logo=HEADER_RIGHT, fields=[CLASS_SECTION, ROLL_NUMBER, BLOOD_GROUP, VALID_TILL], staffFields=[EMPLOYEE_ID, DEPARTMENT, BLOOD_GROUP, JOINING_DATE, VALID_TILL], showSession=true]
+  GREENFIELD PUBLIC SCHOOL @ 70.4,69.9 size 9.0
+  12 MG Road, Mysuru @ 70.4,83.5 size 5.0
+  Ph: 0821 245 6789 @ 70.4,90.3 size 5.0
+  20 @ 655.4,71.9 size 7.0
+  26 @ 663.5,71.9 size 7.0
+  -2 @ 671.5,71.9 size 7.0
+  02 @ 677.7,71.9 size 7.0
+  7 @ 685.7,71.9 size 7.0
+  IDENTITY CARD @ 118.3,111.3 size 7.0
+  Photo @ 137.9,158.4 size 6.0
+  Asha Rao @ 125.2,206.5 size 9.0
+  CLASS & SEC @ 94.4,224.0 size 5.0
+  : @ 144.4,224.0 size 6.0
+  Grade 5 – A @ 149.4,224.0 size 6.0
+  ROLL NO @ 94.4,233.5 size 5.0
+  : @ 144.4,233.5 size 6.0
+  12 @ 149.4,233.5 size 6.0
+  BLOOD GROUP @ 94.4,243.0 size 5.0
+  : @ 144.4,243.0 size 6.0
+  B+ @ 149.4,243.0 size 6.0
+  VALID TILL @ 94.4,252.5 size 5.0
+  : @ 144.4,252.5 size 6.0
+  31-03-2027 @ 149.4,252.5 size 6.0
+  Principal @ 168.3,288.0 size 6.0
+=== STUDENT CLASSIC maroon left back
+template IdCardTemplate[id=classic, brand=java.awt.Color[r=122,g=31,b=43], accent=java.awt.Color[r=255,g=255,b=255], accent2=java.awt.Color[r=212,g=175,b=55], body=java.awt.Color[r=241,g=246,b=252], logo=HEADER_LEFT, fields=[CLASS_SECTION, ROLL_NUMBER, BLOOD_GROUP, VALID_TILL], staffFields=[EMPLOYEE_ID, DEPARTMENT, BLOOD_GROUP, JOINING_DATE, VALID_TILL], showSession=true]
+  GREENFIELD PUBLIC SCHOOL @ 70.4,69.9 size 9.0
+  12 MG Road, Mysuru @ 70.4,83.5 size 5.0
+  Ph: 0821 245 6789 @ 70.4,90.3 size 5.0
+  20 @ 655.4,71.9 size 7.0
+  26 @ 663.5,71.9 size 7.0
+  -2 @ 671.5,71.9 size 7.0
+  02 @ 677.7,71.9 size 7.0
+  7 @ 685.7,71.9 size 7.0
+  IDENTITY CARD @ 118.3,111.3 size 7.0
+  Photo @ 137.9,158.4 size 6.0
+  Asha Rao @ 125.2,206.5 size 9.0
+  CLASS & SEC @ 94.4,224.0 size 5.0
+  : @ 144.4,224.0 size 6.0
+  Grade 5 – A @ 149.4,224.0 size 6.0
+  ROLL NO @ 94.4,233.5 size 5.0
+  : @ 144.4,233.5 size 6.0
+  12 @ 149.4,233.5 size 6.0
+  BLOOD GROUP @ 94.4,243.0 size 5.0
+  : @ 144.4,243.0 size 6.0
+  B+ @ 149.4,243.0 size 6.0
+  VALID TILL @ 94.4,252.5 size 5.0
+  : @ 144.4,252.5 size 6.0
+  31-03-2027 @ 149.4,252.5 size 6.0
+  Principal @ 168.3,288.0 size 6.0
+=== STUDENT CLASSIC few round large
+template IdCardTemplate[id=classic, brand=java.awt.Color[r=30,g=107,b=58], accent=java.awt.Color[r=255,g=255,b=255], accent2=java.awt.Color[r=212,g=175,b=55], body=java.awt.Color[r=241,g=246,b=252], logo=HEADER_RIGHT, fields=[ROLL_NUMBER, CLASS_SECTION], staffFields=[DEPARTMENT, EMPLOYEE_ID], showSession=true]
+  GREENFIELD PUBLIC SCHOOL @ 70.4,69.9 size 9.0
+  12 MG Road, Mysuru @ 70.4,83.5 size 5.0
+  Ph: 0821 245 6789 @ 70.4,90.3 size 5.0
+  20 @ 655.4,71.9 size 7.0
+  26 @ 663.5,71.9 size 7.0
+  -2 @ 671.5,71.9 size 7.0
+  02 @ 677.7,71.9 size 7.0
+  7 @ 685.7,71.9 size 7.0
+  IDENTITY CARD @ 118.3,111.3 size 7.0
+  Photo @ 137.9,164.3 size 6.0
+  Asha Rao @ 125.2,218.3 size 9.0
+  ROLL NO @ 94.4,235.8 size 5.0
+  : @ 144.4,235.8 size 6.0
+  12 @ 149.4,235.8 size 6.0
+  CLASS & SEC @ 94.4,245.3 size 5.0
+  : @ 144.4,245.3 size 6.0
+  Grade 5 – A @ 149.4,245.3 size 6.0
+  Principal @ 168.3,288.0 size 6.0
+=== STUDENT CLASSIC no details
+template IdCardTemplate[id=classic, brand=java.awt.Color[r=17,g=24,b=39], accent=java.awt.Color[r=46,g=158,b=68], accent2=java.awt.Color[r=242,g=183,b=5], body=java.awt.Color[r=241,g=246,b=252], logo=HEADER_RIGHT, fields=[], staffFields=[], showSession=true]
+  GREENFIELD PUBLIC SCHOOL @ 70.4,69.9 size 9.0
+  12 MG Road, Mysuru @ 70.4,83.5 size 5.0
+  Ph: 0821 245 6789 @ 70.4,90.3 size 5.0
+  20 @ 655.4,71.9 size 7.0
+  26 @ 663.5,71.9 size 7.0
+  -2 @ 671.5,71.9 size 7.0
+  02 @ 677.7,71.9 size 7.0
+  7 @ 685.7,71.9 size 7.0
+  IDENTITY CARD @ 118.3,111.3 size 7.0
+  Photo @ 137.9,164.3 size 6.0
+  Asha Rao @ 125.2,218.3 size 9.0
+  Principal @ 168.3,288.0 size 6.0
+=== STUDENT MODERN_UPRIGHT default
+card 53.980 x 85.600 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  RECT|Band|0.000|0.000|53.980|23.000|null|null|#0D2B54|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|23.000|53.980|1.200|null|null|#2E9E44|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|39.980|3.000|11.000|11.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|3.000|35.480|9.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|3.000|13.000|35.480|5.000|STUDENT IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  FIELD|Session|3.000|17.000|47.980|4.500|null|SESSION|null|null|0.000|0.000|5.500|#D6E2F3|false|LEFT|null|false
+  PHOTO|Photo|14.990|27.000|24.000|29.000|null|null|null|#0D2B54|0.400|2.500|0.000|null|false|null|RECT|false
+  FIELD|Name|3.000|57.500|47.980|6.500|null|NAME|null|null|0.000|0.000|10.000|#111827|true|CENTER|null|false
+  FIELD|Class|3.000|63.500|47.980|4.500|null|CLASS_SECTION|null|null|0.000|0.000|7.000|#0D2B54|true|CENTER|null|false
+  RECT|Details box|3.000|68.500|47.980|12.600|null|null|#EEF2F7|null|0.000|1.500|0.000|null|false|null|null|false
+  TEXT|ROLL NO label|5.000|69.100|16.000|3.600|ROLL NO|ROLL_NUMBER|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|ROLL NO|21.000|69.100|27.980|3.600|null|ROLL_NUMBER|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|BLOOD label|5.000|72.900|16.000|3.600|BLOOD|BLOOD_GROUP|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|BLOOD|21.000|72.900|27.980|3.600|null|BLOOD_GROUP|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|VALID TILL label|5.000|76.700|16.000|3.600|VALID TILL|VALID_TILL|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|VALID TILL|21.000|76.700|27.980|3.600|null|VALID_TILL|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  RECT|Foot|0.000|82.600|53.980|3.000|null|null|#0D2B54|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 8.5,24.6 size 8.0
+  STUDENT IDENTITY CARD @ 8.5,46.1 size 5.0
+  2026-2027 @ 8.5,56.8 size 5.0
+  Photo @ 66.7,120.0 size 7.0
+  Asha Rao @ 53.6,176.2 size 10.0
+  Grade 5 – A @ 57.1,189.2 size 7.0
+  ROLL NO @ 14.2,203.2 size 5.0
+  12 @ 59.5,203.6 size 6.0
+  BLOOD @ 14.2,213.9 size 5.0
+  B+ @ 59.5,214.3 size 6.0
+  VALID TILL @ 14.2,224.7 size 5.0
+  31-03-2027 @ 59.5,225.1 size 6.0
+=== STUDENT MODERN_UPRIGHT maroon left back
+card 53.980 x 85.600 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  RECT|Band|0.000|0.000|53.980|23.000|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|23.000|53.980|1.200|null|null|#FFFFFF|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|3.000|3.000|11.000|11.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|15.500|3.000|35.480|9.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|15.500|13.000|35.480|5.000|STUDENT IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  FIELD|Session|3.000|17.000|47.980|4.500|null|SESSION|null|null|0.000|0.000|5.500|#D6E2F3|false|RIGHT|null|false
+  PHOTO|Photo|14.990|27.000|24.000|29.000|null|null|null|#7A1F2B|0.400|2.500|0.000|null|false|null|RECT|false
+  FIELD|Name|3.000|57.500|47.980|6.500|null|NAME|null|null|0.000|0.000|10.000|#111827|true|CENTER|null|false
+  FIELD|Class|3.000|63.500|47.980|4.500|null|CLASS_SECTION|null|null|0.000|0.000|7.000|#7A1F2B|true|CENTER|null|false
+  RECT|Details box|3.000|68.500|47.980|12.600|null|null|#EEF2F7|null|0.000|1.500|0.000|null|false|null|null|false
+  TEXT|ROLL NO label|5.000|69.100|16.000|3.600|ROLL NO|ROLL_NUMBER|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|ROLL NO|21.000|69.100|27.980|3.600|null|ROLL_NUMBER|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|BLOOD label|5.000|72.900|16.000|3.600|BLOOD|BLOOD_GROUP|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|BLOOD|21.000|72.900|27.980|3.600|null|BLOOD_GROUP|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|VALID TILL label|5.000|76.700|16.000|3.600|VALID TILL|VALID_TILL|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|VALID TILL|21.000|76.700|27.980|3.600|null|VALID_TILL|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  RECT|Foot|0.000|82.600|53.980|3.000|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+back
+  RECT|Band|0.000|0.000|53.980|9.000|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Heading|3.000|2.000|47.980|5.000|IF FOUND, PLEASE RETURN TO|null|null|null|0.000|0.000|6.500|#FFFFFF|true|CENTER|null|false
+  LOGO|Logo|20.990|12.000|12.000|12.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|25.000|47.980|8.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.000|#111827|true|CENTER|null|false
+  FIELD|Address|3.000|33.000|47.980|8.000|null|SCHOOL_ADDRESS|null|null|0.000|0.000|6.000|#4B5563|false|CENTER|null|false
+  FIELD|Phone|3.000|41.000|47.980|4.500|null|SCHOOL_PHONE|null|null|0.000|0.000|7.000|#7A1F2B|true|CENTER|null|false
+  TEXT|Rules|4.000|47.000|45.980|6.000|Carry this card in school every day. It cannot be lent to anyone else.|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  SIGNATURE|Signature|15.990|63.000|22.000|7.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Signature line|15.990|70.400|22.000|0.250|null|null|#111827|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Principal|15.990|70.800|22.000|3.500|Principal|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  RECT|Foot|0.000|83.100|53.980|2.500|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 43.9,24.6 size 8.0
+  STUDENT IDENTITY CARD @ 43.9,46.1 size 5.0
+  2026-2027 @ 117.6,56.8 size 5.0
+  Photo @ 66.7,120.0 size 7.0
+  Asha Rao @ 53.6,176.2 size 10.0
+  Grade 5 – A @ 57.1,189.2 size 7.0
+  ROLL NO @ 14.2,203.2 size 5.0
+  12 @ 59.5,203.6 size 6.0
+  BLOOD @ 14.2,213.9 size 5.0
+  B+ @ 59.5,214.3 size 6.0
+  VALID TILL @ 14.2,224.7 size 5.0
+  31-03-2027 @ 59.5,225.1 size 6.0
+back print
+  IF FOUND, PLEASE RETURN TO @ 28.3,15.4 size 6.0
+  Greenfield Public School @ 28.4,85.4 size 8.0
+  12 MG Road, Mysuru @ 47.2,107.3 size 6.0
+  0821 245 6789 @ 52.7,125.4 size 7.0
+  Carry this card in school every day. It cannot be lent to @ 13.6,140.7 size 4.0
+  anyone else. @ 62.0,146.7 size 4.0
+  Principal @ 65.3,207.9 size 5.0
+=== STUDENT MODERN_UPRIGHT few round large
+card 53.980 x 85.600 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  RECT|Band|0.000|0.000|53.980|23.000|null|null|#1E6B3A|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|23.000|53.980|1.200|null|null|#FFFFFF|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|39.980|3.000|11.000|11.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|3.000|35.480|9.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|3.000|13.000|35.480|5.000|STUDENT IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  FIELD|Session|3.000|17.000|47.980|4.500|null|SESSION|null|null|0.000|0.000|5.500|#D6E2F3|false|LEFT|null|false
+  PHOTO|Photo|14.990|29.500|24.000|24.000|null|null|null|#1E6B3A|0.400|2.500|0.000|null|false|null|CIRCLE|false
+  FIELD|Name|3.000|57.500|47.980|6.500|null|NAME|null|null|0.000|0.000|11.500|#111827|true|CENTER|null|false
+  FIELD|Class|3.000|63.500|47.980|4.500|null|CLASS_SECTION|null|null|0.000|0.000|8.050|#1E6B3A|true|CENTER|null|false
+  RECT|Details box|3.000|68.500|47.980|5.800|null|null|#EEF2F7|null|0.000|1.500|0.000|null|false|null|null|false
+  TEXT|ROLL NO label|5.000|69.100|16.000|4.400|ROLL NO|ROLL_NUMBER|null|null|0.000|0.000|6.325|#4B5563|true|LEFT|null|false
+  FIELD|ROLL NO|21.000|69.100|27.980|4.400|null|ROLL_NUMBER|null|null|0.000|0.000|7.475|#111827|true|LEFT|null|false
+  RECT|Foot|0.000|82.600|53.980|3.000|null|null|#1E6B3A|null|0.000|0.000|0.000|null|false|null|null|false
+back
+  RECT|Band|0.000|0.000|53.980|9.000|null|null|#1E6B3A|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Heading|3.000|2.000|47.980|5.000|IF FOUND, PLEASE RETURN TO|null|null|null|0.000|0.000|6.500|#FFFFFF|true|CENTER|null|false
+  LOGO|Logo|20.990|12.000|12.000|12.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|25.000|47.980|8.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.000|#111827|true|CENTER|null|false
+  FIELD|Address|3.000|33.000|47.980|8.000|null|SCHOOL_ADDRESS|null|null|0.000|0.000|6.000|#4B5563|false|CENTER|null|false
+  FIELD|Phone|3.000|41.000|47.980|4.500|null|SCHOOL_PHONE|null|null|0.000|0.000|7.000|#1E6B3A|true|CENTER|null|false
+  TEXT|Rules|4.000|47.000|45.980|6.000|Carry this card in school every day. It cannot be lent to anyone else.|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  SIGNATURE|Signature|15.990|63.000|22.000|7.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Signature line|15.990|70.400|22.000|0.250|null|null|#111827|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Principal|15.990|70.800|22.000|3.500|Principal|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  RECT|Foot|0.000|83.100|53.980|2.500|null|null|#1E6B3A|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 8.5,24.6 size 8.0
+  STUDENT IDENTITY CARD @ 8.5,46.1 size 5.0
+  2026-2027 @ 8.5,56.8 size 5.0
+  Photo @ 66.7,120.0 size 7.0
+  Asha Rao @ 50.2,176.8 size 11.0
+  Grade 5 – A @ 54.2,189.6 size 8.0
+  ROLL NO @ 14.2,204.6 size 6.0
+  12 @ 59.5,205.1 size 7.0
+back print
+  IF FOUND, PLEASE RETURN TO @ 28.3,15.4 size 6.0
+  Greenfield Public School @ 28.4,85.4 size 8.0
+  12 MG Road, Mysuru @ 47.2,107.3 size 6.0
+  0821 245 6789 @ 52.7,125.4 size 7.0
+  Carry this card in school every day. It cannot be lent to @ 13.6,140.7 size 4.0
+  anyone else. @ 62.0,146.7 size 4.0
+  Principal @ 65.3,207.9 size 5.0
+=== STUDENT MODERN_UPRIGHT no details
+card 53.980 x 85.600 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  RECT|Band|0.000|0.000|53.980|23.000|null|null|#111827|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|23.000|53.980|1.200|null|null|#2E9E44|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|39.980|3.000|11.000|11.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|3.000|35.480|9.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|3.000|13.000|35.480|5.000|STUDENT IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  FIELD|Session|3.000|17.000|47.980|4.500|null|SESSION|null|null|0.000|0.000|5.500|#D6E2F3|false|LEFT|null|false
+  PHOTO|Photo|14.990|27.000|24.000|29.000|null|null|null|#111827|0.400|2.500|0.000|null|false|null|RECT|false
+  FIELD|Name|3.000|57.500|47.980|6.500|null|NAME|null|null|0.000|0.000|10.000|#111827|true|CENTER|null|false
+  RECT|Foot|0.000|82.600|53.980|3.000|null|null|#111827|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 8.5,24.6 size 8.0
+  STUDENT IDENTITY CARD @ 8.5,46.1 size 5.0
+  2026-2027 @ 8.5,56.8 size 5.0
+  Photo @ 66.7,120.0 size 7.0
+  Asha Rao @ 53.6,176.2 size 10.0
+=== STUDENT MODERN_SIDEWAYS default
+card 85.600 x 53.980 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  RECT|Band|0.000|0.000|85.600|14.000|null|null|#0D2B54|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|14.000|85.600|1.000|null|null|#2E9E44|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|72.600|2.000|10.000|10.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|1.800|67.600|7.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|3.000|8.500|67.600|4.000|STUDENT IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  PHOTO|Photo|4.000|18.000|22.000|27.000|null|null|null|#0D2B54|0.400|2.500|0.000|null|false|null|RECT|false
+  FIELD|Name|30.000|18.000|52.600|6.500|null|NAME|null|null|0.000|0.000|10.000|#111827|true|LEFT|null|false
+  FIELD|Class|30.000|24.500|52.600|4.500|null|CLASS_SECTION|null|null|0.000|0.000|7.000|#0D2B54|true|LEFT|null|false
+  TEXT|ROLL NO label|30.000|30.500|16.000|4.400|ROLL NO|ROLL_NUMBER|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|ROLL NO|47.000|30.500|35.600|4.400|null|ROLL_NUMBER|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|BLOOD label|30.000|35.300|16.000|4.400|BLOOD|BLOOD_GROUP|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|BLOOD|47.000|35.300|35.600|4.400|null|BLOOD_GROUP|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|VALID TILL label|30.000|40.100|16.000|4.400|VALID TILL|VALID_TILL|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|VALID TILL|47.000|40.100|35.600|4.400|null|VALID_TILL|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  RECT|Foot|0.000|51.480|85.600|2.500|null|null|#0D2B54|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 8.5,18.4 size 8.0
+  STUDENT IDENTITY CARD @ 8.5,32.0 size 5.0
+  Photo @ 32.7,91.6 size 7.0
+  Asha Rao @ 85.0,64.2 size 10.0
+  Grade 5 – A @ 85.0,78.6 size 7.0
+  ROLL NO @ 85.0,94.9 size 5.0
+  12 @ 133.2,95.3 size 6.0
+  BLOOD @ 85.0,108.5 size 5.0
+  B+ @ 133.2,108.9 size 6.0
+  VALID TILL @ 85.0,122.1 size 5.0
+  31-03-2027 @ 133.2,122.5 size 6.0
+=== STUDENT MODERN_SIDEWAYS maroon left back
+card 85.600 x 53.980 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  RECT|Band|0.000|0.000|85.600|14.000|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|14.000|85.600|1.000|null|null|#FFFFFF|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|3.000|2.000|10.000|10.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|15.000|1.800|67.600|7.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|15.000|8.500|67.600|4.000|STUDENT IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  PHOTO|Photo|4.000|18.000|22.000|27.000|null|null|null|#7A1F2B|0.400|2.500|0.000|null|false|null|RECT|false
+  FIELD|Name|30.000|18.000|52.600|6.500|null|NAME|null|null|0.000|0.000|10.000|#111827|true|LEFT|null|false
+  FIELD|Class|30.000|24.500|52.600|4.500|null|CLASS_SECTION|null|null|0.000|0.000|7.000|#7A1F2B|true|LEFT|null|false
+  TEXT|ROLL NO label|30.000|30.500|16.000|4.400|ROLL NO|ROLL_NUMBER|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|ROLL NO|47.000|30.500|35.600|4.400|null|ROLL_NUMBER|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|BLOOD label|30.000|35.300|16.000|4.400|BLOOD|BLOOD_GROUP|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|BLOOD|47.000|35.300|35.600|4.400|null|BLOOD_GROUP|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|VALID TILL label|30.000|40.100|16.000|4.400|VALID TILL|VALID_TILL|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|VALID TILL|47.000|40.100|35.600|4.400|null|VALID_TILL|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  RECT|Foot|0.000|51.480|85.600|2.500|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+back
+  RECT|Band|0.000|0.000|85.600|8.000|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Heading|3.000|1.600|79.600|5.000|IF FOUND, PLEASE RETURN TO|null|null|null|0.000|0.000|6.500|#FFFFFF|true|CENTER|null|false
+  LOGO|Logo|4.000|11.000|10.000|10.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|16.000|11.000|39.600|10.000|null|SCHOOL_NAME|null|null|0.000|0.000|7.500|#111827|true|LEFT|null|false
+  FIELD|Address|4.000|22.500|51.600|7.000|null|SCHOOL_ADDRESS|null|null|0.000|0.000|6.000|#4B5563|false|LEFT|null|false
+  FIELD|Phone|4.000|29.500|51.600|4.500|null|SCHOOL_PHONE|null|null|0.000|0.000|7.000|#7A1F2B|true|LEFT|null|false
+  TEXT|Rules|4.000|35.000|51.600|7.000|Carry this card in school every day. It cannot be lent to anyone else.|null|null|null|0.000|0.000|5.500|#4B5563|false|LEFT|null|false
+  SIGNATURE|Signature|58.600|34.000|23.000|7.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Signature line|58.600|41.400|23.000|0.250|null|null|#111827|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Principal|58.600|41.800|23.000|3.500|Principal|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  RECT|Foot|0.000|51.480|85.600|2.500|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 42.5,18.4 size 8.0
+  STUDENT IDENTITY CARD @ 42.5,32.0 size 5.0
+  Photo @ 32.7,91.6 size 7.0
+  Asha Rao @ 85.0,64.2 size 10.0
+  Grade 5 – A @ 85.0,78.6 size 7.0
+  ROLL NO @ 85.0,94.9 size 5.0
+  12 @ 133.2,95.3 size 6.0
+  BLOOD @ 85.0,108.5 size 5.0
+  B+ @ 133.2,108.9 size 6.0
+  VALID TILL @ 85.0,122.1 size 5.0
+  31-03-2027 @ 133.2,122.5 size 6.0
+back print
+  IF FOUND, PLEASE RETURN TO @ 73.1,14.2 size 6.0
+  Greenfield Public School @ 45.4,48.4 size 7.0
+  12 MG Road, Mysuru @ 11.3,76.1 size 6.0
+  0821 245 6789 @ 11.3,92.8 size 7.0
+  Carry this card in school every day. It cannot be lent to anyone @ 11.3,108.1 size 4.0
+  else. @ 11.3,114.1 size 4.0
+  Principal @ 187.5,125.6 size 5.0
+=== STUDENT MODERN_SIDEWAYS few round large
+card 85.600 x 53.980 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  RECT|Band|0.000|0.000|85.600|14.000|null|null|#1E6B3A|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|14.000|85.600|1.000|null|null|#FFFFFF|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|72.600|2.000|10.000|10.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|1.800|67.600|7.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|3.000|8.500|67.600|4.000|STUDENT IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  PHOTO|Photo|4.000|20.500|22.000|22.000|null|null|null|#1E6B3A|0.400|2.500|0.000|null|false|null|CIRCLE|false
+  FIELD|Name|30.000|18.000|52.600|6.500|null|NAME|null|null|0.000|0.000|11.500|#111827|true|LEFT|null|false
+  FIELD|Class|30.000|24.500|52.600|4.500|null|CLASS_SECTION|null|null|0.000|0.000|8.050|#1E6B3A|true|LEFT|null|false
+  TEXT|ROLL NO label|30.000|30.500|16.000|4.400|ROLL NO|ROLL_NUMBER|null|null|0.000|0.000|6.325|#4B5563|true|LEFT|null|false
+  FIELD|ROLL NO|47.000|30.500|35.600|4.400|null|ROLL_NUMBER|null|null|0.000|0.000|7.475|#111827|true|LEFT|null|false
+  RECT|Foot|0.000|51.480|85.600|2.500|null|null|#1E6B3A|null|0.000|0.000|0.000|null|false|null|null|false
+back
+  RECT|Band|0.000|0.000|85.600|8.000|null|null|#1E6B3A|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Heading|3.000|1.600|79.600|5.000|IF FOUND, PLEASE RETURN TO|null|null|null|0.000|0.000|6.500|#FFFFFF|true|CENTER|null|false
+  LOGO|Logo|4.000|11.000|10.000|10.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|16.000|11.000|39.600|10.000|null|SCHOOL_NAME|null|null|0.000|0.000|7.500|#111827|true|LEFT|null|false
+  FIELD|Address|4.000|22.500|51.600|7.000|null|SCHOOL_ADDRESS|null|null|0.000|0.000|6.000|#4B5563|false|LEFT|null|false
+  FIELD|Phone|4.000|29.500|51.600|4.500|null|SCHOOL_PHONE|null|null|0.000|0.000|7.000|#1E6B3A|true|LEFT|null|false
+  TEXT|Rules|4.000|35.000|51.600|7.000|Carry this card in school every day. It cannot be lent to anyone else.|null|null|null|0.000|0.000|5.500|#4B5563|false|LEFT|null|false
+  SIGNATURE|Signature|58.600|34.000|23.000|7.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Signature line|58.600|41.400|23.000|0.250|null|null|#111827|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Principal|58.600|41.800|23.000|3.500|Principal|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  RECT|Foot|0.000|51.480|85.600|2.500|null|null|#1E6B3A|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 8.5,18.4 size 8.0
+  STUDENT IDENTITY CARD @ 8.5,32.0 size 5.0
+  Photo @ 32.7,91.6 size 7.0
+  Asha Rao @ 85.0,64.8 size 11.0
+  Grade 5 – A @ 85.0,79.0 size 8.0
+  ROLL NO @ 85.0,95.2 size 6.0
+  12 @ 133.2,95.7 size 7.0
+back print
+  IF FOUND, PLEASE RETURN TO @ 73.1,14.2 size 6.0
+  Greenfield Public School @ 45.4,48.4 size 7.0
+  12 MG Road, Mysuru @ 11.3,76.1 size 6.0
+  0821 245 6789 @ 11.3,92.8 size 7.0
+  Carry this card in school every day. It cannot be lent to anyone @ 11.3,108.1 size 4.0
+  else. @ 11.3,114.1 size 4.0
+  Principal @ 187.5,125.6 size 5.0
+=== STUDENT MODERN_SIDEWAYS no details
+card 85.600 x 53.980 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  RECT|Band|0.000|0.000|85.600|14.000|null|null|#111827|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|14.000|85.600|1.000|null|null|#2E9E44|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|72.600|2.000|10.000|10.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|1.800|67.600|7.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|3.000|8.500|67.600|4.000|STUDENT IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  PHOTO|Photo|4.000|18.000|22.000|27.000|null|null|null|#111827|0.400|2.500|0.000|null|false|null|RECT|false
+  FIELD|Name|30.000|18.000|52.600|6.500|null|NAME|null|null|0.000|0.000|10.000|#111827|true|LEFT|null|false
+  RECT|Foot|0.000|51.480|85.600|2.500|null|null|#111827|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 8.5,18.4 size 8.0
+  STUDENT IDENTITY CARD @ 8.5,32.0 size 5.0
+  Photo @ 32.7,91.6 size 7.0
+  Asha Rao @ 85.0,64.2 size 10.0
+=== STUDENT OWN_PICTURE default
+card 53.980 x 85.600 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  PICTURE|Card picture|0.000|0.000|53.980|85.600|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  PHOTO|Photo|14.990|24.000|24.000|29.000|null|null|null|#0D2B54|0.400|2.500|0.000|null|false|null|RECT|false
+  RECT|Name box|3.000|55.000|47.980|12.000|null|null|#FFFFFF|null|0.000|1.500|0.000|null|false|null|null|false
+  FIELD|Name|4.000|56.000|45.980|6.000|null|NAME|null|null|0.000|0.000|10.000|#111827|true|CENTER|null|false
+  FIELD|Class|4.000|61.500|45.980|4.500|null|CLASS_SECTION|null|null|0.000|0.000|7.000|#0D2B54|true|CENTER|null|false
+  RECT|Details box|3.000|68.500|47.980|14.100|null|null|#FFFFFF|null|0.000|1.500|0.000|null|false|null|null|false
+  TEXT|ROLL NO label|5.000|69.100|16.000|4.100|ROLL NO|ROLL_NUMBER|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|ROLL NO|21.000|69.100|27.980|4.100|null|ROLL_NUMBER|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|BLOOD label|5.000|73.400|16.000|4.100|BLOOD|BLOOD_GROUP|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|BLOOD|21.000|73.400|27.980|4.100|null|BLOOD_GROUP|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|VALID TILL label|5.000|77.700|16.000|4.100|VALID TILL|VALID_TILL|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|VALID TILL|21.000|77.700|27.980|4.100|null|VALID_TILL|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+front print
+  Photo @ 66.7,111.5 size 7.0
+  Asha Rao @ 53.6,171.2 size 10.0
+  Grade 5 – A @ 57.1,183.5 size 7.0
+  ROLL NO @ 14.2,203.9 size 5.0
+  12 @ 59.5,204.3 size 6.0
+  BLOOD @ 14.2,216.1 size 5.0
+  B+ @ 59.5,216.5 size 6.0
+  VALID TILL @ 14.2,228.3 size 5.0
+  31-03-2027 @ 59.5,228.7 size 6.0
+=== STUDENT OWN_PICTURE maroon left back
+card 53.980 x 85.600 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  PICTURE|Card picture|0.000|0.000|53.980|85.600|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  PHOTO|Photo|14.990|24.000|24.000|29.000|null|null|null|#7A1F2B|0.400|2.500|0.000|null|false|null|RECT|false
+  RECT|Name box|3.000|55.000|47.980|12.000|null|null|#FFFFFF|null|0.000|1.500|0.000|null|false|null|null|false
+  FIELD|Name|4.000|56.000|45.980|6.000|null|NAME|null|null|0.000|0.000|10.000|#111827|true|CENTER|null|false
+  FIELD|Class|4.000|61.500|45.980|4.500|null|CLASS_SECTION|null|null|0.000|0.000|7.000|#7A1F2B|true|CENTER|null|false
+  RECT|Details box|3.000|68.500|47.980|14.100|null|null|#FFFFFF|null|0.000|1.500|0.000|null|false|null|null|false
+  TEXT|ROLL NO label|5.000|69.100|16.000|4.100|ROLL NO|ROLL_NUMBER|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|ROLL NO|21.000|69.100|27.980|4.100|null|ROLL_NUMBER|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|BLOOD label|5.000|73.400|16.000|4.100|BLOOD|BLOOD_GROUP|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|BLOOD|21.000|73.400|27.980|4.100|null|BLOOD_GROUP|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|VALID TILL label|5.000|77.700|16.000|4.100|VALID TILL|VALID_TILL|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|VALID TILL|21.000|77.700|27.980|4.100|null|VALID_TILL|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+back
+  RECT|Band|0.000|0.000|53.980|9.000|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Heading|3.000|2.000|47.980|5.000|IF FOUND, PLEASE RETURN TO|null|null|null|0.000|0.000|6.500|#FFFFFF|true|CENTER|null|false
+  LOGO|Logo|20.990|12.000|12.000|12.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|25.000|47.980|8.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.000|#111827|true|CENTER|null|false
+  FIELD|Address|3.000|33.000|47.980|8.000|null|SCHOOL_ADDRESS|null|null|0.000|0.000|6.000|#4B5563|false|CENTER|null|false
+  FIELD|Phone|3.000|41.000|47.980|4.500|null|SCHOOL_PHONE|null|null|0.000|0.000|7.000|#7A1F2B|true|CENTER|null|false
+  TEXT|Rules|4.000|47.000|45.980|6.000|Carry this card in school every day. It cannot be lent to anyone else.|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  SIGNATURE|Signature|15.990|63.000|22.000|7.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Signature line|15.990|70.400|22.000|0.250|null|null|#111827|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Principal|15.990|70.800|22.000|3.500|Principal|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  RECT|Foot|0.000|83.100|53.980|2.500|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Photo @ 66.7,111.5 size 7.0
+  Asha Rao @ 53.6,171.2 size 10.0
+  Grade 5 – A @ 57.1,183.5 size 7.0
+  ROLL NO @ 14.2,203.9 size 5.0
+  12 @ 59.5,204.3 size 6.0
+  BLOOD @ 14.2,216.1 size 5.0
+  B+ @ 59.5,216.5 size 6.0
+  VALID TILL @ 14.2,228.3 size 5.0
+  31-03-2027 @ 59.5,228.7 size 6.0
+back print
+  IF FOUND, PLEASE RETURN TO @ 28.3,15.4 size 6.0
+  Greenfield Public School @ 28.4,85.4 size 8.0
+  12 MG Road, Mysuru @ 47.2,107.3 size 6.0
+  0821 245 6789 @ 52.7,125.4 size 7.0
+  Carry this card in school every day. It cannot be lent to @ 13.6,140.7 size 4.0
+  anyone else. @ 62.0,146.7 size 4.0
+  Principal @ 65.3,207.9 size 5.0
+=== STUDENT OWN_PICTURE few round large
+card 53.980 x 85.600 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  PICTURE|Card picture|0.000|0.000|53.980|85.600|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  PHOTO|Photo|14.990|26.500|24.000|24.000|null|null|null|#1E6B3A|0.400|2.500|0.000|null|false|null|CIRCLE|false
+  RECT|Name box|3.000|55.000|47.980|12.000|null|null|#FFFFFF|null|0.000|1.500|0.000|null|false|null|null|false
+  FIELD|Name|4.000|56.000|45.980|6.000|null|NAME|null|null|0.000|0.000|11.500|#111827|true|CENTER|null|false
+  FIELD|Class|4.000|61.500|45.980|4.500|null|CLASS_SECTION|null|null|0.000|0.000|8.050|#1E6B3A|true|CENTER|null|false
+  RECT|Details box|3.000|68.500|47.980|5.800|null|null|#FFFFFF|null|0.000|1.500|0.000|null|false|null|null|false
+  TEXT|ROLL NO label|5.000|69.100|16.000|4.400|ROLL NO|ROLL_NUMBER|null|null|0.000|0.000|6.325|#4B5563|true|LEFT|null|false
+  FIELD|ROLL NO|21.000|69.100|27.980|4.400|null|ROLL_NUMBER|null|null|0.000|0.000|7.475|#111827|true|LEFT|null|false
+back
+  RECT|Band|0.000|0.000|53.980|9.000|null|null|#1E6B3A|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Heading|3.000|2.000|47.980|5.000|IF FOUND, PLEASE RETURN TO|null|null|null|0.000|0.000|6.500|#FFFFFF|true|CENTER|null|false
+  LOGO|Logo|20.990|12.000|12.000|12.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|25.000|47.980|8.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.000|#111827|true|CENTER|null|false
+  FIELD|Address|3.000|33.000|47.980|8.000|null|SCHOOL_ADDRESS|null|null|0.000|0.000|6.000|#4B5563|false|CENTER|null|false
+  FIELD|Phone|3.000|41.000|47.980|4.500|null|SCHOOL_PHONE|null|null|0.000|0.000|7.000|#1E6B3A|true|CENTER|null|false
+  TEXT|Rules|4.000|47.000|45.980|6.000|Carry this card in school every day. It cannot be lent to anyone else.|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  SIGNATURE|Signature|15.990|63.000|22.000|7.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Signature line|15.990|70.400|22.000|0.250|null|null|#111827|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Principal|15.990|70.800|22.000|3.500|Principal|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  RECT|Foot|0.000|83.100|53.980|2.500|null|null|#1E6B3A|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Photo @ 66.7,111.5 size 7.0
+  Asha Rao @ 50.2,171.8 size 11.0
+  Grade 5 – A @ 54.2,183.9 size 8.0
+  ROLL NO @ 14.2,204.6 size 6.0
+  12 @ 59.5,205.1 size 7.0
+back print
+  IF FOUND, PLEASE RETURN TO @ 28.3,15.4 size 6.0
+  Greenfield Public School @ 28.4,85.4 size 8.0
+  12 MG Road, Mysuru @ 47.2,107.3 size 6.0
+  0821 245 6789 @ 52.7,125.4 size 7.0
+  Carry this card in school every day. It cannot be lent to @ 13.6,140.7 size 4.0
+  anyone else. @ 62.0,146.7 size 4.0
+  Principal @ 65.3,207.9 size 5.0
+=== STUDENT OWN_PICTURE no details
+card 53.980 x 85.600 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  PICTURE|Card picture|0.000|0.000|53.980|85.600|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  PHOTO|Photo|14.990|24.000|24.000|29.000|null|null|null|#111827|0.400|2.500|0.000|null|false|null|RECT|false
+  RECT|Name box|3.000|55.000|47.980|8.000|null|null|#FFFFFF|null|0.000|1.500|0.000|null|false|null|null|false
+  FIELD|Name|4.000|56.000|45.980|6.000|null|NAME|null|null|0.000|0.000|10.000|#111827|true|CENTER|null|false
+front print
+  Photo @ 66.7,111.5 size 7.0
+  Asha Rao @ 53.6,171.2 size 10.0
+=== STUDENT STYLE all defaults
+card 53.980 x 85.600 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  RECT|Band|0.000|0.000|53.980|23.000|null|null|#0D2B54|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|23.000|53.980|1.200|null|null|#F2B705|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|39.980|3.000|11.000|11.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|3.000|35.480|9.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|3.000|13.000|35.480|5.000|STUDENT IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  FIELD|Session|3.000|17.000|47.980|4.500|null|SESSION|null|null|0.000|0.000|5.500|#D6E2F3|false|LEFT|null|false
+  PHOTO|Photo|14.990|27.000|24.000|29.000|null|null|null|#0D2B54|0.400|2.500|0.000|null|false|null|RECT|false
+  FIELD|Name|3.000|57.500|47.980|6.500|null|NAME|null|null|0.000|0.000|10.000|#111827|true|CENTER|null|false
+  FIELD|Class|3.000|63.500|47.980|4.500|null|CLASS_SECTION|null|null|0.000|0.000|7.000|#0D2B54|true|CENTER|null|false
+  RECT|Details box|3.000|68.500|47.980|12.600|null|null|#EEF2F7|null|0.000|1.500|0.000|null|false|null|null|false
+  TEXT|ROLL NO label|5.000|69.100|16.000|3.600|ROLL NO|ROLL_NUMBER|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|ROLL NO|21.000|69.100|27.980|3.600|null|ROLL_NUMBER|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|BLOOD label|5.000|72.900|16.000|3.600|BLOOD|BLOOD_GROUP|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|BLOOD|21.000|72.900|27.980|3.600|null|BLOOD_GROUP|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|VALID TILL label|5.000|76.700|16.000|3.600|VALID TILL|VALID_TILL|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|VALID TILL|21.000|76.700|27.980|3.600|null|VALID_TILL|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  RECT|Foot|0.000|82.600|53.980|3.000|null|null|#0D2B54|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 8.5,24.6 size 8.0
+  STUDENT IDENTITY CARD @ 8.5,46.1 size 5.0
+  2026-2027 @ 8.5,56.8 size 5.0
+  Photo @ 66.7,120.0 size 7.0
+  Asha Rao @ 53.6,176.2 size 10.0
+  Grade 5 – A @ 57.1,189.2 size 7.0
+  ROLL NO @ 14.2,203.2 size 5.0
+  12 @ 59.5,203.6 size 6.0
+  BLOOD @ 14.2,213.9 size 5.0
+  B+ @ 59.5,214.3 size 6.0
+  VALID TILL @ 14.2,224.7 size 5.0
+  31-03-2027 @ 59.5,225.1 size 6.0
+=== STUDENT STYLE sideways gradient serif
+card 85.600 x 53.980 corner 3.000 background #F4FAF5 font NOTO_SERIF
+front
+  RECT|Gradient 1|0.000|0.000|85.600|1.737|null|null|#F4FAF5|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 2|0.000|1.687|85.600|1.737|null|null|#F2F9F3|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 3|0.000|3.374|85.600|1.737|null|null|#EFF8F1|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 4|0.000|5.061|85.600|1.737|null|null|#EDF7EE|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 5|0.000|6.748|85.600|1.737|null|null|#EAF5EC|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 6|0.000|8.434|85.600|1.737|null|null|#E8F4EA|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 7|0.000|10.121|85.600|1.737|null|null|#E5F3E8|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 8|0.000|11.808|85.600|1.737|null|null|#E3F2E5|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 9|0.000|13.495|85.600|1.737|null|null|#E0F1E3|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 10|0.000|15.182|85.600|1.737|null|null|#DEF0E1|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 11|0.000|16.869|85.600|1.737|null|null|#DBEFDF|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 12|0.000|18.556|85.600|1.737|null|null|#D9EEDD|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 13|0.000|20.243|85.600|1.737|null|null|#D6ECDA|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 14|0.000|21.929|85.600|1.737|null|null|#D4EBD8|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 15|0.000|23.616|85.600|1.737|null|null|#D1EAD6|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 16|0.000|25.303|85.600|1.737|null|null|#CFE9D4|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 17|0.000|26.990|85.600|1.737|null|null|#CCE8D1|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 18|0.000|28.677|85.600|1.737|null|null|#CAE7CF|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 19|0.000|30.364|85.600|1.737|null|null|#C7E6CD|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 20|0.000|32.051|85.600|1.737|null|null|#C5E5CB|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 21|0.000|33.738|85.600|1.737|null|null|#C2E3C8|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 22|0.000|35.424|85.600|1.737|null|null|#C0E2C6|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 23|0.000|37.111|85.600|1.737|null|null|#BDE1C4|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 24|0.000|38.798|85.600|1.737|null|null|#BBE0C2|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 25|0.000|40.485|85.600|1.737|null|null|#B8DFC0|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 26|0.000|42.172|85.600|1.737|null|null|#B6DEBD|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 27|0.000|43.859|85.600|1.737|null|null|#B3DDBB|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 28|0.000|45.546|85.600|1.737|null|null|#B1DCB9|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 29|0.000|47.232|85.600|1.737|null|null|#AEDAB7|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 30|0.000|48.919|85.600|1.737|null|null|#ACD9B4|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 31|0.000|50.606|85.600|1.737|null|null|#A9D8B2|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 32|0.000|52.293|85.600|1.737|null|null|#A7D7B0|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band|0.000|0.000|85.600|14.000|null|null|#1F5130|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|14.000|85.600|1.000|null|null|#A7D7B0|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|3.000|2.000|10.000|10.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|15.000|1.800|67.600|7.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|15.000|8.500|67.600|4.000|STUDENT IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  PHOTO|Photo|4.000|20.500|22.000|22.000|null|null|null|#1F5130|0.400|2.500|0.000|null|false|null|CIRCLE|false
+  FIELD|Name|30.000|18.000|52.600|6.500|null|NAME|null|null|0.000|0.000|10.000|#10261A|true|LEFT|null|false
+  FIELD|Class|30.000|24.500|52.600|4.500|null|CLASS_SECTION|null|null|0.000|0.000|7.000|#1F5130|true|LEFT|null|false
+  TEXT|ROLL NO label|30.000|30.500|16.000|4.400|ROLL NO|ROLL_NUMBER|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|ROLL NO|47.000|30.500|35.600|4.400|null|ROLL_NUMBER|null|null|0.000|0.000|6.500|#10261A|true|LEFT|null|false
+  TEXT|BLOOD label|30.000|35.300|16.000|4.400|BLOOD|BLOOD_GROUP|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|BLOOD|47.000|35.300|35.600|4.400|null|BLOOD_GROUP|null|null|0.000|0.000|6.500|#10261A|true|LEFT|null|false
+  TEXT|VALID TILL label|30.000|40.100|16.000|4.400|VALID TILL|VALID_TILL|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|VALID TILL|47.000|40.100|35.600|4.400|null|VALID_TILL|null|null|0.000|0.000|6.500|#10261A|true|LEFT|null|false
+  RECT|Foot|0.000|51.480|85.600|2.500|null|null|#1F5130|null|0.000|0.000|0.000|null|false|null|null|false
+back
+  RECT|Gradient 1|0.000|0.000|85.600|1.737|null|null|#F4FAF5|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 2|0.000|1.687|85.600|1.737|null|null|#F2F9F3|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 3|0.000|3.374|85.600|1.737|null|null|#EFF8F1|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 4|0.000|5.061|85.600|1.737|null|null|#EDF7EE|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 5|0.000|6.748|85.600|1.737|null|null|#EAF5EC|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 6|0.000|8.434|85.600|1.737|null|null|#E8F4EA|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 7|0.000|10.121|85.600|1.737|null|null|#E5F3E8|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 8|0.000|11.808|85.600|1.737|null|null|#E3F2E5|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 9|0.000|13.495|85.600|1.737|null|null|#E0F1E3|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 10|0.000|15.182|85.600|1.737|null|null|#DEF0E1|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 11|0.000|16.869|85.600|1.737|null|null|#DBEFDF|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 12|0.000|18.556|85.600|1.737|null|null|#D9EEDD|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 13|0.000|20.243|85.600|1.737|null|null|#D6ECDA|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 14|0.000|21.929|85.600|1.737|null|null|#D4EBD8|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 15|0.000|23.616|85.600|1.737|null|null|#D1EAD6|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 16|0.000|25.303|85.600|1.737|null|null|#CFE9D4|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 17|0.000|26.990|85.600|1.737|null|null|#CCE8D1|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 18|0.000|28.677|85.600|1.737|null|null|#CAE7CF|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 19|0.000|30.364|85.600|1.737|null|null|#C7E6CD|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 20|0.000|32.051|85.600|1.737|null|null|#C5E5CB|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 21|0.000|33.738|85.600|1.737|null|null|#C2E3C8|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 22|0.000|35.424|85.600|1.737|null|null|#C0E2C6|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 23|0.000|37.111|85.600|1.737|null|null|#BDE1C4|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 24|0.000|38.798|85.600|1.737|null|null|#BBE0C2|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 25|0.000|40.485|85.600|1.737|null|null|#B8DFC0|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 26|0.000|42.172|85.600|1.737|null|null|#B6DEBD|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 27|0.000|43.859|85.600|1.737|null|null|#B3DDBB|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 28|0.000|45.546|85.600|1.737|null|null|#B1DCB9|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 29|0.000|47.232|85.600|1.737|null|null|#AEDAB7|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 30|0.000|48.919|85.600|1.737|null|null|#ACD9B4|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 31|0.000|50.606|85.600|1.737|null|null|#A9D8B2|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 32|0.000|52.293|85.600|1.737|null|null|#A7D7B0|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band|0.000|0.000|85.600|8.000|null|null|#1F5130|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Heading|3.000|1.500|79.600|5.000|IF FOUND, PLEASE RETURN TO|null|null|null|0.000|0.000|6.500|#FFFFFF|true|CENTER|null|false
+  LOGO|Logo|63.100|11.000|14.000|14.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  SIGNATURE|Signature|58.600|38.980|23.000|7.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Signature line|58.600|46.380|23.000|0.250|null|null|#10261A|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Principal|58.600|46.780|23.000|3.500|Principal|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  FIELD|School name|4.000|11.000|51.600|7.000|null|SCHOOL_NAME|null|null|0.000|0.000|7.500|#10261A|true|LEFT|null|false
+  FIELD|Address|4.000|19.000|51.600|7.000|null|SCHOOL_ADDRESS|null|null|0.000|0.000|6.000|#4B5563|false|LEFT|null|false
+  FIELD|Phone|4.000|27.000|51.600|4.500|null|SCHOOL_PHONE|null|null|0.000|0.000|7.000|#1F5130|true|LEFT|null|false
+  TEXT|Rules|4.000|32.500|51.600|7.000|Carry this card in school every day. It cannot be lent to anyone else.|null|null|null|0.000|0.000|5.500|#4B5563|false|LEFT|null|false
+  RECT|Foot|0.000|51.480|85.600|2.500|null|null|#1F5130|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 42.5,18.4 size 8.0
+  STUDENT IDENTITY CARD @ 42.5,32.0 size 5.0
+  Photo @ 32.9,91.6 size 7.0
+  Asha Rao @ 85.0,64.2 size 10.0
+  Grade 5 – A @ 85.0,78.6 size 7.0
+  ROLL NO @ 85.0,94.9 size 5.0
+  12 @ 133.2,95.3 size 6.0
+  BLOOD @ 85.0,108.5 size 5.0
+  B+ @ 133.2,108.9 size 6.0
+  VALID TILL @ 85.0,122.1 size 5.0
+  31-03-2027 @ 133.2,122.5 size 6.0
+back print
+  IF FOUND, PLEASE RETURN TO @ 70.3,13.9 size 6.0
+  Principal @ 186.8,139.8 size 5.0
+  Greenfield Public School @ 11.3,44.1 size 7.0
+  12 MG Road, Mysuru @ 11.3,66.2 size 6.0
+  0821 245 6789 @ 11.3,85.7 size 7.0
+  Carry this card in school every day. It cannot be lent to @ 11.3,101.1 size 4.0
+  anyone else. @ 11.3,107.0 size 4.0
+=== STUDENT STYLE picture lines signature border
+card 53.980 x 85.600 corner 0.000 background #FFFFFF font NOTO_SANS
+front
+  PICTURE|Card picture|0.000|0.000|53.980|85.600|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  PHOTO|Photo|5.824|22.550|22.751|27.491|null|null|null|#7A1F2B|0.900|2.500|0.000|null|false|null|RECT|false
+  RECT|Name box|3.000|50.515|47.980|10.341|null|null|#FFFFFF|null|0.000|1.500|0.000|null|false|null|null|false
+  FIELD|Name|4.000|51.377|45.980|5.171|null|NAME|null|null|0.000|0.000|8.618|#111827|true|CENTER|null|false
+  FIELD|Class|4.000|56.116|45.980|3.878|null|CLASS_SECTION|null|null|0.000|0.000|6.032|#7A1F2B|true|CENTER|null|false
+  RECT|Details box|3.000|62.149|47.980|4.998|null|null|#FFFFFF|null|0.000|1.500|0.000|null|false|null|null|false
+  TEXT|ROLL NO label|5.000|62.666|16.000|3.792|ROLL NO|ROLL_NUMBER|null|null|0.000|0.000|4.740|#4B5563|true|LEFT|null|false
+  FIELD|ROLL NO|21.000|62.666|27.980|3.792|null|ROLL_NUMBER|null|null|0.000|0.000|5.602|#111827|true|LEFT|null|false
+  RECT|Lines box|3.000|74.300|47.980|8.300|null|null|#FFFFFF|null|0.000|1.500|0.000|null|false|null|null|false
+  TEXT|Own line 1|4.000|75.650|24.980|2.800|Learn, lead, serve|null|null|null|0.000|0.000|6.000|#111827|false|CENTER|null|false
+  TEXT|Own line 2|4.000|78.450|24.980|2.800|Call 080 2345 6789|null|null|null|0.000|0.000|6.000|#111827|false|CENTER|null|false
+  SIGNATURE|Front signature|29.980|74.700|20.000|5.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Front signature caption|29.980|79.700|20.000|2.500|Principal|null|null|null|0.000|0.000|5.000|#4B5563|false|CENTER|null|false
+  RECT|Border|0.500|0.500|52.980|84.600|null|null|null|#7A1F2B|1.000|0.000|0.000|null|false|null|null|false
+back
+  RECT|Band|0.000|0.000|53.980|9.000|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Heading|3.000|2.000|47.980|5.000|IF FOUND, PLEASE RETURN TO|null|null|null|0.000|0.000|6.500|#FFFFFF|true|CENTER|null|false
+  LOGO|Logo|22.190|12.700|9.600|9.600|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  SIGNATURE|Signature|15.990|70.600|22.000|7.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Signature line|15.990|78.000|22.000|0.250|null|null|#111827|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Principal|15.990|78.400|22.000|3.500|Principal|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  FIELD|School name|3.000|25.000|47.980|8.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.000|#111827|true|CENTER|null|false
+  FIELD|Address|3.000|34.000|47.980|8.000|null|SCHOOL_ADDRESS|null|null|0.000|0.000|6.000|#4B5563|false|CENTER|null|false
+  FIELD|Phone|3.000|43.000|47.980|4.500|null|SCHOOL_PHONE|null|null|0.000|0.000|7.000|#7A1F2B|true|CENTER|null|false
+  TEXT|Rules|3.000|48.500|47.980|6.000|Carry this card in school every day. It cannot be lent to anyone else.|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  RECT|Foot|0.000|83.100|53.980|2.500|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Border|0.500|0.500|52.980|84.600|null|null|null|#7A1F2B|1.000|0.000|0.000|null|false|null|null|false
+front print
+  Photo @ 39.0,105.2 size 7.0
+  Asha Rao @ 56.8,156.4 size 8.0
+  Grade 5 – A @ 59.8,167.0 size 6.0
+  ROLL NO @ 14.2,184.9 size 4.0
+  12 @ 59.5,185.3 size 5.0
+  Learn, lead, serve @ 22.0,220.8 size 6.0
+  Call 080 2345 6789 @ 20.4,228.7 size 6.0
+  Principal @ 103.2,231.5 size 5.0
+back print
+  IF FOUND, PLEASE RETURN TO @ 28.3,15.4 size 6.0
+  Principal @ 65.3,229.4 size 5.0
+  Greenfield Public School @ 28.4,85.4 size 8.0
+  12 MG Road, Mysuru @ 47.2,110.1 size 6.0
+  0821 245 6789 @ 52.7,131.1 size 7.0
+  Carry this card in school every day. It cannot be lent to @ 13.6,145.0 size 4.0
+  anyone else. @ 62.0,150.9 size 4.0
+=== STUDENT STYLE dark back parts
+card 53.980 x 85.600 corner 3.000 background #102030 font NOTO_SANS
+front
+  RECT|Band|0.000|0.000|53.980|23.000|null|null|#2F3640|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|23.000|53.980|1.200|null|null|#F2B705|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|38.880|1.900|13.200|13.200|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|3.000|35.480|9.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|3.000|13.000|35.480|5.000|STUDENT IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  FIELD|Session|3.000|17.000|47.980|4.500|null|SESSION|null|null|0.000|0.000|5.500|#D6E2F3|false|LEFT|null|false
+  PHOTO|Photo|30.267|29.175|19.025|22.989|null|null|null|#2F3640|0.400|2.500|0.000|null|false|null|RECT|false
+  FIELD|Name|3.000|55.591|47.980|6.062|null|NAME|null|null|0.000|0.000|9.326|#FFFFFF|true|CENTER|null|false
+  FIELD|Class|3.000|61.187|47.980|4.197|null|CLASS_SECTION|null|null|0.000|0.000|6.528|#2F3640|true|CENTER|null|false
+  RECT|Details box|3.000|65.850|47.980|11.751|null|null|#102030|null|0.000|1.500|0.000|null|false|null|null|false
+  TEXT|ROLL NO label|5.000|66.410|16.000|3.357|ROLL NO|ROLL_NUMBER|null|null|0.000|0.000|5.129|#FFFFFF|true|LEFT|null|false
+  FIELD|ROLL NO|21.000|66.410|27.980|3.357|null|ROLL_NUMBER|null|null|0.000|0.000|6.062|#FFFFFF|true|LEFT|null|false
+  TEXT|BLOOD label|5.000|69.954|16.000|3.357|BLOOD|BLOOD_GROUP|null|null|0.000|0.000|5.129|#FFFFFF|true|LEFT|null|false
+  FIELD|BLOOD|21.000|69.954|27.980|3.357|null|BLOOD_GROUP|null|null|0.000|0.000|6.062|#FFFFFF|true|LEFT|null|false
+  TEXT|VALID TILL label|5.000|73.498|16.000|3.357|VALID TILL|VALID_TILL|null|null|0.000|0.000|5.129|#FFFFFF|true|LEFT|null|false
+  FIELD|VALID TILL|21.000|73.498|27.980|3.357|null|VALID_TILL|null|null|0.000|0.000|6.062|#FFFFFF|true|LEFT|null|false
+  RECT|Foot|0.000|82.600|53.980|3.000|null|null|#2F3640|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Own line 1|4.000|79.400|45.980|2.800|ಕಲಿಯಿರಿ, ಬೆಳೆಯಿರಿ|null|null|null|0.000|0.000|6.000|#FFFFFF|false|CENTER|null|false
+  RECT|Border|0.200|0.200|53.580|85.200|null|null|null|#2F3640|0.400|2.800|0.000|null|false|null|null|false
+back
+  RECT|Band|0.000|0.000|53.980|9.000|null|null|#2F3640|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Heading|3.000|2.000|47.980|5.000|IF FOUND, PLEASE RETURN TO|null|null|null|0.000|0.000|6.500|#FFFFFF|true|CENTER|null|false
+  LOGO|Logo|19.790|10.300|14.400|14.400|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  SIGNATURE|Signature|15.990|70.600|22.000|7.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Signature line|15.990|78.000|22.000|0.250|null|null|#FFFFFF|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Principal|15.990|78.400|22.000|3.500|Principal|null|null|null|0.000|0.000|5.500|#FFFFFF|false|CENTER|null|false
+  FIELD|Phone|3.000|25.000|47.980|4.500|null|SCHOOL_PHONE|null|null|0.000|0.000|7.000|#2F3640|true|CENTER|null|false
+  FIELD|School name|3.000|30.500|47.980|8.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.000|#FFFFFF|true|CENTER|null|false
+  FIELD|Address|3.000|39.500|47.980|8.000|null|SCHOOL_ADDRESS|null|null|0.000|0.000|6.000|#FFFFFF|false|CENTER|null|false
+  TEXT|Back line 1|3.000|48.500|47.980|3.500|Valid only with the school stamp|null|null|null|0.000|0.000|6.000|#FFFFFF|false|CENTER|null|false
+  RECT|Foot|0.000|83.100|53.980|2.500|null|null|#2F3640|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Border|0.200|0.200|53.580|85.200|null|null|null|#2F3640|0.400|2.800|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 8.5,24.6 size 8.0
+  STUDENT IDENTITY CARD @ 8.5,46.1 size 5.0
+  2026-2027 @ 8.5,56.8 size 5.0
+  Photo @ 103.0,117.6 size 7.0
+  Asha Rao @ 55.2,169.9 size 9.0
+  Grade 5 – A @ 58.4,182.0 size 6.0
+  ROLL NO @ 14.2,195.1 size 5.0
+  12 @ 59.5,195.4 size 6.0
+  BLOOD @ 14.2,205.1 size 5.0
+  B+ @ 59.5,205.5 size 6.0
+  VALID TILL @ 14.2,215.1 size 5.0
+  31-03-2027 @ 59.5,215.5 size 6.0
+  ಕಲಿಯಿರಿ, ಬೆಳೆಯಿರಿ @ 54.3,231.4 size 6.0
+back print
+  IF FOUND, PLEASE RETURN TO @ 28.3,15.4 size 6.0
+  Principal @ 65.3,229.4 size 5.0
+  0821 245 6789 @ 52.7,80.0 size 7.0
+  Greenfield Public School @ 28.4,101.0 size 8.0
+  12 MG Road, Mysuru @ 47.2,125.7 size 6.0
+  Valid only with the school stamp @ 31.1,144.8 size 6.0
+=== STUDENT STYLE sideways photo right
+card 85.600 x 53.980 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  RECT|Band|0.000|0.000|85.600|14.000|null|null|#0D2B54|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|14.000|85.600|1.000|null|null|#F2B705|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|72.600|2.000|10.000|10.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|1.800|67.600|7.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|3.000|8.500|67.600|4.000|STUDENT IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  PHOTO|Photo|61.383|16.650|18.433|22.622|null|null|null|#0D2B54|0.900|2.500|0.000|null|false|null|RECT|false
+  FIELD|Name|3.000|17.678|52.600|4.951|null|NAME|null|null|0.000|0.000|7.617|#111827|true|LEFT|null|false
+  FIELD|Class|3.000|22.629|52.600|3.428|null|CLASS_SECTION|null|null|0.000|0.000|5.332|#0D2B54|true|LEFT|null|false
+  TEXT|ROLL NO label|3.000|27.200|16.000|3.351|ROLL NO|ROLL_NUMBER|null|null|0.000|0.000|4.189|#4B5563|true|LEFT|null|false
+  FIELD|ROLL NO|20.000|27.200|35.600|3.351|null|ROLL_NUMBER|null|null|0.000|0.000|4.951|#111827|true|LEFT|null|false
+  TEXT|BLOOD label|3.000|30.856|16.000|3.351|BLOOD|BLOOD_GROUP|null|null|0.000|0.000|4.189|#4B5563|true|LEFT|null|false
+  FIELD|BLOOD|20.000|30.856|35.600|3.351|null|BLOOD_GROUP|null|null|0.000|0.000|4.951|#111827|true|LEFT|null|false
+  TEXT|VALID TILL label|3.000|34.512|16.000|3.351|VALID TILL|VALID_TILL|null|null|0.000|0.000|4.189|#4B5563|true|LEFT|null|false
+  FIELD|VALID TILL|20.000|34.512|35.600|3.351|null|VALID_TILL|null|null|0.000|0.000|4.951|#111827|true|LEFT|null|false
+  RECT|Foot|0.000|51.480|85.600|2.500|null|null|#0D2B54|null|0.000|0.000|0.000|null|false|null|null|false
+  SIGNATURE|Front signature|61.600|43.580|20.000|5.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Front signature caption|61.600|48.580|20.000|2.500|Principal|null|null|null|0.000|0.000|5.000|#4B5563|false|CENTER|null|false
+back
+  RECT|Band|0.000|0.000|85.600|8.000|null|null|#0D2B54|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|Heading|3.000|1.500|79.600|5.000|null|SCHOOL_NAME|null|null|0.000|0.000|6.500|#FFFFFF|true|CENTER|null|false
+  LOGO|Logo|63.100|11.000|14.000|14.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Rules|4.000|11.000|51.600|7.000|Carry this card in school every day. It cannot be lent to anyone else.|null|null|null|0.000|0.000|5.500|#4B5563|false|LEFT|null|false
+  RECT|Foot|0.000|51.480|85.600|2.500|null|null|#0D2B54|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 8.5,18.4 size 8.0
+  STUDENT IDENTITY CARD @ 8.5,32.0 size 5.0
+  Photo @ 190.3,81.6 size 7.0
+  Asha Rao @ 8.5,60.2 size 7.0
+  Grade 5 – A @ 8.5,71.1 size 5.0
+  ROLL NO @ 8.5,83.5 size 4.0
+  12 @ 56.7,83.8 size 4.0
+  BLOOD @ 8.5,93.9 size 4.0
+  B+ @ 56.7,94.2 size 4.0
+  VALID TILL @ 8.5,104.3 size 4.0
+  31-03-2027 @ 56.7,104.6 size 4.0
+  Principal @ 192.8,143.3 size 5.0
+back print
+  Greenfield Public School @ 82.2,13.9 size 6.0
+  Carry this card in school every day. It cannot be lent to anyone @ 11.3,40.1 size 4.0
+  else. @ 11.3,46.1 size 4.0
+=== STAFF CLASSIC default
+template IdCardTemplate[id=classic, brand=java.awt.Color[r=13,g=43,b=84], accent=java.awt.Color[r=46,g=158,b=68], accent2=java.awt.Color[r=242,g=183,b=5], body=java.awt.Color[r=241,g=246,b=252], logo=HEADER_RIGHT, fields=[CLASS_SECTION, ROLL_NUMBER, BLOOD_GROUP, VALID_TILL], staffFields=[EMPLOYEE_ID, DEPARTMENT, BLOOD_GROUP, JOINING_DATE, VALID_TILL], showSession=true]
+  GREENFIELD PUBLIC SCHOOL @ 70.4,69.9 size 9.0
+  12 MG Road, Mysuru @ 70.4,83.5 size 5.0
+  Ph: 0821 245 6789 @ 70.4,90.3 size 5.0
+  20 @ 655.4,71.9 size 7.0
+  26 @ 663.5,71.9 size 7.0
+  -2 @ 671.5,71.9 size 7.0
+  02 @ 677.7,71.9 size 7.0
+  7 @ 685.7,71.9 size 7.0
+  Photo @ 137.9,138.6 size 6.0
+  Meera Iyer @ 121.1,177.0 size 9.0
+  Science teacher @ 117.6,188.0 size 7.0
+  EMP ID @ 94.4,203.5 size 5.0
+  : @ 144.4,203.5 size 6.0
+  EMP-104 @ 149.4,203.5 size 6.0
+  DEPT / SUBJECT @ 94.4,212.0 size 5.0
+  : @ 144.4,212.0 size 6.0
+  Science @ 149.4,212.0 size 6.0
+  BLOOD GROUP @ 94.4,220.5 size 5.0
+  : @ 144.4,220.5 size 6.0
+  O+ @ 149.4,220.5 size 6.0
+  JOINED @ 94.4,229.0 size 5.0
+  : @ 144.4,229.0 size 6.0
+  01-06-2019 @ 149.4,229.0 size 6.0
+  VALID TILL @ 94.4,237.5 size 5.0
+  : @ 144.4,237.5 size 6.0
+  31-03-2027 @ 149.4,237.5 size 6.0
+  Principal @ 168.3,268.0 size 6.0
+  STAFF @ 141.0,288.5 size 14.0
+=== STAFF CLASSIC maroon left back
+template IdCardTemplate[id=classic, brand=java.awt.Color[r=122,g=31,b=43], accent=java.awt.Color[r=255,g=255,b=255], accent2=java.awt.Color[r=212,g=175,b=55], body=java.awt.Color[r=241,g=246,b=252], logo=HEADER_LEFT, fields=[CLASS_SECTION, ROLL_NUMBER, BLOOD_GROUP, VALID_TILL], staffFields=[EMPLOYEE_ID, DEPARTMENT, BLOOD_GROUP, JOINING_DATE, VALID_TILL], showSession=true]
+  GREENFIELD PUBLIC SCHOOL @ 70.4,69.9 size 9.0
+  12 MG Road, Mysuru @ 70.4,83.5 size 5.0
+  Ph: 0821 245 6789 @ 70.4,90.3 size 5.0
+  20 @ 655.4,71.9 size 7.0
+  26 @ 663.5,71.9 size 7.0
+  -2 @ 671.5,71.9 size 7.0
+  02 @ 677.7,71.9 size 7.0
+  7 @ 685.7,71.9 size 7.0
+  Photo @ 137.9,138.6 size 6.0
+  Meera Iyer @ 121.1,177.0 size 9.0
+  Science teacher @ 117.6,188.0 size 7.0
+  EMP ID @ 94.4,203.5 size 5.0
+  : @ 144.4,203.5 size 6.0
+  EMP-104 @ 149.4,203.5 size 6.0
+  DEPT / SUBJECT @ 94.4,212.0 size 5.0
+  : @ 144.4,212.0 size 6.0
+  Science @ 149.4,212.0 size 6.0
+  BLOOD GROUP @ 94.4,220.5 size 5.0
+  : @ 144.4,220.5 size 6.0
+  O+ @ 149.4,220.5 size 6.0
+  JOINED @ 94.4,229.0 size 5.0
+  : @ 144.4,229.0 size 6.0
+  01-06-2019 @ 149.4,229.0 size 6.0
+  VALID TILL @ 94.4,237.5 size 5.0
+  : @ 144.4,237.5 size 6.0
+  31-03-2027 @ 149.4,237.5 size 6.0
+  Principal @ 168.3,268.0 size 6.0
+  STAFF @ 141.0,288.5 size 14.0
+=== STAFF CLASSIC few round large
+template IdCardTemplate[id=classic, brand=java.awt.Color[r=30,g=107,b=58], accent=java.awt.Color[r=255,g=255,b=255], accent2=java.awt.Color[r=212,g=175,b=55], body=java.awt.Color[r=241,g=246,b=252], logo=HEADER_RIGHT, fields=[ROLL_NUMBER, CLASS_SECTION], staffFields=[DEPARTMENT, EMPLOYEE_ID], showSession=true]
+  GREENFIELD PUBLIC SCHOOL @ 70.4,69.9 size 9.0
+  12 MG Road, Mysuru @ 70.4,83.5 size 5.0
+  Ph: 0821 245 6789 @ 70.4,90.3 size 5.0
+  20 @ 655.4,71.9 size 7.0
+  26 @ 663.5,71.9 size 7.0
+  -2 @ 671.5,71.9 size 7.0
+  02 @ 677.7,71.9 size 7.0
+  7 @ 685.7,71.9 size 7.0
+  Photo @ 137.9,151.4 size 6.0
+  Meera Iyer @ 121.1,202.5 size 9.0
+  Science teacher @ 117.6,213.5 size 7.0
+  DEPT / SUBJECT @ 94.4,229.0 size 5.0
+  : @ 144.4,229.0 size 6.0
+  Science @ 149.4,229.0 size 6.0
+  EMP ID @ 94.4,237.5 size 5.0
+  : @ 144.4,237.5 size 6.0
+  EMP-104 @ 149.4,237.5 size 6.0
+  Principal @ 168.3,268.0 size 6.0
+  STAFF @ 141.0,288.5 size 14.0
+=== STAFF CLASSIC no details
+template IdCardTemplate[id=classic, brand=java.awt.Color[r=17,g=24,b=39], accent=java.awt.Color[r=46,g=158,b=68], accent2=java.awt.Color[r=242,g=183,b=5], body=java.awt.Color[r=241,g=246,b=252], logo=HEADER_RIGHT, fields=[], staffFields=[], showSession=true]
+  GREENFIELD PUBLIC SCHOOL @ 70.4,69.9 size 9.0
+  12 MG Road, Mysuru @ 70.4,83.5 size 5.0
+  Ph: 0821 245 6789 @ 70.4,90.3 size 5.0
+  20 @ 655.4,71.9 size 7.0
+  26 @ 663.5,71.9 size 7.0
+  -2 @ 671.5,71.9 size 7.0
+  02 @ 677.7,71.9 size 7.0
+  7 @ 685.7,71.9 size 7.0
+  Photo @ 137.9,154.3 size 6.0
+  Meera Iyer @ 121.1,208.3 size 9.0
+  Science teacher @ 117.6,219.3 size 7.0
+  Principal @ 168.3,268.0 size 6.0
+  STAFF @ 141.0,288.5 size 14.0
+=== STAFF MODERN_UPRIGHT default
+card 53.980 x 85.600 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  RECT|Band|0.000|0.000|53.980|23.000|null|null|#0D2B54|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|23.000|53.980|1.200|null|null|#2E9E44|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|39.980|3.000|11.000|11.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|3.000|35.480|9.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|3.000|13.000|35.480|5.000|STAFF IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  FIELD|Session|3.000|17.000|47.980|4.500|null|SESSION|null|null|0.000|0.000|5.500|#D6E2F3|false|LEFT|null|false
+  PHOTO|Photo|14.990|27.000|24.000|29.000|null|null|null|#0D2B54|0.400|2.500|0.000|null|false|null|RECT|false
+  FIELD|Name|3.000|57.500|47.980|6.500|null|NAME|null|null|0.000|0.000|10.000|#111827|true|CENTER|null|false
+  FIELD|Designation|3.000|63.500|47.980|4.500|null|DESIGNATION|null|null|0.000|0.000|7.000|#0D2B54|true|CENTER|null|false
+  RECT|Details box|3.000|68.500|47.980|12.600|null|null|#EEF2F7|null|0.000|1.500|0.000|null|false|null|null|false
+  TEXT|EMP ID label|5.000|69.100|16.000|2.080|EMP ID|EMPLOYEE_ID|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|EMP ID|21.000|69.100|27.980|2.080|null|EMPLOYEE_ID|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|DEPT label|5.000|71.380|16.000|2.080|DEPT|DEPARTMENT|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|DEPT|21.000|71.380|27.980|2.080|null|DEPARTMENT|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|BLOOD label|5.000|73.660|16.000|2.080|BLOOD|BLOOD_GROUP|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|BLOOD|21.000|73.660|27.980|2.080|null|BLOOD_GROUP|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|JOINED label|5.000|75.940|16.000|2.080|JOINED|JOINING_DATE|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|JOINED|21.000|75.940|27.980|2.080|null|JOINING_DATE|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|VALID TILL label|5.000|78.220|16.000|2.080|VALID TILL|VALID_TILL|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|VALID TILL|21.000|78.220|27.980|2.080|null|VALID_TILL|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  RECT|Foot|0.000|82.600|53.980|3.000|null|null|#0D2B54|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 8.5,24.6 size 8.0
+  STAFF IDENTITY CARD @ 8.5,46.1 size 5.0
+  2026-2027 @ 8.5,56.8 size 5.0
+  Photo @ 66.7,120.0 size 7.0
+  Meera Iyer @ 49.3,176.2 size 10.0
+  Science teacher @ 49.1,189.2 size 7.0
+  EMP ID @ 14.2,201.0 size 5.0
+  EMP-104 @ 59.5,201.4 size 6.0
+  DEPT @ 14.2,207.5 size 5.0
+  Science @ 59.5,207.9 size 6.0
+  BLOOD @ 14.2,213.9 size 5.0
+  O+ @ 59.5,214.3 size 6.0
+  JOINED @ 14.2,220.4 size 5.0
+  01-06-2019 @ 59.5,220.8 size 6.0
+  VALID TILL @ 14.2,226.9 size 5.0
+  31-03-2027 @ 59.5,227.3 size 6.0
+=== STAFF MODERN_UPRIGHT maroon left back
+card 53.980 x 85.600 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  RECT|Band|0.000|0.000|53.980|23.000|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|23.000|53.980|1.200|null|null|#FFFFFF|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|3.000|3.000|11.000|11.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|15.500|3.000|35.480|9.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|15.500|13.000|35.480|5.000|STAFF IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  FIELD|Session|3.000|17.000|47.980|4.500|null|SESSION|null|null|0.000|0.000|5.500|#D6E2F3|false|RIGHT|null|false
+  PHOTO|Photo|14.990|27.000|24.000|29.000|null|null|null|#7A1F2B|0.400|2.500|0.000|null|false|null|RECT|false
+  FIELD|Name|3.000|57.500|47.980|6.500|null|NAME|null|null|0.000|0.000|10.000|#111827|true|CENTER|null|false
+  FIELD|Designation|3.000|63.500|47.980|4.500|null|DESIGNATION|null|null|0.000|0.000|7.000|#7A1F2B|true|CENTER|null|false
+  RECT|Details box|3.000|68.500|47.980|12.600|null|null|#EEF2F7|null|0.000|1.500|0.000|null|false|null|null|false
+  TEXT|EMP ID label|5.000|69.100|16.000|2.080|EMP ID|EMPLOYEE_ID|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|EMP ID|21.000|69.100|27.980|2.080|null|EMPLOYEE_ID|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|DEPT label|5.000|71.380|16.000|2.080|DEPT|DEPARTMENT|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|DEPT|21.000|71.380|27.980|2.080|null|DEPARTMENT|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|BLOOD label|5.000|73.660|16.000|2.080|BLOOD|BLOOD_GROUP|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|BLOOD|21.000|73.660|27.980|2.080|null|BLOOD_GROUP|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|JOINED label|5.000|75.940|16.000|2.080|JOINED|JOINING_DATE|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|JOINED|21.000|75.940|27.980|2.080|null|JOINING_DATE|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|VALID TILL label|5.000|78.220|16.000|2.080|VALID TILL|VALID_TILL|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|VALID TILL|21.000|78.220|27.980|2.080|null|VALID_TILL|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  RECT|Foot|0.000|82.600|53.980|3.000|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+back
+  RECT|Band|0.000|0.000|53.980|9.000|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Heading|3.000|2.000|47.980|5.000|IF FOUND, PLEASE RETURN TO|null|null|null|0.000|0.000|6.500|#FFFFFF|true|CENTER|null|false
+  LOGO|Logo|20.990|12.000|12.000|12.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|25.000|47.980|8.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.000|#111827|true|CENTER|null|false
+  FIELD|Address|3.000|33.000|47.980|8.000|null|SCHOOL_ADDRESS|null|null|0.000|0.000|6.000|#4B5563|false|CENTER|null|false
+  FIELD|Phone|3.000|41.000|47.980|4.500|null|SCHOOL_PHONE|null|null|0.000|0.000|7.000|#7A1F2B|true|CENTER|null|false
+  TEXT|Rules|4.000|47.000|45.980|6.000|Carry this card in school every day. It cannot be lent to anyone else.|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  SIGNATURE|Signature|27.980|63.000|22.000|7.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Signature line|27.980|70.400|22.000|0.250|null|null|#111827|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Principal|27.980|70.800|22.000|3.500|Principal|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  QR|QR code|4.000|60.000|16.000|16.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Foot|0.000|83.100|53.980|2.500|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 43.9,24.6 size 8.0
+  STAFF IDENTITY CARD @ 43.9,46.1 size 5.0
+  2026-2027 @ 117.6,56.8 size 5.0
+  Photo @ 66.7,120.0 size 7.0
+  Meera Iyer @ 49.3,176.2 size 10.0
+  Science teacher @ 49.1,189.2 size 7.0
+  EMP ID @ 14.2,201.0 size 5.0
+  EMP-104 @ 59.5,201.4 size 6.0
+  DEPT @ 14.2,207.5 size 5.0
+  Science @ 59.5,207.9 size 6.0
+  BLOOD @ 14.2,213.9 size 5.0
+  O+ @ 59.5,214.3 size 6.0
+  JOINED @ 14.2,220.4 size 5.0
+  01-06-2019 @ 59.5,220.8 size 6.0
+  VALID TILL @ 14.2,226.9 size 5.0
+  31-03-2027 @ 59.5,227.3 size 6.0
+back print
+  IF FOUND, PLEASE RETURN TO @ 28.3,15.4 size 6.0
+  Greenfield Public School @ 28.4,85.4 size 8.0
+  12 MG Road, Mysuru @ 47.2,107.3 size 6.0
+  0821 245 6789 @ 52.7,125.4 size 7.0
+  Carry this card in school every day. It cannot be lent to @ 13.6,140.7 size 4.0
+  anyone else. @ 62.0,146.7 size 4.0
+  Principal @ 99.3,207.9 size 5.0
+=== STAFF MODERN_UPRIGHT few round large
+card 53.980 x 85.600 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  RECT|Band|0.000|0.000|53.980|23.000|null|null|#1E6B3A|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|23.000|53.980|1.200|null|null|#FFFFFF|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|39.980|3.000|11.000|11.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|3.000|35.480|9.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|3.000|13.000|35.480|5.000|STAFF IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  FIELD|Session|3.000|17.000|47.980|4.500|null|SESSION|null|null|0.000|0.000|5.500|#D6E2F3|false|LEFT|null|false
+  PHOTO|Photo|14.990|29.500|24.000|24.000|null|null|null|#1E6B3A|0.400|2.500|0.000|null|false|null|CIRCLE|false
+  FIELD|Name|3.000|57.500|47.980|6.500|null|NAME|null|null|0.000|0.000|11.500|#111827|true|CENTER|null|false
+  FIELD|Designation|3.000|63.500|47.980|4.500|null|DESIGNATION|null|null|0.000|0.000|8.050|#1E6B3A|true|CENTER|null|false
+  RECT|Details box|3.000|68.500|47.980|10.400|null|null|#EEF2F7|null|0.000|1.500|0.000|null|false|null|null|false
+  TEXT|DEPT label|5.000|69.100|16.000|4.400|DEPT|DEPARTMENT|null|null|0.000|0.000|6.325|#4B5563|true|LEFT|null|false
+  FIELD|DEPT|21.000|69.100|27.980|4.400|null|DEPARTMENT|null|null|0.000|0.000|7.475|#111827|true|LEFT|null|false
+  TEXT|EMP ID label|5.000|73.700|16.000|4.400|EMP ID|EMPLOYEE_ID|null|null|0.000|0.000|6.325|#4B5563|true|LEFT|null|false
+  FIELD|EMP ID|21.000|73.700|27.980|4.400|null|EMPLOYEE_ID|null|null|0.000|0.000|7.475|#111827|true|LEFT|null|false
+  RECT|Foot|0.000|82.600|53.980|3.000|null|null|#1E6B3A|null|0.000|0.000|0.000|null|false|null|null|false
+back
+  RECT|Band|0.000|0.000|53.980|9.000|null|null|#1E6B3A|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Heading|3.000|2.000|47.980|5.000|IF FOUND, PLEASE RETURN TO|null|null|null|0.000|0.000|6.500|#FFFFFF|true|CENTER|null|false
+  LOGO|Logo|20.990|12.000|12.000|12.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|25.000|47.980|8.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.000|#111827|true|CENTER|null|false
+  FIELD|Address|3.000|33.000|47.980|8.000|null|SCHOOL_ADDRESS|null|null|0.000|0.000|6.000|#4B5563|false|CENTER|null|false
+  FIELD|Phone|3.000|41.000|47.980|4.500|null|SCHOOL_PHONE|null|null|0.000|0.000|7.000|#1E6B3A|true|CENTER|null|false
+  TEXT|Rules|4.000|47.000|45.980|6.000|Carry this card in school every day. It cannot be lent to anyone else.|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  SIGNATURE|Signature|27.980|63.000|22.000|7.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Signature line|27.980|70.400|22.000|0.250|null|null|#111827|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Principal|27.980|70.800|22.000|3.500|Principal|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  QR|QR code|4.000|60.000|16.000|16.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Foot|0.000|83.100|53.980|2.500|null|null|#1E6B3A|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 8.5,24.6 size 8.0
+  STAFF IDENTITY CARD @ 8.5,46.1 size 5.0
+  2026-2027 @ 8.5,56.8 size 5.0
+  Photo @ 66.7,120.0 size 7.0
+  Meera Iyer @ 45.2,176.8 size 11.0
+  Science teacher @ 45.0,189.6 size 8.0
+  DEPT @ 14.2,204.6 size 6.0
+  Science @ 59.5,205.1 size 7.0
+  EMP ID @ 14.2,217.7 size 6.0
+  EMP-104 @ 59.5,218.1 size 7.0
+back print
+  IF FOUND, PLEASE RETURN TO @ 28.3,15.4 size 6.0
+  Greenfield Public School @ 28.4,85.4 size 8.0
+  12 MG Road, Mysuru @ 47.2,107.3 size 6.0
+  0821 245 6789 @ 52.7,125.4 size 7.0
+  Carry this card in school every day. It cannot be lent to @ 13.6,140.7 size 4.0
+  anyone else. @ 62.0,146.7 size 4.0
+  Principal @ 99.3,207.9 size 5.0
+=== STAFF MODERN_UPRIGHT no details
+card 53.980 x 85.600 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  RECT|Band|0.000|0.000|53.980|23.000|null|null|#111827|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|23.000|53.980|1.200|null|null|#2E9E44|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|39.980|3.000|11.000|11.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|3.000|35.480|9.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|3.000|13.000|35.480|5.000|STAFF IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  FIELD|Session|3.000|17.000|47.980|4.500|null|SESSION|null|null|0.000|0.000|5.500|#D6E2F3|false|LEFT|null|false
+  PHOTO|Photo|14.990|27.000|24.000|29.000|null|null|null|#111827|0.400|2.500|0.000|null|false|null|RECT|false
+  FIELD|Name|3.000|57.500|47.980|6.500|null|NAME|null|null|0.000|0.000|10.000|#111827|true|CENTER|null|false
+  FIELD|Designation|3.000|63.500|47.980|4.500|null|DESIGNATION|null|null|0.000|0.000|7.000|#111827|true|CENTER|null|false
+  RECT|Foot|0.000|82.600|53.980|3.000|null|null|#111827|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 8.5,24.6 size 8.0
+  STAFF IDENTITY CARD @ 8.5,46.1 size 5.0
+  2026-2027 @ 8.5,56.8 size 5.0
+  Photo @ 66.7,120.0 size 7.0
+  Meera Iyer @ 49.3,176.2 size 10.0
+  Science teacher @ 49.1,189.2 size 7.0
+=== STAFF MODERN_SIDEWAYS default
+card 85.600 x 53.980 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  RECT|Band|0.000|0.000|85.600|14.000|null|null|#0D2B54|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|14.000|85.600|1.000|null|null|#2E9E44|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|72.600|2.000|10.000|10.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|1.800|67.600|7.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|3.000|8.500|67.600|4.000|STAFF IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  PHOTO|Photo|4.000|18.000|22.000|27.000|null|null|null|#0D2B54|0.400|2.500|0.000|null|false|null|RECT|false
+  FIELD|Name|30.000|18.000|52.600|6.500|null|NAME|null|null|0.000|0.000|10.000|#111827|true|LEFT|null|false
+  FIELD|Designation|30.000|24.500|52.600|4.500|null|DESIGNATION|null|null|0.000|0.000|7.000|#0D2B54|true|LEFT|null|false
+  TEXT|EMP ID label|30.000|30.500|16.000|3.596|EMP ID|EMPLOYEE_ID|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|EMP ID|47.000|30.500|35.600|3.596|null|EMPLOYEE_ID|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|DEPT label|30.000|34.496|16.000|3.596|DEPT|DEPARTMENT|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|DEPT|47.000|34.496|35.600|3.596|null|DEPARTMENT|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|BLOOD label|30.000|38.492|16.000|3.596|BLOOD|BLOOD_GROUP|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|BLOOD|47.000|38.492|35.600|3.596|null|BLOOD_GROUP|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|JOINED label|30.000|42.488|16.000|3.596|JOINED|JOINING_DATE|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|JOINED|47.000|42.488|35.600|3.596|null|JOINING_DATE|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|VALID TILL label|30.000|46.484|16.000|3.596|VALID TILL|VALID_TILL|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|VALID TILL|47.000|46.484|35.600|3.596|null|VALID_TILL|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  RECT|Foot|0.000|51.480|85.600|2.500|null|null|#0D2B54|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 8.5,18.4 size 8.0
+  STAFF IDENTITY CARD @ 8.5,32.0 size 5.0
+  Photo @ 32.7,91.6 size 7.0
+  Meera Iyer @ 85.0,64.2 size 10.0
+  Science teacher @ 85.0,78.6 size 7.0
+  EMP ID @ 85.0,93.8 size 5.0
+  EMP-104 @ 133.2,94.2 size 6.0
+  DEPT @ 85.0,105.1 size 5.0
+  Science @ 133.2,105.5 size 6.0
+  BLOOD @ 85.0,116.4 size 5.0
+  O+ @ 133.2,116.8 size 6.0
+  JOINED @ 85.0,127.7 size 5.0
+  01-06-2019 @ 133.2,128.1 size 6.0
+  VALID TILL @ 85.0,139.1 size 5.0
+  31-03-2027 @ 133.2,139.5 size 6.0
+=== STAFF MODERN_SIDEWAYS maroon left back
+card 85.600 x 53.980 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  RECT|Band|0.000|0.000|85.600|14.000|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|14.000|85.600|1.000|null|null|#FFFFFF|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|3.000|2.000|10.000|10.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|15.000|1.800|67.600|7.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|15.000|8.500|67.600|4.000|STAFF IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  PHOTO|Photo|4.000|18.000|22.000|27.000|null|null|null|#7A1F2B|0.400|2.500|0.000|null|false|null|RECT|false
+  FIELD|Name|30.000|18.000|52.600|6.500|null|NAME|null|null|0.000|0.000|10.000|#111827|true|LEFT|null|false
+  FIELD|Designation|30.000|24.500|52.600|4.500|null|DESIGNATION|null|null|0.000|0.000|7.000|#7A1F2B|true|LEFT|null|false
+  TEXT|EMP ID label|30.000|30.500|16.000|3.596|EMP ID|EMPLOYEE_ID|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|EMP ID|47.000|30.500|35.600|3.596|null|EMPLOYEE_ID|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|DEPT label|30.000|34.496|16.000|3.596|DEPT|DEPARTMENT|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|DEPT|47.000|34.496|35.600|3.596|null|DEPARTMENT|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|BLOOD label|30.000|38.492|16.000|3.596|BLOOD|BLOOD_GROUP|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|BLOOD|47.000|38.492|35.600|3.596|null|BLOOD_GROUP|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|JOINED label|30.000|42.488|16.000|3.596|JOINED|JOINING_DATE|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|JOINED|47.000|42.488|35.600|3.596|null|JOINING_DATE|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|VALID TILL label|30.000|46.484|16.000|3.596|VALID TILL|VALID_TILL|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|VALID TILL|47.000|46.484|35.600|3.596|null|VALID_TILL|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  RECT|Foot|0.000|51.480|85.600|2.500|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+back
+  RECT|Band|0.000|0.000|85.600|8.000|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Heading|3.000|1.600|79.600|5.000|IF FOUND, PLEASE RETURN TO|null|null|null|0.000|0.000|6.500|#FFFFFF|true|CENTER|null|false
+  LOGO|Logo|4.000|11.000|10.000|10.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|16.000|11.000|39.600|10.000|null|SCHOOL_NAME|null|null|0.000|0.000|7.500|#111827|true|LEFT|null|false
+  FIELD|Address|4.000|22.500|51.600|7.000|null|SCHOOL_ADDRESS|null|null|0.000|0.000|6.000|#4B5563|false|LEFT|null|false
+  FIELD|Phone|4.000|29.500|51.600|4.500|null|SCHOOL_PHONE|null|null|0.000|0.000|7.000|#7A1F2B|true|LEFT|null|false
+  TEXT|Rules|4.000|35.000|51.600|7.000|Carry this card in school every day. It cannot be lent to anyone else.|null|null|null|0.000|0.000|5.500|#4B5563|false|LEFT|null|false
+  SIGNATURE|Signature|58.600|34.000|23.000|7.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Signature line|58.600|41.400|23.000|0.250|null|null|#111827|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Principal|58.600|41.800|23.000|3.500|Principal|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  QR|QR code|61.600|11.000|18.000|18.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Foot|0.000|51.480|85.600|2.500|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 42.5,18.4 size 8.0
+  STAFF IDENTITY CARD @ 42.5,32.0 size 5.0
+  Photo @ 32.7,91.6 size 7.0
+  Meera Iyer @ 85.0,64.2 size 10.0
+  Science teacher @ 85.0,78.6 size 7.0
+  EMP ID @ 85.0,93.8 size 5.0
+  EMP-104 @ 133.2,94.2 size 6.0
+  DEPT @ 85.0,105.1 size 5.0
+  Science @ 133.2,105.5 size 6.0
+  BLOOD @ 85.0,116.4 size 5.0
+  O+ @ 133.2,116.8 size 6.0
+  JOINED @ 85.0,127.7 size 5.0
+  01-06-2019 @ 133.2,128.1 size 6.0
+  VALID TILL @ 85.0,139.1 size 5.0
+  31-03-2027 @ 133.2,139.5 size 6.0
+back print
+  IF FOUND, PLEASE RETURN TO @ 73.1,14.2 size 6.0
+  Greenfield Public School @ 45.4,48.4 size 7.0
+  12 MG Road, Mysuru @ 11.3,76.1 size 6.0
+  0821 245 6789 @ 11.3,92.8 size 7.0
+  Carry this card in school every day. It cannot be lent to anyone @ 11.3,108.1 size 4.0
+  else. @ 11.3,114.1 size 4.0
+  Principal @ 187.5,125.6 size 5.0
+=== STAFF MODERN_SIDEWAYS few round large
+card 85.600 x 53.980 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  RECT|Band|0.000|0.000|85.600|14.000|null|null|#1E6B3A|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|14.000|85.600|1.000|null|null|#FFFFFF|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|72.600|2.000|10.000|10.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|1.800|67.600|7.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|3.000|8.500|67.600|4.000|STAFF IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  PHOTO|Photo|4.000|20.500|22.000|22.000|null|null|null|#1E6B3A|0.400|2.500|0.000|null|false|null|CIRCLE|false
+  FIELD|Name|30.000|18.000|52.600|6.500|null|NAME|null|null|0.000|0.000|11.500|#111827|true|LEFT|null|false
+  FIELD|Designation|30.000|24.500|52.600|4.500|null|DESIGNATION|null|null|0.000|0.000|8.050|#1E6B3A|true|LEFT|null|false
+  TEXT|DEPT label|30.000|30.500|16.000|4.400|DEPT|DEPARTMENT|null|null|0.000|0.000|6.325|#4B5563|true|LEFT|null|false
+  FIELD|DEPT|47.000|30.500|35.600|4.400|null|DEPARTMENT|null|null|0.000|0.000|7.475|#111827|true|LEFT|null|false
+  TEXT|EMP ID label|30.000|35.300|16.000|4.400|EMP ID|EMPLOYEE_ID|null|null|0.000|0.000|6.325|#4B5563|true|LEFT|null|false
+  FIELD|EMP ID|47.000|35.300|35.600|4.400|null|EMPLOYEE_ID|null|null|0.000|0.000|7.475|#111827|true|LEFT|null|false
+  RECT|Foot|0.000|51.480|85.600|2.500|null|null|#1E6B3A|null|0.000|0.000|0.000|null|false|null|null|false
+back
+  RECT|Band|0.000|0.000|85.600|8.000|null|null|#1E6B3A|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Heading|3.000|1.600|79.600|5.000|IF FOUND, PLEASE RETURN TO|null|null|null|0.000|0.000|6.500|#FFFFFF|true|CENTER|null|false
+  LOGO|Logo|4.000|11.000|10.000|10.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|16.000|11.000|39.600|10.000|null|SCHOOL_NAME|null|null|0.000|0.000|7.500|#111827|true|LEFT|null|false
+  FIELD|Address|4.000|22.500|51.600|7.000|null|SCHOOL_ADDRESS|null|null|0.000|0.000|6.000|#4B5563|false|LEFT|null|false
+  FIELD|Phone|4.000|29.500|51.600|4.500|null|SCHOOL_PHONE|null|null|0.000|0.000|7.000|#1E6B3A|true|LEFT|null|false
+  TEXT|Rules|4.000|35.000|51.600|7.000|Carry this card in school every day. It cannot be lent to anyone else.|null|null|null|0.000|0.000|5.500|#4B5563|false|LEFT|null|false
+  SIGNATURE|Signature|58.600|34.000|23.000|7.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Signature line|58.600|41.400|23.000|0.250|null|null|#111827|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Principal|58.600|41.800|23.000|3.500|Principal|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  QR|QR code|61.600|11.000|18.000|18.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Foot|0.000|51.480|85.600|2.500|null|null|#1E6B3A|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 8.5,18.4 size 8.0
+  STAFF IDENTITY CARD @ 8.5,32.0 size 5.0
+  Photo @ 32.7,91.6 size 7.0
+  Meera Iyer @ 85.0,64.8 size 11.0
+  Science teacher @ 85.0,79.0 size 8.0
+  DEPT @ 85.0,95.2 size 6.0
+  Science @ 133.2,95.7 size 7.0
+  EMP ID @ 85.0,108.8 size 6.0
+  EMP-104 @ 133.2,109.3 size 7.0
+back print
+  IF FOUND, PLEASE RETURN TO @ 73.1,14.2 size 6.0
+  Greenfield Public School @ 45.4,48.4 size 7.0
+  12 MG Road, Mysuru @ 11.3,76.1 size 6.0
+  0821 245 6789 @ 11.3,92.8 size 7.0
+  Carry this card in school every day. It cannot be lent to anyone @ 11.3,108.1 size 4.0
+  else. @ 11.3,114.1 size 4.0
+  Principal @ 187.5,125.6 size 5.0
+=== STAFF MODERN_SIDEWAYS no details
+card 85.600 x 53.980 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  RECT|Band|0.000|0.000|85.600|14.000|null|null|#111827|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|14.000|85.600|1.000|null|null|#2E9E44|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|72.600|2.000|10.000|10.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|1.800|67.600|7.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|3.000|8.500|67.600|4.000|STAFF IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  PHOTO|Photo|4.000|18.000|22.000|27.000|null|null|null|#111827|0.400|2.500|0.000|null|false|null|RECT|false
+  FIELD|Name|30.000|18.000|52.600|6.500|null|NAME|null|null|0.000|0.000|10.000|#111827|true|LEFT|null|false
+  FIELD|Designation|30.000|24.500|52.600|4.500|null|DESIGNATION|null|null|0.000|0.000|7.000|#111827|true|LEFT|null|false
+  RECT|Foot|0.000|51.480|85.600|2.500|null|null|#111827|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 8.5,18.4 size 8.0
+  STAFF IDENTITY CARD @ 8.5,32.0 size 5.0
+  Photo @ 32.7,91.6 size 7.0
+  Meera Iyer @ 85.0,64.2 size 10.0
+  Science teacher @ 85.0,78.6 size 7.0
+=== STAFF OWN_PICTURE default
+card 53.980 x 85.600 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  PICTURE|Card picture|0.000|0.000|53.980|85.600|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  PHOTO|Photo|14.990|24.000|24.000|29.000|null|null|null|#0D2B54|0.400|2.500|0.000|null|false|null|RECT|false
+  RECT|Name box|3.000|55.000|47.980|12.000|null|null|#FFFFFF|null|0.000|1.500|0.000|null|false|null|null|false
+  FIELD|Name|4.000|56.000|45.980|6.000|null|NAME|null|null|0.000|0.000|10.000|#111827|true|CENTER|null|false
+  FIELD|Designation|4.000|61.500|45.980|4.500|null|DESIGNATION|null|null|0.000|0.000|7.000|#0D2B54|true|CENTER|null|false
+  RECT|Details box|3.000|68.500|47.980|14.100|null|null|#FFFFFF|null|0.000|1.500|0.000|null|false|null|null|false
+  TEXT|EMP ID label|5.000|69.100|16.000|2.380|EMP ID|EMPLOYEE_ID|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|EMP ID|21.000|69.100|27.980|2.380|null|EMPLOYEE_ID|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|DEPT label|5.000|71.680|16.000|2.380|DEPT|DEPARTMENT|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|DEPT|21.000|71.680|27.980|2.380|null|DEPARTMENT|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|BLOOD label|5.000|74.260|16.000|2.380|BLOOD|BLOOD_GROUP|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|BLOOD|21.000|74.260|27.980|2.380|null|BLOOD_GROUP|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|JOINED label|5.000|76.840|16.000|2.380|JOINED|JOINING_DATE|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|JOINED|21.000|76.840|27.980|2.380|null|JOINING_DATE|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|VALID TILL label|5.000|79.420|16.000|2.380|VALID TILL|VALID_TILL|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|VALID TILL|21.000|79.420|27.980|2.380|null|VALID_TILL|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+front print
+  Photo @ 66.7,111.5 size 7.0
+  Meera Iyer @ 49.3,171.2 size 10.0
+  Science teacher @ 49.1,183.5 size 7.0
+  EMP ID @ 14.2,201.4 size 5.0
+  EMP-104 @ 59.5,201.8 size 6.0
+  DEPT @ 14.2,208.8 size 5.0
+  Science @ 59.5,209.2 size 6.0
+  BLOOD @ 14.2,216.1 size 5.0
+  O+ @ 59.5,216.5 size 6.0
+  JOINED @ 14.2,223.4 size 5.0
+  01-06-2019 @ 59.5,223.8 size 6.0
+  VALID TILL @ 14.2,230.7 size 5.0
+  31-03-2027 @ 59.5,231.1 size 6.0
+=== STAFF OWN_PICTURE maroon left back
+card 53.980 x 85.600 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  PICTURE|Card picture|0.000|0.000|53.980|85.600|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  PHOTO|Photo|14.990|24.000|24.000|29.000|null|null|null|#7A1F2B|0.400|2.500|0.000|null|false|null|RECT|false
+  RECT|Name box|3.000|55.000|47.980|12.000|null|null|#FFFFFF|null|0.000|1.500|0.000|null|false|null|null|false
+  FIELD|Name|4.000|56.000|45.980|6.000|null|NAME|null|null|0.000|0.000|10.000|#111827|true|CENTER|null|false
+  FIELD|Designation|4.000|61.500|45.980|4.500|null|DESIGNATION|null|null|0.000|0.000|7.000|#7A1F2B|true|CENTER|null|false
+  RECT|Details box|3.000|68.500|47.980|14.100|null|null|#FFFFFF|null|0.000|1.500|0.000|null|false|null|null|false
+  TEXT|EMP ID label|5.000|69.100|16.000|2.380|EMP ID|EMPLOYEE_ID|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|EMP ID|21.000|69.100|27.980|2.380|null|EMPLOYEE_ID|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|DEPT label|5.000|71.680|16.000|2.380|DEPT|DEPARTMENT|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|DEPT|21.000|71.680|27.980|2.380|null|DEPARTMENT|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|BLOOD label|5.000|74.260|16.000|2.380|BLOOD|BLOOD_GROUP|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|BLOOD|21.000|74.260|27.980|2.380|null|BLOOD_GROUP|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|JOINED label|5.000|76.840|16.000|2.380|JOINED|JOINING_DATE|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|JOINED|21.000|76.840|27.980|2.380|null|JOINING_DATE|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|VALID TILL label|5.000|79.420|16.000|2.380|VALID TILL|VALID_TILL|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|VALID TILL|21.000|79.420|27.980|2.380|null|VALID_TILL|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+back
+  RECT|Band|0.000|0.000|53.980|9.000|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Heading|3.000|2.000|47.980|5.000|IF FOUND, PLEASE RETURN TO|null|null|null|0.000|0.000|6.500|#FFFFFF|true|CENTER|null|false
+  LOGO|Logo|20.990|12.000|12.000|12.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|25.000|47.980|8.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.000|#111827|true|CENTER|null|false
+  FIELD|Address|3.000|33.000|47.980|8.000|null|SCHOOL_ADDRESS|null|null|0.000|0.000|6.000|#4B5563|false|CENTER|null|false
+  FIELD|Phone|3.000|41.000|47.980|4.500|null|SCHOOL_PHONE|null|null|0.000|0.000|7.000|#7A1F2B|true|CENTER|null|false
+  TEXT|Rules|4.000|47.000|45.980|6.000|Carry this card in school every day. It cannot be lent to anyone else.|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  SIGNATURE|Signature|27.980|63.000|22.000|7.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Signature line|27.980|70.400|22.000|0.250|null|null|#111827|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Principal|27.980|70.800|22.000|3.500|Principal|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  QR|QR code|4.000|60.000|16.000|16.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Foot|0.000|83.100|53.980|2.500|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Photo @ 66.7,111.5 size 7.0
+  Meera Iyer @ 49.3,171.2 size 10.0
+  Science teacher @ 49.1,183.5 size 7.0
+  EMP ID @ 14.2,201.4 size 5.0
+  EMP-104 @ 59.5,201.8 size 6.0
+  DEPT @ 14.2,208.8 size 5.0
+  Science @ 59.5,209.2 size 6.0
+  BLOOD @ 14.2,216.1 size 5.0
+  O+ @ 59.5,216.5 size 6.0
+  JOINED @ 14.2,223.4 size 5.0
+  01-06-2019 @ 59.5,223.8 size 6.0
+  VALID TILL @ 14.2,230.7 size 5.0
+  31-03-2027 @ 59.5,231.1 size 6.0
+back print
+  IF FOUND, PLEASE RETURN TO @ 28.3,15.4 size 6.0
+  Greenfield Public School @ 28.4,85.4 size 8.0
+  12 MG Road, Mysuru @ 47.2,107.3 size 6.0
+  0821 245 6789 @ 52.7,125.4 size 7.0
+  Carry this card in school every day. It cannot be lent to @ 13.6,140.7 size 4.0
+  anyone else. @ 62.0,146.7 size 4.0
+  Principal @ 99.3,207.9 size 5.0
+=== STAFF OWN_PICTURE few round large
+card 53.980 x 85.600 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  PICTURE|Card picture|0.000|0.000|53.980|85.600|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  PHOTO|Photo|14.990|26.500|24.000|24.000|null|null|null|#1E6B3A|0.400|2.500|0.000|null|false|null|CIRCLE|false
+  RECT|Name box|3.000|55.000|47.980|12.000|null|null|#FFFFFF|null|0.000|1.500|0.000|null|false|null|null|false
+  FIELD|Name|4.000|56.000|45.980|6.000|null|NAME|null|null|0.000|0.000|11.500|#111827|true|CENTER|null|false
+  FIELD|Designation|4.000|61.500|45.980|4.500|null|DESIGNATION|null|null|0.000|0.000|8.050|#1E6B3A|true|CENTER|null|false
+  RECT|Details box|3.000|68.500|47.980|10.400|null|null|#FFFFFF|null|0.000|1.500|0.000|null|false|null|null|false
+  TEXT|DEPT label|5.000|69.100|16.000|4.400|DEPT|DEPARTMENT|null|null|0.000|0.000|6.325|#4B5563|true|LEFT|null|false
+  FIELD|DEPT|21.000|69.100|27.980|4.400|null|DEPARTMENT|null|null|0.000|0.000|7.475|#111827|true|LEFT|null|false
+  TEXT|EMP ID label|5.000|73.700|16.000|4.400|EMP ID|EMPLOYEE_ID|null|null|0.000|0.000|6.325|#4B5563|true|LEFT|null|false
+  FIELD|EMP ID|21.000|73.700|27.980|4.400|null|EMPLOYEE_ID|null|null|0.000|0.000|7.475|#111827|true|LEFT|null|false
+back
+  RECT|Band|0.000|0.000|53.980|9.000|null|null|#1E6B3A|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Heading|3.000|2.000|47.980|5.000|IF FOUND, PLEASE RETURN TO|null|null|null|0.000|0.000|6.500|#FFFFFF|true|CENTER|null|false
+  LOGO|Logo|20.990|12.000|12.000|12.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|25.000|47.980|8.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.000|#111827|true|CENTER|null|false
+  FIELD|Address|3.000|33.000|47.980|8.000|null|SCHOOL_ADDRESS|null|null|0.000|0.000|6.000|#4B5563|false|CENTER|null|false
+  FIELD|Phone|3.000|41.000|47.980|4.500|null|SCHOOL_PHONE|null|null|0.000|0.000|7.000|#1E6B3A|true|CENTER|null|false
+  TEXT|Rules|4.000|47.000|45.980|6.000|Carry this card in school every day. It cannot be lent to anyone else.|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  SIGNATURE|Signature|27.980|63.000|22.000|7.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Signature line|27.980|70.400|22.000|0.250|null|null|#111827|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Principal|27.980|70.800|22.000|3.500|Principal|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  QR|QR code|4.000|60.000|16.000|16.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Foot|0.000|83.100|53.980|2.500|null|null|#1E6B3A|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Photo @ 66.7,111.5 size 7.0
+  Meera Iyer @ 45.2,171.8 size 11.0
+  Science teacher @ 45.0,183.9 size 8.0
+  DEPT @ 14.2,204.6 size 6.0
+  Science @ 59.5,205.1 size 7.0
+  EMP ID @ 14.2,217.7 size 6.0
+  EMP-104 @ 59.5,218.1 size 7.0
+back print
+  IF FOUND, PLEASE RETURN TO @ 28.3,15.4 size 6.0
+  Greenfield Public School @ 28.4,85.4 size 8.0
+  12 MG Road, Mysuru @ 47.2,107.3 size 6.0
+  0821 245 6789 @ 52.7,125.4 size 7.0
+  Carry this card in school every day. It cannot be lent to @ 13.6,140.7 size 4.0
+  anyone else. @ 62.0,146.7 size 4.0
+  Principal @ 99.3,207.9 size 5.0
+=== STAFF OWN_PICTURE no details
+card 53.980 x 85.600 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  PICTURE|Card picture|0.000|0.000|53.980|85.600|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  PHOTO|Photo|14.990|24.000|24.000|29.000|null|null|null|#111827|0.400|2.500|0.000|null|false|null|RECT|false
+  RECT|Name box|3.000|55.000|47.980|12.000|null|null|#FFFFFF|null|0.000|1.500|0.000|null|false|null|null|false
+  FIELD|Name|4.000|56.000|45.980|6.000|null|NAME|null|null|0.000|0.000|10.000|#111827|true|CENTER|null|false
+  FIELD|Designation|4.000|61.500|45.980|4.500|null|DESIGNATION|null|null|0.000|0.000|7.000|#111827|true|CENTER|null|false
+front print
+  Photo @ 66.7,111.5 size 7.0
+  Meera Iyer @ 49.3,171.2 size 10.0
+  Science teacher @ 49.1,183.5 size 7.0
+=== STAFF STYLE all defaults
+card 53.980 x 85.600 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  RECT|Band|0.000|0.000|53.980|23.000|null|null|#0D2B54|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|23.000|53.980|1.200|null|null|#F2B705|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|39.980|3.000|11.000|11.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|3.000|35.480|9.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|3.000|13.000|35.480|5.000|STAFF IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  FIELD|Session|3.000|17.000|47.980|4.500|null|SESSION|null|null|0.000|0.000|5.500|#D6E2F3|false|LEFT|null|false
+  PHOTO|Photo|14.990|27.000|24.000|29.000|null|null|null|#0D2B54|0.400|2.500|0.000|null|false|null|RECT|false
+  FIELD|Name|3.000|57.500|47.980|6.500|null|NAME|null|null|0.000|0.000|10.000|#111827|true|CENTER|null|false
+  FIELD|Designation|3.000|63.500|47.980|4.500|null|DESIGNATION|null|null|0.000|0.000|7.000|#0D2B54|true|CENTER|null|false
+  RECT|Details box|3.000|68.500|47.980|12.600|null|null|#EEF2F7|null|0.000|1.500|0.000|null|false|null|null|false
+  TEXT|EMP ID label|5.000|69.100|16.000|2.080|EMP ID|EMPLOYEE_ID|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|EMP ID|21.000|69.100|27.980|2.080|null|EMPLOYEE_ID|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|DEPT label|5.000|71.380|16.000|2.080|DEPT|DEPARTMENT|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|DEPT|21.000|71.380|27.980|2.080|null|DEPARTMENT|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|BLOOD label|5.000|73.660|16.000|2.080|BLOOD|BLOOD_GROUP|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|BLOOD|21.000|73.660|27.980|2.080|null|BLOOD_GROUP|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|JOINED label|5.000|75.940|16.000|2.080|JOINED|JOINING_DATE|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|JOINED|21.000|75.940|27.980|2.080|null|JOINING_DATE|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  TEXT|VALID TILL label|5.000|78.220|16.000|2.080|VALID TILL|VALID_TILL|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|VALID TILL|21.000|78.220|27.980|2.080|null|VALID_TILL|null|null|0.000|0.000|6.500|#111827|true|LEFT|null|false
+  RECT|Foot|0.000|82.600|53.980|3.000|null|null|#0D2B54|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 8.5,24.6 size 8.0
+  STAFF IDENTITY CARD @ 8.5,46.1 size 5.0
+  2026-2027 @ 8.5,56.8 size 5.0
+  Photo @ 66.7,120.0 size 7.0
+  Meera Iyer @ 49.3,176.2 size 10.0
+  Science teacher @ 49.1,189.2 size 7.0
+  EMP ID @ 14.2,201.0 size 5.0
+  EMP-104 @ 59.5,201.4 size 6.0
+  DEPT @ 14.2,207.5 size 5.0
+  Science @ 59.5,207.9 size 6.0
+  BLOOD @ 14.2,213.9 size 5.0
+  O+ @ 59.5,214.3 size 6.0
+  JOINED @ 14.2,220.4 size 5.0
+  01-06-2019 @ 59.5,220.8 size 6.0
+  VALID TILL @ 14.2,226.9 size 5.0
+  31-03-2027 @ 59.5,227.3 size 6.0
+=== STAFF STYLE sideways gradient serif
+card 85.600 x 53.980 corner 3.000 background #F4FAF5 font NOTO_SERIF
+front
+  RECT|Gradient 1|0.000|0.000|85.600|1.737|null|null|#F4FAF5|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 2|0.000|1.687|85.600|1.737|null|null|#F2F9F3|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 3|0.000|3.374|85.600|1.737|null|null|#EFF8F1|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 4|0.000|5.061|85.600|1.737|null|null|#EDF7EE|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 5|0.000|6.748|85.600|1.737|null|null|#EAF5EC|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 6|0.000|8.434|85.600|1.737|null|null|#E8F4EA|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 7|0.000|10.121|85.600|1.737|null|null|#E5F3E8|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 8|0.000|11.808|85.600|1.737|null|null|#E3F2E5|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 9|0.000|13.495|85.600|1.737|null|null|#E0F1E3|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 10|0.000|15.182|85.600|1.737|null|null|#DEF0E1|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 11|0.000|16.869|85.600|1.737|null|null|#DBEFDF|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 12|0.000|18.556|85.600|1.737|null|null|#D9EEDD|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 13|0.000|20.243|85.600|1.737|null|null|#D6ECDA|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 14|0.000|21.929|85.600|1.737|null|null|#D4EBD8|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 15|0.000|23.616|85.600|1.737|null|null|#D1EAD6|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 16|0.000|25.303|85.600|1.737|null|null|#CFE9D4|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 17|0.000|26.990|85.600|1.737|null|null|#CCE8D1|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 18|0.000|28.677|85.600|1.737|null|null|#CAE7CF|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 19|0.000|30.364|85.600|1.737|null|null|#C7E6CD|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 20|0.000|32.051|85.600|1.737|null|null|#C5E5CB|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 21|0.000|33.738|85.600|1.737|null|null|#C2E3C8|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 22|0.000|35.424|85.600|1.737|null|null|#C0E2C6|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 23|0.000|37.111|85.600|1.737|null|null|#BDE1C4|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 24|0.000|38.798|85.600|1.737|null|null|#BBE0C2|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 25|0.000|40.485|85.600|1.737|null|null|#B8DFC0|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 26|0.000|42.172|85.600|1.737|null|null|#B6DEBD|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 27|0.000|43.859|85.600|1.737|null|null|#B3DDBB|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 28|0.000|45.546|85.600|1.737|null|null|#B1DCB9|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 29|0.000|47.232|85.600|1.737|null|null|#AEDAB7|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 30|0.000|48.919|85.600|1.737|null|null|#ACD9B4|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 31|0.000|50.606|85.600|1.737|null|null|#A9D8B2|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 32|0.000|52.293|85.600|1.737|null|null|#A7D7B0|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band|0.000|0.000|85.600|14.000|null|null|#1F5130|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|14.000|85.600|1.000|null|null|#A7D7B0|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|3.000|2.000|10.000|10.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|15.000|1.800|67.600|7.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|15.000|8.500|67.600|4.000|STAFF IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  PHOTO|Photo|4.000|20.500|22.000|22.000|null|null|null|#1F5130|0.400|2.500|0.000|null|false|null|CIRCLE|false
+  FIELD|Name|30.000|18.000|52.600|6.500|null|NAME|null|null|0.000|0.000|10.000|#10261A|true|LEFT|null|false
+  FIELD|Designation|30.000|24.500|52.600|4.500|null|DESIGNATION|null|null|0.000|0.000|7.000|#1F5130|true|LEFT|null|false
+  TEXT|EMP ID label|30.000|30.500|16.000|3.596|EMP ID|EMPLOYEE_ID|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|EMP ID|47.000|30.500|35.600|3.596|null|EMPLOYEE_ID|null|null|0.000|0.000|6.500|#10261A|true|LEFT|null|false
+  TEXT|DEPT label|30.000|34.496|16.000|3.596|DEPT|DEPARTMENT|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|DEPT|47.000|34.496|35.600|3.596|null|DEPARTMENT|null|null|0.000|0.000|6.500|#10261A|true|LEFT|null|false
+  TEXT|BLOOD label|30.000|38.492|16.000|3.596|BLOOD|BLOOD_GROUP|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|BLOOD|47.000|38.492|35.600|3.596|null|BLOOD_GROUP|null|null|0.000|0.000|6.500|#10261A|true|LEFT|null|false
+  TEXT|JOINED label|30.000|42.488|16.000|3.596|JOINED|JOINING_DATE|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|JOINED|47.000|42.488|35.600|3.596|null|JOINING_DATE|null|null|0.000|0.000|6.500|#10261A|true|LEFT|null|false
+  TEXT|VALID TILL label|30.000|46.484|16.000|3.596|VALID TILL|VALID_TILL|null|null|0.000|0.000|5.500|#4B5563|true|LEFT|null|false
+  FIELD|VALID TILL|47.000|46.484|35.600|3.596|null|VALID_TILL|null|null|0.000|0.000|6.500|#10261A|true|LEFT|null|false
+  RECT|Foot|0.000|51.480|85.600|2.500|null|null|#1F5130|null|0.000|0.000|0.000|null|false|null|null|false
+back
+  RECT|Gradient 1|0.000|0.000|85.600|1.737|null|null|#F4FAF5|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 2|0.000|1.687|85.600|1.737|null|null|#F2F9F3|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 3|0.000|3.374|85.600|1.737|null|null|#EFF8F1|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 4|0.000|5.061|85.600|1.737|null|null|#EDF7EE|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 5|0.000|6.748|85.600|1.737|null|null|#EAF5EC|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 6|0.000|8.434|85.600|1.737|null|null|#E8F4EA|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 7|0.000|10.121|85.600|1.737|null|null|#E5F3E8|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 8|0.000|11.808|85.600|1.737|null|null|#E3F2E5|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 9|0.000|13.495|85.600|1.737|null|null|#E0F1E3|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 10|0.000|15.182|85.600|1.737|null|null|#DEF0E1|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 11|0.000|16.869|85.600|1.737|null|null|#DBEFDF|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 12|0.000|18.556|85.600|1.737|null|null|#D9EEDD|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 13|0.000|20.243|85.600|1.737|null|null|#D6ECDA|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 14|0.000|21.929|85.600|1.737|null|null|#D4EBD8|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 15|0.000|23.616|85.600|1.737|null|null|#D1EAD6|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 16|0.000|25.303|85.600|1.737|null|null|#CFE9D4|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 17|0.000|26.990|85.600|1.737|null|null|#CCE8D1|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 18|0.000|28.677|85.600|1.737|null|null|#CAE7CF|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 19|0.000|30.364|85.600|1.737|null|null|#C7E6CD|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 20|0.000|32.051|85.600|1.737|null|null|#C5E5CB|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 21|0.000|33.738|85.600|1.737|null|null|#C2E3C8|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 22|0.000|35.424|85.600|1.737|null|null|#C0E2C6|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 23|0.000|37.111|85.600|1.737|null|null|#BDE1C4|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 24|0.000|38.798|85.600|1.737|null|null|#BBE0C2|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 25|0.000|40.485|85.600|1.737|null|null|#B8DFC0|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 26|0.000|42.172|85.600|1.737|null|null|#B6DEBD|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 27|0.000|43.859|85.600|1.737|null|null|#B3DDBB|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 28|0.000|45.546|85.600|1.737|null|null|#B1DCB9|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 29|0.000|47.232|85.600|1.737|null|null|#AEDAB7|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 30|0.000|48.919|85.600|1.737|null|null|#ACD9B4|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 31|0.000|50.606|85.600|1.737|null|null|#A9D8B2|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Gradient 32|0.000|52.293|85.600|1.737|null|null|#A7D7B0|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band|0.000|0.000|85.600|8.000|null|null|#1F5130|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Heading|3.000|1.500|79.600|5.000|IF FOUND, PLEASE RETURN TO|null|null|null|0.000|0.000|6.500|#FFFFFF|true|CENTER|null|false
+  QR|QR code|61.100|10.500|18.000|18.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|66.100|29.500|8.000|8.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  SIGNATURE|Signature|58.600|38.980|23.000|7.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Signature line|58.600|46.380|23.000|0.250|null|null|#10261A|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Principal|58.600|46.780|23.000|3.500|Principal|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  FIELD|School name|4.000|11.000|51.600|7.000|null|SCHOOL_NAME|null|null|0.000|0.000|7.500|#10261A|true|LEFT|null|false
+  FIELD|Address|4.000|19.000|51.600|7.000|null|SCHOOL_ADDRESS|null|null|0.000|0.000|6.000|#4B5563|false|LEFT|null|false
+  FIELD|Phone|4.000|27.000|51.600|4.500|null|SCHOOL_PHONE|null|null|0.000|0.000|7.000|#1F5130|true|LEFT|null|false
+  TEXT|Rules|4.000|32.500|51.600|7.000|Carry this card in school every day. It cannot be lent to anyone else.|null|null|null|0.000|0.000|5.500|#4B5563|false|LEFT|null|false
+  RECT|Foot|0.000|51.480|85.600|2.500|null|null|#1F5130|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 42.5,18.4 size 8.0
+  STAFF IDENTITY CARD @ 42.5,32.0 size 5.0
+  Photo @ 32.9,91.6 size 7.0
+  Meera Iyer @ 85.0,64.2 size 10.0
+  Science teacher @ 85.0,78.6 size 7.0
+  EMP ID @ 85.0,93.8 size 5.0
+  EMP-104 @ 133.2,94.2 size 6.0
+  DEPT @ 85.0,105.1 size 5.0
+  Science @ 133.2,105.5 size 6.0
+  BLOOD @ 85.0,116.4 size 5.0
+  O+ @ 133.2,116.8 size 6.0
+  JOINED @ 85.0,127.7 size 5.0
+  01-06-2019 @ 133.2,128.1 size 6.0
+  VALID TILL @ 85.0,139.1 size 5.0
+  31-03-2027 @ 133.2,139.5 size 6.0
+back print
+  IF FOUND, PLEASE RETURN TO @ 70.3,13.9 size 6.0
+  Principal @ 186.8,139.8 size 5.0
+  Greenfield Public School @ 11.3,44.1 size 7.0
+  12 MG Road, Mysuru @ 11.3,66.2 size 6.0
+  0821 245 6789 @ 11.3,85.7 size 7.0
+  Carry this card in school every day. It cannot be lent to @ 11.3,101.1 size 4.0
+  anyone else. @ 11.3,107.0 size 4.0
+=== STAFF STYLE picture lines signature border
+card 53.980 x 85.600 corner 0.000 background #FFFFFF font NOTO_SANS
+front
+  PICTURE|Card picture|0.000|0.000|53.980|85.600|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  PHOTO|Photo|5.824|22.550|22.751|27.491|null|null|null|#7A1F2B|0.900|2.500|0.000|null|false|null|RECT|false
+  RECT|Name box|3.000|50.515|47.980|10.341|null|null|#FFFFFF|null|0.000|1.500|0.000|null|false|null|null|false
+  FIELD|Name|4.000|51.377|45.980|5.171|null|NAME|null|null|0.000|0.000|8.618|#111827|true|CENTER|null|false
+  FIELD|Designation|4.000|56.116|45.980|3.878|null|DESIGNATION|null|null|0.000|0.000|6.032|#7A1F2B|true|CENTER|null|false
+  RECT|Details box|3.000|62.149|47.980|8.963|null|null|#FFFFFF|null|0.000|1.500|0.000|null|false|null|null|false
+  TEXT|EMP ID label|5.000|62.666|16.000|3.792|EMP ID|EMPLOYEE_ID|null|null|0.000|0.000|4.740|#4B5563|true|LEFT|null|false
+  FIELD|EMP ID|21.000|62.666|27.980|3.792|null|EMPLOYEE_ID|null|null|0.000|0.000|5.602|#111827|true|LEFT|null|false
+  TEXT|DEPT label|5.000|66.630|16.000|3.792|DEPT|DEPARTMENT|null|null|0.000|0.000|4.740|#4B5563|true|LEFT|null|false
+  FIELD|DEPT|21.000|66.630|27.980|3.792|null|DEPARTMENT|null|null|0.000|0.000|5.602|#111827|true|LEFT|null|false
+  RECT|Lines box|3.000|74.300|47.980|8.300|null|null|#FFFFFF|null|0.000|1.500|0.000|null|false|null|null|false
+  TEXT|Own line 1|4.000|75.650|24.980|2.800|Learn, lead, serve|null|null|null|0.000|0.000|6.000|#111827|false|CENTER|null|false
+  TEXT|Own line 2|4.000|78.450|24.980|2.800|Call 080 2345 6789|null|null|null|0.000|0.000|6.000|#111827|false|CENTER|null|false
+  SIGNATURE|Front signature|29.980|74.700|20.000|5.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Front signature caption|29.980|79.700|20.000|2.500|Principal|null|null|null|0.000|0.000|5.000|#4B5563|false|CENTER|null|false
+  RECT|Border|0.500|0.500|52.980|84.600|null|null|null|#7A1F2B|1.000|0.000|0.000|null|false|null|null|false
+back
+  RECT|Band|0.000|0.000|53.980|9.000|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Heading|3.000|2.000|47.980|5.000|IF FOUND, PLEASE RETURN TO|null|null|null|0.000|0.000|6.500|#FFFFFF|true|CENTER|null|false
+  LOGO|Logo|22.190|12.700|9.600|9.600|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  QR|QR code|4.000|66.100|16.000|16.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  SIGNATURE|Signature|27.980|70.600|22.000|7.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Signature line|27.980|78.000|22.000|0.250|null|null|#111827|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Principal|27.980|78.400|22.000|3.500|Principal|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  FIELD|School name|3.000|25.000|47.980|8.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.000|#111827|true|CENTER|null|false
+  FIELD|Address|3.000|34.000|47.980|8.000|null|SCHOOL_ADDRESS|null|null|0.000|0.000|6.000|#4B5563|false|CENTER|null|false
+  FIELD|Phone|3.000|43.000|47.980|4.500|null|SCHOOL_PHONE|null|null|0.000|0.000|7.000|#7A1F2B|true|CENTER|null|false
+  TEXT|Rules|3.000|48.500|47.980|6.000|Carry this card in school every day. It cannot be lent to anyone else.|null|null|null|0.000|0.000|5.500|#4B5563|false|CENTER|null|false
+  RECT|Foot|0.000|83.100|53.980|2.500|null|null|#7A1F2B|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Border|0.500|0.500|52.980|84.600|null|null|null|#7A1F2B|1.000|0.000|0.000|null|false|null|null|false
+front print
+  Photo @ 39.0,105.2 size 7.0
+  Meera Iyer @ 53.1,156.4 size 8.0
+  Science teacher @ 52.9,167.0 size 6.0
+  EMP ID @ 14.2,184.9 size 4.0
+  EMP-104 @ 59.5,185.3 size 5.0
+  DEPT @ 14.2,196.1 size 4.0
+  Science @ 59.5,196.5 size 5.0
+  Learn, lead, serve @ 22.0,220.8 size 6.0
+  Call 080 2345 6789 @ 20.4,228.7 size 6.0
+  Principal @ 103.2,231.5 size 5.0
+back print
+  IF FOUND, PLEASE RETURN TO @ 28.3,15.4 size 6.0
+  Principal @ 99.3,229.4 size 5.0
+  Greenfield Public School @ 28.4,85.4 size 8.0
+  12 MG Road, Mysuru @ 47.2,110.1 size 6.0
+  0821 245 6789 @ 52.7,131.1 size 7.0
+  Carry this card in school every day. It cannot be lent to @ 13.6,145.0 size 4.0
+  anyone else. @ 62.0,150.9 size 4.0
+=== STAFF STYLE dark back parts
+card 53.980 x 85.600 corner 3.000 background #102030 font NOTO_SANS
+front
+  RECT|Band|0.000|0.000|53.980|23.000|null|null|#2F3640|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|23.000|53.980|1.200|null|null|#F2B705|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|38.880|1.900|13.200|13.200|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|3.000|35.480|9.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|3.000|13.000|35.480|5.000|STAFF IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  FIELD|Session|3.000|17.000|47.980|4.500|null|SESSION|null|null|0.000|0.000|5.500|#D6E2F3|false|LEFT|null|false
+  PHOTO|Photo|30.267|29.175|19.025|22.989|null|null|null|#2F3640|0.400|2.500|0.000|null|false|null|RECT|false
+  FIELD|Name|3.000|55.591|47.980|6.062|null|NAME|null|null|0.000|0.000|9.326|#FFFFFF|true|CENTER|null|false
+  FIELD|Designation|3.000|61.187|47.980|4.197|null|DESIGNATION|null|null|0.000|0.000|6.528|#2F3640|true|CENTER|null|false
+  RECT|Details box|3.000|65.850|47.980|11.751|null|null|#102030|null|0.000|1.500|0.000|null|false|null|null|false
+  TEXT|EMP ID label|5.000|66.410|16.000|1.940|EMP ID|EMPLOYEE_ID|null|null|0.000|0.000|5.129|#FFFFFF|true|LEFT|null|false
+  FIELD|EMP ID|21.000|66.410|27.980|1.940|null|EMPLOYEE_ID|null|null|0.000|0.000|6.062|#FFFFFF|true|LEFT|null|false
+  TEXT|DEPT label|5.000|68.536|16.000|1.940|DEPT|DEPARTMENT|null|null|0.000|0.000|5.129|#FFFFFF|true|LEFT|null|false
+  FIELD|DEPT|21.000|68.536|27.980|1.940|null|DEPARTMENT|null|null|0.000|0.000|6.062|#FFFFFF|true|LEFT|null|false
+  TEXT|BLOOD label|5.000|70.662|16.000|1.940|BLOOD|BLOOD_GROUP|null|null|0.000|0.000|5.129|#FFFFFF|true|LEFT|null|false
+  FIELD|BLOOD|21.000|70.662|27.980|1.940|null|BLOOD_GROUP|null|null|0.000|0.000|6.062|#FFFFFF|true|LEFT|null|false
+  TEXT|JOINED label|5.000|72.789|16.000|1.940|JOINED|JOINING_DATE|null|null|0.000|0.000|5.129|#FFFFFF|true|LEFT|null|false
+  FIELD|JOINED|21.000|72.789|27.980|1.940|null|JOINING_DATE|null|null|0.000|0.000|6.062|#FFFFFF|true|LEFT|null|false
+  TEXT|VALID TILL label|5.000|74.915|16.000|1.940|VALID TILL|VALID_TILL|null|null|0.000|0.000|5.129|#FFFFFF|true|LEFT|null|false
+  FIELD|VALID TILL|21.000|74.915|27.980|1.940|null|VALID_TILL|null|null|0.000|0.000|6.062|#FFFFFF|true|LEFT|null|false
+  RECT|Foot|0.000|82.600|53.980|3.000|null|null|#2F3640|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Own line 1|4.000|79.400|45.980|2.800|ಕಲಿಯಿರಿ, ಬೆಳೆಯಿರಿ|null|null|null|0.000|0.000|6.000|#FFFFFF|false|CENTER|null|false
+  RECT|Border|0.200|0.200|53.580|85.200|null|null|null|#2F3640|0.400|2.800|0.000|null|false|null|null|false
+back
+  RECT|Band|0.000|0.000|53.980|9.000|null|null|#2F3640|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Heading|3.000|2.000|47.980|5.000|IF FOUND, PLEASE RETURN TO|null|null|null|0.000|0.000|6.500|#FFFFFF|true|CENTER|null|false
+  LOGO|Logo|19.790|10.300|14.400|14.400|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  QR|QR code|4.000|66.100|16.000|16.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  SIGNATURE|Signature|27.980|70.600|22.000|7.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Signature line|27.980|78.000|22.000|0.250|null|null|#FFFFFF|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Principal|27.980|78.400|22.000|3.500|Principal|null|null|null|0.000|0.000|5.500|#FFFFFF|false|CENTER|null|false
+  FIELD|Phone|3.000|25.000|47.980|4.500|null|SCHOOL_PHONE|null|null|0.000|0.000|7.000|#2F3640|true|CENTER|null|false
+  FIELD|School name|3.000|30.500|47.980|8.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.000|#FFFFFF|true|CENTER|null|false
+  FIELD|Address|3.000|39.500|47.980|8.000|null|SCHOOL_ADDRESS|null|null|0.000|0.000|6.000|#FFFFFF|false|CENTER|null|false
+  TEXT|Back line 1|3.000|48.500|47.980|3.500|Valid only with the school stamp|null|null|null|0.000|0.000|6.000|#FFFFFF|false|CENTER|null|false
+  RECT|Foot|0.000|83.100|53.980|2.500|null|null|#2F3640|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Border|0.200|0.200|53.580|85.200|null|null|null|#2F3640|0.400|2.800|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 8.5,24.6 size 8.0
+  STAFF IDENTITY CARD @ 8.5,46.1 size 5.0
+  2026-2027 @ 8.5,56.8 size 5.0
+  Photo @ 103.0,117.6 size 7.0
+  Meera Iyer @ 51.1,169.9 size 9.0
+  Science teacher @ 51.0,182.0 size 6.0
+  EMP ID @ 14.2,193.0 size 5.0
+  EMP-104 @ 59.5,193.4 size 6.0
+  DEPT @ 14.2,199.1 size 5.0
+  Science @ 59.5,199.4 size 6.0
+  BLOOD @ 14.2,205.1 size 5.0
+  O+ @ 59.5,205.5 size 6.0
+  JOINED @ 14.2,211.1 size 5.0
+  01-06-2019 @ 59.5,211.5 size 6.0
+  VALID TILL @ 14.2,217.2 size 5.0
+  31-03-2027 @ 59.5,217.5 size 6.0
+  ಕಲಿಯಿರಿ, ಬೆಳೆಯಿರಿ @ 54.3,231.4 size 6.0
+back print
+  IF FOUND, PLEASE RETURN TO @ 28.3,15.4 size 6.0
+  Principal @ 99.3,229.4 size 5.0
+  0821 245 6789 @ 52.7,80.0 size 7.0
+  Greenfield Public School @ 28.4,101.0 size 8.0
+  12 MG Road, Mysuru @ 47.2,125.7 size 6.0
+  Valid only with the school stamp @ 31.1,144.8 size 6.0
+=== STAFF STYLE sideways photo right
+card 85.600 x 53.980 corner 3.000 background #FFFFFF font NOTO_SANS
+front
+  RECT|Band|0.000|0.000|85.600|14.000|null|null|#0D2B54|null|0.000|0.000|0.000|null|false|null|null|false
+  RECT|Band edge|0.000|14.000|85.600|1.000|null|null|#F2B705|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|72.600|2.000|10.000|10.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|School name|3.000|1.800|67.600|7.000|null|SCHOOL_NAME|null|null|0.000|0.000|8.500|#FFFFFF|true|LEFT|null|false
+  TEXT|Card title|3.000|8.500|67.600|4.000|STAFF IDENTITY CARD|null|null|null|0.000|0.000|5.500|#D6E2F3|true|LEFT|null|false
+  PHOTO|Photo|61.383|16.650|18.433|22.622|null|null|null|#0D2B54|0.900|2.500|0.000|null|false|null|RECT|false
+  FIELD|Name|3.000|17.678|52.600|4.951|null|NAME|null|null|0.000|0.000|7.617|#111827|true|LEFT|null|false
+  FIELD|Designation|3.000|22.629|52.600|3.428|null|DESIGNATION|null|null|0.000|0.000|5.332|#0D2B54|true|LEFT|null|false
+  TEXT|EMP ID label|3.000|27.200|16.000|2.739|EMP ID|EMPLOYEE_ID|null|null|0.000|0.000|4.189|#4B5563|true|LEFT|null|false
+  FIELD|EMP ID|20.000|27.200|35.600|2.739|null|EMPLOYEE_ID|null|null|0.000|0.000|4.951|#111827|true|LEFT|null|false
+  TEXT|DEPT label|3.000|30.243|16.000|2.739|DEPT|DEPARTMENT|null|null|0.000|0.000|4.189|#4B5563|true|LEFT|null|false
+  FIELD|DEPT|20.000|30.243|35.600|2.739|null|DEPARTMENT|null|null|0.000|0.000|4.951|#111827|true|LEFT|null|false
+  TEXT|BLOOD label|3.000|33.287|16.000|2.739|BLOOD|BLOOD_GROUP|null|null|0.000|0.000|4.189|#4B5563|true|LEFT|null|false
+  FIELD|BLOOD|20.000|33.287|35.600|2.739|null|BLOOD_GROUP|null|null|0.000|0.000|4.951|#111827|true|LEFT|null|false
+  TEXT|JOINED label|3.000|36.331|16.000|2.739|JOINED|JOINING_DATE|null|null|0.000|0.000|4.189|#4B5563|true|LEFT|null|false
+  FIELD|JOINED|20.000|36.331|35.600|2.739|null|JOINING_DATE|null|null|0.000|0.000|4.951|#111827|true|LEFT|null|false
+  TEXT|VALID TILL label|3.000|39.375|16.000|2.739|VALID TILL|VALID_TILL|null|null|0.000|0.000|4.189|#4B5563|true|LEFT|null|false
+  FIELD|VALID TILL|20.000|39.375|35.600|2.739|null|VALID_TILL|null|null|0.000|0.000|4.951|#111827|true|LEFT|null|false
+  RECT|Foot|0.000|51.480|85.600|2.500|null|null|#0D2B54|null|0.000|0.000|0.000|null|false|null|null|false
+  SIGNATURE|Front signature|61.600|43.580|20.000|5.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Front signature caption|61.600|48.580|20.000|2.500|Principal|null|null|null|0.000|0.000|5.000|#4B5563|false|CENTER|null|false
+back
+  RECT|Band|0.000|0.000|85.600|8.000|null|null|#0D2B54|null|0.000|0.000|0.000|null|false|null|null|false
+  FIELD|Heading|3.000|1.500|79.600|5.000|null|SCHOOL_NAME|null|null|0.000|0.000|6.500|#FFFFFF|true|CENTER|null|false
+  QR|QR code|61.100|10.500|18.000|18.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  LOGO|Logo|66.100|29.500|8.000|8.000|null|null|null|null|0.000|0.000|0.000|null|false|null|null|false
+  TEXT|Rules|4.000|11.000|51.600|7.000|Carry this card in school every day. It cannot be lent to anyone else.|null|null|null|0.000|0.000|5.500|#4B5563|false|LEFT|null|false
+  RECT|Foot|0.000|51.480|85.600|2.500|null|null|#0D2B54|null|0.000|0.000|0.000|null|false|null|null|false
+front print
+  Greenfield Public School @ 8.5,18.4 size 8.0
+  STAFF IDENTITY CARD @ 8.5,32.0 size 5.0
+  Photo @ 190.3,81.6 size 7.0
+  Meera Iyer @ 8.5,60.2 size 7.0
+  Science teacher @ 8.5,71.1 size 5.0
+  EMP ID @ 8.5,82.7 size 4.0
+  EMP-104 @ 56.7,83.0 size 4.0
+  DEPT @ 8.5,91.3 size 4.0
+  Science @ 56.7,91.6 size 4.0
+  BLOOD @ 8.5,99.9 size 4.0
+  O+ @ 56.7,100.2 size 4.0
+  JOINED @ 8.5,108.5 size 4.0
+  01-06-2019 @ 56.7,108.8 size 4.0
+  VALID TILL @ 8.5,117.2 size 4.0
+  31-03-2027 @ 56.7,117.5 size 4.0
+  Principal @ 192.8,143.3 size 5.0
+back print
+  Greenfield Public School @ 82.2,13.9 size 6.0
+  Carry this card in school every day. It cannot be lent to anyone @ 11.3,40.1 size 4.0
+  else. @ 11.3,46.1 size 4.0

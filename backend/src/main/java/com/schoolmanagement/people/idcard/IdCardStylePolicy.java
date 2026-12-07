@@ -20,6 +20,8 @@ final class IdCardStylePolicy {
     static final int MAX_LINES = 3;
     static final int MAX_BACK_LINES = 2;
     static final int MAX_LINE_LENGTH = 60;
+    /** An upright card with more details than this has room for one own line only (2026-12-06). */
+    static final int FULL_AT = 4;
     /** WCAG AA for small text. */
     static final double MIN_CONTRAST = 4.5;
 
@@ -32,6 +34,8 @@ final class IdCardStylePolicy {
     static final Set<String> POSITIONS = Set.of("LEFT", "CENTRE", "RIGHT");
     static final Set<String> CORNERS = Set.of("SQUARE", "ROUNDED");
     static final Set<String> BORDERS = Set.of("NONE", "THIN", "THICK");
+    /** The back: plain, or the school's own back picture (2026-12-06). */
+    static final Set<String> BACK_BACKGROUNDS = Set.of("PLAIN", "PICTURE");
     static final List<String> BACK_PARTS = List.of("RETURN_ADDRESS", "PHONE", "SIGNATURE_LINE", "RULES");
 
     private static final Pattern HEX = Pattern.compile("#[0-9A-F]{6}");
@@ -58,9 +62,20 @@ final class IdCardStylePolicy {
         if (contrast("#FFFFFF", main) < MIN_CONTRAST) {
             throw new BusinessRuleException("The main colour is too light: the white writing on it would be hard to read.");
         }
-        List<String> allowed = kind == BuiltInDesigns.Kind.STAFF ? IdCardDesignPolicy.STAFF_FIELDS
-                : IdCardDesignPolicy.STUDENT_FIELDS;
+        List<String> allowed = kind == BuiltInDesigns.Kind.STAFF ? IdCardDesignPolicy.STAFF_CHOICES
+                : IdCardDesignPolicy.STUDENT_CHOICES;
         List<String> details = inOrder(o.details(), allowed, "A card of this kind cannot show that detail.");
+        // An upright card with more than four details is full (2026-12-06): one line of the school's own words at most.
+        if (!"SIDEWAYS".equals(o.orientation()) || "PICTURE".equals(o.background())) {
+            if (details.size() > FULL_AT && lines(o.customLines(), MAX_LINES).size() > 1) {
+                throw new BusinessRuleException("This upright card is full: with " + details.size()
+                        + " details it has room for one line of your own. Remove a line or a detail, or choose Sideways.");
+            }
+        }
+        if (details.size() > IdCardDesignPolicy.MAX_DETAILS) {
+            throw new BusinessRuleException("A card can show up to " + IdCardDesignPolicy.MAX_DETAILS
+                    + " details, so each stays readable. Untick one, then try again.");
+        }
         List<String> lines = lines(o.customLines(), MAX_LINES);
         one(o.photoShape(), PHOTO_SHAPES, "Choose a round, square or rounded photo.");
         one(o.photoSize(), SIZES, "Choose a small, medium or large photo.");
@@ -69,11 +84,14 @@ final class IdCardStylePolicy {
         one(o.logoSize(), SIZES, "Choose a small, medium or large logo.");
         one(o.corners(), CORNERS, "Choose square or rounded corners.");
         one(o.border(), BORDERS, "Choose no border, a thin one or a thick one.");
+        one(o.backBackground(), BACK_BACKGROUNDS, "Choose a plain back or your own back picture.");
+        one(o.schoolName(), IdCardDesignPolicy.SCHOOL_NAMES, "Choose where the school name goes: beside the logo or on its own line.");
         List<String> backDetails = inOrder(o.backDetails(), BACK_PARTS, "The back cannot show that.");
         List<String> backLines = lines(o.backLines(), MAX_BACK_LINES);
         return new IdCardStyleOptions(o.orientation(), main, second, text, background, o.background(), o.font(), details,
                 lines, o.photoShape(), o.photoSize(), o.photoPosition(), o.photoBorder(), o.logoPosition(), o.logoSize(),
-                o.signature(), o.corners(), o.border(), o.back(), backDetails, backLines);
+                o.signature(), o.corners(), o.border(), o.back(), backDetails, backLines, o.pictureHeader(),
+                o.backBackground(), o.schoolName());
     }
 
     private static void one(String value, Set<String> allowed, String message) {

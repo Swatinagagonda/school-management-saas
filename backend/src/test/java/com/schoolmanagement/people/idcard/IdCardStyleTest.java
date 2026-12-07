@@ -160,9 +160,9 @@ class IdCardStyleTest {
         TenantContext.clear();
         assertThat(send(branch, get("/api/v1/settings/id-card-design")).getStatus()).isEqualTo(200);
         assertThat(send(branch, get(STYLES)).getStatus()).isEqualTo(200);
-        // The principal does not design cards today, nor here.
-        assertThat(send(principal, get("/api/v1/settings/id-card-design")).getStatus()).isEqualTo(403);
-        assertThat(send(principal, get(STYLES)).getStatus()).isEqualTo(403);
+        // The principal has every feature since V77 (owner, 2026-12-06): here as on the Design page.
+        assertThat(send(principal, get("/api/v1/settings/id-card-design")).getStatus()).isEqualTo(200);
+        assertThat(send(principal, get(STYLES)).getStatus()).isEqualTo(200);
     }
 
     // =====================================================================
@@ -256,7 +256,8 @@ class IdCardStyleTest {
     @DisplayName("easy flow step 6: only those who may change the card design; never another school's style")
     void useForPrintingAccess() throws Exception {
         UUID mine = create(adminA, "STUDENT", "Prize day");
-        Long principal = ready(fixture.accountWithRoles(schoolA, roleRepository.findSystemRoleByCode("PRINCIPAL").orElseThrow()));
+        // A teacher does not design cards (the principal may, since V77).
+        Long principal = ready(fixture.accountWithRoles(schoolA, roleRepository.findSystemRoleByCode("TEACHER").orElseThrow()));
         assertThat(send(principal, put(STYLES + "/" + mine + "/use").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Prize day\",\"options\":{}}")).getStatus()).isEqualTo(403);
         assertThat(send(adminB, put(STYLES + "/" + mine + "/use").contentType(MediaType.APPLICATION_JSON)
@@ -322,7 +323,8 @@ class IdCardStyleTest {
         assertThat(send(adminA, post(STYLES + "/preview").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"kind\":\"STUDENT\",\"options\":{\"photoShape\":\"OVAL\"}}")).getStatus())
                 .as("checked like a save").isEqualTo(422);
-        Long principal = ready(fixture.accountWithRoles(schoolA, roleRepository.findSystemRoleByCode("PRINCIPAL").orElseThrow()));
+        // A teacher does not design cards (the principal may, since V77).
+        Long principal = ready(fixture.accountWithRoles(schoolA, roleRepository.findSystemRoleByCode("TEACHER").orElseThrow()));
         assertThat(send(principal, post(STYLES + "/preview").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"kind\":\"STUDENT\",\"options\":{}}")).getStatus()).isEqualTo(403);
     }

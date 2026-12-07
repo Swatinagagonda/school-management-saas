@@ -23,11 +23,17 @@ public final class BuiltInDesigns {
      * {@code roundPhoto} and {@code largeText} (2026-12-03): a round photo; the name and details a size larger.
      */
     record Style(String colour, String accent, boolean logoLeft, List<String> details, boolean back,
-                 boolean roundPhoto, boolean largeText) {
+                 boolean roundPhoto, boolean largeText, boolean nameOwnLine) {
+
+        /** The school name beside the logo, as before 2026-12-06. */
+        Style(String colour, String accent, boolean logoLeft, List<String> details, boolean back,
+              boolean roundPhoto, boolean largeText) {
+            this(colour, accent, logoLeft, details, back, roundPhoto, largeText, false);
+        }
 
         /** Square photo, normal text. */
         Style(String colour, String accent, boolean logoLeft, List<String> details, boolean back) {
-            this(colour, accent, logoLeft, details, back, false, false);
+            this(colour, accent, logoLeft, details, back, false, false, false);
         }
     }
 
@@ -73,15 +79,31 @@ public final class BuiltInDesigns {
     private static final String PALE = "#D6E2F3";
 
     /** The details' labels, short enough for the card. */
-    private static final Map<String, String> LABELS = Map.of(
-            "CLASS_SECTION", "CLASS", "ROLL_NUMBER", "ROLL NO", "BLOOD_GROUP", "BLOOD",
-            "VALID_TILL", "VALID TILL", "EMPLOYEE_ID", "EMP ID", "DEPARTMENT", "DEPT",
-            "JOINING_DATE", "JOINED");
+    private static final Map<String, String> LABELS = Map.ofEntries(
+            Map.entry("CLASS_SECTION", "CLASS"), Map.entry("ROLL_NUMBER", "ROLL NO"), Map.entry("BLOOD_GROUP", "BLOOD"),
+            Map.entry("VALID_TILL", "VALID TILL"), Map.entry("EMPLOYEE_ID", "EMP ID"), Map.entry("DEPARTMENT", "DEPT"),
+            Map.entry("JOINING_DATE", "JOINED"),
+            // A child's further details (2026-12-06), off until chosen.
+            Map.entry("DATE_OF_BIRTH", "BORN"), Map.entry("ADMISSION_NUMBER", "ADM NO"), Map.entry("GENDER", "GENDER"),
+            Map.entry("STUDENT_PHONE", "PHONE"), Map.entry("FATHER_NAME", "FATHER"), Map.entry("MOTHER_NAME", "MOTHER"),
+            Map.entry("PARENT_PHONE", "PARENT PH"), Map.entry("EMERGENCY_CONTACT", "EMERGENCY"),
+            Map.entry("HOME_ADDRESS", "ADDRESS"), Map.entry("ACADEMIC_YEAR", "YEAR"),
+            // A member of staff's further details (2026-12-06), off until chosen.
+            Map.entry("STAFF_PHONE", "PHONE"), Map.entry("EMAIL", "EMAIL"), Map.entry("QUALIFICATION", "QUALIF."),
+            Map.entry("STAFF_TYPE", "TYPE"));
 
-    private static final Map<String, Field> FIELDS = Map.of(
-            "CLASS_SECTION", Field.CLASS_SECTION, "ROLL_NUMBER", Field.ROLL_NUMBER, "BLOOD_GROUP", Field.BLOOD_GROUP,
-            "VALID_TILL", Field.VALID_TILL, "EMPLOYEE_ID", Field.EMPLOYEE_ID, "DEPARTMENT", Field.DEPARTMENT,
-            "JOINING_DATE", Field.JOINING_DATE);
+    private static final Map<String, Field> FIELDS = Map.ofEntries(
+            Map.entry("CLASS_SECTION", Field.CLASS_SECTION), Map.entry("ROLL_NUMBER", Field.ROLL_NUMBER),
+            Map.entry("BLOOD_GROUP", Field.BLOOD_GROUP), Map.entry("VALID_TILL", Field.VALID_TILL),
+            Map.entry("EMPLOYEE_ID", Field.EMPLOYEE_ID), Map.entry("DEPARTMENT", Field.DEPARTMENT),
+            Map.entry("JOINING_DATE", Field.JOINING_DATE),
+            Map.entry("DATE_OF_BIRTH", Field.DATE_OF_BIRTH), Map.entry("ADMISSION_NUMBER", Field.ADMISSION_NUMBER),
+            Map.entry("GENDER", Field.GENDER), Map.entry("STUDENT_PHONE", Field.STUDENT_PHONE),
+            Map.entry("FATHER_NAME", Field.FATHER_NAME), Map.entry("MOTHER_NAME", Field.MOTHER_NAME),
+            Map.entry("PARENT_PHONE", Field.PARENT_PHONE), Map.entry("EMERGENCY_CONTACT", Field.EMERGENCY_CONTACT),
+            Map.entry("HOME_ADDRESS", Field.HOME_ADDRESS), Map.entry("ACADEMIC_YEAR", Field.ACADEMIC_YEAR),
+            Map.entry("STAFF_PHONE", Field.STAFF_PHONE), Map.entry("EMAIL", Field.EMAIL),
+            Map.entry("QUALIFICATION", Field.QUALIFICATION), Map.entry("STAFF_TYPE", Field.STAFF_TYPE));
 
     private BuiltInDesigns() {
     }
@@ -93,12 +115,19 @@ public final class BuiltInDesigns {
         double nameX = style.logoLeft() ? 15.5 : 3;
         List<Layer> front = new ArrayList<>(List.of(
                 rect("Band", 0, 0, w, 23, style.colour(), 0),
-                rect("Band edge", 0, 23, w, 1.2, style.accent(), 0),
-                image(Type.LOGO, "Logo", logoX, 3, 11, 11),
-                field("School name", Field.SCHOOL_NAME, nameX, 3, w - 18.5, 9, 8.5, "#FFFFFF", true, "LEFT"),
-                text("Card title", staff ? "STAFF IDENTITY CARD" : "STUDENT IDENTITY CARD", nameX, 13, w - 18.5, 5,
-                        5.5, PALE, true, "LEFT"),
-                field("Session", Field.SESSION, 3, 17, w - 6, 4.5, 5.5, PALE, false, style.logoLeft() ? "RIGHT" : "LEFT"),
+                rect("Band edge", 0, 23, w, 1.2, style.accent(), 0)));
+        if (style.nameOwnLine()) {
+            front.addAll(nameOnItsOwnLine(w, staff, "#FFFFFF", PALE));
+        } else {
+            front.addAll(List.of(
+                    image(Type.LOGO, "Logo", logoX, 3, 11, 11),
+                    field("School name", Field.SCHOOL_NAME, nameX, 3, w - 18.5, 9, 8.5, "#FFFFFF", true, "LEFT"),
+                    text("Card title", staff ? "STAFF IDENTITY CARD" : "STUDENT IDENTITY CARD", nameX, 13, w - 18.5, 5,
+                            5.5, PALE, true, "LEFT"),
+                    field("Session", Field.SESSION, 3, 17, w - 6, 4.5, 5.5, PALE, false,
+                            style.logoLeft() ? "RIGHT" : "LEFT")));
+        }
+        front.addAll(List.of(
                 photo("Photo", (w - 24) / 2, 27, 24, 29, style.colour()),
                 field("Name", Field.NAME, 3, 57.5, w - 6, 6.5, 10, INK, true, "CENTER")));
         List<String> rows = new ArrayList<>(style.details());
@@ -193,6 +222,20 @@ public final class BuiltInDesigns {
             }
         }
         return new CardLayout(w, CardLayout.LONG, 3, "#FFFFFF", front, style.back() ? uprightBack(w, staff, style) : null);
+    }
+
+    /**
+     * The school name on its own line, larger (owner, 2026-12-06), at the top of an upright card: a small logo centred
+     * at the top, the school's name across the card's full width (on two lines when long), then the card's title and
+     * the session on one line. All within the top 22.6 mm, so the photo and everything under it stay where they are.
+     */
+    static List<Layer> nameOnItsOwnLine(double w, boolean staff, String nameColour, String smallColour) {
+        return List.of(
+                image(Type.LOGO, "Logo", (w - 9) / 2, 1.8, 9, 9),
+                field("School name", Field.SCHOOL_NAME, 3, 11.2, w - 6, 7.2, 8.5, nameColour, true, "CENTER"),
+                text("Card title", staff ? "STAFF IDENTITY CARD" : "STUDENT IDENTITY CARD", 3, 18.6, w - 6, 4, 5,
+                        smallColour, true, "LEFT"),
+                field("Session", Field.SESSION, 3, 18.6, w - 6, 4, 5, smallColour, false, "RIGHT"));
     }
 
     /** The upright back: where to return a found card, the signature line, and on a staff card its QR code. */

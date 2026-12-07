@@ -139,6 +139,68 @@ class IdCardPictureTest {
     }
 
     @Test
+    @DisplayName("printing a whole class in My own picture: every student's card has the picture and their own name")
+    void everyStudentGetsThePicture() throws Exception {
+        assertThat(upload(admin, "STUDENT", "card.jpg", "image/jpeg", jpeg(600, 950)).getStatus()).isEqualTo(200);
+        List<String> names = new java.util.ArrayList<>();
+        for (int i = 1; i <= 12; i++) {
+            names.add("Pupil" + (char) ('A' + i - 1));
+            fixture.enrolled(school, names.getLast(), school.sectionA());
+        }
+        MockHttpServletResponse cards = send(admin, get("/api/v1/academics/sections/" + school.sectionA().id()
+                + "/id-cards?look=OWN_PICTURE"));
+        assertThat(cards.getStatus()).as(cards.getContentAsString()).isEqualTo(200);
+        try (org.apache.pdfbox.pdmodel.PDDocument pdf = org.apache.pdfbox.Loader.loadPDF(cards.getContentAsByteArray())) {
+            assertThat(pdf.getNumberOfPages()).as("more than one page").isGreaterThan(1);
+            int pictures = 0;
+            for (org.apache.pdfbox.pdmodel.PDPage page : pdf.getPages()) {
+                pictures += pictureDraws(page);
+            }
+            assertThat(pictures).as("one picture per student card").isEqualTo(12);
+            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(pdf);
+            assertThat(text).contains(names);
+        }
+    }
+
+    @Test
+    @DisplayName("a saved style on the picture background also puts the picture on every student's card")
+    void everyStudentGetsThePictureInAStyle() throws Exception {
+        assertThat(upload(admin, "STUDENT", "card.png", "image/png", pngWithHiddenText(600, 950, "x")).getStatus()).isEqualTo(200);
+        for (int i = 1; i <= 3; i++) {
+            fixture.enrolled(school, "Child" + (char) ('A' + i - 1), school.sectionA());
+        }
+        MockHttpServletResponse made = send(admin, post("/api/v1/settings/id-card-design/styles").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"kind\":\"STUDENT\",\"name\":\"On picture\",\"options\":{\"background\":\"PICTURE\"}}"));
+        assertThat(made.getStatus()).as(made.getContentAsString()).isEqualTo(201);
+        String id = json.readTree(made.getContentAsString()).get("id").asText();
+        MockHttpServletResponse cards = send(admin, get("/api/v1/academics/sections/" + school.sectionA().id()
+                + "/id-cards?look=STYLE:" + id));
+        assertThat(cards.getStatus()).as(cards.getContentAsString()).isEqualTo(200);
+        try (org.apache.pdfbox.pdmodel.PDDocument pdf = org.apache.pdfbox.Loader.loadPDF(cards.getContentAsByteArray())) {
+            int pictures = 0;
+            for (org.apache.pdfbox.pdmodel.PDPage page : pdf.getPages()) {
+                pictures += pictureDraws(page);
+            }
+            assertThat(pictures).isEqualTo(3);
+        }
+    }
+
+    /** How many times a page draws a picture (the children here have no photo and the school no logo). */
+    private static int pictureDraws(org.apache.pdfbox.pdmodel.PDPage page) throws java.io.IOException {
+        org.apache.pdfbox.pdfparser.PDFStreamParser parser = new org.apache.pdfbox.pdfparser.PDFStreamParser(page);
+        List<Object> tokens = parser.parse();
+        int draws = 0;
+        for (int i = 1; i < tokens.size(); i++) {
+            if (tokens.get(i) instanceof org.apache.pdfbox.contentstream.operator.Operator op && "Do".equals(op.getName())
+                    && tokens.get(i - 1) instanceof org.apache.pdfbox.cos.COSName name
+                    && page.getResources().getXObject(name) instanceof org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject) {
+                draws++;
+            }
+        }
+        return draws;
+    }
+
+    @Test
     @DisplayName("never shown to another school: their admin gets nothing, and removing theirs leaves this one's")
     void otherSchool() throws Exception {
         assertThat(upload(admin, "STAFF", "card.png", "image/png", pngWithHiddenText(600, 950, "x")).getStatus()).isEqualTo(200);

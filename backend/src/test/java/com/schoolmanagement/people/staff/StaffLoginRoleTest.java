@@ -249,7 +249,8 @@ class StaffLoginRoleTest {
         String path = "/api/v1/staff/" + teacher.id() + "/login-role";
         String body = "{\"roleCode\":\"OFFICE_CLERK\"}";
 
-        for (String role : List.of("PRINCIPAL", "OFFICE_CLERK", "TEACHER", "ACCOUNTANT")) {
+        // The principal manages sign-in accounts since V77 (owner, 2026-12-06).
+        for (String role : List.of("OFFICE_CLERK", "TEACHER", "ACCOUNTANT")) {
             assertThat(status(put(path).contentType("application/json").content(body), token(schoolId, role)))
                     .as(role).isEqualTo(403);
         }

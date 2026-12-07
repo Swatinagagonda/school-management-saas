@@ -163,7 +163,8 @@ class IdCardDesignTest {
         for (var body : List.of(
                 Map.of("brandColour", "#FFEB3B", "logoPosition", "HEADER_RIGHT", "fields", ALL),
                 Map.of("brandColour", "#0D2B54", "logoPosition", "HEADER_RIGHT", "fields", List.of()),
-                Map.of("brandColour", "#0D2B54", "logoPosition", "HEADER_RIGHT", "fields", List.of("ADMISSION_NUMBER")))) {
+                // Admission number became a choice (owner, 2026-12-06); Aadhaar never is.
+                Map.of("brandColour", "#0D2B54", "logoPosition", "HEADER_RIGHT", "fields", List.of("AADHAAR")))) {
             MockHttpServletResponse response = call(put(DESIGN).contentType(MediaType.APPLICATION_JSON)
                     .content(json.writeValueAsString(body)), admin);
             assertThat(response.getStatus()).as(body.toString()).isEqualTo(422);
@@ -235,7 +236,8 @@ class IdCardDesignTest {
     @Test
     @DisplayName("only whoever configures the school; another school neither sees nor changes this one's design")
     void whoMay() throws Exception {
-        for (String role : List.of("PRINCIPAL", "OFFICE_CLERK", "TEACHER", "ACCOUNTANT")) {
+        // The principal has every feature since V77 (owner, 2026-12-06); these roles still do not design cards.
+        for (String role : List.of("OFFICE_CLERK", "TEACHER", "ACCOUNTANT")) {
             String t = tokenFor(login(schoolId, role, "Test", role));
             assertThat(call(get(DESIGN), t).getStatus()).as(role).isEqualTo(403);
             assertThat(call(post(DESIGN + "/reset"), t).getStatus()).as(role).isEqualTo(403);

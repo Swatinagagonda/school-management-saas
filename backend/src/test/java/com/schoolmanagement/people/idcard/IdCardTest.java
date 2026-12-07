@@ -244,7 +244,8 @@ class IdCardTest {
 
         assertThat(call("/settings/school/signature", admin).getStatus()).isEqualTo(200);
         assertThat(call("/settings/school/signature", token(schoolId, "TEACHER")).getStatus()).isEqualTo(403);
-        assertThat(call("/settings/school/signature", token(schoolId, "PRINCIPAL")).getStatus()).isEqualTo(403);
+        // The principal reads the school profile since V77 (owner, 2026-12-06).
+        assertThat(call("/settings/school/signature", token(schoolId, "PRINCIPAL")).getStatus()).isNotEqualTo(403);
     }
 
     @Test

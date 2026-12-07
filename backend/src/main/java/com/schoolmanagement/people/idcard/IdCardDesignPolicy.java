@@ -95,7 +95,7 @@ public class IdCardDesignPolicy {
     public record Chosen(String brandColour, String logoPosition, List<String> fields, List<String> staffFields,
                          String look, String staffLook, String staffBrandColour, String staffLogoPosition,
                          Boolean back, Boolean staffBack, String photoShape, String staffPhotoShape,
-                         String textSize, String staffTextSize) {
+                         String textSize, String staffTextSize, String schoolName, String staffSchoolName) {
 
         public Chosen {
             staffFields = staffFields == null ? STAFF_FIELDS : List.copyOf(staffFields);
@@ -111,6 +111,18 @@ public class IdCardDesignPolicy {
             staffPhotoShape = staffPhotoShape == null || staffPhotoShape.isBlank() ? SQUARE : staffPhotoShape;
             textSize = textSize == null || textSize.isBlank() ? NORMAL : textSize;
             staffTextSize = staffTextSize == null || staffTextSize.isBlank() ? NORMAL : staffTextSize;
+            // Left out (2026-12-06): the school name beside the logo, as before.
+            schoolName = schoolName == null || schoolName.isBlank() ? BESIDE : schoolName;
+            staffSchoolName = staffSchoolName == null || staffSchoolName.isBlank() ? BESIDE : staffSchoolName;
+        }
+
+        /** A design chosen before the school name's place: beside the logo. */
+        public Chosen(String brandColour, String logoPosition, List<String> fields, List<String> staffFields,
+                      String look, String staffLook, String staffBrandColour, String staffLogoPosition,
+                      Boolean back, Boolean staffBack, String photoShape, String staffPhotoShape,
+                      String textSize, String staffTextSize) {
+            this(brandColour, logoPosition, fields, staffFields, look, staffLook, staffBrandColour, staffLogoPosition,
+                    back, staffBack, photoShape, staffPhotoShape, textSize, staffTextSize, null, null);
         }
 
         /** A design chosen before the photo shape and text size: a square photo, normal text. */
@@ -145,21 +157,48 @@ public class IdCardDesignPolicy {
             return kind == BuiltInDesigns.Kind.STAFF
                     ? new Chosen(brandColour, logoPosition, fields, staffFields, look, other.name(), staffBrandColour,
                             staffLogoPosition, back, !classic && staffBack, photoShape, staffPhotoShape, textSize,
-                            staffTextSize)
+                            staffTextSize, schoolName, staffSchoolName)
                     : new Chosen(brandColour, logoPosition, fields, staffFields, other.name(), staffLook,
                             staffBrandColour, staffLogoPosition, !classic && back, staffBack, photoShape,
-                            staffPhotoShape, textSize, staffTextSize);
+                            staffPhotoShape, textSize, staffTextSize, schoolName, staffSchoolName);
         }
     }
 
-    /** What a child's card may show. */
+    /** A child's card's details as they always were: the default, and what "Reset to default" brings back. */
     static final List<String> STUDENT_FIELDS = names(IdCardTemplate.Field.CLASS_SECTION,
             IdCardTemplate.Field.ROLL_NUMBER, IdCardTemplate.Field.BLOOD_GROUP, IdCardTemplate.Field.VALID_TILL);
 
-    /** What a member of staff's card may show. Never their phone, address, date of birth, salary or Aadhaar. */
+    /**
+     * Everything a child's card may show (owner, 2026-12-06): the details above, then further ones from the child's
+     * own record and their parents', each off until the school turns it on. Never Aadhaar, religion or money.
+     */
+    static final List<String> STUDENT_CHOICES = java.util.stream.Stream.concat(STUDENT_FIELDS.stream(),
+            names(IdCardTemplate.Field.DATE_OF_BIRTH, IdCardTemplate.Field.ADMISSION_NUMBER, IdCardTemplate.Field.GENDER,
+                    IdCardTemplate.Field.STUDENT_PHONE, IdCardTemplate.Field.FATHER_NAME, IdCardTemplate.Field.MOTHER_NAME,
+                    IdCardTemplate.Field.PARENT_PHONE, IdCardTemplate.Field.EMERGENCY_CONTACT,
+                    IdCardTemplate.Field.HOME_ADDRESS, IdCardTemplate.Field.ACADEMIC_YEAR).stream()).toList();
+
+    /** Where the school name goes on an upright card (2026-12-06): beside the logo, or on its own line, larger. */
+    static final String BESIDE = "BESIDE";
+    static final String OWN_LINE = "OWN_LINE";
+    static final java.util.Set<String> SCHOOL_NAMES = java.util.Set.of(BESIDE, OWN_LINE);
+
+    /** The most details one card shows, so each stays readable. */
+    static final int MAX_DETAILS = 6;
+
+    /** A member of staff's card's details as they always were: the default, and what "Reset to default" brings back. */
     static final List<String> STAFF_FIELDS = names(IdCardTemplate.Field.EMPLOYEE_ID,
             IdCardTemplate.Field.DEPARTMENT, IdCardTemplate.Field.BLOOD_GROUP, IdCardTemplate.Field.JOINING_DATE,
             IdCardTemplate.Field.VALID_TILL);
+
+    /**
+     * Everything a member of staff's card may show (owner, 2026-12-06): the details above, then further ones from
+     * their record, each off until the school turns it on. Never salary, money or Aadhaar.
+     */
+    static final List<String> STAFF_CHOICES = java.util.stream.Stream.concat(STAFF_FIELDS.stream(),
+            names(IdCardTemplate.Field.DATE_OF_BIRTH, IdCardTemplate.Field.STAFF_PHONE, IdCardTemplate.Field.EMAIL,
+                    IdCardTemplate.Field.QUALIFICATION, IdCardTemplate.Field.STAFF_TYPE, IdCardTemplate.Field.HOME_ADDRESS,
+                    IdCardTemplate.Field.ACADEMIC_YEAR).stream()).toList();
 
     private static List<String> names(IdCardTemplate.Field... fields) {
         return Arrays.stream(fields).map(Enum::name).toList();
@@ -188,7 +227,7 @@ public class IdCardDesignPolicy {
     public Choices choices(School school) {
         return new Choices(COLOURS, true,
                 Arrays.stream(IdCardTemplate.LogoPosition.values()).map(Enum::name).toList(),
-                STUDENT_FIELDS, STAFF_FIELDS, Arrays.stream(Look.values()).map(Enum::name).toList());
+                STUDENT_CHOICES, STAFF_CHOICES, Arrays.stream(Look.values()).map(Enum::name).toList());
     }
 
     /** Refuses anything this school may not choose, saying what is wrong. Returns it tidied. */
@@ -203,7 +242,7 @@ public class IdCardDesignPolicy {
         Look look = look(chosen.look());
         Look staffLook = look(chosen.staffLook());
         if ((chosen.back() && look == Look.CLASSIC) || (chosen.staffBack() && staffLook == Look.CLASSIC)) {
-            throw new BusinessRuleException("Classic prints on the front only. Choose a Modern look to print the back.");
+            throw new BusinessRuleException("Classic prints on the front only. Choose a Modern design to print the back.");
         }
         IdCardDesign saved = school == null ? null : school.getIdCardDesign();
         if (look == Look.OWN_PICTURE && (saved == null || saved.studentPicture() == null)) {
@@ -222,9 +261,15 @@ public class IdCardDesignPolicy {
                 throw new BusinessRuleException("Choose a text size: normal or large.");
             }
         }
+        for (String place : List.of(chosen.schoolName(), chosen.staffSchoolName())) {
+            if (!SCHOOL_NAMES.contains(place)) {
+                throw new BusinessRuleException("Choose where the school name goes: beside the logo or on its own line.");
+            }
+        }
         return new Chosen(colour, chosen.logoPosition(), fields, staffFields, look.name(), staffLook.name(),
                 staffColour, chosen.staffLogoPosition(), chosen.back(), chosen.staffBack(), chosen.photoShape(),
-                chosen.staffPhotoShape(), chosen.textSize(), chosen.staffTextSize());
+                chosen.staffPhotoShape(), chosen.textSize(), chosen.staffTextSize(), chosen.schoolName(),
+                chosen.staffSchoolName());
     }
 
     private static String colour(String chosen, Choices choices) {
@@ -252,7 +297,7 @@ public class IdCardDesignPolicy {
         try {
             return Look.valueOf(look);
         } catch (IllegalArgumentException | NullPointerException e) {
-            throw new BusinessRuleException("Choose a look: Classic, Modern upright, Modern sideways or My own picture.");
+            throw new BusinessRuleException("Choose a design: Classic, Modern upright, Modern sideways or My own picture.");
         }
     }
 
@@ -267,6 +312,10 @@ public class IdCardDesignPolicy {
                 throw new BusinessRuleException("A " + whose + " card cannot show that detail.");
             }
         }
+        if (fields.size() > MAX_DETAILS) {
+            throw new BusinessRuleException("A card can show up to " + MAX_DETAILS + " details, so each stays readable. "
+                    + "Untick one on " + whose + " cards, then try again.");
+        }
         return fields;
     }
 
@@ -278,7 +327,7 @@ public class IdCardDesignPolicy {
                         saved.staffFields().isEmpty() ? null : saved.staffFields(), saved.look(), saved.staffLook(),
                         saved.staffBrandColour(), saved.staffLogoPosition(), Boolean.TRUE.equals(saved.back()),
                         Boolean.TRUE.equals(saved.staffBack()), saved.photoShape(), saved.staffPhotoShape(),
-                        saved.textSize(), saved.staffTextSize());
+                        saved.textSize(), saved.staffTextSize(), saved.schoolName(), saved.staffSchoolName());
     }
 
     /** The school's cards: its saved design, or the default. */
@@ -308,7 +357,8 @@ public class IdCardDesignPolicy {
                 IdCardTemplate.LogoPosition.HEADER_LEFT.name().equals(staff ? chosen.staffLogoPosition() : chosen.logoPosition()),
                 staff ? chosen.staffFields() : chosen.fields(), staff ? chosen.staffBack() : chosen.back(),
                 ROUND.equals(staff ? chosen.staffPhotoShape() : chosen.photoShape()),
-                LARGE.equals(staff ? chosen.staffTextSize() : chosen.textSize()));
+                LARGE.equals(staff ? chosen.staffTextSize() : chosen.textSize()),
+                OWN_LINE.equals(staff ? chosen.staffSchoolName() : chosen.schoolName()));
         CardLayout layout = switch (look) {
             case MODERN_UPRIGHT -> BuiltInDesigns.upright(kind, style);
             case MODERN_SIDEWAYS -> BuiltInDesigns.sideways(kind, style);

@@ -220,12 +220,12 @@ export function AdminAccessPanel({ queryKey, api, header }: {
                       <div className="inline-flex gap-2">
                         <button type="button" onClick={() => setEditing(admin.id)} aria-label={`Permissions of ${admin.name}`}
                           title="Permissions"
-                          className="inline-flex size-9 items-center justify-center rounded-full bg-orange-100 text-orange-600 hover:bg-orange-200">
+                          className="inline-flex size-9 items-center justify-center rounded-full bg-brand-100 text-brand-600 hover:bg-brand-200">
                           <KeyRound className="size-4" aria-hidden="true" />
                         </button>
                         <button type="button" onClick={() => setResetting(admin.id)} aria-label={`Reset password of ${admin.name}`}
                           title="Reset password"
-                          className="inline-flex size-9 items-center justify-center rounded-full bg-orange-100 text-orange-600 hover:bg-orange-200">
+                          className="inline-flex size-9 items-center justify-center rounded-full bg-brand-100 text-brand-600 hover:bg-brand-200">
                           <Lock className="size-4" aria-hidden="true" />
                         </button>
                       </div>
@@ -326,7 +326,7 @@ function SignInSwitch({ admin, queryKey, api }: { admin: AdminAccessAdmin; query
   )
 }
 
-/** A pill on/off switch, orange as in the owner's video. */
+/** A pill on/off switch, blue (owner, 2026-12-07; was orange). */
 function Toggle({ label, checked, disabled, onChange }: {
   label: string
   checked: boolean
@@ -343,9 +343,9 @@ function Toggle({ label, checked, disabled, onChange }: {
       onClick={() => onChange(!checked)}
       className={cn(
         'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors',
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500',
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500',
         'disabled:cursor-wait disabled:opacity-60',
-        checked ? 'bg-orange-500' : 'bg-ink-300',
+        checked ? 'bg-brand-500' : 'bg-ink-300',
       )}
     >
       <span
@@ -535,7 +535,7 @@ function ResetPasswordModal({ admin, api, onClose }: { admin: AdminAccessAdmin; 
 }
 
 
-const FIELD = 'h-10 w-full rounded-xl border border-ink-200 bg-white px-3.5 text-sm text-ink-900 outline-none transition-colors focus:border-orange-400 focus:ring-2 focus:ring-orange-100'
+const FIELD = 'h-10 w-full rounded-xl border border-ink-200 bg-white px-3.5 text-sm text-ink-900 outline-none transition-colors focus:border-brand-400 focus:ring-2 focus:ring-brand-100'
 
 /** A field as in the owner's video: a plain label, "(optional)" in grey, a rounded box. */
 function Field({ label, optional, type = 'text', value, onChange, autoComplete }: {

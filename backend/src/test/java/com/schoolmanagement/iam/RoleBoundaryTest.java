@@ -125,9 +125,17 @@ class RoleBoundaryTest {
     // =====================================================================
 
     @ParameterizedTest(name = "{0} holds no settings or platform permission")
-    @ValueSource(strings = {"PRINCIPAL", "OFFICE_CLERK"})
+    @ValueSource(strings = {"OFFICE_CLERK"})
     void holdsNothingForbidden(String roleCode) {
         assertThat(grantedTo(roleCode)).doesNotContainAnyElementsOf(FORBIDDEN);
+    }
+
+    @Test
+    @DisplayName("the principal holds the school's settings since V77, and never the platform's or a portal's")
+    void principalNeverThePlatform() {
+        assertThat(grantedTo("PRINCIPAL")).contains("school:configure", "user:manage", "payment_gateway:manage",
+                "messaging:manage", "portal:manage").doesNotContain("platform:manage", "portal:parent", "portal:student",
+                "portal:fees");
     }
 
     @Test
@@ -140,30 +148,17 @@ class RoleBoundaryTest {
     }
 
     @Test
-    @DisplayName("the principal reads the school and changes almost none of it")
-    void principalIsReadOnly() {
+    @DisplayName("the principal has every feature of the school (owner, 2026-12-06, V77), except homework and others' dashboards")
+    void principalHasEveryFeature() {
         Set<String> granted = grantedTo("PRINCIPAL");
-
         assertThat(granted).contains(
-                "student:read", "staff:read", "academics:read", "attendance:read",
-                "result:read", "timetable:read", "invoice:read", "payroll:read",
-                "notice:read", "staff_attendance:read",
-                "report:academic", "report:financial",
-                "marks:correct", "leave:approve", "dashboard:principal", "enquiry:read");
-
-        // No data entry. marks:correct is the single, audited exception, and
-        // is asserted as granted above rather than hidden in this list.
-        assertThat(granted).doesNotContain(
-                "student:create", "student:update", "student:delete",
-                "staff:create", "staff:update", "staff:delete",
-                "attendance:mark", "marks:enter", "marks:publish", "exam:manage",
-                "academics:manage", "timetable:manage", "notice:manage",
-                "fee:collect", "fee:manage", "fee:generate", "fee:waive", "fee:reverse",
-                "expense:manage", "invoice:void", "payroll:manage",
-                "staff_attendance:mark", "enquiry:manage",
-                // Carries subscription, trial and setup data: settings by
-                // another name, so the principal view is built from reads.
-                "dashboard:admin");
+                "student:create", "student:update", "student:delete", "staff:create", "staff:update", "staff:delete",
+                "attendance:mark", "marks:enter", "marks:publish", "exam:manage", "academics:manage",
+                "timetable:manage", "notice:manage", "fee:collect", "fee:manage", "fee:generate", "fee:waive",
+                "fee:reverse", "expense:manage", "invoice:void", "payroll:manage", "staff_attendance:mark",
+                "enquiry:manage", "id_card:design", "ai:configure", "school:configure", "user:manage", "role:manage");
+        assertThat(granted).doesNotContain("homework:post", "homework:read", "dashboard:admin", "dashboard:teacher",
+                "dashboard:clerk", "dashboard:own_collection", "platform:manage");
     }
 
     @Test
@@ -192,9 +187,6 @@ class RoleBoundaryTest {
 
     @ParameterizedTest(name = "{0} is refused {1}")
     @CsvSource({
-            "PRINCIPAL,    /api/v1/settings/school",
-            "PRINCIPAL,    /api/v1/settings/users",
-            "PRINCIPAL,    /api/v1/settings/roles",
             "PRINCIPAL,    /api/v1/platform/schools",
             "PRINCIPAL,    /api/v1/platform/metrics",
             // The Super Admin's plans (owner, 2026-11-07): a platform account only.
@@ -234,8 +226,8 @@ class RoleBoundaryTest {
             "gender":"FEMALE","admissionDate":"2026-04-01"}""";
 
     @Test
-    @DisplayName("the principal may read students but not admit one")
-    void principalReadsButDoesNotWrite() throws Exception {
+    @DisplayName("the principal may read students and, since V77, admit one")
+    void principalReadsAndWrites() throws Exception {
         assertThat(mvc.perform(get("/api/v1/students")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + principal))
                 .andReturn().getResponse().getStatus()).isEqualTo(200);
@@ -245,8 +237,8 @@ class RoleBoundaryTest {
                         .contentType("application/json")
                         .content(ADMISSION))
                 .andReturn().getResponse().getStatus())
-                .describedAs("a valid admission from someone without student:create")
-                .isEqualTo(403);
+                .describedAs("a valid admission from the principal, who has every feature since V77")
+                .isIn(200, 201);
     }
 
     @Test
@@ -283,24 +275,20 @@ class RoleBoundaryTest {
      * explicit list, which is exactly what makes this matrix necessary.
      */
     private static final Map<String, Set<String>> DECIDED = Map.of(
+            // Every feature of the school (owner, 2026-12-06, V77): all but the platform's, the portals', homework
+            // (the teachers') and the other roles' dashboard parts.
             "PRINCIPAL", Set.of(
-                    "student:read", "staff:read", "academics:read", "attendance:read",
-                    "result:read", "timetable:read", "invoice:read", "payroll:read",
-                    "notice:read", "staff_attendance:read", "report:academic",
-                    "report:financial", "marks:correct", "dashboard:principal",
-                    // The school's money on the dashboard now needs it (V68); the principal saw it before, so keeps it.
-                    "dashboard:finance",
-                    "enquiry:read",
-                    // Which features each school admin may use (V65, owner 2026-11-30).
-                    "role:manage",
-                    // Their own leave, and deciding on everyone else's (V35).
-                    "leave:request", "leave:approve",
-                    // A whole section's ID cards (V37).
-                    "id_card:bulk",
-                    // Checking a staff ID card's QR code on the verify page (V42).
-                    "staff_card:verify",
-                    // A staff member's documents, with the admin (V48, owner 2026-11-07).
-                    "staff_document:manage"),
+                    "academics:manage", "academics:read", "ai:configure", "attendance:mark", "attendance:read",
+                    "dashboard:finance", "dashboard:principal", "enquiry:manage", "enquiry:read", "exam:manage",
+                    "expense:manage", "fee:collect", "fee:generate", "fee:manage", "fee:reverse",
+                    "fee:waive", "id_card:bulk", "id_card:design", "invoice:read", "invoice:void",
+                    "leave:approve", "leave:request", "marks:correct", "marks:enter", "marks:publish",
+                    "messaging:manage", "notice:manage", "notice:read", "payment_gateway:manage", "payroll:manage",
+                    "payroll:read", "portal:manage", "report:academic", "report:financial", "result:read",
+                    "role:manage", "school:configure", "school:read", "staff:create", "staff:delete",
+                    "staff:read", "staff:update", "staff_attendance:mark", "staff_attendance:read", "staff_card:verify",
+                    "staff_document:manage", "student:create", "student:delete", "student:read", "student:update",
+                    "timetable:manage", "timetable:read", "user:manage", "user:read"),
             "OFFICE_CLERK", Set.of(
                     "student:read", "student:create", "student:update", "academics:read",
                     "notice:read", "notice:manage", "dashboard:clerk",
@@ -363,26 +351,14 @@ class RoleBoundaryTest {
      * survives a review.
      */
     private static final Set<String> DELIBERATELY_WITHHELD = Set.of(
-            // Settings and administration
-            "school:read", "school:configure", "user:read", "user:manage",
-            "payment_gateway:manage", "messaging:manage",
-            "portal:manage", "platform:manage",
-            // Switched for the school admin by the principal (V65): neither new role designs cards or sets up AI
-            "id_card:design", "ai:configure",
-            // Data entry the principal must not have and the clerk has no use for
-            "student:delete", "staff:create", "staff:update", "staff:delete",
-            "academics:manage", "attendance:mark", "exam:manage", "marks:enter",
-            "marks:publish", "timetable:manage", "staff_attendance:mark",
-            // Money
-            "fee:manage", "fee:generate", "fee:collect", "fee:waive", "fee:reverse",
-            "invoice:void", "expense:manage", "payroll:manage",
-            // Other roles' dashboards and the family portal
-            "dashboard:admin", "dashboard:teacher",
-            // A school admin's own collection on the dashboard (V68), switched by the principal
-            "dashboard:own_collection",
+            // The platform operator's alone; it reaches other schools entirely.
+            "platform:manage",
+            // The family portal's, for parents and students only.
             "portal:parent", "portal:student", "portal:fees",
             // Homework is the teachers' (V45, V46: owner 2026-11-06): not the principal's, not the clerk's
-            "homework:post", "homework:read");
+            "homework:post", "homework:read",
+            // Other roles' dashboard parts: the principal has its own (V77 keeps them apart)
+            "dashboard:admin", "dashboard:teacher", "dashboard:own_collection");
 
     @Test
     @DisplayName("the catalogue and the two decision lists do not overlap")
