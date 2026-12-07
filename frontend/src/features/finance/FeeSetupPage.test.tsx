@@ -88,6 +88,7 @@ describe('FeeSetupPage', () => {
     vi.mocked(schoolApi.fetchCampuses).mockResolvedValue([])
     finance.fetchFirstMonthCheck.mockResolvedValue({ firstMonth: '2026-04', hasYearlyItems: false, firstMonthBilled: true, firstMonthPassed: true })
     finance.fetchOptionalCounts.mockResolvedValue({})
+    finance.fetchPlanSettings.mockResolvedValue({ allowed: ['MONTHLY'], defaultPlan: 'MONTHLY', billingMonths: 12 })
     finance.fetchLastYearFees.mockResolvedValue({ sessionName: null, lists: 0, copyable: 0 })
     finance.fetchAllConcessions.mockResolvedValue({ rows: [], totalGiven: '0.00', needCheck: 0 })
   })
@@ -133,7 +134,7 @@ describe('FeeSetupPage', () => {
     renderPage()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Set class fees' }))
-    await userEvent.selectOptions(await screen.findByLabelText(/^Class/), 'c-5')
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: /^Class/ }), 'c-5')
     await userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), 'Class 5 fees')
     await userEvent.selectOptions(screen.getByLabelText('Fee head'), 'h-1')
     expect(screen.getByRole('textbox', { name: /^Amount/ })).toHaveValue('2500.00')
@@ -159,7 +160,7 @@ describe('FeeSetupPage', () => {
     renderPage()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Set class fees' }))
-    await userEvent.selectOptions(await screen.findByLabelText(/^Class/), 'c-5')
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: /^Class/ }), 'c-5')
     await userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), 'Class 5 fees')
     await userEvent.selectOptions(screen.getByLabelText('Fee head'), 'h-1')
     const amount = screen.getByRole('textbox', { name: /^Amount/ })
@@ -187,7 +188,7 @@ describe('FeeSetupPage', () => {
     })
 
     renderPage()
-    await userEvent.click(await screen.findByRole('tab', { name: 'Concessions' }))
+    await userEvent.click(await screen.findByRole('tab', { name: 'Discounts' }))
     await userEvent.type(screen.getByRole('textbox', { name: /Find a student/ }), 'Asha')
     await userEvent.click(await screen.findByRole('button', { name: /Asha Rao/ }, { timeout: 5000 }))
     await userEvent.click(screen.getByRole('button', { name: 'Add concession' }))
@@ -248,6 +249,7 @@ describe('Fee setup guide', () => {
     finance.fetchFeeSettings.mockResolvedValue(NO_LATE_FEE)
     finance.fetchFirstMonthCheck.mockResolvedValue({ firstMonth: '2026-04', hasYearlyItems: false, firstMonthBilled: true, firstMonthPassed: true })
     finance.fetchOptionalCounts.mockResolvedValue({})
+    finance.fetchPlanSettings.mockResolvedValue({ allowed: ['MONTHLY'], defaultPlan: 'MONTHLY', billingMonths: 12 })
     finance.fetchLastYearFees.mockResolvedValue({ sessionName: null, lists: 0, copyable: 0 })
     finance.fetchAllConcessions.mockResolvedValue({ rows: [], totalGiven: '0.00', needCheck: 0 })
   })
@@ -256,13 +258,15 @@ describe('Fee setup guide', () => {
     finance.fetchFeeHeads.mockResolvedValue([TUITION])
     finance.fetchFeeStructures.mockResolvedValue([CLASS_5])
     renderPage()
-    const steps = await screen.findByRole('list', { name: 'Fee setup steps' })
+    // Since 2026-12-07 the steps are the tabs: one row (owner: "make it one line").
+    const steps = await screen.findByRole('tablist', { name: 'Fee setup sections' })
     await waitFor(() => expect(steps).toHaveTextContent('1. Fee heads1 fee heads'))
     expect(steps).toHaveTextContent('2. Class fees1 of 2 classes')
-    expect(steps).toHaveTextContent('3. DiscountsOptional, per student')
-    expect(steps).toHaveTextContent('4. Late fee and bankNo late fee (optional)')
-    // Payment plans joined the tabs on 2026-12-07, after Class fees.
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Fee heads', 'Class fees', 'Payment plans', 'Concessions', 'Late fee and bank'])
+    expect(steps).toHaveTextContent('3. Payment plansOptional, for yearly fees')
+    expect(steps).toHaveTextContent('4. DiscountsOptional, per student')
+    expect(steps).toHaveTextContent('5. Late fee and bankNo late fee (optional)')
+    expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label'))).toEqual(['Fee heads', 'Class fees', 'Payment plans', 'Discounts', 'Late fee and bank'])
+    expect(screen.getAllByRole('tablist')).toHaveLength(1)
   })
 
   it('a step opens its tab', async () => {
@@ -270,7 +274,7 @@ describe('Fee setup guide', () => {
     finance.fetchFeeStructures.mockResolvedValue([CLASS_5])
     const user = userEvent.setup()
     renderPage()
-    await user.click(await screen.findByRole('button', { name: /4\. Late fee and bank/ }))
+    await user.click(await screen.findByRole('tab', { name: 'Late fee and bank' }))
     expect(screen.getByRole('tab', { name: 'Late fee and bank' })).toHaveAttribute('aria-selected', 'true')
   })
 
@@ -302,7 +306,7 @@ describe('Fee setup guide', () => {
     finance.fetchFeeStructures.mockResolvedValue([CLASS_5])
     finance.fetchFirstMonthCheck.mockResolvedValue({ firstMonth: '2026-04', hasYearlyItems: true, firstMonthBilled: true, firstMonthPassed: true })
     renderPage()
-    await screen.findByRole('list', { name: 'Fee setup steps' })
+    await screen.findByRole('tablist', { name: 'Fee setup sections' })
     expect(screen.queryByText('Once-a-year fees were not billed')).not.toBeInTheDocument()
   })
 })
@@ -320,6 +324,7 @@ describe('Class fees: copy', () => {
     finance.fetchFeeSettings.mockResolvedValue({ lateFeeMode: 'NONE', lateFeeAmount: '0.00', lateFeeGraceDays: 0 } as FeeSettings)
     finance.fetchFirstMonthCheck.mockResolvedValue({ firstMonth: '2026-04', hasYearlyItems: false, firstMonthBilled: true, firstMonthPassed: true })
     finance.fetchOptionalCounts.mockResolvedValue({})
+    finance.fetchPlanSettings.mockResolvedValue({ allowed: ['MONTHLY'], defaultPlan: 'MONTHLY', billingMonths: 12 })
     finance.fetchLastYearFees.mockResolvedValue({ sessionName: null, lists: 0, copyable: 0 })
     finance.fetchAllConcessions.mockResolvedValue({ rows: [], totalGiven: '0.00', needCheck: 0 })
   })
@@ -391,6 +396,7 @@ describe('Discounts', () => {
     finance.fetchFeeSettings.mockResolvedValue({ lateFeeMode: 'NONE', lateFeeAmount: '0.00', lateFeeGraceDays: 0 } as FeeSettings)
     finance.fetchFirstMonthCheck.mockResolvedValue({ firstMonth: '2026-04', hasYearlyItems: false, firstMonthBilled: true, firstMonthPassed: true })
     finance.fetchOptionalCounts.mockResolvedValue({})
+    finance.fetchPlanSettings.mockResolvedValue({ allowed: ['MONTHLY'], defaultPlan: 'MONTHLY', billingMonths: 12 })
     finance.fetchLastYearFees.mockResolvedValue({ sessionName: null, lists: 0, copyable: 0 })
     finance.fetchConcessions.mockResolvedValue([TEN_PERCENT])
     vi.mocked(studentsApi.fetchStudents).mockResolvedValue({
@@ -409,7 +415,7 @@ describe('Discounts', () => {
     })
     const user = userEvent.setup()
     renderPage()
-    await user.click(await screen.findByRole('tab', { name: 'Concessions' }))
+    await user.click(await screen.findByRole('tab', { name: 'Discounts' }))
     const list = await screen.findByRole('region', { name: 'All discounts this year' })
     expect(list).toHaveTextContent('All discounts this year (2)')
     expect(list).toHaveTextContent('₹12,400.00')
@@ -424,7 +430,7 @@ describe('Discounts', () => {
     finance.fetchConcessions.mockResolvedValue([])
     const user = userEvent.setup()
     renderPage()
-    await user.click(await screen.findByRole('tab', { name: 'Concessions' }))
+    await user.click(await screen.findByRole('tab', { name: 'Discounts' }))
     await user.type(screen.getByRole('textbox', { name: /Find a student/ }), 'Asha')
     await user.click(await screen.findByRole('button', { name: /Asha Rao/ }))
     await user.click(screen.getByRole('button', { name: 'Add concession' }))
@@ -442,7 +448,7 @@ describe('Discounts', () => {
     finance.revokeConcession.mockResolvedValue(undefined)
     const user = userEvent.setup()
     renderPage()
-    await user.click(await screen.findByRole('tab', { name: 'Concessions' }))
+    await user.click(await screen.findByRole('tab', { name: 'Discounts' }))
     await user.type(screen.getByRole('textbox', { name: /Find a student/ }), 'Asha')
     await user.click(await screen.findByRole('button', { name: /Asha Rao/ }))
     await user.click(await screen.findByRole('button', { name: 'Remove' }))
@@ -470,6 +476,7 @@ describe('Optional fees', () => {
     finance.fetchLastYearFees.mockResolvedValue({ sessionName: null, lists: 0, copyable: 0 })
     finance.fetchAllConcessions.mockResolvedValue({ rows: [], totalGiven: '0.00', needCheck: 0 })
     finance.fetchOptionalCounts.mockResolvedValue({ 'h-9': 1 })
+    finance.fetchPlanSettings.mockResolvedValue({ allowed: ['MONTHLY'], defaultPlan: 'MONTHLY', billingMonths: 12 })
     finance.fetchOptionalTakers.mockResolvedValue({ feeHeadName: 'Transport fee', onClassFeeLists: 0,
       takers: [{ studentId: 's-1', name: 'Asha Rao', admissionNumber: 'ADM-0007' }] })
     vi.mocked(studentsApi.fetchStudents).mockResolvedValue({
@@ -523,6 +530,7 @@ describe('Payment plans', () => {
     finance.fetchLastYearFees.mockResolvedValue({ sessionName: null, lists: 0, copyable: 0 })
     finance.fetchAllConcessions.mockResolvedValue({ rows: [], totalGiven: '0.00', needCheck: 0 })
     finance.fetchOptionalCounts.mockResolvedValue({})
+    finance.fetchPlanSettings.mockResolvedValue({ allowed: ['MONTHLY'], defaultPlan: 'MONTHLY', billingMonths: 12 })
     finance.fetchPlanSettings.mockResolvedValue({ ...SETTINGS, allowed: [...SETTINGS.allowed] })
   })
 
@@ -555,7 +563,10 @@ describe('Payment plans', () => {
     const user = userEvent.setup()
     renderPage()
     await user.click(await screen.findByRole('tab', { name: 'Payment plans' }))
+    // Plain words beside Save (2026-12-07): a faded button only means nothing changed yet.
+    expect(await screen.findByText(/Nothing changed yet/)).toBeInTheDocument()
     await user.click(await screen.findByRole('checkbox', { name: /Yearly/ }))
+    expect(screen.getByText('Not saved yet')).toBeInTheDocument()
     const months = screen.getByRole('textbox', { name: /Billing months/ })
     await user.clear(months)
     await user.type(months, '11')
@@ -565,6 +576,23 @@ describe('Payment plans', () => {
       allowed: ['MONTHLY', 'TWO_TERMS'], defaultPlan: 'MONTHLY', billingMonths: 11, term1Due: '2026-06-15', term2Due: '2026-11-15',
     })
     expect(await screen.findByText('Payment plans saved.')).toBeInTheDocument()
+    expect(screen.getByText('Saved')).toBeInTheDocument()
+  })
+
+  it('Two terms without dates: the date boxes say so, Save waits, and the words say what is missing', async () => {
+    finance.fetchFeeStructures.mockResolvedValue([CLASS_5])
+    finance.fetchPlanSettings.mockResolvedValue({ allowed: ['MONTHLY'], defaultPlan: 'MONTHLY', billingMonths: 12, term1Due: null, term2Due: null })
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Payment plans' }))
+    await user.click(await screen.findByRole('checkbox', { name: /Two terms/ }))
+    expect(screen.getByText('Choose the Term 1 due date')).toBeInTheDocument()
+    expect(screen.getByText('Choose the Term 2 due date')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save plans' })).toBeDisabled()
+    expect(screen.getByText('Not saved yet: choose both term due dates first')).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/Term 1 due on/), '2026-06-15')
+    await user.type(screen.getByLabelText(/Term 2 due on/), '2026-11-15')
+    expect(screen.getByRole('button', { name: 'Save plans' })).toBeEnabled()
   })
 
   it('without fee setup rights the plans are read only', async () => {
