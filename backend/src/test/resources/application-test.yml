@@ -43,6 +43,10 @@ logging:
     org.flywaydb: WARN
 
 app:
+  # The public sign-up is closed in the app (owner, 2026-12-07); the older tests that register a school through it
+  # keep it open here. RegistrationClosedTest checks it is closed by default.
+  registration:
+    open: true
   # No background jobs in tests: a job firing mid-test would change the very
   # invoices a test is checking. Tests call the job's method directly.
   scheduling:

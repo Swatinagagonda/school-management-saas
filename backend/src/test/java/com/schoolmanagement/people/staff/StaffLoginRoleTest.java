@@ -87,12 +87,15 @@ class StaffLoginRoleTest {
 
     private Long schoolId;
     private Long founderId;
+    /** Since 2026-12-07 only the principal gives or changes the Principal or Admin role. */
+    private Long principalId;
     private StaffDetail teacher;
 
     @BeforeEach
     void setUp() {
         schoolId = newSchool();
         founderId = newUser(schoolId, "SCHOOL_ADMIN");
+        principalId = newUser(schoolId, "PRINCIPAL");
         signInAs(founderId);
         teacher = hire("Priya", "TEACHER");
     }
@@ -137,6 +140,10 @@ class StaffLoginRoleTest {
     @Test
     @DisplayName("the dropdown offers exactly the allow-list, most common first, named as the database names them")
     void grantable() {
+        // An admin no longer offers the Principal or Admin role (owner, 2026-12-07); the principal does.
+        assertThat(in(() -> roles.grantableRoles())).extracting(r -> r.code())
+                .containsExactly("TEACHER", "ACCOUNTANT", "OFFICE_CLERK", "STAFF");
+        signInAs(principalId);
         var list = in(() -> roles.grantableRoles());
         assertThat(list).extracting(r -> r.code())
                 .containsExactly("TEACHER", "ACCOUNTANT", "OFFICE_CLERK", "PRINCIPAL", "SCHOOL_ADMIN", "STAFF");
@@ -152,6 +159,7 @@ class StaffLoginRoleTest {
         assertRefused(teacher.id(), "PARENT", "cannot be given");
         assertRefused(teacher.id(), "TEACHER", "already");
 
+        signInAs(principalId);
         StaffDetail self = hire("Anil", "SCHOOL_ADMIN");
         signInAs(loginOf(self).getId());
         assertRefused(self.id(), "TEACHER", "your own role");
@@ -167,6 +175,7 @@ class StaffLoginRoleTest {
     @Test
     @DisplayName("the last school admin who can sign in cannot be demoted; a suspended admin does not count, a locked-out one does")
     void lastAdmin() {
+        signInAs(principalId);
         StaffDetail head = hire("Anil", "SCHOOL_ADMIN");
         setStatus(founderId, UserStatus.SUSPENDED);
 
@@ -180,13 +189,15 @@ class StaffLoginRoleTest {
     }
 
     @Test
-    @DisplayName("two admins demoting each other at the same moment: one wins, the school keeps an admin")
+    @DisplayName("the last two admins demoted at the same moment: one change wins, the school keeps an admin")
     void demotingEachOther() throws Exception {
+        // Since 2026-12-07 only the principal changes an admin's role, so the principal does both at once.
+        signInAs(principalId);
         StaffDetail anil = hire("Anil", "SCHOOL_ADMIN");
         StaffDetail bina = hire("Bina", "SCHOOL_ADMIN");
         setStatus(founderId, UserStatus.SUSPENDED);
-        Long anilUser = loginOf(anil).getId();
-        Long binaUser = loginOf(bina).getId();
+        Long anilUser = principalId;
+        Long binaUser = principalId;
 
         CountDownLatch start = new CountDownLatch(1);
         List<String> outcomes = Collections.synchronizedList(new ArrayList<>());
