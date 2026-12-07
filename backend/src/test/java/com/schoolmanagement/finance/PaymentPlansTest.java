@@ -312,7 +312,85 @@ class PaymentPlansTest {
                 .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
     }
 
+    @Test
+    @DisplayName("own plan (step 6): three typed parts on their dates, each exactly as typed, the year exactly paid")
+    void ownPlan() {
+        StudentDetail ravi = enrolled("Ravi", LocalDate.of(2024, 6, 1));
+        var view = as(() -> plans.choose(ravi.id(), new com.schoolmanagement.finance.dto.StudentPlan.Choice(FeePlan.OWN, List.of(
+                part("20000.00", "2026-05-10"), part("15000.00", "2026-08-10"), part("6500.07", "2026-12-10")))));
+        assertThat(view.plan()).isEqualTo(FeePlan.OWN);
+        assertThat(view.yearToPay()).isEqualTo("41500.07");
+        for (String month : TEN) {
+            generate(month);
+        }
+        assertThat(net(ravi, "2026-04")).isEqualByComparingTo("5000.00"); // the admission fee only
+        assertThat(net(ravi, "2026-05")).isEqualByComparingTo("20000.00");
+        assertThat(bill(ravi, "2026-05").dueDate()).isEqualTo(LocalDate.of(2026, 5, 10));
+        assertThat(bill(ravi, "2026-06")).isNull();
+        assertThat(net(ravi, "2026-08")).isEqualByComparingTo("15000.00");
+        assertThat(net(ravi, "2026-12")).isEqualByComparingTo("6500.07");
+    }
+
+    @Test
+    @DisplayName("own plan: the parts must match the year after discounts exactly, be in order one a month, inside the year")
+    void ownPlanRules() {
+        StudentDetail kiran = enrolled("Kiran", LocalDate.of(2024, 6, 1));
+        as(() -> setup.grantConcession(new ConcessionRequest(kiran.id(), tuition.id(), ConcessionType.PERCENTAGE,
+                new BigDecimal("10.00"), "Sibling discount", START, null, null)));
+        assertThat(as(() -> plans.studentPlan(kiran.id())).yearToPay()).isEqualTo("37350.06");
+        assertThatThrownBy(() -> own(kiran, part("30000.00", "2026-05-10"), part("7350.00", "2026-08-10")))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("must match exactly");
+        assertThatThrownBy(() -> own(kiran, part("30000.00", "2026-08-10"), part("7350.06", "2026-05-10")))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("in order");
+        assertThatThrownBy(() -> own(kiran, part("37350.06", "2027-06-10")))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("inside this school year");
+        own(kiran, part("30000.00", "2026-05-10"), part("7350.06", "2026-08-10"));
+        assertThat(as(() -> plans.studentPlan(kiran.id())).parts()).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("the plan is settled once a bill is made this year: changing it then is refused, so nothing is billed twice")
+    void settledOnceBilled() {
+        StudentDetail asha = enrolled("Asha", LocalDate.of(2024, 6, 1));
+        as(() -> plans.choose(asha.id(), new com.schoolmanagement.finance.dto.StudentPlan.Choice(FeePlan.YEARLY, null)));
+        generate("2026-04");
+        assertThat(as(() -> plans.studentPlan(asha.id())).settled()).isTrue();
+        assertThatThrownBy(() -> as(() -> plans.choose(asha.id(), new com.schoolmanagement.finance.dto.StudentPlan.Choice(FeePlan.MONTHLY, null))))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("cannot change now");
+    }
+
+    @Test
+    @DisplayName("a school plan must be one the school allows; an own plan is always possible")
+    void allowedPlans() {
+        as(() -> plans.update(new PlanSettings(Set.of(FeePlan.MONTHLY), FeePlan.MONTHLY, 10, null, null)));
+        StudentDetail dev = enrolled("Dev", LocalDate.of(2024, 6, 1));
+        assertThatThrownBy(() -> as(() -> plans.choose(dev.id(), new com.schoolmanagement.finance.dto.StudentPlan.Choice(FeePlan.YEARLY, null))))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("does not offer");
+        own(dev, part("41500.07", "2026-05-10"));
+        assertThat(as(() -> plans.studentPlan(dev.id())).plan()).isEqualTo(FeePlan.OWN);
+    }
+
+    @Test
+    @DisplayName("over the wire: the teacher cannot choose a plan; whoever collects fees can")
+    void whoChooses() throws Exception {
+        StudentDetail esha = enrolled("Esha", LocalDate.of(2024, 6, 1));
+        String body = "{\"plan\":\"YEARLY\"}";
+        String path = "/api/v1/fees/plans/students/" + esha.id();
+        mvc.perform(put(path).header("Authorization", token("TEACHER")).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(path).header("Authorization", token("ACCOUNTANT")).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+    }
+
     // =====================================================================
+
+    private static com.schoolmanagement.finance.dto.StudentPlan.Part part(String amount, String due) {
+        return new com.schoolmanagement.finance.dto.StudentPlan.Part(new BigDecimal(amount), LocalDate.parse(due));
+    }
+
+    private void own(StudentDetail student, com.schoolmanagement.finance.dto.StudentPlan.Part... parts) {
+        as(() -> plans.choose(student.id(), new com.schoolmanagement.finance.dto.StudentPlan.Choice(FeePlan.OWN, List.of(parts))));
+    }
 
     private void choose(StudentDetail student, FeePlan plan) {
         as(() -> {
