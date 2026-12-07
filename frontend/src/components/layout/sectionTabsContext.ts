@@ -12,6 +12,8 @@ export interface SectionTabsValue {
   /** The menu link's name, for the row's accessible name. */
   label: string
   tabs: NavPage[]
+  /** Steps in order: arrows between the tabs and a "Next" link at the page's foot (owner, 2026-12-07). */
+  ordered?: boolean
 }
 
 export const SectionTabsContext = createContext<SectionTabsValue | null>(null)

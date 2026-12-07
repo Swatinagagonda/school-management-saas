@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Columns3, FileSpreadsheet, FileText, Globe, KeyRound, Lock, Plus, Printer, Search, ShieldCheck, Table2, UserCog, UserX, Users,
+  Columns3, Eye, EyeOff, FileSpreadsheet, FileText, Globe, KeyRound, Lock, Plus, Printer, Search, ShieldCheck, Table2, UserCog, UserX, Users,
 } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError } from '@/api/client'
@@ -446,7 +446,7 @@ function AddAdminModal({ open, onClose, onAdded, queryKey, api, data }: {
             </label>
           )}
           <label className="block">
-            <span className="mb-1.5 block text-sm font-medium text-ink-900">Type</span>
+            <span className="mb-1.5 block text-sm font-medium text-ink-900">Type<span className="text-danger-600" aria-hidden="true"> *</span></span>
             <select value="ADMIN" onChange={() => undefined} className={FIELD}>
               <option value="ADMIN">Admin</option>
             </select>
@@ -538,6 +538,10 @@ function ResetPasswordModal({ admin, api, onClose }: { admin: AdminAccessAdmin; 
 const FIELD = 'h-10 w-full rounded-xl border border-ink-200 bg-white px-3.5 text-sm text-ink-900 outline-none transition-colors focus:border-brand-400 focus:ring-2 focus:ring-brand-100'
 
 /** A field as in the owner's video: a plain label, "(optional)" in grey, a rounded box. */
+/**
+ * One box. A box that must be filled shows a red star (owner, 2026-12-07); a password box has an eye to show or
+ * hide what was typed.
+ */
 function Field({ label, optional, type = 'text', value, onChange, autoComplete }: {
   label: string
   optional?: boolean
@@ -546,12 +550,27 @@ function Field({ label, optional, type = 'text', value, onChange, autoComplete }
   onChange: (value: string) => void
   autoComplete?: string
 }) {
+  const [visible, setVisible] = useState(false)
+  const password = type === 'password'
   return (
     <label className="block">
       <span className="mb-1.5 block text-sm font-medium text-ink-900">
-        {label}{optional && <span className="font-normal text-ink-500"> (optional)</span>}
+        {label}
+        {optional
+          ? <span className="font-normal text-ink-500"> (optional)</span>
+          : <span className="text-danger-600" aria-hidden="true"> *</span>}
       </span>
-      <input type={type} value={value} autoComplete={autoComplete} onChange={(e) => onChange(e.target.value)} className={FIELD} />
+      <span className="relative block">
+        <input type={password && visible ? 'text' : type} value={value} autoComplete={autoComplete}
+          onChange={(e) => onChange(e.target.value)} className={cn(FIELD, password && 'pr-11')} />
+        {password && (
+          <button type="button" onClick={() => setVisible((v) => !v)}
+            aria-label={visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+            className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-ink-500 hover:text-ink-800">
+            {visible ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+          </button>
+        )}
+      </span>
     </label>
   )
 }

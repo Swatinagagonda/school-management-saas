@@ -25,6 +25,7 @@ import { ErrorState, Skeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useToast } from '@/components/ui/ToastProvider'
 import { AdminAccessPanel } from '@/features/adminaccess/AdminAccessPage'
+import { PrincipalBox } from './PrincipalBox'
 import { day, daysWords, months, PHASE_LABELS, PHASE_TONES, rupees, whenTime } from './labels'
 
 /** Super Admin, one school (2026-11-07): its dates, the changes the Super Admin makes, notes, payments, history. */
@@ -97,6 +98,8 @@ export function PlatformSchoolPage() {
             )}
           </CardBody>
         </Card>
+        {/* The provider gives the school its principal (owner, 2026-12-07). */}
+        <PrincipalBox schoolId={id} />
         {/* The fallback for a school with no principal yet (owner, 2026-11-30): the same switches the principal has. */}
         <section aria-labelledby="platform-admin-access">
           <h2 id="platform-admin-access" className="text-base font-semibold text-ink-900">Admin access</h2>

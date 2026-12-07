@@ -100,6 +100,8 @@ export interface NavItem extends NavPage {
    * An item with tabs has no permission of its own: its tabs carry them.
    */
   tabs?: NavPage[]
+  /** The tabs are steps to follow in order (owner, 2026-12-07): arrows between them and "Next" at the page's foot. */
+  ordered?: boolean
 }
 
 export interface NavGroup {
@@ -251,7 +253,7 @@ export const NAV_GROUPS: NavGroup[] = [
       // Admin access (owner, 2026-11-30): the principal chooses which features each school admin may use.
       { label: 'Admin access', to: '/admin-access', icon: UserCog, permission: 'role:manage' },
       { label: 'AI', to: '/ai', icon: Sparkles, permission: 'ai:configure' },
-      tabbed('Settings', Settings, [
+      { ...tabbed('Settings', Settings, [
         { label: 'School profile', to: '/settings/school', icon: School, permission: 'school:read' },
         { label: 'Campuses', to: '/settings/campuses', icon: Building2, permission: 'school:read' },
         { label: 'Documents', to: '/settings/documents', icon: FileCheck2, permission: 'school:configure' },
@@ -261,7 +263,7 @@ export const NAV_GROUPS: NavGroup[] = [
         { label: 'Academic sessions', to: '/settings/sessions', icon: CalendarRange, permission: 'academics:manage' },
         { label: 'Parent alerts', to: '/settings/parent-alerts', icon: BellRing, permission: 'messaging:manage' },
         { label: 'Online payments', to: '/settings/online-payments', icon: CreditCard, permission: 'payment_gateway:manage' },
-      ]),
+      ]), ordered: true },
     ],
   },
   {

@@ -184,6 +184,47 @@ public class SchoolRegistrationService {
         return new DemoStart(schoolId, admin.getId(), admin.getUuid());
     }
 
+    /**
+     * A school the Super Admin adds (owner, 2026-12-07): on a trial, with its default campus and school year, and
+     * no account yet; the caller then makes its principal. The web address is made from the name. On any failure
+     * here the school is removed again.
+     */
+    public School createByPlatform(String schoolName, String email) {
+        // The same starting plan a school that registered itself got.
+        Plan plan = planRepository.findByCode("FREE")
+                .orElseThrow(() -> new IllegalStateException("The default plan is missing"));
+        String subdomain = uniqueSubdomain(schoolName);
+        School school = new School(schoolName.trim(), generateSchoolCode(subdomain), subdomain, plan);
+        school.setEmail(email.toLowerCase(Locale.ROOT));
+        school.setStatus(SchoolStatus.TRIAL);
+        school.setTrialEndsAt(Instant.now().plus(Duration.ofDays(platformSettings.current().getDefaultTrialDays())));
+        School saved = tenantBootstrap.createSchool(school);
+        try {
+            TenantContext.runAs(saved.getId(), () ->
+                    tenantBootstrap.createTenantDefaults(defaultCampus(schoolName.trim()), defaultSession()));
+        } catch (RuntimeException failure) {
+            tenantBootstrap.deleteSchool(saved.getId());
+            throw failure;
+        }
+        log.info("Super Admin added school {} ({})", saved.getId(), subdomain);
+        return saved;
+    }
+
+    /** "Green Valley School" as green-valley-school, with a number added when taken. */
+    private String uniqueSubdomain(String schoolName) {
+        String base = schoolName.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+        if (base.length() < 3) {
+            base = "school";
+        }
+        base = base.length() > 50 ? base.substring(0, 50).replaceAll("-+$", "") : base;
+        String candidate = base;
+        int n = 2;
+        while (schoolRepository.existsBySubdomainIgnoreCase(candidate)) {
+            candidate = base + "-" + n++;
+        }
+        return candidate;
+    }
+
     /** What the demo builder needs to carry on: the copy and its office account. */
     public record DemoStart(Long schoolId, Long adminId, UUID adminUuid) {
     }

@@ -172,3 +172,56 @@ export async function startDemoRebuild(): Promise<string> {
   const { data } = await apiClient.post<{ message: string }>('/platform/demo/rebuild')
   return data.message
 }
+
+/* ------------------------------------------------ principals (owner, 2026-12-07) */
+
+/** A principal's sign-in: name and phone for their staff record, the email and a password they change at first sign-in. */
+export interface NewPrincipal {
+  firstName: string
+  lastName: string
+  gender: 'MALE' | 'FEMALE' | 'OTHER'
+  phone: string
+  email: string
+  password: string
+}
+
+export interface PrincipalView {
+  id: string
+  name: string
+  email: string
+  canSignIn: boolean
+  mustChangePassword: boolean
+}
+
+export interface AddedSchool {
+  schoolId: string
+  schoolName: string
+  schoolCode: string
+  principal: PrincipalView
+}
+
+/** Adds a school with its principal; the principal then fills in the school and adds admins and staff. */
+export async function addSchool(schoolName: string, principal: NewPrincipal): Promise<AddedSchool> {
+  const { data } = await apiClient.post<AddedSchool>('/platform/schools', { schoolName, principal })
+  return data
+}
+
+export async function fetchPrincipals(schoolId: string): Promise<PrincipalView[]> {
+  const { data } = await apiClient.get<PrincipalView[]>(`/platform/schools/${schoolId}/principals`)
+  return data
+}
+
+export async function addPrincipal(schoolId: string, principal: NewPrincipal): Promise<PrincipalView> {
+  const { data } = await apiClient.post<PrincipalView>(`/platform/schools/${schoolId}/principals`, principal)
+  return data
+}
+
+export async function resetPrincipalPassword(schoolId: string, principalId: string, temporaryPassword: string): Promise<PrincipalView> {
+  const { data } = await apiClient.post<PrincipalView>(`/platform/schools/${schoolId}/principals/${principalId}/password`, { temporaryPassword })
+  return data
+}
+
+export async function setPrincipalSignIn(schoolId: string, principalId: string, on: boolean): Promise<PrincipalView> {
+  const { data } = await apiClient.put<PrincipalView>(`/platform/schools/${schoolId}/principals/${principalId}/sign-in`, { on })
+  return data
+}

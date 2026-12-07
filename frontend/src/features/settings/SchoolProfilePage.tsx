@@ -15,6 +15,7 @@ import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { setMoneyCurrency } from '@/features/finance/money'
 import { useSaved } from '@/lib/useSaved'
+import { SaveStatus } from '@/components/ui/SaveStatus'
 import { SchoolLogoCard } from './SchoolLogoCard'
 import { SchoolSignatureCard } from './SchoolSignatureCard'
 
@@ -309,7 +310,9 @@ export function SchoolProfilePage() {
           </CardBody>
         </Card>
 
-        <div className="flex justify-end gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {/* Plain words beside Save (owner, 2026-12-07): the message at the top is out of sight down here. */}
+          <SaveStatus changed={isDirty} saved={saved} />
           <Button type="submit" isLoading={isSubmitting} disabled={!isDirty} saved={button.saved}>
             Save changes
           </Button>

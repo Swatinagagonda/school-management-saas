@@ -12,7 +12,7 @@ import { ErrorState, TableSkeleton } from '@/components/ui/States'
 import { useToast } from '@/components/ui/ToastProvider'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
-import { SaveStatus } from './SaveStatus'
+import { SaveStatus } from '@/components/ui/SaveStatus'
 
 const PLAN_LABELS: Record<Exclude<FeePlan, 'OWN'>, { label: string; hint: string }> = {
   MONTHLY: { label: 'Monthly', hint: 'The year in equal parts, one a month' },

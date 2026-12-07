@@ -64,8 +64,8 @@ export function LoginPage() {
           </p>
           <p className="text-ink-500">
             New school?{' '}
-            <Link to="/register" className="font-medium text-brand-700 hover:text-brand-800">
-              Register your school
+            <Link to="/#contact" className="font-medium text-brand-700 hover:text-brand-800">
+              Contact us
             </Link>
           </p>
         </div>

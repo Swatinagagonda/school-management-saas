@@ -26,18 +26,36 @@ public class SchoolRegistrationController {
 
     private final SchoolRegistrationService registrationService;
     private final SignInLimits limits;
+    /**
+     * Closed by default (owner, 2026-12-07, "a"): the provider adds schools and their principals from Super Admin.
+     * {@code app.registration.open=true} opens it again, as the test profile does for the older tests.
+     */
+    private final boolean open;
 
-    public SchoolRegistrationController(SchoolRegistrationService registrationService, SignInLimits limits) {
+    public SchoolRegistrationController(SchoolRegistrationService registrationService, SignInLimits limits,
+                                        @org.springframework.beans.factory.annotation.Value("${app.registration.open:false}") boolean open) {
         this.registrationService = registrationService;
         this.limits = limits;
+        this.open = open;
     }
 
     @PostMapping("/register-school")
     @Operation(summary = "Create a school, its first administrator, a default campus and session")
     public ResponseEntity<RegisterSchoolResponse> register(
             @Valid @RequestBody RegisterSchoolRequest request, HttpServletRequest http) {
+        if (!open) {
+            throw new RegistrationClosed();
+        }
         // Per address (review pass 2, finding 2); a daily cap is planned before launch.
         limits.registration(http);
         return ResponseEntity.status(201).body(registrationService.register(request));
+    }
+
+    /** 403: schools are added by the provider (owner, 2026-12-07). */
+    static class RegistrationClosed extends com.schoolmanagement.common.error.ApiException {
+        RegistrationClosed() {
+            super(org.springframework.http.HttpStatus.FORBIDDEN, com.schoolmanagement.common.error.ErrorCode.ACCESS_DENIED,
+                    "New schools are added by EasyFlowSchool. Please contact us to get started.");
+        }
     }
 }

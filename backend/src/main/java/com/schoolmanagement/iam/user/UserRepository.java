@@ -53,6 +53,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByUuid(UUID uuid);
 
+    /** A school's accounts holding one role, active or not (the Super Admin's principal list, 2026-12-07). */
+    @org.springframework.data.jpa.repository.Query("SELECT DISTINCT u FROM User u JOIN u.roles r "
+            + "WHERE u.schoolId = :schoolId AND r.code = :roleCode ORDER BY u.firstName")
+    java.util.List<User> findBySchoolIdAndRoleCode(@org.springframework.data.repository.query.Param("schoolId") Long schoolId,
+                                                   @org.springframework.data.repository.query.Param("roleCode") String roleCode);
+
     /** The school's admin accounts (the system School admin role), by name: for the principal's Admin access page. */
     @Query("SELECT DISTINCT u FROM User u JOIN u.roles r WHERE u.schoolId = :schoolId "
             + "AND r.schoolId IS NULL AND r.code = 'SCHOOL_ADMIN' ORDER BY u.firstName, u.lastName, u.id")
