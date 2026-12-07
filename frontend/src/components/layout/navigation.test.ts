@@ -212,3 +212,20 @@ describe('My leave in the menu', () => {
     }
   })
 })
+
+/** Leave requests (owner, 2026-12-07, b): the principal decides; an admin only in a school with no principal. */
+describe('Leave requests in the menu', () => {
+  const labels = (perms: string[], roles: string[], decidesLeave: boolean) =>
+    visibleGroups((p) => perms.includes(p), true, roles, decidesLeave).flatMap((g) => g.items).map((i) => i.label)
+
+  it('an admin with Approve leave sees it only where there is no principal', () => {
+    const admin = ['leave:approve', 'attendance:mark', 'attendance:read']
+    expect(labels(admin, ['SCHOOL_ADMIN'], false)).not.toContain('Leave requests')
+    expect(labels(admin, ['SCHOOL_ADMIN'], true)).toContain('Leave requests')
+  })
+
+  it('the principal and a class teacher keep it', () => {
+    expect(labels(ROLE_PERMISSIONS.PRINCIPAL!.concat('leave:approve'), ['PRINCIPAL'], true)).toContain('Leave requests')
+    expect(labels(ROLE_PERMISSIONS.TEACHER!, ['TEACHER'], false)).toContain('Leave requests')
+  })
+})

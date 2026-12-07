@@ -449,6 +449,87 @@ class LeaveTest {
     }
 
     @Nested
+    @DisplayName("Principal away (owner, 2026-12-07)")
+    class PrincipalAwayButton {
+
+        @Autowired private PrincipalAway away;
+
+        private Person usha;
+        private Long office;
+        private Person ravi;
+
+        /** A school with a principal who has a staff record, an admin who approves leave, and a teacher. */
+        @BeforeEach
+        void school() {
+            schoolId = newSchool("Away");
+            // Every day a school day, so "today" can be marked whichever day the suite runs.
+            in(schoolId, () -> calendar.updateSettings(new com.schoolmanagement.attendance.dto.AttendanceSettingsRequest(
+                    java.util.EnumSet.allOf(DayOfWeek.class), new BigDecimal("75.00"), false, false)));
+            usha = staffWithLogin("Usha", StaffType.TEACHING, "PRINCIPAL");
+            office = user(schoolId, "SCHOOL_ADMIN", "Office");
+            ravi = staffWithLogin("Ravi", StaffType.TEACHING, "TEACHER");
+        }
+
+        @Test
+        @DisplayName("the principal marks themself away: the admin decides and is told; back, and the principal decides again")
+        void awayAndBack() throws Exception {
+            as(usha.userId(), () -> away.markAway(today.plusDays(3)));
+            PrincipalAway.Status status = as(ravi.userId(), () -> away.status());
+            assertThat(status.away()).isTrue();
+            assertThat(status.until()).isEqualTo(today.plusDays(3));
+            // Kept as "Leave" days in the principal's staff attendance.
+            assertThat(day(usha, today).getStatus()).isEqualTo(StaffAttendanceStatus.LEAVE);
+            assertThat(day(usha, today).getRemarks()).isEqualTo(PrincipalAway.REMARK);
+
+            LeaveDetail asked = ask(ravi, LeaveType.CASUAL, monday, monday);
+            assertThat(inbox(office)).contains(NotificationType.LEAVE);
+            mvc.perform(get("/api/v1/auth/me").header("Authorization", token(office)))
+                    .andExpect(jsonPath("$.decidesLeave").value(true));
+            mvc.perform(get("/api/v1/leave/requests").header("Authorization", token(office)))
+                    .andExpect(jsonPath("$.length()").value(1));
+
+            as(usha.userId(), () -> away.back());
+            assertThat(as(ravi.userId(), () -> away.status()).away()).isFalse();
+            assertThat(day(usha, today)).isNull();
+            mvc.perform(post("/api/v1/leave/requests/{id}/approve", asked.summary().id()).header("Authorization", token(office)))
+                    .andExpect(status().isNotFound());
+            mvc.perform(post("/api/v1/leave/requests/{id}/approve", asked.summary().id()).header("Authorization", token(usha.userId())))
+                    .andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("an admin who approves leave may mark the principal away; a teacher may not")
+        void whoMay() throws Exception {
+            String body = "{\"until\":\"%s\"}".formatted(today.plusDays(1));
+            mvc.perform(post("/api/v1/leave/principal-away").header("Authorization", token(ravi.userId()))
+                    .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+            mvc.perform(post("/api/v1/leave/principal-away").header("Authorization", token(office))
+                    .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.away").value(true));
+            mvc.perform(get("/api/v1/leave/principal-away").header("Authorization", token(ravi.userId())))
+                    .andExpect(jsonPath("$.away").value(true)).andExpect(jsonPath("$.canChange").value(false));
+        }
+
+        @Test
+        @DisplayName("two principals: one away and one here, the one here decides; the admin still does not")
+        void twoPrincipals() {
+            Person second = staffWithLogin("Lata", StaffType.TEACHING, "PRINCIPAL");
+            as(usha.userId(), () -> away.markAway(today.plusDays(2)));
+            assertThat(as(ravi.userId(), () -> away.status()).away()).isFalse();
+            assertThat(in(schoolId, () -> away.principalsHere(schoolId))).containsExactly(second.userId());
+        }
+
+        @Test
+        @DisplayName("a principal with no staff record cannot be marked away: add them under Teachers & staff first")
+        void needsStaffRecord() {
+            schoolId = newSchool("NoRecord");
+            Long bare = user(schoolId, "PRINCIPAL", "Asha");
+            assertThatThrownBy(() -> as(bare, () -> away.markAway(today)))
+                    .hasMessageContaining("Add the principal under Teachers & staff first");
+        }
+    }
+
+    @Nested
     @DisplayName("Who sees what")
     class Access {
 
@@ -512,6 +593,39 @@ class LeaveTest {
                     .contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().is2xxSuccessful());
             mvc.perform(post("/api/v1/leave/{id}/cancel", kavithas.summary().id()).header("Authorization", token(kavitha.userId())))
+                    .andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("the principal decides (owner, 2026-12-07, b): an admin in a school with a principal sees no list and cannot approve")
+        void principalDecides() throws Exception {
+            LeaveDetail asked = ask(kavitha, LeaveType.CASUAL, monday, monday);
+            Long office = user(schoolId, "SCHOOL_ADMIN", "Office");
+            mvc.perform(get("/api/v1/leave/requests").header("Authorization", token(office)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+            mvc.perform(post("/api/v1/leave/requests/{id}/approve", asked.summary().id()).header("Authorization", token(office)))
+                    .andExpect(status().isNotFound());
+            mvc.perform(get("/api/v1/auth/me").header("Authorization", token(office)))
+                    .andExpect(jsonPath("$.decidesLeave").value(false));
+            mvc.perform(get("/api/v1/auth/me").header("Authorization", token(principal)))
+                    .andExpect(jsonPath("$.decidesLeave").value(true));
+            // The principal still decides it.
+            mvc.perform(post("/api/v1/leave/requests/{id}/approve", asked.summary().id()).header("Authorization", token(principal)))
+                    .andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("a school with no principal: the admin decides staff leave, as in a village school run by one admin")
+        void adminWithoutPrincipal() throws Exception {
+            schoolId = newSchool("NoHead");
+            Long office = user(schoolId, "SCHOOL_ADMIN", "Office");
+            Person ravi = staffWithLogin("Ravi", StaffType.TEACHING, "TEACHER");
+            LeaveDetail asked = ask(ravi, LeaveType.CASUAL, monday, monday);
+            mvc.perform(get("/api/v1/auth/me").header("Authorization", token(office)))
+                    .andExpect(jsonPath("$.decidesLeave").value(true));
+            mvc.perform(get("/api/v1/leave/requests").header("Authorization", token(office)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+            mvc.perform(post("/api/v1/leave/requests/{id}/approve", asked.summary().id()).header("Authorization", token(office)))
                     .andExpect(status().isOk());
         }
 

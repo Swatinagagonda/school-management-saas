@@ -315,6 +315,21 @@ class StudentLeaveTest {
             LeaveDetail asked = ask(LeaveType.FAMILY, monday, monday);
             assertThat(waitingFor(principal)).extracting(LeaveSummary::id).containsExactly(asked.summary().id());
         }
+
+        @Test
+        @DisplayName("no class teacher, a principal in the school: an admin with Approve leave does not decide it (owner, 2026-12-07, b)")
+        void notTheAdmin() {
+            fixture.as(school, () -> academics.updateSection(school.sectionA().id(), new SectionRequest("A", 40, null)));
+            LeaveDetail asked = ask(LeaveType.FAMILY, monday, monday);
+            Long admin = fixture.accountWithRoles(school, roles.findSystemRoleByCode("SCHOOL_ADMIN").orElseThrow());
+            fixture.as(school, () -> {
+                context.getBean(com.schoolmanagement.iam.access.AdminAccessService.class).grantEverything(admin);
+                return null;
+            });
+            assertThat(waitingFor(admin)).isEmpty();
+            assertThatThrownBy(() -> as(admin, () -> leave.approve(asked.summary().id())))
+                    .isInstanceOf(com.schoolmanagement.common.error.ResourceNotFoundException.class);
+        }
     }
 
     @Nested
