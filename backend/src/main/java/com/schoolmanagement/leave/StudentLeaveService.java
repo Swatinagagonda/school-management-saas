@@ -97,6 +97,8 @@ public class StudentLeaveService implements StudentLeaveCalendar {
     private final CurrentUser currentUser;
     private final SchoolClock clock;
     private final ApplicationEventPublisher events;
+    /** Who decides when the class teacher is away (owner, 2026-12-07): the principal; an admin only where there is none. */
+    private final LeaveDecider decider;
 
     public StudentLeaveService(LeaveRequestRepository requests,
                                PortalAccessResolver portal,
@@ -109,7 +111,8 @@ public class StudentLeaveService implements StudentLeaveCalendar {
                                UserRepository users,
                                CurrentUser currentUser,
                                SchoolClock clock,
-                               ApplicationEventPublisher events) {
+                               ApplicationEventPublisher events,
+                               LeaveDecider decider) {
         this.requests = requests;
         this.portal = portal;
         this.enrollments = enrollments;
@@ -122,6 +125,7 @@ public class StudentLeaveService implements StudentLeaveCalendar {
         this.currentUser = currentUser;
         this.clock = clock;
         this.events = events;
+        this.decider = decider;
     }
 
     // =====================================================================
@@ -363,7 +367,7 @@ public class StudentLeaveService implements StudentLeaveCalendar {
         Long me = currentUser.id();
         return teacher != null
                 ? me != null && me.equals(teacher.getUser().getId())
-                : currentUser.has("leave:approve");
+                : decider.decidesSchoolLeave();
     }
 
     /** Whether the signed-in person may look at it: its class teacher, or anyone who decides staff leave. */
@@ -371,7 +375,7 @@ public class StudentLeaveService implements StudentLeaveCalendar {
         Section section = request.getSection();
         boolean myClass = me != null && section != null && section.getClassTeacher() != null
                 && section.getClassTeacher().getId().equals(me.getId());
-        return myClass || currentUser.has("leave:approve");
+        return myClass || decider.decidesSchoolLeave();
     }
 
     private boolean askedByMe(LeaveRequest request) {

@@ -70,10 +70,14 @@ public class AudienceResolver {
 
     private final AudienceRepository audiences;
     private final AcademicSessionRepository sessions;
+    /** "Principal away" (owner, 2026-12-07): leave notices go to the admins while every principal is away. */
+    private final com.schoolmanagement.leave.PrincipalAway principalAway;
 
-    public AudienceResolver(AudienceRepository audiences, AcademicSessionRepository sessions) {
+    public AudienceResolver(AudienceRepository audiences, AcademicSessionRepository sessions,
+                            com.schoolmanagement.leave.PrincipalAway principalAway) {
         this.audiences = audiences;
         this.sessions = sessions;
+        this.principalAway = principalAway;
     }
 
     // =====================================================================
@@ -142,7 +146,7 @@ public class AudienceResolver {
      */
     public Audience leaveDeciders(Long requesterUserId) {
         Long schoolId = TenantContext.require();
-        List<Long> principals = audiences.findActiveUserIdsWithRole(schoolId, "PRINCIPAL").stream()
+        List<Long> principals = principalAway.principalsHere(schoolId).stream()
                 .filter(id -> !id.equals(requesterUserId)).toList();
         List<Long> deciders = !principals.isEmpty() ? principals
                 : audiences.findActiveUserIdsWithRole(schoolId, "SCHOOL_ADMIN").stream()

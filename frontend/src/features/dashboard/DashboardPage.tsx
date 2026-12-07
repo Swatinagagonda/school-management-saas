@@ -62,6 +62,7 @@ import { cn } from '@/lib/cn'
 import { MonthBars, Ring } from './charts'
 import { ClassTable } from './ClassTable'
 import { dayMonth, showDate } from '@/lib/dates'
+import { PrincipalAwayLine } from './PrincipalAwayLine'
 
 /** Today in the browser's own calendar, as the API's yyyy-MM-dd. */
 function localDate(date = new Date()): string {
@@ -641,6 +642,8 @@ export function DashboardPage() {
           </div>
         </div>
       </section>
+      {/* "Principal away": one quiet line, not a banner (owner, 2026-12-07). */}
+      <PrincipalAwayLine />
 
       {admin.isError && (
         <Alert tone="danger" className="mb-4" title="Could not load school summary">

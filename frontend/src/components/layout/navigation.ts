@@ -85,6 +85,11 @@ export interface NavPage {
   /** Hidden from these roles even with the permission: the principal has no "My leave" (owner, 2026-12-07). */
   notForRoles?: string[]
   /**
+   * Leave requests (owner, 2026-12-07, option b): the principal decides the school's leave, so a school admin sees
+   * this only in a school with no principal (the server says so as decidesLeave). Class teachers keep it.
+   */
+  adminOnlyIfDecidingLeave?: boolean
+  /**
    * Another label for a caller WITHOUT this permission (2026-11-19): a teacher has no staff:read, so
    * the Teacher timetable tab shows them their own week and reads "My timetable".
    */
@@ -136,7 +141,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Dashboard', to: '/', icon: LayoutDashboard },
       // Staff leave for whoever decides it; student leave for class teachers (and the principal while one is away).
-      { label: 'Leave requests', to: '/leave/requests', icon: CalendarOff, anyPermission: ['leave:approve', 'attendance:mark'], count: 'pendingLeave' },
+      { label: 'Leave requests', to: '/leave/requests', icon: CalendarOff, anyPermission: ['leave:approve', 'attendance:mark'], count: 'pendingLeave', adminOnlyIfDecidingLeave: true },
       { label: 'My leave', to: '/leave/mine', icon: CalendarPlus, permission: 'leave:request', staffMemberOnly: true, notForRoles: ['PRINCIPAL'] },
     ],
   },
@@ -273,17 +278,20 @@ export const NAV_GROUPS: NavGroup[] = [
 ]
 
 /** Whether this caller may see this screen. */
-function allowed(page: NavPage, can: (permission: string) => boolean, staffMember: boolean, roles: string[]): boolean {
+function allowed(page: NavPage, can: (permission: string) => boolean, staffMember: boolean, roles: string[],
+  decidesLeave: boolean): boolean {
+  const adminOnly = roles.includes('SCHOOL_ADMIN') && !roles.includes('PRINCIPAL')
   return (!page.staffMemberOnly || staffMember) &&
     !(page.notForRoles ?? []).some((role) => roles.includes(role)) &&
+    !(page.adminOnlyIfDecidingLeave && adminOnly && !decidesLeave) &&
     (page.anyPermission ? page.anyPermission.some((p) => can(p)) : !page.permission || can(page.permission))
 }
 
 /** The tabs of an item this caller may see; empty for an item without tabs. */
 export function visibleTabs(item: NavItem, can: (permission: string) => boolean, staffMember = false,
-  roles: string[] = []): NavPage[] {
+  roles: string[] = [], decidesLeave = true): NavPage[] {
   return (item.tabs ?? [])
-    .filter((tab) => allowed(tab, can, staffMember, roles))
+    .filter((tab) => allowed(tab, can, staffMember, roles, decidesLeave))
     .map((tab) => (tab.labelWithout && !can(tab.labelWithout.permission) ? { ...tab, label: tab.labelWithout.label } : tab))
 }
 
@@ -311,12 +319,13 @@ export const PLATFORM_GROUPS: NavGroup[] = [
   },
 ]
 
-export function visibleGroups(can: (permission: string) => boolean, staffMember = false, roles: string[] = []): NavGroup[] {
+export function visibleGroups(can: (permission: string) => boolean, staffMember = false, roles: string[] = [],
+  decidesLeave = true): NavGroup[] {
   return NAV_GROUPS.map((group) => ({
     ...group,
     items: group.items.flatMap((item): NavItem[] => {
-      if (!item.tabs) return allowed(item, can, staffMember, roles) ? [item] : []
-      const tabs = visibleTabs(item, can, staffMember, roles)
+      if (!item.tabs) return allowed(item, can, staffMember, roles, decidesLeave) ? [item] : []
+      const tabs = visibleTabs(item, can, staffMember, roles, decidesLeave)
       return tabs.length === 0 ? [] : [{ ...item, to: tabs[0]!.to, tabs }]
     }),
   })).filter((group) => group.items.length > 0)

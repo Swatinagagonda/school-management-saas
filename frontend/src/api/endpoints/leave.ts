@@ -111,3 +111,26 @@ export async function cancelChildLeave(childId: string, leaveId: string): Promis
   const { data } = await apiClient.post<LeaveDetail>(`/portal/children/${childId}/leave/${leaveId}/cancel`)
   return data
 }
+
+/** "Principal away" (owner, 2026-12-07): while every principal is away, the office decides leave. */
+export interface PrincipalAwayStatus {
+  away: boolean
+  until: string | null
+  canChange: boolean
+  principalHasStaffRecord: boolean
+}
+
+export async function fetchPrincipalAway(): Promise<PrincipalAwayStatus> {
+  const { data } = await apiClient.get<PrincipalAwayStatus>('/leave/principal-away')
+  return data
+}
+
+export async function markPrincipalAway(until: string): Promise<PrincipalAwayStatus> {
+  const { data } = await apiClient.post<PrincipalAwayStatus>('/leave/principal-away', { until })
+  return data
+}
+
+export async function principalBack(): Promise<PrincipalAwayStatus> {
+  const { data } = await apiClient.delete<PrincipalAwayStatus>('/leave/principal-away')
+  return data
+}

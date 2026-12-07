@@ -45,6 +45,11 @@ public record AuthenticatedUserResponse(
          * "Admin of" one campus (2026-12-01): the campus a branch admin is limited to, so the app fixes the campus
          * picker to it. Null for everyone who sees every campus.
          */
-        UUID campusId
+        UUID campusId,
+        /**
+         * Decides the school's leave (owner, 2026-12-07): the principal, or an admin in a school with no principal.
+         * The menu shows "Leave requests" to an admin only then.
+         */
+        boolean decidesLeave
 ) {
 }
