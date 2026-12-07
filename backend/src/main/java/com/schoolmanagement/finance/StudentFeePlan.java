@@ -10,6 +10,9 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Table;
 import java.util.UUID;
 
@@ -32,6 +35,11 @@ public class StudentFeePlan extends TenantAware {
     @Enumerated(EnumType.STRING)
     @Column(name = "plan", nullable = false, length = 20)
     private FeePlan plan;
+
+    /** An own plan's parts, in order (step 6); empty for the school's plans. */
+    @OneToMany(mappedBy = "plan", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("partNo ASC")
+    private java.util.List<StudentFeePlanPart> parts = new java.util.ArrayList<>();
 
     protected StudentFeePlan() {
         // Required by JPA.
@@ -57,5 +65,15 @@ public class StudentFeePlan extends TenantAware {
 
     public void setPlan(FeePlan plan) {
         this.plan = plan;
+    }
+
+    public java.util.List<StudentFeePlanPart> getParts() {
+        return parts;
+    }
+
+    /** Replaces the own plan's parts; none for the school's plans. */
+    public void setParts(java.util.List<StudentFeePlanPart> newParts) {
+        parts.clear();
+        parts.addAll(newParts);
     }
 }

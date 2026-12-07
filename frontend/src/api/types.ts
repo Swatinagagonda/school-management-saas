@@ -905,6 +905,19 @@ export interface FeeStructureRequest {
 /** A payment plan for class fee lists of yearly amounts (owner, 2026-12-07). */
 export type FeePlan = 'MONTHLY' | 'TWO_TERMS' | 'YEARLY' | 'OWN'
 
+/** One student's plan (owner, 2026-12-07): the plan in force, the year to pay, an own plan's parts. */
+export interface StudentPlanView {
+  plan: FeePlan
+  /** False: the school's default, not chosen yet. */
+  chosen: boolean
+  allowed: FeePlan[]
+  /** The year after discounts (months left for a mid-year joiner); null when the class fees are not yearly. */
+  yearToPay: string | null
+  parts: { amount: string; dueDate: string }[]
+  /** A bill was made this school year: the plan can no longer change. */
+  settled: boolean
+}
+
 /** The school's plans: allowed, the default, billing months, the two term dates. */
 export interface PlanSettings {
   allowed: FeePlan[]

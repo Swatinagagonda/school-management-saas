@@ -14,6 +14,7 @@ import type {
   ConcessionList,
   OptionalFeeTakers,
   PlanSettings,
+  StudentPlanView,
   ReceiptPrint,
   VoucherSheet,
   ConcessionResponse,
@@ -126,6 +127,19 @@ export async function fetchPlanSettings(): Promise<PlanSettings> {
 
 export async function updatePlanSettings(payload: PlanSettings): Promise<PlanSettings> {
   const { data } = await apiClient.put<PlanSettings>('/fees/plans/settings', payload)
+  return data
+}
+
+/** A student's payment plan (owner, 2026-12-07). */
+export async function fetchStudentPlan(studentId: string): Promise<StudentPlanView> {
+  const { data } = await apiClient.get<StudentPlanView>(`/fees/plans/students/${studentId}`)
+  return data
+}
+
+/** Chooses a student's plan: a school plan, or an own plan whose parts add up to the year exactly. */
+export async function chooseStudentPlan(studentId: string, plan: string,
+  parts?: { amount: string; dueDate: string }[]): Promise<StudentPlanView> {
+  const { data } = await apiClient.put<StudentPlanView>(`/fees/plans/students/${studentId}`, { plan, parts })
   return data
 }
 

@@ -1,0 +1,111 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Plus, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { chooseStudentPlan, fetchStudentPlan } from '@/api/endpoints/finance'
+import type { FeePlan } from '@/api/types'
+import { Alert } from '@/components/ui/Alert'
+import { Button } from '@/components/ui/Button'
+import { Card, CardBody, CardHeader } from '@/components/ui/Card'
+import { fieldStyles } from '@/components/ui/fieldStyles'
+import { formatMoney } from '@/features/finance/money'
+import { paiseToAmount, splitPaise } from '@/features/finance/setup/planSplit'
+import { errorText } from '../useStudentPdfs'
+
+const LABELS: Record<FeePlan, string> = {
+  MONTHLY: 'Monthly',
+  TWO_TERMS: 'Two terms',
+  YEARLY: 'Yearly',
+  OWN: 'Own plan (type the parts)',
+}
+
+type Row = { amount: string; dueDate: string }
+
+/**
+ * How this family pays the year (owner, 2026-12-07, steps 6 and 7): one of the school's plans, or an own plan
+ * typed for them (amounts and due dates that add up exactly to the year to pay). Shown only when the class fees
+ * are yearly amounts and nothing was billed yet; the first bill then follows the plan.
+ */
+export function StudentPlanPicker({ studentId }: { studentId: string }) {
+  const queryClient = useQueryClient()
+  const view = useQuery({ queryKey: ['students', studentId, 'plan'], queryFn: () => fetchStudentPlan(studentId), retry: false })
+  const [plan, setPlan] = useState<FeePlan | null>(null)
+  const [rows, setRows] = useState<Row[]>([{ amount: '', dueDate: '' }, { amount: '', dueDate: '' }])
+  const [problem, setProblem] = useState<string | null>(null)
+  const save = useMutation({
+    mutationFn: (p: FeePlan) => chooseStudentPlan(studentId, p, p === 'OWN' ? rows.map((r) => ({ amount: r.amount.trim(), dueDate: r.dueDate })) : undefined),
+    onSuccess: () => {
+      setProblem(null)
+      setPlan(null)
+      void queryClient.invalidateQueries({ queryKey: ['students', studentId] })
+    },
+    onError: (err) => setProblem(errorText(err, 'Could not save the plan.')),
+  })
+
+  const v = view.data
+  if (!v || v.yearToPay === null || v.settled) return null
+  const chosen = plan ?? v.plan
+  const options: FeePlan[] = [...v.allowed.filter((p) => p !== 'OWN'), 'OWN']
+  const year = v.yearToPay
+  const typedPaise = rows.reduce((sum, r) => sum + (/^\d+(\.\d{1,2})?$/.test(r.amount.trim()) ? splitPaise(r.amount.trim(), 1)[0]! : 0), 0)
+  const yearPaise = splitPaise(year, 1)[0]!
+  const left = yearPaise - typedPaise
+
+  return (
+    <Card>
+      <CardHeader title="How the family pays" description={`The year to pay is ${formatMoney(year)}, after discounts.`} />
+      <CardBody className="space-y-4">
+        {problem && <Alert tone="danger">{problem}</Alert>}
+        <div role="radiogroup" aria-label="Payment plan" className="grid gap-2 sm:grid-cols-2">
+          {options.map((p) => (
+            <label key={p} className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${chosen === p ? 'border-brand-500 bg-brand-50' : 'border-ink-200'}`}>
+              <input type="radio" name="plan" checked={chosen === p} onChange={() => setPlan(p)} />
+              {LABELS[p]}{!v.chosen && v.plan === p && <span className="text-xs text-ink-500">(school default)</span>}
+            </label>
+          ))}
+        </div>
+
+        {chosen === 'OWN' && (
+          <div className="space-y-2">
+            {rows.map((row, i) => (
+              <div key={i} className="flex flex-wrap items-end gap-2">
+                <label className="block text-sm font-medium text-ink-700">
+                  Part {i + 1} amount
+                  <input className={`${fieldStyles} mt-1`} inputMode="decimal" value={row.amount}
+                    onChange={(e) => setRows(rows.map((r, j) => (j === i ? { ...r, amount: e.target.value } : r)))} />
+                </label>
+                <label className="block text-sm font-medium text-ink-700">
+                  Part {i + 1} due on
+                  <input type="date" className={`${fieldStyles} mt-1`} value={row.dueDate}
+                    onChange={(e) => setRows(rows.map((r, j) => (j === i ? { ...r, dueDate: e.target.value } : r)))} />
+                </label>
+                {rows.length > 1 && (
+                  <Button size="sm" variant="ghost" aria-label={`Remove part ${i + 1}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}
+                    leftIcon={<Trash2 className="size-4" aria-hidden="true" />}>Remove</Button>
+                )}
+              </div>
+            ))}
+            <div className="flex flex-wrap items-center gap-3">
+              {rows.length < 12 && (
+                <Button size="sm" variant="secondary" onClick={() => setRows([...rows, { amount: '', dueDate: '' }])}
+                  leftIcon={<Plus className="size-4" aria-hidden="true" />}>Add a part</Button>
+              )}
+              <Button size="sm" variant="ghost" onClick={() => {
+                // Equal parts of the year, the leftover paise in the last.
+                const each = splitPaise(year, rows.length)
+                setRows(rows.map((r, j) => ({ ...r, amount: paiseToAmount(each[j]!) })))
+              }}>Split equally</Button>
+              <span className={`text-sm ${left === 0 ? 'text-success-700' : 'text-warning-700'}`}>
+                {left === 0 ? 'Adds up to the year exactly.' : `${formatMoney(paiseToAmount(Math.abs(left)))} ${left > 0 ? 'still to place' : 'too much'}.`}
+              </span>
+            </div>
+          </div>
+        )}
+
+        <Button onClick={() => save.mutate(chosen)} isLoading={save.isPending}
+          disabled={chosen === 'OWN' && (left !== 0 || rows.some((r) => !r.dueDate))}>
+          {v.chosen && plan === null ? 'Plan saved' : `Use ${LABELS[chosen].replace(' (type the parts)', '')}`}
+        </Button>
+      </CardBody>
+    </Card>
+  )
+}

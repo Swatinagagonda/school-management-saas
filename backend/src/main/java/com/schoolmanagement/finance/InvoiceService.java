@@ -222,7 +222,7 @@ public class InvoiceService {
         Set<String> taking = optionalChoices(cohort.stream().map(e -> e.getStudent().getId()).toList(), session);
         // Payment plans for yearly-amount lists, loaded once (owner, 2026-12-07).
         FeeSettings plans = feeSettings.findFirstByOrderByIdAsc().orElseGet(FeeSettings::new);
-        Map<Long, FeePlan> planOf = plansOf(cohort.stream().map(e -> e.getStudent().getId()).toList(), session);
+        Map<Long, StudentFeePlan> planOf = plansOf(cohort.stream().map(e -> e.getStudent().getId()).toList(), session);
 
         // Structures and their items, also loaded once per run.
         Map<String, List<FeeStructureItem>> itemsByScope =
@@ -268,7 +268,7 @@ public class InvoiceService {
             List<StudentConcession> concessions = concessionsByStudent.getOrDefault(student.getId(), List.of());
             PlanBill planBill = yearly
                     ? planBill(student, session, period, splitItems(items, student.getId(), taking), concessions,
-                            request.issueDate(), plans, planOf.getOrDefault(student.getId(), plans.getDefaultPlan()))
+                            request.issueDate(), plans, planOf.get(student.getId()))
                     : PlanBill.NONE;
 
             if (due.isEmpty() && planBill.lines().isEmpty()) {
@@ -391,11 +391,12 @@ public class InvoiceService {
                 .toList();
     }
 
-    private Map<Long, FeePlan> plansOf(List<Long> studentIds, AcademicSession session) {
-        Map<Long, FeePlan> plans = new HashMap<>();
+    /** The plans these students chose, with an own plan's parts; a student missing is on the school's default. */
+    private Map<Long, StudentFeePlan> plansOf(List<Long> studentIds, AcademicSession session) {
+        Map<Long, StudentFeePlan> plans = new HashMap<>();
         if (!studentIds.isEmpty()) {
             studentPlans.findForStudents(studentIds, session.getId())
-                    .forEach(plan -> plans.put(plan.getStudent().getId(), plan.getPlan()));
+                    .forEach(plan -> plans.put(plan.getStudent().getId(), plan));
         }
         return plans;
     }
@@ -409,9 +410,14 @@ public class InvoiceService {
      * skip the parts due before they joined; Yearly bills, in the month they joined, the share of the months left.
      */
     private PlanBill planBill(Student student, AcademicSession session, YearMonth period, List<FeeStructureItem> items,
-                              List<StudentConcession> concessions, LocalDate on, FeeSettings settings, FeePlan plan) {
+                              List<StudentConcession> concessions, LocalDate on, FeeSettings settings,
+                              StudentFeePlan chosen) {
         if (items.isEmpty()) {
             return PlanBill.NONE;
+        }
+        FeePlan plan = chosen == null ? settings.getDefaultPlan() : chosen.getPlan();
+        if (plan == FeePlan.OWN && !chosen.getParts().isEmpty()) {
+            return ownBill(student, session, period, items, concessions, on, settings, chosen.getParts());
         }
         YearMonth first = YearMonth.from(session.getStartDate());
         YearMonth joined = student.getAdmissionDate() == null ? first : YearMonth.from(student.getAdmissionDate());
@@ -442,16 +448,9 @@ public class InvoiceService {
                 if (!period.equals(billMonth)) {
                     continue;
                 }
-                List<BigDecimal> g = FeePlanSplit.split(gross, months);
-                List<BigDecimal> d = splitDiscount(g, off);
-                amount = BigDecimal.ZERO;
-                discount = BigDecimal.ZERO;
-                for (int i = 0; i < monthly.size(); i++) {
-                    if (!monthly.get(i).isBefore(from)) {
-                        amount = amount.add(g.get(i));
-                        discount = discount.add(d.get(i));
-                    }
-                }
+                BigDecimal[] share = monthsLeftShare(gross, off, monthly, from);
+                amount = share[0];
+                discount = share[1];
             } else {
                 List<BigDecimal> g = FeePlanSplit.split(gross, partMonths.size());
                 List<BigDecimal> d = splitDiscount(g, off);
@@ -487,6 +486,119 @@ public class InvoiceService {
                     : "Billed from %s: %d of %d months".formatted(monthName(from), left, months);
         }
         return new PlanBill(lines, billed, dueDate, note);
+    }
+
+    /** An item's amount and discount for the months from {@code from}: the whole year when joined at the start. */
+    private static BigDecimal[] monthsLeftShare(BigDecimal gross, BigDecimal off, List<YearMonth> monthly, YearMonth from) {
+        List<BigDecimal> g = FeePlanSplit.split(gross, monthly.size());
+        List<BigDecimal> d = splitDiscount(g, off);
+        BigDecimal amount = BigDecimal.ZERO;
+        BigDecimal discount = BigDecimal.ZERO;
+        for (int i = 0; i < monthly.size(); i++) {
+            if (!monthly.get(i).isBefore(from)) {
+                amount = amount.add(g.get(i));
+                discount = discount.add(d.get(i));
+            }
+        }
+        return new BigDecimal[] {amount, discount};
+    }
+
+    /** The month a student's plan starts: the school year's first month, or the month they were admitted if later. */
+    private static YearMonth joinedMonth(Student student, AcademicSession session) {
+        YearMonth first = YearMonth.from(session.getStartDate());
+        YearMonth joined = student.getAdmissionDate() == null ? first : YearMonth.from(student.getAdmissionDate());
+        return joined.isBefore(first) ? first : joined;
+    }
+
+    /**
+     * An own plan (owner, 2026-12-07, step 6): the family pays the year (the months-left share for a mid-year
+     * joiner) in the parts typed for them. The year is laid out fee by fee, paisa by paisa, and each part takes
+     * its run of it, so every part is exactly its typed amount and every fee exactly its year. A fee's discount
+     * shows on the first part that bills it.
+     */
+    private PlanBill ownBill(Student student, AcademicSession session, YearMonth period, List<FeeStructureItem> items,
+                             List<StudentConcession> concessions, LocalDate on, FeeSettings settings,
+                             List<StudentFeePlanPart> parts) {
+        List<YearMonth> monthly = FeePlanSplit.months(FeePlan.MONTHLY, YearMonth.from(session.getStartDate()),
+                settings.getBillingMonths(), null, null);
+        YearMonth from = joinedMonth(student, session);
+        List<BigDecimal> nets = new ArrayList<>();
+        List<BigDecimal> offs = new ArrayList<>();
+        for (FeeStructureItem item : items) {
+            BigDecimal[] share = monthsLeftShare(item.getAmount(),
+                    discountFor(concessions, item.getFeeHead(), item.getAmount(), on), monthly, from);
+            nets.add(share[0].subtract(share[1]));
+            offs.add(share[1]);
+        }
+        List<PlanLine> lines = new ArrayList<>();
+        List<FeeStructureItem> billed = new ArrayList<>();
+        LocalDate dueDate = null;
+        int partNo = 0;
+        BigDecimal partStart = BigDecimal.ZERO;
+        for (StudentFeePlanPart part : parts) {
+            BigDecimal partEnd = partStart.add(part.getAmount());
+            if (YearMonth.from(part.getDueDate()).equals(period)) {
+                partNo = part.getPartNo();
+                dueDate = part.getDueDate().isBefore(on) ? on : part.getDueDate();
+                BigDecimal itemStart = BigDecimal.ZERO;
+                for (int i = 0; i < items.size(); i++) {
+                    BigDecimal itemEnd = itemStart.add(nets.get(i));
+                    BigDecimal net = itemEnd.min(partEnd).subtract(itemStart.max(partStart)).max(BigDecimal.ZERO);
+                    // The fee's discount on the part that bills its first paisa.
+                    boolean firstOfItem = net.signum() > 0 && itemStart.compareTo(partStart) >= 0;
+                    BigDecimal discount = firstOfItem ? offs.get(i) : BigDecimal.ZERO;
+                    if (net.signum() > 0) {
+                        lines.add(new PlanLine(items.get(i).getFeeHead(), net.add(discount), discount));
+                        billed.add(items.get(i));
+                    }
+                    itemStart = itemEnd;
+                }
+            }
+            partStart = partEnd;
+        }
+        String note = lines.isEmpty() ? null : "Own plan: part %d of %d".formatted(partNo, parts.size());
+        return new PlanBill(lines, billed, dueDate, note);
+    }
+
+    /**
+     * The year a family pays on a yearly-amount list (owner, 2026-12-07): the total after discounts (the
+     * months-left share for a mid-year joiner), which an own plan's parts must add up to exactly. Null when the
+     * student's class fees are not yearly.
+     */
+    @Transactional(readOnly = true)
+    public BigDecimal yearToPay(UUID studentId) {
+        AcademicSession session = academics.requireCurrentSession();
+        Student student = studentRepository.findByUuid(studentId)
+                .filter(candidate -> !candidate.isDeleted())
+                .orElseThrow(() -> ResourceNotFoundException.of("Student", studentId));
+        Enrollment enrollment = enrollmentRepository.findByStudentIdAndSessionId(student.getId(), session.getId())
+                .orElse(null);
+        if (enrollment == null) {
+            return null;
+        }
+        List<FeeStructureItem> items = loadStructureItems(List.of(enrollment), session).get(scopeKey(enrollment));
+        if (items == null || !isYearly(items)) {
+            return null;
+        }
+        FeeSettings settings = feeSettings.findFirstByOrderByIdAsc().orElseGet(FeeSettings::new);
+        List<YearMonth> monthly = FeePlanSplit.months(FeePlan.MONTHLY, YearMonth.from(session.getStartDate()),
+                settings.getBillingMonths(), null, null);
+        YearMonth from = joinedMonth(student, session);
+        List<StudentConcession> concessions = concessionRepository.findForStudents(List.of(student.getId()), session.getId());
+        BigDecimal total = BigDecimal.ZERO;
+        for (FeeStructureItem item : splitItems(items, student.getId(), optionalChoices(List.of(student.getId()), session))) {
+            BigDecimal[] share = monthsLeftShare(item.getAmount(),
+                    discountFor(concessions, item.getFeeHead(), item.getAmount(), clock.today()), monthly, from);
+            total = total.add(share[0].subtract(share[1]));
+        }
+        return total;
+    }
+
+    /** Whether the student has any fee bill this school year, a cancelled one aside: then the plan is settled. */
+    @Transactional(readOnly = true)
+    public boolean billedThisYear(Long studentId, Long sessionId) {
+        return invoiceRepository.findForStudent(studentId).stream()
+                .anyMatch(invoice -> invoice.getSession().getId().equals(sessionId) && !invoice.isVoided());
     }
 
     /**
@@ -657,9 +769,8 @@ public class InvoiceService {
         PlanBill planBill = PlanBill.NONE;
         if (yearly) {
             FeeSettings plans = feeSettings.findFirstByOrderByIdAsc().orElseGet(FeeSettings::new);
-            FeePlan plan = plansOf(List.of(student.getId()), session).getOrDefault(student.getId(), plans.getDefaultPlan());
             planBill = planBill(student, session, period, splitItems(items, student.getId(), taking), concessions,
-                    clock.today(), plans, plan);
+                    clock.today(), plans, plansOf(List.of(student.getId()), session).get(student.getId()));
         }
         return new FirstBill(session, enrollment, period, due, concessions, existing, planBill);
     }

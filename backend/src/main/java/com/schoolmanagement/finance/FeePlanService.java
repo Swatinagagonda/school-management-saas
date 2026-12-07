@@ -19,10 +19,116 @@ public class FeePlanService {
 
     private final FeeSettingsRepository settingsRepository;
     private final AcademicStructureService academics;
+    private final StudentFeePlanRepository studentPlans;
+    private final InvoiceService invoices;
+    private final com.schoolmanagement.people.student.StudentRepository students;
 
-    public FeePlanService(FeeSettingsRepository settingsRepository, AcademicStructureService academics) {
+    public FeePlanService(FeeSettingsRepository settingsRepository, AcademicStructureService academics,
+                          StudentFeePlanRepository studentPlans, InvoiceService invoices,
+                          com.schoolmanagement.people.student.StudentRepository students) {
         this.settingsRepository = settingsRepository;
         this.academics = academics;
+        this.studentPlans = studentPlans;
+        this.invoices = invoices;
+        this.students = students;
+    }
+
+    // ------------------------------------------------ one student's plan (steps 6 and 7)
+
+    @Transactional(readOnly = true)
+    public com.schoolmanagement.finance.dto.StudentPlan.View studentPlan(java.util.UUID studentId) {
+        AcademicSession session = academics.requireCurrentSession();
+        com.schoolmanagement.people.student.Student student = student(studentId);
+        FeeSettings settings = settingsRepository.findFirstByOrderByIdAsc().orElseGet(FeeSettings::new);
+        StudentFeePlan row = studentPlans.findByStudentIdAndSessionId(student.getId(), session.getId()).orElse(null);
+        java.math.BigDecimal year = invoices.yearToPay(studentId);
+        return new com.schoolmanagement.finance.dto.StudentPlan.View(
+                row == null ? settings.getDefaultPlan() : row.getPlan(), row != null, settings.getAllowedPlans(),
+                year == null ? null : Money.format(year),
+                row == null ? java.util.List.of() : row.getParts().stream()
+                        .map(p -> new com.schoolmanagement.finance.dto.StudentPlan.Part(p.getAmount(), p.getDueDate())).toList(),
+                invoices.billedThisYear(student.getId(), session.getId()));
+    }
+
+    /**
+     * Chooses a student's plan for this school year. A school plan must be one the school allows; an own plan's
+     * parts must add up exactly to the year to pay, fall due inside the school year in order, one part a month, from
+     * the month the student joined. Never once a bill was made this school year: the year would be billed twice.
+     */
+    @Transactional
+    public com.schoolmanagement.finance.dto.StudentPlan.View choose(java.util.UUID studentId,
+                                                                    com.schoolmanagement.finance.dto.StudentPlan.Choice choice) {
+        AcademicSession session = academics.requireCurrentSession();
+        com.schoolmanagement.people.student.Student student = student(studentId);
+        FeeSettings settings = settingsRepository.findFirstByOrderByIdAsc().orElseGet(FeeSettings::new);
+        if (invoices.billedThisYear(student.getId(), session.getId())) {
+            throw new BusinessRuleException("%s already has a fee bill this school year, so the plan cannot change now."
+                    .formatted(student.fullName()));
+        }
+        java.math.BigDecimal year = invoices.yearToPay(studentId);
+        if (year == null) {
+            throw new BusinessRuleException("%s's class fees are not yearly amounts, so no plan applies."
+                    .formatted(student.fullName()));
+        }
+        java.util.List<com.schoolmanagement.finance.dto.StudentPlan.Part> parts =
+                choice.parts() == null ? java.util.List.of() : choice.parts();
+        if (choice.plan() == FeePlan.OWN) {
+            checkOwnParts(parts, year, session, student);
+        } else if (!settings.getAllowedPlans().contains(choice.plan())) {
+            throw new BusinessRuleException("The school does not offer %s.".formatted(choice.plan().label()));
+        }
+        StudentFeePlan row = studentPlans.findByStudentIdAndSessionId(student.getId(), session.getId())
+                .orElseGet(() -> new StudentFeePlan(student, session, choice.plan()));
+        row.setPlan(choice.plan());
+        java.util.List<StudentFeePlanPart> newParts = new java.util.ArrayList<>();
+        if (choice.plan() == FeePlan.OWN) {
+            for (int i = 0; i < parts.size(); i++) {
+                newParts.add(new StudentFeePlanPart(row, i + 1, parts.get(i).amount(), parts.get(i).dueDate()));
+            }
+        }
+        row.setParts(newParts);
+        studentPlans.save(row);
+        return studentPlan(studentId);
+    }
+
+    private static void checkOwnParts(java.util.List<com.schoolmanagement.finance.dto.StudentPlan.Part> parts,
+                                      java.math.BigDecimal year, AcademicSession session,
+                                      com.schoolmanagement.people.student.Student student) {
+        if (parts.isEmpty()) {
+            throw new BusinessRuleException("An own plan needs at least one part.");
+        }
+        java.math.BigDecimal sum = parts.stream().map(com.schoolmanagement.finance.dto.StudentPlan.Part::amount)
+                .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+        if (sum.compareTo(year) != 0) {
+            throw new BusinessRuleException("The parts add up to %s, but the year to pay is %s. They must match exactly."
+                    .formatted(Money.format(sum), Money.format(year)));
+        }
+        YearMonth first = YearMonth.from(session.getStartDate());
+        YearMonth joined = student.getAdmissionDate() == null ? first : YearMonth.from(student.getAdmissionDate());
+        YearMonth earliest = joined.isBefore(first) ? first : joined;
+        YearMonth previous = null;
+        for (var part : parts) {
+            if (part.amount().scale() > 2) {
+                throw new BusinessRuleException("Amounts have at most two decimals (paise).");
+            }
+            if (part.dueDate().isBefore(session.getStartDate()) || part.dueDate().isAfter(session.getEndDate())) {
+                throw new BusinessRuleException("Every due date must be inside this school year.");
+            }
+            YearMonth month = YearMonth.from(part.dueDate());
+            if (month.isBefore(earliest)) {
+                throw new BusinessRuleException("A part cannot be due before the student joined.");
+            }
+            if (previous != null && !month.isAfter(previous)) {
+                throw new BusinessRuleException("Parts must be in order, one a month.");
+            }
+            previous = month;
+        }
+    }
+
+    private com.schoolmanagement.people.student.Student student(java.util.UUID id) {
+        return students.findByUuid(id)
+                .filter(candidate -> !candidate.isDeleted())
+                .orElseThrow(() -> com.schoolmanagement.common.error.ResourceNotFoundException.of("Student", id));
     }
 
     @Transactional(readOnly = true)

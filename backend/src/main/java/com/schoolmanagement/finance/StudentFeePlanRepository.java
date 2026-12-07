@@ -14,6 +14,7 @@ public interface StudentFeePlanRepository extends JpaRepository<StudentFeePlan, 
     Optional<StudentFeePlan> findByStudentIdAndSessionId(Long studentId, Long sessionId);
 
     /** For billing a whole cohort in one query. */
-    @Query("SELECT p FROM StudentFeePlan p WHERE p.student.id IN :studentIds AND p.session.id = :sessionId")
+    @Query("SELECT DISTINCT p FROM StudentFeePlan p LEFT JOIN FETCH p.parts "
+            + "WHERE p.student.id IN :studentIds AND p.session.id = :sessionId")
     List<StudentFeePlan> findForStudents(@Param("studentIds") Collection<Long> studentIds, @Param("sessionId") Long sessionId);
 }

@@ -31,6 +31,24 @@ public class FeePlanController {
         return ResponseEntity.ok(service.settings());
     }
 
+    @GetMapping("/students/{studentId}")
+    @PreAuthorize("hasAuthority('invoice:read')")
+    @Operation(summary = "A student's payment plan: the plan, the year to pay, an own plan's parts")
+    public ResponseEntity<com.schoolmanagement.finance.dto.StudentPlan.View> studentPlan(
+            @org.springframework.web.bind.annotation.PathVariable java.util.UUID studentId) {
+        return ResponseEntity.ok(service.studentPlan(studentId));
+    }
+
+    /** Chosen at admission by whoever makes the first bill (owner, 2026-12-07): the same rule as the first bill. */
+    @PutMapping("/students/{studentId}")
+    @PreAuthorize(FeeController.FIRST_BILL)
+    @Operation(summary = "Choose a student's plan: a school plan, or an own plan whose parts add up to the year")
+    public ResponseEntity<com.schoolmanagement.finance.dto.StudentPlan.View> choose(
+            @org.springframework.web.bind.annotation.PathVariable java.util.UUID studentId,
+            @Valid @RequestBody com.schoolmanagement.finance.dto.StudentPlan.Choice choice) {
+        return ResponseEntity.ok(service.choose(studentId, choice));
+    }
+
     @PutMapping("/settings")
     @PreAuthorize("hasAuthority('fee:manage')")
     @Operation(summary = "Change the school's payment plans")

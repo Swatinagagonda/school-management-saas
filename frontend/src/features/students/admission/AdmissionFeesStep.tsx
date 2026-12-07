@@ -17,6 +17,7 @@ import { PrintLink } from '@/features/finance/print/PrintLink'
 import { localToday, showMonth } from '@/lib/dates'
 import { errorText } from '../useStudentPdfs'
 import { AdmissionSteps } from './AdmissionSteps'
+import { StudentPlanPicker } from './StudentPlanPicker'
 
 const METHODS: { value: PaymentMethod; label: string }[] = [
   { value: 'CASH', label: 'Cash' },
@@ -65,6 +66,9 @@ export function AdmissionFeesStep() {
       />
       <div className="space-y-6">
         {problem && <Alert tone="danger">{problem}</Alert>}
+
+        {/* The plan first, so the bill follows it (owner, 2026-12-07); only for yearly class fees, before any bill. */}
+        {!bill.data?.existing && <StudentPlanPicker studentId={id} />}
 
         {bill.isLoading && <Skeleton className="h-40 w-full" />}
         {bill.isError && (
