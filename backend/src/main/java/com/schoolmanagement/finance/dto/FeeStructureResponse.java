@@ -13,6 +13,10 @@ public record FeeStructureResponse(
         boolean active,
         List<FeeStructureItemResponse> items,
         /** Sum of the monthly items, as a quick sanity figure for the screen. */
-        String monthlyTotal
+        String monthlyTotal,
+        /** The amounts are for the whole year, billed by each student's plan (owner, 2026-12-07). */
+        boolean amountsYearly,
+        /** On a yearly list: the year's total, one-time items included. */
+        String yearlyTotal
 ) {
 }

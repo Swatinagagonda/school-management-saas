@@ -78,6 +78,8 @@ export function AdmissionFeesStep() {
               description={`From the fee list of ${b.className}.`}
             />
             <CardBody className="space-y-4">
+              {/* A mid-year joiner on a yearly list (owner, 2026-12-07): only the months left. */}
+              {b.planNote && <Alert tone="info">{b.planNote}</Alert>}
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-ink-500">
@@ -204,6 +206,7 @@ function DiscountBox({ studentId, heads, onAdded }: {
   const [open, setOpen] = useState(false)
   const [head, setHead] = useState('')
   const [type, setType] = useState<ConcessionType>('PERCENTAGE')
+  const needsHead = type === 'FIXED' && !head
   const [value, setValue] = useState('')
   const [reason, setReason] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
@@ -226,20 +229,26 @@ function DiscountBox({ studentId, heads, onAdded }: {
   }
   return (
     <Card>
-      <CardHeader title="Discount" description="Applied to this bill and every later one, as in Fee setup." />
+      <CardHeader title="Discount" description="Applied to this bill and every later one, as in Fee setup. On yearly class fees, an amount is per year." />
       <CardBody className="space-y-4">
         {problem && <Alert tone="danger">{problem}</Alert>}
         <div className="grid gap-4 sm:grid-cols-3">
           <label className="block text-sm font-medium text-ink-700">
             On
             <select className={`${fieldStyles} mt-1`} value={head} onChange={(e) => setHead(e.target.value)}>
-              <option value="">Every fee</option>
+              {/* A fixed amount names one fee (owner, 2026-12-07); a percentage may cover every fee. */}
+              {type === 'PERCENTAGE' && <option value="">Every fee</option>}
               {heads.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
             </select>
           </label>
           <label className="block text-sm font-medium text-ink-700">
             Kind
-            <select className={`${fieldStyles} mt-1`} value={type} onChange={(e) => setType(e.target.value as ConcessionType)}>
+            <select className={`${fieldStyles} mt-1`} value={type} onChange={(e) => {
+              const next = e.target.value as ConcessionType
+              setType(next)
+              // A fixed amount names one fee: the first fee is chosen for it.
+              if (next === 'FIXED' && !head) setHead(heads[0]?.id ?? '')
+            }}>
               <option value="PERCENTAGE">Percentage</option>
               <option value="FIXED">Amount</option>
             </select>
@@ -254,7 +263,7 @@ function DiscountBox({ studentId, heads, onAdded }: {
           <input className={`${fieldStyles} mt-1`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Sibling discount" />
         </label>
         <div className="flex gap-3">
-          <Button onClick={() => add.mutate()} isLoading={add.isPending} disabled={!value.trim() || !reason.trim()}>Add discount</Button>
+          <Button onClick={() => add.mutate()} isLoading={add.isPending} disabled={!value.trim() || !reason.trim() || needsHead}>Add discount</Button>
           <Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
         </div>
       </CardBody>

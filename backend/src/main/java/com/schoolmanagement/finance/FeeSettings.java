@@ -54,6 +54,71 @@ public class FeeSettings extends TenantAware {
     @Column(name = "voucher_note", length = 500)
     private String voucherNote;
 
+    // ------------------------------------------------ payment plans (V79, 2026-12-07)
+
+    /** The plans the school allows, comma-separated: MONTHLY,TWO_TERMS,YEARLY. */
+    @Column(name = "allowed_plans", nullable = false, length = 60)
+    private String allowedPlans = "MONTHLY,TWO_TERMS,YEARLY";
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "default_plan", nullable = false, length = 20)
+    private FeePlan defaultPlan = FeePlan.MONTHLY;
+
+    @Column(name = "billing_months", nullable = false)
+    private short billingMonths = 12;
+
+    @Column(name = "term1_due")
+    private java.time.LocalDate term1Due;
+
+    @Column(name = "term2_due")
+    private java.time.LocalDate term2Due;
+
+    public java.util.Set<FeePlan> getAllowedPlans() {
+        java.util.Set<FeePlan> plans = java.util.EnumSet.noneOf(FeePlan.class);
+        for (String name : allowedPlans.split(",")) {
+            if (!name.isBlank()) {
+                plans.add(FeePlan.valueOf(name.trim()));
+            }
+        }
+        return plans;
+    }
+
+    public void setAllowedPlans(java.util.Set<FeePlan> plans) {
+        this.allowedPlans = String.join(",", plans.stream().sorted().map(FeePlan::name).toList());
+    }
+
+    public FeePlan getDefaultPlan() {
+        return defaultPlan;
+    }
+
+    public void setDefaultPlan(FeePlan defaultPlan) {
+        this.defaultPlan = defaultPlan;
+    }
+
+    public int getBillingMonths() {
+        return billingMonths;
+    }
+
+    public void setBillingMonths(int billingMonths) {
+        this.billingMonths = (short) billingMonths;
+    }
+
+    public java.time.LocalDate getTerm1Due() {
+        return term1Due;
+    }
+
+    public void setTerm1Due(java.time.LocalDate term1Due) {
+        this.term1Due = term1Due;
+    }
+
+    public java.time.LocalDate getTerm2Due() {
+        return term2Due;
+    }
+
+    public void setTerm2Due(java.time.LocalDate term2Due) {
+        this.term2Due = term2Due;
+    }
+
     public LateFeeRule lateFeeRule() {
         return new LateFeeRule(lateFeeMode, lateFeeAmount, lateFeeGraceDays, lateFeeMax);
     }

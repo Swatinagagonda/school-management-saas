@@ -27,6 +27,17 @@ public record FeeStructureRequest(
 
         @NotEmpty(message = "A structure needs at least one fee head")
         @Size(max = 50, message = "A structure cannot exceed 50 items")
-        @Valid List<FeeStructureItemRequest> items
+        @Valid List<FeeStructureItemRequest> items,
+
+        /**
+         * The amounts are for the whole year, billed by each student's plan (owner, 2026-12-07). Null or false:
+         * per charge, as every list was before.
+         */
+        Boolean amountsYearly
 ) {
+
+    /** A per-charge list, as before payment plans. */
+    public FeeStructureRequest(String name, UUID classId, UUID campusId, List<FeeStructureItemRequest> items) {
+        this(name, classId, campusId, items, null);
+    }
 }

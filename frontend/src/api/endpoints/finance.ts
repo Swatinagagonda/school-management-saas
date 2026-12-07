@@ -8,6 +8,12 @@ import type {
   FeeSettings,
   FeeSettingsRequest,
   FirstBillPreview,
+  FirstMonthCheck,
+  LastYearFees,
+  CopyResult,
+  ConcessionList,
+  OptionalFeeTakers,
+  PlanSettings,
   ReceiptPrint,
   VoucherSheet,
   ConcessionResponse,
@@ -59,6 +65,18 @@ export async function fetchFeeStructures(): Promise<FeeStructureResponse[]> {
   return data
 }
 
+/** Last school year's class fee lists, and how many classes have none this year (2026-12-07). */
+export async function fetchLastYearFees(): Promise<LastYearFees> {
+  const { data } = await apiClient.get<LastYearFees>('/fees/structures/last-year')
+  return data
+}
+
+/** Copies last school year's class fee lists into this one, for classes without fees yet. */
+export async function copyLastYearFees(): Promise<CopyResult> {
+  const { data } = await apiClient.post<CopyResult>('/fees/structures/copy-last-year')
+  return data
+}
+
 export async function createFeeStructure(
   payload: FeeStructureRequest,
 ): Promise<FeeStructureResponse> {
@@ -94,8 +112,50 @@ export async function grantConcession(
   return data
 }
 
-export async function revokeConcession(id: string): Promise<void> {
-  await apiClient.delete(`/fees/concessions/${id}`)
+/** Removes a discount; the reason is recorded with who removed it (owner, 2026-12-07). */
+export async function revokeConcession(id: string, reason: string): Promise<void> {
+  await apiClient.delete(`/fees/concessions/${id}`, { params: { reason } })
+}
+
+/* ------------------------------------------------- payment plans (2026-12-07) */
+
+export async function fetchPlanSettings(): Promise<PlanSettings> {
+  const { data } = await apiClient.get<PlanSettings>('/fees/plans/settings')
+  return data
+}
+
+export async function updatePlanSettings(payload: PlanSettings): Promise<PlanSettings> {
+  const { data } = await apiClient.put<PlanSettings>('/fees/plans/settings', payload)
+  return data
+}
+
+/* ------------------------------------------------- optional fees (2026-12-07) */
+
+/** How many students take each optional fee this school year, by fee head id. */
+export async function fetchOptionalCounts(): Promise<Record<string, number>> {
+  const { data } = await apiClient.get<Record<string, number>>('/fees/optional/counts')
+  return data
+}
+
+export async function fetchOptionalTakers(headId: string): Promise<OptionalFeeTakers> {
+  const { data } = await apiClient.get<OptionalFeeTakers>(`/fees/optional/${headId}`)
+  return data
+}
+
+/** Adds students to an optional fee; those already taking it are left as they are. */
+export async function addOptionalTakers(headId: string, studentIds: string[]): Promise<{ added: number }> {
+  const { data } = await apiClient.post<{ added: number }>(`/fees/optional/${headId}/students`, { studentIds })
+  return data
+}
+
+export async function removeOptionalTaker(headId: string, studentId: string): Promise<void> {
+  await apiClient.delete(`/fees/optional/${headId}/students/${studentId}`)
+}
+
+/** Every discount this school year, with the total taken off bills so far (owner, 2026-12-07). */
+export async function fetchAllConcessions(): Promise<ConcessionList> {
+  const { data } = await apiClient.get<ConcessionList>('/fees/concessions')
+  return data
 }
 
 /* ----------------------------------------------------------------- invoices */
@@ -107,6 +167,12 @@ export async function generateInvoices(
     '/fees/invoices/generate',
     payload,
   )
+  return data
+}
+
+/** Were the year's one-time and annual items billed with the school year's first month? (2026-12-07) */
+export async function fetchFirstMonthCheck(): Promise<FirstMonthCheck> {
+  const { data } = await apiClient.get<FirstMonthCheck>('/fees/invoices/first-month-check')
   return data
 }
 

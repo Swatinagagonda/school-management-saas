@@ -54,6 +54,11 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
     /** Whether any fee bills exist for a month: the Fee collection warning. */
     boolean existsBySessionIdAndBillingPeriod(Long sessionId, String billingPeriod);
 
+    /** Discounts on a school year's fee bills so far, cancelled bills left out (owner, 2026-12-07). */
+    @Query("SELECT COALESCE(SUM(i.discountAmount), 0) FROM Invoice i "
+            + "WHERE i.session.id = :sessionId AND i.status <> com.schoolmanagement.finance.InvoiceStatus.VOID")
+    java.math.BigDecimal sumDiscountForSession(@Param("sessionId") Long sessionId);
+
     @EntityGraph(attributePaths = "student")
     Page<Invoice> findAllByOrderByIssueDateDescIdDesc(Pageable pageable);
 

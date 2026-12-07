@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Archive, Pencil, Plus, Tags } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError } from '@/api/client'
-import { createFeeHead, deleteFeeHead, fetchFeeHeads, updateFeeHead } from '@/api/endpoints/finance'
+import { createFeeHead, deleteFeeHead, fetchFeeHeads, fetchOptionalCounts, updateFeeHead } from '@/api/endpoints/finance'
 import type { FeeHeadResponse, FeeHeadType } from '@/api/types'
 import { Alert } from '@/components/ui/Alert'
 import { Badge } from '@/components/ui/Badge'
@@ -19,6 +19,7 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { useSaved } from '@/lib/useSaved'
 import { formatMoney } from '../money'
 import { HEAD_TYPE_LABELS, isAmount } from './labels'
+import { OptionalFeeDialog } from './OptionalFeeDialog'
 
 interface HeadForm {
   name: string
@@ -33,6 +34,18 @@ const EMPTY: HeadForm = {
   name: '', code: '', headType: 'RECURRING', defaultAmount: '', refundable: false, displayOrder: '0',
 }
 
+/**
+ * Ready fee heads (owner, 2026-12-07): the charges most schools make, one tap each. Only the ones the school has
+ * not got yet (by code) are offered. The amount and how often are set per class, under Class fees.
+ */
+const READY: { name: string; code: string; headType: FeeHeadType }[] = [
+  { name: 'Tuition fee', code: 'TUITION', headType: 'RECURRING' },
+  { name: 'Admission fee', code: 'ADMISSION', headType: 'ONE_TIME' },
+  { name: 'Service charge', code: 'SERVICE', headType: 'RECURRING' },
+  { name: 'Exam fee', code: 'EXAM', headType: 'RECURRING' },
+  { name: 'Transport fee', code: 'TRANSPORT', headType: 'OPTIONAL' },
+]
+
 /** The kinds of charge the school makes: tuition, admission, exam fee and so on. */
 export function FeeHeadsSection() {
   const queryClient = useQueryClient()
@@ -46,6 +59,15 @@ export function FeeHeadsSection() {
   const [formError, setFormError] = useState<string | null>(null)
 
   const headsQuery = useQuery({ queryKey: ['fees', 'heads'], queryFn: fetchFeeHeads })
+  // Optional fees: who takes them (owner, 2026-12-07).
+  const countsQuery = useQuery({ queryKey: ['fees', 'optional', 'counts'], queryFn: fetchOptionalCounts })
+  const [takersOf, setTakersOf] = useState<FeeHeadResponse | null>(null)
+  const takersButton = (head: FeeHeadResponse) => head.headType === 'OPTIONAL' && (
+    <Button size="sm" variant="secondary" className="ml-2" onClick={() => setTakersOf(head)}
+      aria-label={`Who takes ${head.name}`}>
+      {countsQuery.data?.[head.id] ?? 0} students
+    </Button>
+  )
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ['fees'] })
 
   const button = useSaved()
@@ -64,6 +86,15 @@ export function FeeHeadsSection() {
     onSuccess: invalidate,
   })
   const archive = useMutation({ mutationFn: deleteFeeHead, onSuccess: invalidate })
+  const addReady = useMutation({
+    mutationFn: (head: (typeof READY)[number]) =>
+      createFeeHead({ name: head.name, code: head.code, headType: head.headType, refundable: false, displayOrder: 0 }),
+    onSuccess: (_saved, head) => {
+      toast.success(`${head.name} added.`)
+      invalidate()
+    },
+    onError: (err) => toast.error(err instanceof ApiError ? err.message : 'Could not add this fee head.'),
+  })
 
   function open(head: FeeHeadResponse | 'new') {
     setFormError(null)
@@ -118,6 +149,8 @@ export function FeeHeadsSection() {
   }
 
   const heads = headsQuery.data ?? []
+  const have = new Set(heads.map((h) => h.code.toUpperCase()))
+  const ready = READY.filter((r) => !have.has(r.code))
 
   return (
     <Card>
@@ -134,6 +167,17 @@ export function FeeHeadsSection() {
         }
       />
       <CardBody className="p-0">
+        {canManage && headsQuery.isSuccess && ready.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 px-5 py-3">
+            <span className="text-sm text-ink-600">Add in one tap:</span>
+            {ready.map((r) => (
+              <Button key={r.code} size="sm" variant="secondary" onClick={() => addReady.mutate(r)}
+                disabled={addReady.isPending} leftIcon={<Plus className="size-4" aria-hidden="true" />}>
+                {r.name}
+              </Button>
+            ))}
+          </div>
+        )}
         {headsQuery.isPending && <TableSkeleton rows={4} columns={4} />}
         {headsQuery.isError && (
           <ErrorState message="Fee heads could not be loaded." onRetry={() => void headsQuery.refetch()} />
@@ -157,6 +201,7 @@ export function FeeHeadsSection() {
                       {head.code} · {HEAD_TYPE_LABELS[head.headType].label}
                       {head.defaultAmount && ` · ${formatMoney(head.defaultAmount)}`}
                     </p>
+                    {takersButton(head)}
                   </div>
                   {canManage && <HeadActions head={head} onEdit={open} onArchive={onArchive} />}
                 </li>
@@ -179,7 +224,7 @@ export function FeeHeadsSection() {
                         {head.refundable && <Badge tone="info" className="ml-2">refundable</Badge>}
                       </Td>
                       <Td className="font-mono text-xs">{head.code}</Td>
-                      <Td>{HEAD_TYPE_LABELS[head.headType].label}</Td>
+                      <Td>{HEAD_TYPE_LABELS[head.headType].label}{takersButton(head)}</Td>
                       <Td align="right" className="tabular">
                         {head.defaultAmount ? formatMoney(head.defaultAmount) : '—'}
                       </Td>
@@ -196,6 +241,8 @@ export function FeeHeadsSection() {
           </>
         )}
       </CardBody>
+
+      {takersOf && <OptionalFeeDialog head={takersOf} canManage={canManage} onClose={() => setTakersOf(null)} />}
 
       <Modal
         open={editing !== null}
