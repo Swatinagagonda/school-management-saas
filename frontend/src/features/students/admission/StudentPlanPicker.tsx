@@ -30,7 +30,13 @@ export function StudentPlanPicker({ studentId }: { studentId: string }) {
   const queryClient = useQueryClient()
   const view = useQuery({ queryKey: ['students', studentId, 'plan'], queryFn: () => fetchStudentPlan(studentId), retry: false })
   const [plan, setPlan] = useState<FeePlan | null>(null)
-  const [rows, setRows] = useState<Row[]>([{ amount: '', dueDate: '' }, { amount: '', dueDate: '' }])
+  // Null until the parts are typed in: until then, the saved own plan's parts, or two empty ones (owner, 2026-12-11:
+  // back on this step, the parts typed before show again).
+  const [edited, setRows] = useState<Row[] | null>(null)
+  const saved = view.data?.plan === 'OWN' && view.data.parts.length > 0
+    ? view.data.parts.map((p) => ({ amount: p.amount, dueDate: p.dueDate }))
+    : null
+  const rows: Row[] = edited ?? saved ?? [{ amount: '', dueDate: '' }, { amount: '', dueDate: '' }]
   const [problem, setProblem] = useState<string | null>(null)
   const save = useMutation({
     mutationFn: (p: FeePlan) => chooseStudentPlan(studentId, p, p === 'OWN' ? rows.map((r) => ({ amount: r.amount.trim(), dueDate: r.dueDate })) : undefined),

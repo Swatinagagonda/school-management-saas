@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Receipt } from 'lucide-react'
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { fetchFirstBill, grantConcession, makeFirstBill, recordPayment } from '@/api/endpoints/finance'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { fetchFirstBill, fetchStudentPayments, grantConcession, makeFirstBill, recordPayment } from '@/api/endpoints/finance'
 import { fetchStudent } from '@/api/endpoints/students'
 import type { ConcessionType, PaymentMethod, PaymentResponse } from '@/api/types'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
@@ -14,7 +14,7 @@ import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { formatMoney, isPositive } from '@/features/finance/money'
 import { PrintLink } from '@/features/finance/print/PrintLink'
-import { localToday, showMonth } from '@/lib/dates'
+import { localToday, showDate, showMonth } from '@/lib/dates'
 import { errorText } from '../useStudentPdfs'
 import { MethodButtons } from '@/features/finance/MethodButtons'
 import { NEEDS_REFERENCE } from '@/features/finance/paymentMethods'
@@ -152,6 +152,9 @@ export function AdmissionFeesStep() {
           )
         )}
 
+        {/* This student's receipts, still here when you come back to this step (owner, 2026-12-11). */}
+        {can('invoice:read') && <StudentReceipts studentId={id} key={paid?.id ?? 'none'} />}
+
         <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 -mx-4 flex justify-end gap-3 border-t border-ink-200 bg-canvas/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
           <Button type="button" variant={existing ? 'primary' : 'secondary'} onClick={() => navigate(next)}>
             {existing ? 'Continue' : 'Skip for now'}
@@ -159,6 +162,36 @@ export function AdmissionFeesStep() {
         </div>
       </div>
     </PageContainer>
+  )
+}
+
+/**
+ * The student's fee receipts, each with Print, and a link to every receipt in Fees › Receipts (owner, 2026-12-11:
+ * "where is the fee receipt?"). Shown once there is at least one.
+ */
+function StudentReceipts({ studentId }: { studentId: string }) {
+  const receipts = useQuery({ queryKey: ['finance', 'student-payments', studentId], queryFn: () => fetchStudentPayments(studentId) })
+  const list = receipts.data ?? []
+  if (list.length === 0) return null
+  return (
+    <Card>
+      <CardHeader
+        title="Receipts"
+        description="Every fee receipt for this student. All the school's receipts are in Fees › Receipts."
+        action={<Link to="/fees/receipts" className="text-sm font-medium text-brand-700 hover:underline">All fee receipts</Link>}
+      />
+      <CardBody className="divide-y divide-ink-100 p-0">
+        {list.map((payment) => (
+          <div key={payment.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-ink-900">{payment.receiptNumber}</p>
+              <p className="text-xs text-ink-600">{showDate(payment.paymentDate)} · {formatMoney(payment.amount)}</p>
+            </div>
+            <PrintLink to={`/print/receipt/${payment.id}`} label={`Print receipt ${payment.receiptNumber}`} compact={false} />
+          </div>
+        ))}
+      </CardBody>
+    </Card>
   )
 }
 
