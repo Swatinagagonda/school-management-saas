@@ -176,6 +176,22 @@ describe('ID card styles, step 2 (2026-12-03): the design grid', () => {
     expect(screen.queryByRole('button', { name: 'Make Prize day the default' })).toBeNull()
   })
 
+  // Owner, 2026-12-11: with your own style printing, the ready-made options are hidden; touching them switched designs.
+  it('your own style prints: no ready-made look is picked, its options and Save are hidden, and the page says how to change it', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardDesign).mockResolvedValue(view({ studentStyle: 'st-1' }))
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([PRIZE])
+    renderPage()
+    expect(await screen.findByText(/"Prize day" prints on student cards/)).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /^Classic/ })).toHaveAttribute('aria-checked', 'false')
+    expect(screen.queryByRole('radiogroup', { name: 'Colour' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    // Clicking a ready-made design does not switch the screen to it.
+    await user.click(screen.getByRole('radio', { name: /^Modern upright/ }))
+    expect(screen.getByRole('radio', { name: /^Modern upright/ })).toHaveAttribute('aria-checked', 'false')
+    expect(screen.queryByRole('radiogroup', { name: 'Colour' })).not.toBeInTheDocument()
+  })
+
   it('a saved style: Try print, Make default, Rename and Delete', async () => {
     const user = userEvent.setup()
     vi.mocked(api.fetchIdCardStyles).mockResolvedValue([PRIZE])
@@ -212,13 +228,13 @@ describe('ID card styles, step 2 (2026-12-03): the design grid', () => {
 })
 
 describe('ID card design, Layer 2 (2026-12-03): photo shape and text size', () => {
-  it('greyed out for Classic, with the reason; on a Modern look, Round and Large are saved for this kind only', async () => {
+  // Hidden for Classic, not greyed out (owner, 2026-12-11).
+  it('hidden for Classic, with the reason; on a Modern look, Round and Large are saved for this kind only', async () => {
     const user = userEvent.setup()
     vi.mocked(api.saveIdCardDesign).mockResolvedValue(view())
     renderPage()
-    const round = await screen.findByRole('radio', { name: 'Round' })
-    expect(round).toBeDisabled()
-    expect(screen.getByText(/Classic keeps its own photo and text\. Choose a Modern design above/)).toBeInTheDocument()
+    expect(await screen.findByText(/Classic keeps its own photo and text\. Choose a Modern design above/)).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Round' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('radio', { name: /^Modern upright/ }))
     expect(screen.getByRole('radio', { name: 'Round' })).toBeEnabled()
@@ -251,7 +267,7 @@ describe('ID card design (2026-11-30)', () => {
     expect(screen.getByLabelText('Top right')).toBeChecked()
     for (const label of ['Class and section', 'Roll number', 'Blood group', 'Valid till']) expect(box(label)).toBeChecked()
     // Classic prints on the front only.
-    expect(screen.getByRole('checkbox', { name: /Print the back side/ })).toBeDisabled()
+    expect(screen.queryByRole('checkbox', { name: /Print the back side/ })).not.toBeInTheDocument()
     expect(screen.getByText(/Classic prints the front only\. Choose a Modern design above/)).toBeInTheDocument()
     expect(await screen.findByRole('img', { name: 'Student ID card, front' })).toBeInTheDocument()
     expect(api.previewIdCardDesign).toHaveBeenCalledWith(DEFAULT, { kind: 'STUDENT', id: undefined, side: 'FRONT' })
@@ -284,8 +300,10 @@ describe('ID card design (2026-11-30)', () => {
     renderPage()
     expect(await screen.findByRole('checkbox', { name: /Print the back side/ })).toBeChecked()
     await user.click(screen.getByRole('radio', { name: /^Classic/ }))
+    // Classic: the box is gone (owner, 2026-12-11), and back on a Modern look it is off.
+    expect(screen.queryByRole('checkbox', { name: /Print the back side/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /^Modern sideways/ }))
     expect(screen.getByRole('checkbox', { name: /Print the back side/ })).not.toBeChecked()
-    expect(screen.getByRole('checkbox', { name: /Print the back side/ })).toBeDisabled()
   })
 
   it('staff cards have their own tab: their own look, colour and details, and a QR code on the back', async () => {
@@ -647,7 +665,7 @@ describe('ID card design, easy flow step 8 (2026-12-06): New style starts well',
     expect(api.createIdCardStyle).not.toHaveBeenCalled()
   })
 
-  it('Copy and edit still copies the design exactly: the new defaults are only for New style', async () => {
+  it('Copy and edit still copies the design exactly, keeping its layout: the new defaults are only for New style', async () => {
     const user = userEvent.setup()
     vi.mocked(api.createIdCardStyle).mockResolvedValue(made)
     renderWithEditor()
@@ -655,6 +673,8 @@ describe('ID card design, easy flow step 8 (2026-12-06): New style starts well',
     await waitFor(() => expect(api.createIdCardStyle).toHaveBeenCalledWith('STUDENT', 'Classic copy', {
       orientation: 'UPRIGHT', mainColour: '#0D2B54', background: 'PLAIN', details: [...ALL], photoShape: 'ROUNDED',
       logoPosition: 'RIGHT', back: false,
+      // The copy keeps Classic's layout (owner, 2026-12-11, "ok a").
+      base: 'CLASSIC', schoolName: 'BESIDE',
     }))
   })
 })
@@ -785,10 +805,10 @@ describe('ID card design (2026-12-06): the school name on its own line', () => {
     const user = userEvent.setup()
     vi.mocked(api.saveIdCardDesign).mockResolvedValue(view({ look: 'MODERN_UPRIGHT', schoolName: 'OWN_LINE' }))
     renderPage()
-    const group = await screen.findByRole('radiogroup', { name: 'School name' })
-    expect(within(group).getByRole('radio', { name: 'On its own line, larger' })).toBeDisabled()
-    expect(screen.getByText(/For Modern upright/)).toBeInTheDocument()
+    expect(await screen.findByText(/For Modern upright/)).toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: 'School name' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: /^Modern upright/ }))
+    const group = screen.getByRole('radiogroup', { name: 'School name' })
     await user.click(within(group).getByRole('radio', { name: 'On its own line, larger' }))
     await waitFor(() => expect(api.previewIdCardDesign).toHaveBeenLastCalledWith(
       expect.objectContaining({ look: 'MODERN_UPRIGHT', schoolName: 'OWN_LINE', staffSchoolName: 'BESIDE' }), expect.anything()))

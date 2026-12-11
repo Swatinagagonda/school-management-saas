@@ -617,3 +617,35 @@ describe('ID card style editor (2026-12-06): the school name on its own line', (
     expect(screen.queryByRole('radiogroup', { name: 'School name' })).toBeNull()
   })
 })
+
+/* Owner, 2026-12-11 ("ok a"): a copy of a ready-made design keeps its layout; only that design's options show. */
+describe('ID card style editor: a copy of a ready-made design', () => {
+  it('a Classic copy says so, shows only Classic\'s options (main colour, details, logo), and no back side', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options, base: 'CLASSIC' } }])
+    renderPage()
+    expect(await screen.findByTestId('base-note', {}, { timeout: 5000 })).toHaveTextContent('Copied from Classic')
+    expect(screen.getAllByRole('region').map((r) => r.querySelector('button')?.textContent))
+      .toEqual(['Colours', 'Details', 'Photo and logo'])
+    const colours = screen.getByRole('button', { name: 'Colours' })
+    if (colours.getAttribute('aria-expanded') === 'false') await user.click(colours)
+    expect(screen.getByText('Main colour')).toBeInTheDocument()
+    expect(screen.queryByText('Second colour')).not.toBeInTheDocument()
+    expect(screen.queryByText('Font')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Photo and logo', expanded: false }))
+    expect(screen.queryByText('Photo size')).not.toBeInTheDocument()
+    expect(screen.getByText('Classic keeps its own photo and text.')).toBeInTheDocument()
+  })
+
+  it('a Modern upright copy offers photo shape, the school name and the back side, nothing else of the photo', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options, base: 'MODERN_UPRIGHT' } }])
+    renderPage()
+    expect(await screen.findByTestId('base-note', {}, { timeout: 5000 })).toHaveTextContent('Copied from Modern upright')
+    expect(screen.getAllByRole('region').map((r) => r.querySelector('button')?.textContent))
+      .toEqual(['Colours', 'Details', 'Photo and logo', 'Back side'])
+    await user.click(screen.getByRole('button', { name: 'Photo and logo', expanded: false }))
+    expect(screen.getByText('School name')).toBeInTheDocument()
+    expect(screen.queryByText('Photo position')).not.toBeInTheDocument()
+  })
+})
