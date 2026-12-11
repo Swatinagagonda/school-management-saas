@@ -27,6 +27,7 @@ import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useToast } from '@/components/ui/ToastProvider'
 import { useDebounced } from '@/hooks/useDebounced'
 import { cn } from '@/lib/cn'
+import { CardDesigner } from './designer/CardDesigner'
 import { CARD_THEMES, themeOf, type CardTheme } from './cardThemes'
 
 type Tab = 'COLOURS' | 'DETAILS' | 'PHOTO' | 'BACK'
@@ -97,11 +98,14 @@ export function IdCardStyleEditorPage() {
   return (
     <PageContainer>
       <PageHeader title={style ? `Edit "${style.name}"` : 'Edit card style'}
-        description="Choose from the options; the preview shows a sample card as it will print." />
+        description={style?.options.layout ? 'Move, resize and turn anything on the card; the card shows exactly how it will print.'
+          : 'Choose from the options; the preview shows a sample card as it will print.'} />
       {styles.isPending ? <Skeleton className="h-96 w-full" />
         : styles.isError ? <ErrorState message={errorText(styles.error, 'The card styles could not be loaded.')} onRetry={() => void styles.refetch()} />
           : !style ? <ErrorState message="This card style is not there any more." />
-            : <Editor key={style.id} style={style} />}
+            // Drawn by hand (2026-12-11): the free designer, not the options.
+            : style.options.layout ? <CardDesigner key={style.id} style={style} />
+              : <Editor key={style.id} style={style} />}
     </PageContainer>
   )
 }

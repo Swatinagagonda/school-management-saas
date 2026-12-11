@@ -166,7 +166,56 @@ export interface IdCardStyleOptions {
   base?: IdCardLook | null
   /** The school name's colour on the school's own picture; white when left out (owner, 2026-12-11). */
   headerColour?: string
+  /** A card drawn by hand in the free designer (owner, 2026-12-11): when set, this is what prints. */
+  layout?: CardLayout | null
 }
+
+/** The kinds of item on a card drawn by hand. QR and BARCODE are for staff cards only. */
+export type CardLayerType = 'TEXT' | 'FIELD' | 'PHOTO' | 'LOGO' | 'SIGNATURE' | 'RECT' | 'CIRCLE' | 'LINE' | 'QR'
+  | 'BARCODE' | 'PICTURE' | 'BACK_PICTURE' | 'ICON'
+
+/** One item on a card, in millimetres from the card's top-left corner (the server's CardLayout.Layer). */
+export interface CardLayer {
+  id: string
+  type: CardLayerType
+  name: string
+  x: number
+  y: number
+  w: number
+  h: number
+  text?: string | null
+  field?: string | null
+  fill?: string | null
+  stroke?: string | null
+  strokeWidth: number
+  radius: number
+  size: number
+  color?: string | null
+  bold: boolean
+  align?: 'LEFT' | 'CENTER' | 'RIGHT' | null
+  shape?: 'RECT' | 'CIRCLE' | null
+  hidden: boolean
+  locked: boolean
+  rotation: number
+  italic: boolean
+  underline: boolean
+  font?: 'NOTO_SANS' | 'NOTO_SERIF' | null
+  icon?: 'PHONE' | 'PIN' | 'DROP' | 'MAIL' | 'GLOBE' | 'STAR' | null
+}
+
+export interface CardLayout {
+  widthMm: number
+  heightMm: number
+  cornerMm: number
+  background: string
+  front: CardLayer[]
+  back: CardLayer[] | null
+  font: 'NOTO_SANS' | 'NOTO_SERIF'
+}
+
+/** Where the free designer starts (owner, 2026-12-11). */
+export type DesignerStart = 'MODERN_UPRIGHT' | 'MODERN_SIDEWAYS' | 'OWN_PICTURE' | 'BLANK_UPRIGHT' | 'BLANK_SIDEWAYS'
+
 
 export interface IdCardStyle {
   id: string
@@ -177,6 +226,11 @@ export interface IdCardStyle {
 }
 
 const STYLES = '/settings/id-card-design/styles'
+
+export async function fetchDesignerStart(kind: IdCardKind, from: DesignerStart): Promise<CardLayout> {
+  const { data } = await apiClient.get<CardLayout>(`${STYLES}/starter`, { params: { kind, from } })
+  return data
+}
 
 export async function fetchIdCardStyles(): Promise<IdCardStyle[]> {
   const { data } = await apiClient.get<IdCardStyle[]>(STYLES)

@@ -70,7 +70,12 @@ public record IdCardStyleOptions(
          * The colour of the school's name, title and session printed on the school's own picture (owner, 2026-12-11:
          * white could not be read on a light picture). White when left out.
          */
-        String headerColour
+        String headerColour,
+        /**
+         * A card drawn in the free designer (owner, 2026-12-11, like sdev's maker): every item placed by hand. When
+         * set, this is what prints, and the options above are not used. Null: the style's options draw the card.
+         */
+        CardLayout layout
 ) {
     public IdCardStyleOptions {
         orientation = orDefault(orientation, "UPRIGHT");
@@ -99,6 +104,20 @@ public record IdCardStyleOptions(
         schoolName = orDefault(schoolName, "BESIDE");
         base = base == null || base.isBlank() ? null : base.strip();
         headerColour = orDefault(headerColour, "#FFFFFF");
+    }
+
+    /** Options as saved before the free designer (2026-12-11): drawn from the options. */
+    public IdCardStyleOptions(String orientation, String mainColour, String secondColour, String textColour,
+                              String backgroundColour, String background, String font, List<String> details,
+                              List<String> customLines, String photoShape, String photoSize, String photoPosition,
+                              Boolean photoBorder, String logoPosition, String logoSize, Boolean signature,
+                              String corners, String border, Boolean back, List<String> backDetails,
+                              List<String> backLines, Boolean pictureHeader, String backBackground, String schoolName,
+                              String base, String headerColour) {
+        this(orientation, mainColour, secondColour, textColour, backgroundColour, background, font, details,
+                customLines, photoShape, photoSize, photoPosition, photoBorder, logoPosition, logoSize, signature,
+                corners, border, back, backDetails, backLines, pictureHeader, backBackground, schoolName, base,
+                headerColour, null);
     }
 
     /** Options as saved before the picture header's own colour (2026-12-11): white. */

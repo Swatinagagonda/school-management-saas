@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronDown, Copy, ImageUp, Pencil, Plus, Printer, RotateCcw, Search, Trash2, X } from 'lucide-react'
+import { Check, ChevronDown, Copy, ImageUp, Move, Pencil, Plus, Printer, RotateCcw, Search, Trash2, X } from 'lucide-react'
 import { useId, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, fetchImageDataUrl } from '@/api/client'
@@ -9,6 +9,8 @@ import {
   MIN_CONTRAST,
   changeIdCardStyle,
   createIdCardStyle,
+  fetchDesignerStart,
+  type DesignerStart,
   deleteIdCardStyle,
   fetchIdCardStyles,
   makeIdCardLookDefault,
@@ -38,6 +40,7 @@ import { fetchStudents } from '@/api/endpoints/students'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
+import { Modal } from '@/components/ui/Modal'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { Input } from '@/components/ui/Input'
@@ -275,6 +278,23 @@ function SavedStyles({ kind, styles, total, starting, defaultStyle, hasPicture, 
     onError: (err) => onError(errorText(err, 'The new style could not be saved.')),
   })
 
+  // "Design by hand" (owner, 2026-12-11, like sdev's maker): a card to start from, then the free designer.
+  const [starting2, setStarting2] = useState(false)
+  const byHand = useMutation({
+    mutationFn: async (from: DesignerStart) => {
+      const layout = await fetchDesignerStart(kind, from)
+      const name = copyName(kind === 'STAFF' ? 'Staff card by hand' : 'Student card by hand', styles.map((x) => x.name))
+      return createIdCardStyle(kind, name, { ...starting, layout })
+    },
+    onSuccess: (made) => {
+      setStarting2(false)
+      toast.success(`Saved as "${made.name}". Place everything as you like, then Save.`)
+      refresh()
+      navigate(`/id-cards/design/styles/${made.id}`)
+    },
+    onError: (err) => onError(errorText(err, 'The new card could not be started.')),
+  })
+
   function onNew() {
     if (total >= MAX_STYLES) {
       onError(TOO_MANY_STYLES)
@@ -321,11 +341,41 @@ function SavedStyles({ kind, styles, total, starting, defaultStyle, hasPicture, 
     <fieldset>
       <legend className="mb-2 flex w-full items-center justify-between gap-2 text-sm font-medium text-ink-800">
         <span>Your card styles</span>
-        <Button size="sm" variant="secondary" onClick={onNew} isLoading={create.isPending}
-          leftIcon={<Plus className="size-3.5" aria-hidden="true" />} aria-label={`New ${kind === 'STAFF' ? 'staff' : 'student'} style`}>
-          New style
-        </Button>
+        <span className="flex gap-2">
+          <Button size="sm" variant="secondary" onClick={() => {
+            if (total >= MAX_STYLES) { onError(TOO_MANY_STYLES); return }
+            onError(null)
+            setStarting2(true)
+          }} leftIcon={<Move className="size-3.5" aria-hidden="true" />}>
+            Design by hand
+          </Button>
+          <Button size="sm" variant="secondary" onClick={onNew} isLoading={create.isPending}
+            leftIcon={<Plus className="size-3.5" aria-hidden="true" />} aria-label={`New ${kind === 'STAFF' ? 'staff' : 'student'} style`}>
+            New style
+          </Button>
+        </span>
       </legend>
+      {starting2 && (
+        <Modal open onClose={() => setStarting2(false)} title="Design a card by hand"
+          description="Start from a design or a blank card, then move, resize and turn anything on it.">
+          <div className="grid gap-2 sm:grid-cols-2" role="list" aria-label="Start from">
+            {([
+              ['MODERN_UPRIGHT', 'Modern upright', 'A colour band and a large photo, standing.'],
+              ['MODERN_SIDEWAYS', 'Modern sideways', 'Lying flat, the photo on the left.'],
+              ...(hasPicture ? [['OWN_PICTURE', 'My own picture', 'Your picture fills the card.']] : []),
+              ['BLANK_UPRIGHT', 'Blank, standing', 'Just the photo and the name.'],
+              ['BLANK_SIDEWAYS', 'Blank, lying flat', 'Just the photo and the name.'],
+            ] as [DesignerStart, string, string][]).map(([from, label, note]) => (
+              <button key={from} type="button" role="listitem" disabled={byHand.isPending} onClick={() => byHand.mutate(from)}
+                className="rounded-lg border border-ink-200 p-3 text-left hover:border-brand-400 hover:bg-brand-50 disabled:opacity-60">
+                <span className="block text-sm font-semibold text-ink-900">{label}</span>
+                <span className="block text-xs text-ink-600">{note}</span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-ink-600">Classic cannot be moved about by hand; use Copy and edit on it instead.</p>
+        </Modal>
+      )}
       {styles.length === 0 && (
         <p className="text-sm text-ink-600">No card styles yet. Start a new one, or use Copy and edit on a design above.</p>
       )}

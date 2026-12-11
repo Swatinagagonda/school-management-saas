@@ -496,6 +496,10 @@ public class IdCardService {
     }
 
     private Printing printingOf(BuiltInDesigns.Kind kind, IdCardStyleOptions options) {
+        // Drawn by hand in the free designer (2026-12-11): it prints exactly as placed.
+        if (options.layout() != null) {
+            return new Printing(loaded().chosen(), options.layout());
+        }
         if (drawnAsStyle(options)) {
             return new Printing(loaded().chosen(), IdCardStyleRenderer.layout(kind, options));
         }
@@ -542,6 +546,9 @@ public class IdCardService {
     @Transactional(readOnly = true)
     public IdCardPreviewImage previewStyle(BuiltInDesigns.Kind kind, IdCardStyleOptions options, IdCardLayoutPdf.Side side) {
         IdCardStyleOptions checked = IdCardStylePolicy.check(kind, options);
+        if (checked.layout() != null) {
+            return layoutPreview(kind, checked.layout(), side);
+        }
         if (!drawnAsStyle(checked)) {
             // Copied from a ready-made design: the preview is that design, in the style's choices, on a sample.
             return previewDesign(fromStyle(loaded().chosen(), kind, checked), kind, null, side);
@@ -553,6 +560,52 @@ public class IdCardService {
         IdCardPreview.Picture picture = IdCardPreview.ofFirstPage(IdCardLayoutPdf.single(layout,
                 partsFor(kind, ValidFor.SESSION), sample(kind), side));
         return new IdCardPreviewImage(picture.png(), 1, picture.pages());
+    }
+
+    private IdCardPreviewImage layoutPreview(BuiltInDesigns.Kind kind, CardLayout layout, IdCardLayoutPdf.Side side) {
+        if (side == IdCardLayoutPdf.Side.BACK && layout.back() == null) {
+            throw new BusinessRuleException("The back side is off.");
+        }
+        IdCardPreview.Picture picture = IdCardPreview.ofFirstPage(IdCardLayoutPdf.single(layout,
+                partsFor(kind, ValidFor.SESSION), sample(kind), side));
+        return new IdCardPreviewImage(picture.png(), 1, picture.pages());
+    }
+
+    /**
+     * Where the free designer starts (owner, 2026-12-11): a ready-made Modern design or the school's own picture, in
+     * the school's saved colours and details, or a blank card with just the photo and the name. Classic has no
+     * hand-movable drawing, so it is not offered.
+     */
+    @Transactional(readOnly = true)
+    public CardLayout starter(BuiltInDesigns.Kind kind, String from) {
+        String start = from == null ? "BLANK_UPRIGHT" : from;
+        if (start.startsWith("BLANK")) {
+            boolean sideways = start.equals("BLANK_SIDEWAYS");
+            double w = sideways ? CardLayout.LONG : CardLayout.SHORT;
+            double h = sideways ? CardLayout.SHORT : CardLayout.LONG;
+            List<CardLayout.Layer> front = sideways
+                    ? List.of(new CardLayout.Layer("photo", CardLayout.Type.PHOTO, "Photo", 4, 12, 24, 30, null, null, null,
+                            "#0D2B54", 0.4, 2.5, 0, null, false, null, "RECT", false, false),
+                    BuiltInDesigns.field("Name", CardLayout.Field.NAME, 31, 14, w - 34, 7, 11, "#111827", true, "LEFT"))
+                    : List.of(new CardLayout.Layer("photo", CardLayout.Type.PHOTO, "Photo", (w - 26) / 2, 16, 26, 32, null,
+                            null, null, "#0D2B54", 0.4, 2.5, 0, null, false, null, "RECT", false, false),
+                    BuiltInDesigns.field("Name", CardLayout.Field.NAME, 3, 52, w - 6, 7, 11, "#111827", true, "CENTER"));
+            return new CardLayout(w, h, 3, "#FFFFFF", front, null);
+        }
+        IdCardDesignPolicy.Look look;
+        try {
+            look = IdCardDesignPolicy.Look.valueOf(start);
+        } catch (IllegalArgumentException e) {
+            throw new BusinessRuleException("Start from Modern upright, Modern sideways, My own picture or a blank card.");
+        }
+        if (look == IdCardDesignPolicy.Look.CLASSIC) {
+            throw new BusinessRuleException("Classic cannot be moved about by hand. Start from a Modern design or a blank card.");
+        }
+        CardLayout layout = designs.layout(loaded().chosen().withLook(kind, look), kind);
+        if (layout == null) {
+            throw new BusinessRuleException("That design cannot be moved about by hand.");
+        }
+        return layout;
     }
 
     /** "Try print" for a saved style: one sample card on A4, front and back. Saves nothing. */

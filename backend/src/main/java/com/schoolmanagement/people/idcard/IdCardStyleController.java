@@ -63,6 +63,14 @@ public class IdCardStyleController {
                 .body(picture.png());
     }
 
+    /** Where the free designer starts (owner, 2026-12-11). */
+    @GetMapping("/starter")
+    @Operation(summary = "A card to start the free designer from: a Modern design, My own picture, or a blank card")
+    public CardLayout starter(@org.springframework.web.bind.annotation.RequestParam String kind,
+                              @org.springframework.web.bind.annotation.RequestParam(required = false) String from) {
+        return idCards.starter("STAFF".equals(kind) ? BuiltInDesigns.Kind.STAFF : BuiltInDesigns.Kind.STUDENT, from);
+    }
+
     @GetMapping
     @Operation(summary = "The school's saved card styles")
     public List<StyleView> list() {
