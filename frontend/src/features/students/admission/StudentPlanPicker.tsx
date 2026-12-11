@@ -42,7 +42,8 @@ export function StudentPlanPicker({ studentId }: { studentId: string }) {
   })
 
   const v = view.data
-  if (!v || v.yearToPay === null || v.settled) return null
+  // The server leaves out an empty field (non_null), so "no year to pay" is a missing field, not null (2026-12-11).
+  if (!v || v.yearToPay === null || v.yearToPay === undefined || v.settled) return null
   const chosen = plan ?? v.plan
   const options: FeePlan[] = [...v.allowed.filter((p) => p !== 'OWN'), 'OWN']
   const year = v.yearToPay
