@@ -33,6 +33,8 @@ vi.mock('@/api/endpoints/idCardDesign', async (original) => ({
   uploadIdCardBackPicture: vi.fn(),
   createIdCardStyle: vi.fn(),
   fetchDesignerStart: vi.fn(),
+  fetchDesignerTemplates: vi.fn(),
+  fetchDesignerStartPreview: vi.fn(),
   changeIdCardStyle: vi.fn(),
   deleteIdCardStyle: vi.fn(),
   makeIdCardStyleDefault: vi.fn(),
@@ -185,6 +187,27 @@ describe('ID card styles, step 2 (2026-12-03): the design grid', () => {
     expect(kind).toBe('STUDENT')
     expect(name).toMatch(/^Student card by hand/)
     expect(options.layout).toEqual(blank)
+  })
+
+  // Owner, 2026-12-11: "keep some 20 templates". A gallery of pictures; one tap starts the designer from it.
+  it('Design by hand shows the templates as pictures; picking one starts a style from it', async () => {
+    const user = userEvent.setup()
+    const tmpl = { widthMm: 53.98, heightMm: 85.6, cornerMm: 3, background: '#FFFFFF', font: 'NOTO_SANS', front: [], back: null }
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([])
+    vi.mocked(api.fetchDesignerTemplates).mockResolvedValue([
+      { id: 'T01', name: 'Top colour band', sideways: false }, { id: 'T13', name: 'Left colour panel', sideways: true },
+    ])
+    vi.mocked(api.fetchDesignerStartPreview).mockResolvedValue('data:image/png;base64,AAAA')
+    vi.mocked(api.fetchDesignerStart).mockResolvedValue(tmpl as never)
+    vi.mocked(api.createIdCardStyle).mockResolvedValue({ ...PRIZE, name: 'Student card by hand' })
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Design by hand' }))
+    const gallery = await screen.findByRole('list', { name: 'Templates' })
+    await waitFor(() => expect(gallery.querySelectorAll('img')).toHaveLength(2))
+    expect(api.fetchDesignerStartPreview).toHaveBeenCalledWith('STUDENT', 'T13')
+    await user.click(within(gallery).getByRole('listitem', { name: 'Use the template Left colour panel' }))
+    await waitFor(() => expect(api.fetchDesignerStart).toHaveBeenCalledWith('STUDENT', 'T13'))
+    await waitFor(() => expect(vi.mocked(api.createIdCardStyle).mock.calls[0]![2].layout).toEqual(tmpl))
   })
 
   it('a saved style that prints has the Default badge, and then no ready-made look does', async () => {
