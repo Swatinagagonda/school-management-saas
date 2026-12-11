@@ -14,6 +14,10 @@ import {
   fetchStudentIdCardPreview,
   type IdCardPreview,
   type PdfFile,
+  fetchAllStaffIdCardCheck,
+  fetchSectionIdCardCheck,
+  type IdCardCheck,
+  type IdCardOutput,
 } from '@/api/endpoints/studentPdfs'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
@@ -32,10 +36,20 @@ export type IdCardTarget =
   | { kind: 'staff'; id: string; name: string }
   | { kind: 'allStaff'; look?: string; validFor?: string }
 
+const OUTPUTS: { value: IdCardOutput; label: string; note: string }[] = [
+  { value: 'SHEETS', label: 'A4 sheets', note: 'Nine cards to an A4 page, with cut marks.' },
+  { value: 'PVC', label: 'PVC card printer', note: 'One card to a page, exactly card size, for a PVC card printer.' },
+  { value: 'PNG', label: 'PNG pictures', note: 'A zip with one picture per card side, sharp enough to print (300 dpi).' },
+  { value: 'JPG', label: 'JPG pictures', note: 'A zip with one smaller picture per card side, easy to send on WhatsApp.' },
+  { value: 'PDF_EACH', label: 'One PDF per card', note: 'A zip with a separate PDF for each card.' },
+]
+
 /** Where each kind of target's picture and PDF come from, and what to call them. */
 function about(target: IdCardTarget): {
   preview: () => Promise<IdCardPreview>
-  pdf: () => Promise<PdfFile>
+  pdf: (output?: IdCardOutput) => Promise<PdfFile>
+  /** For a section or all staff (owner, 2026-12-11): the cards that will not print as they should. */
+  check?: () => Promise<IdCardCheck[]>
   /** One card, standing, rather than a page of them. */
   single: boolean
   title: string
@@ -64,7 +78,8 @@ function about(target: IdCardTarget): {
     case 'section':
       return {
         preview: () => fetchSectionIdCardsPreview(target.id, target.look, target.validFor),
-        pdf: () => fetchSectionIdCards(target.id, target.look, target.validFor),
+        pdf: (output) => fetchSectionIdCards(target.id, target.look, target.validFor, output),
+        check: () => fetchSectionIdCardCheck(target.id, target.look),
         single: false,
         title: `ID cards for ${target.label}`,
         saved: `ID cards for ${target.label} are in your downloads.`,
@@ -73,7 +88,8 @@ function about(target: IdCardTarget): {
     case 'allStaff':
       return {
         preview: () => fetchAllStaffIdCardsPreview(target.look, target.validFor),
-        pdf: () => fetchAllStaffIdCards(target.look, target.validFor),
+        pdf: (output) => fetchAllStaffIdCards(target.look, target.validFor, output),
+        check: () => fetchAllStaffIdCardCheck(target.look),
         single: false,
         title: 'Staff ID cards',
         saved: 'The staff ID cards are in your downloads.',
@@ -105,15 +121,32 @@ export function IdCardPreviewDialog({ target, onClose, onBack }: {
     gcTime: 0,
     retry: false,
   })
-  const pdf = useRef<Promise<PdfFile> | null>(null)
+  // One file per output, fetched the first time it is wanted (2026-12-11: PVC, pictures, a PDF per card).
+  const files = useRef(new Map<IdCardOutput, Promise<PdfFile>>())
   const [busy, setBusy] = useState<'print' | 'download' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [output, setOutput] = useState<IdCardOutput>('SHEETS')
+  const many = !info.single
+  const printable = output === 'SHEETS' || output === 'PVC'
+  const check = useQuery({
+    queryKey: ['id-cards', 'check', target.kind, 'id' in target ? target.id : 'all', 'look' in target ? target.look ?? '' : ''],
+    queryFn: info.check ?? (() => Promise.resolve([])),
+    enabled: Boolean(info.check),
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  })
 
   function file(): Promise<PdfFile> {
-    pdf.current ??= info.pdf()
-    // A failed fetch is not kept: the next press asks again.
-    pdf.current.catch(() => { pdf.current = null })
-    return pdf.current
+    let made = files.current.get(output)
+    if (!made) {
+      made = info.pdf(output)
+      files.current.set(output, made)
+      // A failed fetch is not kept: the next press asks again.
+      const kept = output
+      made.catch(() => { files.current.delete(kept) })
+    }
+    return made
   }
 
   async function act(what: 'print' | 'download') {
@@ -156,7 +189,7 @@ export function IdCardPreviewDialog({ target, onClose, onBack }: {
           )}
           <Button
             variant="secondary"
-            disabled={!ready}
+            disabled={!ready || !printable}
             isLoading={busy === 'print'}
             onClick={() => void act('print')}
             leftIcon={<Printer className="size-4" aria-hidden="true" />}
@@ -169,7 +202,7 @@ export function IdCardPreviewDialog({ target, onClose, onBack }: {
             onClick={() => void act('download')}
             leftIcon={<Download className="size-4" aria-hidden="true" />}
           >
-            Download PDF
+            {printable ? 'Download PDF' : 'Download zip'}
           </Button>
         </>
       }
@@ -191,6 +224,42 @@ export function IdCardPreviewDialog({ target, onClose, onBack }: {
             These cards have a back. Fronts and backs are on alternate pages: print on both sides of the paper, flipping
             on the long edge, so each back lands behind its own front.
           </Alert>
+        )}
+        {/* Check before printing (owner, 2026-12-11, from sdev's "Check every row"). */}
+        {many && check.data && (check.data.length === 0 ? (
+          <p className="text-sm text-success-700" data-testid="check-ok">✓ Every card has its photo and details.</p>
+        ) : (
+          <div className="rounded-lg border border-warning-200 bg-warning-50 p-3" data-testid="check-list">
+            <p className="text-sm font-medium text-warning-900">
+              {check.data.length} {check.data.length === 1 ? 'card needs' : 'cards need'} a look before printing
+            </p>
+            <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto text-sm">
+              {check.data.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-baseline justify-between gap-2">
+                  <a href={target.kind === 'allStaff' ? `/staff/${c.id}` : `/students/${c.id}`} target="_blank" rel="noopener"
+                    className="font-medium text-brand-700 hover:underline">{c.name}</a>
+                  <span className="text-xs text-ink-700">{c.problems.join(' · ')}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+        {/* How the cards come out (owner, 2026-12-11). */}
+        {many && (
+          <div role="radiogroup" aria-label="How the cards come out" className="flex flex-wrap gap-1.5">
+            {OUTPUTS.map((o) => (
+              <button key={o.value} type="button" role="radio" aria-checked={output === o.value} title={o.note}
+                onClick={() => setOutput(o.value)}
+                className={output === o.value
+                  ? 'rounded-lg border border-brand-600 bg-brand-600 px-3 py-1.5 text-sm font-medium text-white'
+                  : 'rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-sm text-ink-800 hover:bg-ink-50'}>
+                {o.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {many && output !== 'SHEETS' && (
+          <p className="text-xs text-ink-600">{OUTPUTS.find((o) => o.value === output)?.note}</p>
         )}
         {preview.isError && <Alert tone="danger">{errorText(preview.error, 'Could not make the ID cards.')}</Alert>}
         {preview.isPending && <Skeleton className={info.single ? 'mx-auto h-80 w-52' : 'mx-auto h-96 w-72'} />}

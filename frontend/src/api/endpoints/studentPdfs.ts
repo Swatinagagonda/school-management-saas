@@ -69,14 +69,39 @@ export function fetchStudentIdCardPreview(studentId: string): Promise<IdCardPrev
  * "?look=…" when a look was picked on the Print tab (2026-11-30), "validFor=…" when a validity was (2026-12-03);
  * nothing for the saved look and the session.
  */
-function withLook(path: string, look?: string, validFor?: string): string {
-  const query = [look && `look=${encodeURIComponent(look)}`, validFor && `validFor=${encodeURIComponent(validFor)}`]
+function withLook(path: string, look?: string, validFor?: string, output?: IdCardOutput): string {
+  const query = [look && `look=${encodeURIComponent(look)}`, validFor && `validFor=${encodeURIComponent(validFor)}`,
+    output && output !== 'SHEETS' && `output=${output}`]
     .filter(Boolean).join('&')
   return query ? `${path}?${query}` : path
 }
 
-export function fetchSectionIdCards(sectionId: string, look?: string, validFor?: string): Promise<PdfFile> {
-  return fetchPdf(withLook(`/academics/sections/${sectionId}/id-cards`, look, validFor), 'id-cards.pdf')
+/**
+ * How the cards come out (owner, 2026-12-11): A4 sheets to cut, a PVC card printer (one card a page), PNG or JPG
+ * pictures in a zip, or one PDF per card in a zip.
+ */
+export type IdCardOutput = 'SHEETS' | 'PVC' | 'PNG' | 'JPG' | 'PDF_EACH'
+
+/** One card that will not print as it should (owner, 2026-12-11: "Check before printing"). */
+export interface IdCardCheck {
+  id: string
+  name: string
+  problems: string[]
+}
+
+export function fetchSectionIdCards(sectionId: string, look?: string, validFor?: string, output?: IdCardOutput): Promise<PdfFile> {
+  return fetchPdf(withLook(`/academics/sections/${sectionId}/id-cards`, look, validFor, output),
+    output && output !== 'SHEETS' && output !== 'PVC' ? 'id-cards.zip' : 'id-cards.pdf')
+}
+
+export async function fetchSectionIdCardCheck(sectionId: string, look?: string): Promise<IdCardCheck[]> {
+  const { data } = await apiClient.get<IdCardCheck[]>(withLook(`/academics/sections/${sectionId}/id-cards/check`, look))
+  return data
+}
+
+export async function fetchAllStaffIdCardCheck(look?: string): Promise<IdCardCheck[]> {
+  const { data } = await apiClient.get<IdCardCheck[]>(withLook('/staff/id-cards/check', look))
+  return data
 }
 
 export function fetchSectionIdCardsPreview(sectionId: string, look?: string, validFor?: string): Promise<IdCardPreview> {
@@ -98,8 +123,9 @@ export function fetchStaffIdCardPreview(staffId: string): Promise<IdCardPreview>
 }
 
 /** Everyone working here, on leave included, nine cards to an A4 page. */
-export function fetchAllStaffIdCards(look?: string, validFor?: string): Promise<PdfFile> {
-  return fetchPdf(withLook('/staff/id-cards', look, validFor), 'staff-id-cards.pdf')
+export function fetchAllStaffIdCards(look?: string, validFor?: string, output?: IdCardOutput): Promise<PdfFile> {
+  return fetchPdf(withLook('/staff/id-cards', look, validFor, output),
+    output && output !== 'SHEETS' && output !== 'PVC' ? 'staff-id-cards.zip' : 'staff-id-cards.pdf')
 }
 
 export function fetchAllStaffIdCardsPreview(look?: string, validFor?: string): Promise<IdCardPreview> {

@@ -196,6 +196,28 @@ final class IdCardPdf {
         return write(IdCardTemplate.CLASSIC, school, cards);
     }
 
+    /** Classic cards for a PVC card printer (owner, 2026-12-11): one card to a page exactly the card's size. */
+    static byte[] pvc(IdCardTemplate design, School school, List<Card> cards) {
+        try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            document.getDocumentInformation().setTitle("ID cards - " + school.name());
+            document.getDocumentInformation().setCreator("EasyFlowSchool");
+            PdfText text = new PdfText(document);
+            PDImageXObject logo = picture(document, school.logo(), 240, false);
+            PDImageXObject signature = picture(document, school.signature(), 300, true);
+            for (Card card : cards) {
+                PDPage page = new PDPage(new PDRectangle(WIDTH, HEIGHT));
+                document.addPage(page);
+                try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                    card(document, content, text, design, school, logo, signature, card, 0, 0);
+                }
+            }
+            document.save(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     static byte[] write(IdCardTemplate design, School school, List<Card> cards) {
         try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             document.getDocumentInformation().setTitle("Student ID cards - " + school.name());
