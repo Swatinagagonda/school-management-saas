@@ -28,6 +28,7 @@ vi.mock('@/api/endpoints/finance', () => ({
   grantConcession: vi.fn(),
   fetchStudentPlan: vi.fn(),
   chooseStudentPlan: vi.fn(),
+  fetchStudentPayments: vi.fn(),
 }))
 vi.mock('@/api/endpoints/students', () => ({ fetchStudent: vi.fn() }))
 vi.mock('@/api/endpoints/documents', () => ({
@@ -355,6 +356,29 @@ describe('Admission: the payment plan', () => {
     expect(box).toHaveTextContent(/Joined in .*2026: 4 of 12 months left/)
     expect(box).toHaveTextContent('To pay this year₹8,333.36')
     expect(box).not.toHaveTextContent('Discount')
+  })
+
+  // Owner, 2026-12-11: back from Documents, the own plan typed before is shown again.
+  it('back on Fees, the saved own plan shows its parts again', async () => {
+    vi.mocked(financeApi.fetchStudentPlan).mockResolvedValue({ ...YEARLY_VIEW, plan: 'OWN', chosen: true,
+      parts: [{ amount: '5000.00', dueDate: '2026-12-15' }, { amount: '36500.07', dueDate: '2027-01-15' }] } as never)
+    renderAt('/students/admit/st-21/fees')
+    await waitFor(() => expect(screen.getByDisplayValue('5000.00')).toBeInTheDocument())
+    expect(screen.getByDisplayValue('36500.07')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('2027-01-15')).toBeInTheDocument()
+    expect(screen.getByText(/✓ Adds up/)).toBeInTheDocument()
+  })
+
+  // Owner, 2026-12-11: "where is the fee receipt?" The step lists the student's receipts and links to all of them.
+  it("lists the student's receipts with Print, and links to all fee receipts", async () => {
+    auth.permissions = ['student:create', 'fee:collect', 'invoice:read']
+    vi.mocked(financeApi.fetchStudentPayments).mockResolvedValue([
+      { id: 'pay-5', receiptNumber: 'RCT-2026-000005', amount: '5000.00', paymentDate: '2026-12-11' },
+    ] as never)
+    renderAt('/students/admit/st-21/fees')
+    expect(await screen.findByText('RCT-2026-000005')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Print receipt RCT-2026-000005' })).toHaveAttribute('href', '/print/receipt/pay-5')
+    expect(screen.getByRole('link', { name: 'All fee receipts' })).toHaveAttribute('href', '/fees/receipts')
   })
 
   it('once a bill is made the plan is settled and no longer shown', async () => {
