@@ -86,12 +86,19 @@ final class IdCardStylePolicy {
         one(o.border(), BORDERS, "Choose no border, a thin one or a thick one.");
         one(o.backBackground(), BACK_BACKGROUNDS, "Choose a plain back or your own back picture.");
         one(o.schoolName(), IdCardDesignPolicy.SCHOOL_NAMES, "Choose where the school name goes: beside the logo or on its own line.");
+        if (o.base() != null) {
+            try {
+                IdCardDesignPolicy.Look.valueOf(o.base());
+            } catch (IllegalArgumentException e) {
+                throw new BusinessRuleException("Choose a design: Classic, Modern upright, Modern sideways or My own picture.");
+            }
+        }
         List<String> backDetails = inOrder(o.backDetails(), BACK_PARTS, "The back cannot show that.");
         List<String> backLines = lines(o.backLines(), MAX_BACK_LINES);
         return new IdCardStyleOptions(o.orientation(), main, second, text, background, o.background(), o.font(), details,
                 lines, o.photoShape(), o.photoSize(), o.photoPosition(), o.photoBorder(), o.logoPosition(), o.logoSize(),
                 o.signature(), o.corners(), o.border(), o.back(), backDetails, backLines, o.pictureHeader(),
-                o.backBackground(), o.schoolName());
+                o.backBackground(), o.schoolName(), o.base());
     }
 
     private static void one(String value, Set<String> allowed, String message) {

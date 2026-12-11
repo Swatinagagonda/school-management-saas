@@ -72,10 +72,11 @@ export function IdCardsPrintPage() {
   return (
     <PageContainer>
       <PageHeader title="ID card management" description="Print student and staff ID cards in the school's card design." />
-      <div className="grid items-start gap-4 md:grid-cols-2">
-        <Card>
+      {/* Both cards the same height, the sample and the print button lined up at the bottom (owner, 2026-12-11). */}
+      <div className="grid items-stretch gap-4 md:grid-cols-2">
+        <Card className="flex flex-col">
           <CardHeader title="Student cards" description="Everyone studying in one class and section." />
-          <CardBody className="space-y-3">
+          <CardBody className="flex flex-1 flex-col gap-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <Choice label="Class">
                 {(id) => (
@@ -109,6 +110,7 @@ export function IdCardsPrintPage() {
               </Choice>
             </div>
             {missing(studentLook) && <PictureMissing />}
+            <div className="mt-auto space-y-3">
             <DesignPreview kind="STUDENT" look={studentLook} ready={saved.isSuccess} />
             <Button leftIcon={<IdCard className="size-4" aria-hidden="true" />} disabled={!section}
               onClick={() => chosenClass && section && setShowing({
@@ -116,12 +118,13 @@ export function IdCardsPrintPage() {
               })}>
               Print student cards
             </Button>
+            </div>
           </CardBody>
         </Card>
         {canStaff && (
-          <Card>
+          <Card className="flex flex-col">
             <CardHeader title="Staff cards" description="Everyone working here, those on leave included." />
-            <CardBody className="space-y-3">
+            <CardBody className="flex flex-1 flex-col gap-3">
               <div className="grid gap-3 sm:grid-cols-2">
                 <Choice label="Design">
                   {(id) => <LookSelect id={id} looks={staffLooks} value={staffLook}
@@ -133,11 +136,13 @@ export function IdCardsPrintPage() {
                 </Choice>
               </div>
               {missing(staffLook) && <PictureMissing />}
+              <div className="mt-auto space-y-3">
               <DesignPreview kind="STAFF" look={staffLook} ready={saved.isSuccess} />
               <Button leftIcon={<IdCard className="size-4" aria-hidden="true" />}
                 onClick={() => setShowing({ kind: 'allStaff', look: staffLook, validFor: staffValid })}>
                 Print staff cards
               </Button>
+              </div>
             </CardBody>
           </Card>
         )}
