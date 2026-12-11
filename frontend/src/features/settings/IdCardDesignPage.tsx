@@ -10,6 +10,9 @@ import {
   changeIdCardStyle,
   createIdCardStyle,
   fetchDesignerStart,
+  fetchDesignerStartPreview,
+  fetchDesignerTemplates,
+  type DesignerTemplate,
   type DesignerStart,
   deleteIdCardStyle,
   fetchIdCardStyles,
@@ -205,6 +208,32 @@ function optionsFrom(choice: IdCardDesignChoice, kind: IdCardKind): IdCardStyleO
   }
 }
 
+/** One template in the gallery: its picture (made on the server, in the school's colour) and its name. */
+function TemplateThumb({ kind, template, disabled, onPick }: {
+  kind: IdCardKind
+  template: DesignerTemplate
+  disabled: boolean
+  onPick: () => void
+}) {
+  const picture = useQuery({
+    queryKey: ['settings', 'id-card-template-picture', kind, template.id],
+    queryFn: () => fetchDesignerStartPreview(kind, template.id),
+    staleTime: 10 * 60_000,
+    retry: false,
+  })
+  return (
+    <button type="button" role="listitem" disabled={disabled} onClick={onPick} aria-label={`Use the template ${template.name}`}
+      className="flex flex-col items-center gap-1 rounded-lg border border-ink-200 bg-white p-2 hover:border-brand-400 hover:bg-brand-50 disabled:opacity-60">
+      <span data-fixed-colors className={cn('flex items-center justify-center', template.sideways ? 'h-24 w-full' : 'h-32 w-full')}>
+        {picture.data
+          ? <img src={picture.data} alt="" className="max-h-full max-w-full rounded shadow-sm" />
+          : <span className={cn('animate-pulse rounded bg-ink-100', template.sideways ? 'h-16 w-24' : 'h-28 w-[4.5rem]')} />}
+      </span>
+      <span className="text-center text-xs font-medium text-ink-800">{template.name}</span>
+    </button>
+  )
+}
+
 /**
  * "Your card styles" (owner, 2026-12-03): the school's saved copies for this kind, each with Default, Try print,
  * Make default, Copy and edit (2026-12-06), Rename and Delete. At most 20 per school; the server says so too.
@@ -280,8 +309,9 @@ function SavedStyles({ kind, styles, total, starting, defaultStyle, hasPicture, 
 
   // "Design by hand" (owner, 2026-12-11, like sdev's maker): a card to start from, then the free designer.
   const [starting2, setStarting2] = useState(false)
+  const templates = useQuery({ queryKey: ['settings', 'id-card-templates'], queryFn: fetchDesignerTemplates, enabled: starting2 })
   const byHand = useMutation({
-    mutationFn: async (from: DesignerStart) => {
+    mutationFn: async (from: DesignerStart | string) => {
       const layout = await fetchDesignerStart(kind, from)
       const name = copyName(kind === 'STAFF' ? 'Staff card by hand' : 'Student card by hand', styles.map((x) => x.name))
       return createIdCardStyle(kind, name, { ...starting, layout })
@@ -356,9 +386,17 @@ function SavedStyles({ kind, styles, total, starting, defaultStyle, hasPicture, 
         </span>
       </legend>
       {starting2 && (
-        <Modal open onClose={() => setStarting2(false)} title="Design a card by hand"
-          description="Start from a design or a blank card, then move, resize and turn anything on it.">
-          <div className="grid gap-2 sm:grid-cols-2" role="list" aria-label="Start from">
+        <Modal open onClose={() => setStarting2(false)} title="Design a card by hand" size="lg"
+          description="Pick a template, a design or a blank card; then move, resize and turn anything on it.">
+          {/* Twenty ready templates (owner, 2026-12-11), drawn in your colour on a made-up sample card. */}
+          <p className="mb-2 text-sm font-semibold text-ink-900">Templates</p>
+          <div className="mb-4 grid max-h-[50vh] grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-4 lg:grid-cols-6" role="list" aria-label="Templates">
+            {(templates.data ?? []).map((t) => (
+              <TemplateThumb key={t.id} kind={kind} template={t} disabled={byHand.isPending} onPick={() => byHand.mutate(t.id)} />
+            ))}
+          </div>
+          <p className="mb-2 text-sm font-semibold text-ink-900">Or start from</p>
+          <div className="grid gap-2 sm:grid-cols-3" role="list" aria-label="Start from">
             {([
               ['MODERN_UPRIGHT', 'Modern upright', 'A colour band and a large photo, standing.'],
               ['MODERN_SIDEWAYS', 'Modern sideways', 'Lying flat, the photo on the left.'],

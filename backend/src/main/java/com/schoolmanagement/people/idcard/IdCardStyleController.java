@@ -71,6 +71,25 @@ public class IdCardStyleController {
         return idCards.starter("STAFF".equals(kind) ? BuiltInDesigns.Kind.STAFF : BuiltInDesigns.Kind.STUDENT, from);
     }
 
+    /** The twenty ready templates for the designer's gallery (owner, 2026-12-11). */
+    @GetMapping("/templates")
+    @Operation(summary = "The ready card templates the free designer can start from")
+    public List<StarterTemplates.Template> templates() {
+        return idCards.templates();
+    }
+
+    @GetMapping("/starter/preview")
+    @Operation(summary = "A small picture of a template or start-from card's front, on a made-up sample")
+    public ResponseEntity<byte[]> starterPreview(@org.springframework.web.bind.annotation.RequestParam String kind,
+                                                 @org.springframework.web.bind.annotation.RequestParam String from) {
+        var picture = idCards.starterPreview("STAFF".equals(kind) ? BuiltInDesigns.Kind.STAFF : BuiltInDesigns.Kind.STUDENT, from);
+        return ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.IMAGE_PNG)
+                .cacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofMinutes(10)).cachePrivate())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(picture.png());
+    }
+
     @GetMapping
     @Operation(summary = "The school's saved card styles")
     public List<StyleView> list() {

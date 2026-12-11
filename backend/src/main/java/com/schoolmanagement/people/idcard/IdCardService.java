@@ -579,6 +579,12 @@ public class IdCardService {
     @Transactional(readOnly = true)
     public CardLayout starter(BuiltInDesigns.Kind kind, String from) {
         String start = from == null ? "BLANK_UPRIGHT" : from;
+        // One of the twenty ready templates (owner, 2026-12-11), in the school's own colour for this kind of card.
+        if (StarterTemplates.known(start)) {
+            IdCardDesignPolicy.Chosen chosen = loaded().chosen();
+            return StarterTemplates.layout(start, kind,
+                    kind == BuiltInDesigns.Kind.STAFF ? chosen.staffBrandColour() : chosen.brandColour());
+        }
         if (start.startsWith("BLANK")) {
             boolean sideways = start.equals("BLANK_SIDEWAYS");
             double w = sideways ? CardLayout.LONG : CardLayout.SHORT;
@@ -606,6 +612,17 @@ public class IdCardService {
             throw new BusinessRuleException("That design cannot be moved about by hand.");
         }
         return layout;
+    }
+
+    /** The ready templates, for the designer's gallery (owner, 2026-12-11). */
+    public List<StarterTemplates.Template> templates() {
+        return StarterTemplates.ALL;
+    }
+
+    /** A small picture of a template's front on a made-up sample card, for the gallery. Saves nothing. */
+    @Transactional(readOnly = true)
+    public IdCardPreviewImage starterPreview(BuiltInDesigns.Kind kind, String from) {
+        return layoutPreview(kind, starter(kind, from), IdCardLayoutPdf.Side.FRONT);
     }
 
     /** "Try print" for a saved style: one sample card on A4, front and back. Saves nothing. */

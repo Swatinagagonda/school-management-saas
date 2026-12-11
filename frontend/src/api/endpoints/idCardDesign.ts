@@ -1,4 +1,4 @@
-import { apiClient } from '@/api/client'
+import { fetchImageDataUrl, apiClient } from '@/api/client'
 
 /** A detail an ID card may print under the name: a child's, or a member of staff's. */
 export type IdCardField =
@@ -227,7 +227,24 @@ export interface IdCardStyle {
 
 const STYLES = '/settings/id-card-design/styles'
 
-export async function fetchDesignerStart(kind: IdCardKind, from: DesignerStart): Promise<CardLayout> {
+/** One of the twenty ready templates (owner, 2026-12-11): T01 to T20. */
+export interface DesignerTemplate {
+  id: string
+  name: string
+  sideways: boolean
+}
+
+export async function fetchDesignerTemplates(): Promise<DesignerTemplate[]> {
+  const { data } = await apiClient.get<DesignerTemplate[]>(`${STYLES}/templates`)
+  return data
+}
+
+/** A small picture of a template's front on a made-up sample, for the gallery. */
+export function fetchDesignerStartPreview(kind: IdCardKind, from: string): Promise<string> {
+  return fetchImageDataUrl(`${STYLES}/starter/preview?kind=${kind}&from=${encodeURIComponent(from)}`)
+}
+
+export async function fetchDesignerStart(kind: IdCardKind, from: DesignerStart | string): Promise<CardLayout> {
   const { data } = await apiClient.get<CardLayout>(`${STYLES}/starter`, { params: { kind, from } })
   return data
 }
