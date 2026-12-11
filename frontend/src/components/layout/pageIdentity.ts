@@ -25,7 +25,7 @@ const TONES = {
   slate: { tile: 'bg-ink-700 text-white shadow-ink-700/30', eyebrow: 'text-ink-700', glyph: 'text-ink-300' },
 } satisfies Record<string, Tone>
 
-/** Students violet, Staff teal, Academics blue, Fees green, Reports amber, Messages pink, Administration slate. */
+/** Students violet, Staff teal, Academics blue, Fees green, Reports amber, Messages pink; Admin role management, AI and Settings slate. */
 const GROUP_TONES: Record<string, Tone> = {
   Home: TONES.blue,
   Students: TONES.violet,
@@ -34,7 +34,10 @@ const GROUP_TONES: Record<string, Tone> = {
   Fees: TONES.green,
   Reports: TONES.amber,
   Messages: TONES.pink,
-  Administration: TONES.slate,
+  // Once under "Administration"; plain links since 2026-12-11 (owner), still slate.
+  'Admin role management': TONES.slate,
+  AI: TONES.slate,
+  Settings: TONES.slate,
 }
 
 /** The parent and student portal: its own few pages, in the school's blue. */
