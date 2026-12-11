@@ -3,7 +3,7 @@ import { useContext, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { cn } from '@/lib/cn'
 import { pageIdentity } from './pageIdentity'
-import { SectionTabs } from './SectionTabs'
+import { SectionNext, SectionTabs } from './SectionTabs'
 import { SectionTabsContext } from './sectionTabsContext'
 
 export interface Crumb {
@@ -150,6 +150,8 @@ export function PageContainer({
       {/* The screens sharing this page's menu link, as tabs; nothing for a screen on its own. */}
       <SectionTabs />
       {children}
+      {/* Steps in order (Settings): a "Next" link at the foot (owner, 2026-12-07). */}
+      <SectionNext />
     </div>
   )
 }

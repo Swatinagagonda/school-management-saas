@@ -60,10 +60,14 @@ public class PlatformAdminController {
     private final PlatformPaymentService payments;
     private final PlatformSettingsService settings;
     private final PlatformAdminAccessService adminAccess;
+    /** The provider adds a school with its principal, and keeps the principal's sign-in (owner, 2026-12-07). */
+    private final PlatformPrincipals principals;
 
     public PlatformAdminController(PlatformSchoolService schools, PlatformPaymentService payments,
-                                   PlatformSettingsService settings, PlatformAdminAccessService adminAccess) {
+                                   PlatformSettingsService settings, PlatformAdminAccessService adminAccess,
+                                   PlatformPrincipals principals) {
         this.adminAccess = adminAccess;
+        this.principals = principals;
         this.schools = schools;
         this.payments = payments;
         this.settings = settings;
@@ -133,6 +137,43 @@ public class PlatformAdminController {
     public AdminAccessService.AdminView adminPassword(@PathVariable UUID id, @PathVariable UUID adminId,
             @Valid @RequestBody com.schoolmanagement.iam.password.TemporaryPasswordRequest request) {
         return adminAccess.resetPassword(id, adminId, request.temporaryPassword());
+    }
+
+    // ---- Principals (owner, 2026-12-07): the provider gives the access; the principal adds admins and staff
+
+    @PostMapping("/schools")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Add a school with its principal: an email and a password they change at first sign-in")
+    public PlatformPrincipals.AddedSchool addSchool(@Valid @RequestBody PlatformPrincipals.NewSchool request) {
+        return principals.addSchool(request);
+    }
+
+    @GetMapping("/schools/{id}/principals")
+    @Operation(summary = "A school's principals and whether each can sign in")
+    public List<PlatformPrincipals.PrincipalView> principals(@PathVariable UUID id) {
+        return principals.principals(id);
+    }
+
+    @PostMapping("/schools/{id}/principals")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Give an existing school a principal")
+    public PlatformPrincipals.PrincipalView addPrincipal(@PathVariable UUID id,
+                                                         @Valid @RequestBody PlatformPrincipals.NewPrincipal request) {
+        return principals.addPrincipal(id, request);
+    }
+
+    @PostMapping("/schools/{id}/principals/{principalId}/password")
+    @Operation(summary = "Give a school's principal a new password they must change at their next sign-in")
+    public PlatformPrincipals.PrincipalView principalPassword(@PathVariable UUID id, @PathVariable UUID principalId,
+            @Valid @RequestBody com.schoolmanagement.iam.password.TemporaryPasswordRequest request) {
+        return principals.resetPassword(id, principalId, request.temporaryPassword());
+    }
+
+    @PutMapping("/schools/{id}/principals/{principalId}/sign-in")
+    @Operation(summary = "Switch a school's principal's sign-in on or off")
+    public PlatformPrincipals.PrincipalView principalSignIn(@PathVariable UUID id, @PathVariable UUID principalId,
+            @Valid @RequestBody AdminAccessController.SignInRequest request) {
+        return principals.signIn(id, principalId, request.on());
     }
 
     @PutMapping("/schools/{id}/admin-access/{adminId}/sign-in")

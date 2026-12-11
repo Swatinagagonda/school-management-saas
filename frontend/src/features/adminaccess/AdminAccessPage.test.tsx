@@ -282,3 +282,25 @@ describe('Admin access, like the video (2026-12-01)', () => {
     expect(summary(RAVI, 20)).toBe('Everything')
   })
 })
+
+/* Owner, 2026-12-07: a red star on boxes that must be filled, and an eye on password boxes. */
+describe('Add admin: required marks and the password eye', () => {
+  it('stars on the boxes that must be filled, none on the optional ones, and the eye shows and hides the password', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Meena Rao', {}, { timeout: 5000 })
+    await user.click(screen.getByRole('button', { name: 'Add admin' }))
+    const dialog = await screen.findByRole('dialog')
+    for (const label of ['Name', 'Email', 'Type', 'Password', 'Confirm password']) {
+      expect(within(dialog).getByText(label, { selector: 'span' }).textContent).toBe(`${label} *`)
+    }
+    expect(within(dialog).getByText('Phone', { selector: 'span' }).textContent).toBe('Phone (optional)')
+    const password = within(dialog).getByLabelText(/^Password/, { selector: 'input' })
+    expect(password).toHaveAttribute('type', 'password')
+    await user.click(within(dialog).getByRole('button', { name: 'Show password' }))
+    expect(password).toHaveAttribute('type', 'text')
+    await user.click(within(dialog).getByRole('button', { name: 'Hide password' }))
+    expect(password).toHaveAttribute('type', 'password')
+  })
+})
+

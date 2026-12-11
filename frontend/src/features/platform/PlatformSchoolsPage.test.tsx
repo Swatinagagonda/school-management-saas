@@ -4,15 +4,16 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '@/api/endpoints/platform'
+import { ToastProvider } from '@/components/ui/ToastProvider'
 import { PlatformSchoolsPage } from './PlatformSchoolsPage'
 
-vi.mock('@/api/endpoints/platform', () => ({ fetchPlatformSchools: vi.fn(), fetchEndingSoon: vi.fn() }))
+vi.mock('@/api/endpoints/platform', () => ({ fetchPlatformSchools: vi.fn(), fetchEndingSoon: vi.fn(), addSchool: vi.fn() }))
 
 const mocked = vi.mocked(api)
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<QueryClientProvider client={client}><MemoryRouter><PlatformSchoolsPage /></MemoryRouter></QueryClientProvider>)
+  return render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter><PlatformSchoolsPage /></MemoryRouter></ToastProvider></QueryClientProvider>)
 }
 
 beforeEach(() => {
@@ -44,5 +45,28 @@ describe('Super Admin, Schools', () => {
     await user.type(await screen.findByLabelText('Search schools'), 'SCH007')
     await user.selectOptions(screen.getByLabelText('Status'), 'EXPIRED')
     await waitFor(() => expect(mocked.fetchPlatformSchools).toHaveBeenLastCalledWith({ search: 'SCH007', status: 'EXPIRED', hideTest: true }, 0, 20))
+  })
+})
+
+/* Add school with its principal (owner, 2026-12-07). */
+describe('Super Admin, Add school', () => {
+  it('adds a school with its principal, and asks for what is missing first', async () => {
+    mocked.addSchool.mockResolvedValue({ schoolId: 's-9', schoolName: 'Green Valley', schoolCode: 'GREENVAL',
+      principal: { id: 'p-1', name: 'Usha Krishnan', email: 'usha@school.in', canSignIn: true, mustChangePassword: true } })
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Add school' }))
+    await user.click(screen.getAllByRole('button', { name: 'Add school' }).at(-1)!)
+    expect(await screen.findByText('Enter the school name.')).toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: /School name/ }), 'Green Valley')
+    await user.type(screen.getByRole('textbox', { name: /Principal's first name/ }), 'Usha')
+    await user.type(screen.getByRole('textbox', { name: /Last name/ }), 'Krishnan')
+    await user.type(screen.getByRole('textbox', { name: /Phone/ }), '+919845000111')
+    await user.type(screen.getByRole('textbox', { name: /Sign-in email/ }), 'usha@school.in')
+    await user.type(screen.getByLabelText(/^Password/), 'StartPass12345')
+    await user.click(screen.getAllByRole('button', { name: 'Add school' }).at(-1)!)
+    await waitFor(() => expect(mocked.addSchool).toHaveBeenCalledWith('Green Valley', {
+      firstName: 'Usha', lastName: 'Krishnan', gender: 'FEMALE', phone: '+919845000111', email: 'usha@school.in', password: 'StartPass12345',
+    }))
   })
 })

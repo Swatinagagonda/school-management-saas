@@ -20,6 +20,7 @@ import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useState } from 'react'
 import { fieldStyles } from '@/components/ui/fieldStyles'
+import { cn } from '@/lib/cn'
 import { useSaved } from '@/lib/useSaved'
 import { GuardianMatchPrompt } from './GuardianMatchPrompt'
 import { PhotoCard } from '@/components/data/PhotoCard'
@@ -33,12 +34,9 @@ import { AdmissionSteps } from './admission/AdmissionSteps'
  * client cannot set what it cannot send.
  */
 const guardianSchema = z.object({
-  firstName: z.string().min(1, 'First name is required').max(80),
-  lastName: z.string().min(1, 'Last name is required').max(80),
-  phone: z
-    .string()
-    .min(1, 'Phone number is required')
-    .refine(isPhoneNumber, PHONE_MESSAGE),
+  firstName: z.string().max(80),
+  lastName: z.string().max(80),
+  phone: z.string().refine((v) => !v || isPhoneNumber(v), PHONE_MESSAGE),
   email: z.string().email('Enter a valid email address').or(z.literal('')),
   occupation: z.string().max(100),
   relationship: z.string().min(1, 'Relationship is required'),
@@ -48,6 +46,27 @@ const guardianSchema = z.object({
   /** Set when the clerk links a parent already on file. */
   existingGuardianId: z.string(),
 })
+  // A parent row left empty is simply not saved (owner, 2026-12-07: the Father row is open from the start, so an
+  // admission with no parent yet must still go through). Once anything is typed, name and phone are needed.
+  .superRefine((g, ctx) => {
+    if (isBlankParent(g)) return
+    if (!g.phone) ctx.addIssue({ code: 'custom', path: ['phone'], message: 'Phone number is required' })
+    if (!g.firstName.trim()) ctx.addIssue({ code: 'custom', path: ['firstName'], message: 'First name is required' })
+    if (!g.lastName.trim()) ctx.addIssue({ code: 'custom', path: ['lastName'], message: 'Last name is required' })
+  })
+
+/** A parent row with nothing typed in it: not saved. */
+function isBlankParent(g: { firstName: string; lastName: string; phone: string; existingGuardianId: string }): boolean {
+  return !g.firstName.trim() && !g.lastName.trim() && !g.phone.trim() && !g.existingGuardianId
+}
+
+/** An empty parent row: Father, the main contact, open from the start of an admission (owner, 2026-12-07). */
+function blankParent(relationship: string, first: boolean) {
+  return {
+    firstName: '', lastName: '', phone: '', email: '', occupation: '', relationship,
+    primary: first, emergencyContact: first, canPickup: true, existingGuardianId: '',
+  }
+}
 
 const schema = z
   .object({
@@ -145,7 +164,8 @@ export function StudentFormPage() {
       campusId: '', previousSchool: '', classId: '', sectionId: '', rollNumber: '',
       bloodGroup: '', nationality: '', religion: '',
       phone: '', email: '', address: '', city: '',
-      guardians: [],
+      // The Father row is open from the start: parent details without an extra click (owner, 2026-12-07).
+      guardians: [blankParent('FATHER', true)],
     },
   })
 
@@ -155,6 +175,8 @@ export function StudentFormPage() {
   // Parents linked from the "already on file" prompt, by the field's stable
   // id -- indexes shift when a guardian above is removed.
   const [linked, setLinked] = useState<Record<string, GuardianMatch>>({})
+  // A parent's extra details (email, occupation, who may collect the child), shown on "More" (owner, 2026-12-07).
+  const [moreFor, setMoreFor] = useState<Record<string, boolean>>({})
 
   function linkGuardian(fieldId: string, index: number, match: GuardianMatch) {
     setLinked((current) => ({ ...current, [fieldId]: match }))
@@ -259,7 +281,7 @@ export function StudentFormPage() {
         city: values.city || undefined,
         guardians: isEdit
           ? undefined
-          : values.guardians.map((g) => ({
+          : values.guardians.filter((g) => !isBlankParent(g)).map((g) => ({
               firstName: g.firstName,
               lastName: g.lastName,
               phone: g.phone,
@@ -486,23 +508,19 @@ export function StudentFormPage() {
           <Card>
             <CardHeader
               title="Guardians"
-              description="Enter the parent's phone number first: if they are already on file, siblings can share one record."
+              description="Enter the parent's phone number first: if they are already on file, siblings can share one record. Leave it empty to add guardians later."
               action={
                 <Button
                   type="button"
                   variant="secondary"
                   size="sm"
                   leftIcon={<UserPlus className="size-4" aria-hidden="true" />}
-                  onClick={() =>
-                    guardians.append({
-                      firstName: '', lastName: '', phone: '', email: '',
-                      occupation: '', relationship: 'FATHER',
-                      primary: guardians.fields.length === 0,
-                      emergencyContact: guardians.fields.length === 0,
-                      canPickup: true,
-                      existingGuardianId: '',
-                    })
-                  }
+                  onClick={() => {
+                    // Mother next if there is a Father row and no Mother yet; otherwise another guardian.
+                    const has = (r: string) => watch('guardians').some((g) => g.relationship === r)
+                    const next = has('FATHER') && !has('MOTHER') ? 'MOTHER' : has('MOTHER') && !has('FATHER') ? 'FATHER' : 'GUARDIAN'
+                    guardians.append(blankParent(next, guardians.fields.length === 0))
+                  }}
                 >
                   Add guardian
                 </Button>
@@ -518,7 +536,12 @@ export function StudentFormPage() {
               {guardians.fields.map((field, index) => (
                 <div key={field.id} className="rounded-md border border-ink-200 p-4">
                   <div className="mb-3 flex items-center justify-between">
-                    <p className="text-sm font-medium text-ink-700">Guardian {index + 1}</p>
+                    <p className="text-sm font-medium text-ink-700">
+                      {(() => {
+                        const r = watch(`guardians.${index}.relationship`) ?? ''
+                        return r ? r.charAt(0) + r.slice(1).toLowerCase() : `Guardian ${index + 1}`
+                      })()}
+                    </p>
                     <Button
                       type="button"
                       variant="dangerGhost"
@@ -582,20 +605,30 @@ export function StudentFormPage() {
                         ))}
                       </select>
                     </div>
-                    <Input
-                      label="Email"
-                      type="email"
-                      error={errors.guardians?.[index]?.email?.message}
-                      {...register(`guardians.${index}.email`)}
-                    />
-                    <Input
-                      label="Occupation"
-                      error={errors.guardians?.[index]?.occupation?.message}
-                      {...register(`guardians.${index}.occupation`)}
-                    />
+                    {moreFor[field.id] && (
+                      <>
+                        <Input
+                          label="Email"
+                          type="email"
+                          error={errors.guardians?.[index]?.email?.message}
+                          {...register(`guardians.${index}.email`)}
+                        />
+                        <Input
+                          label="Occupation"
+                          error={errors.guardians?.[index]?.occupation?.message}
+                          {...register(`guardians.${index}.occupation`)}
+                        />
+                      </>
+                    )}
                   </div>
 
-                  <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+                  {!moreFor[field.id] && (
+                    <button type="button" className="mt-2 text-sm font-medium text-brand-700 hover:underline"
+                      onClick={() => setMoreFor((m) => ({ ...m, [field.id]: true }))}>
+                      More: email, occupation, contacts
+                    </button>
+                  )}
+                  <div className={cn('mt-3 flex flex-wrap gap-x-6 gap-y-2', !moreFor[field.id] && 'hidden')}>
                     <label className="flex items-center gap-2.5 text-sm text-ink-700">
                       <input
                         type="checkbox"

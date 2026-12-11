@@ -73,6 +73,17 @@ export async function uploadStaffPhoto(staffId: string, file: File): Promise<Sta
   return data
 }
 
+/** The principal's own photo (owner, 2026-12-11): their own staff record, no id needed. */
+export async function uploadMyPhoto(file: File): Promise<void> {
+  const form = new FormData()
+  form.append('file', file)
+  await apiClient.post('/me/photo', form, { headers: { 'Content-Type': 'multipart/form-data' } })
+}
+
+export async function removeMyPhoto(): Promise<void> {
+  await apiClient.delete('/me/photo')
+}
+
 export async function removeStaffPhoto(staffId: string): Promise<StaffDetail> {
   const { data } = await apiClient.delete<StaffDetail>(`/staff/${staffId}/photo`)
   return data

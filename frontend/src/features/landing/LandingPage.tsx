@@ -697,12 +697,6 @@ export function LandingPage() {
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <DemoButton onClick={openDemo} tone="light" />
-                <Link
-                  to="/register"
-                  className="inline-flex min-h-12 items-center gap-2 rounded-xl px-5 text-base font-semibold text-white ring-1 ring-white/60 hover:bg-white/10"
-                >
-                  Register your school
-                </Link>
               </div>
             </div>
             <div className="rounded-2xl bg-white/10 p-5 ring-1 ring-white/20">
@@ -746,7 +740,8 @@ export function LandingPage() {
               <li><a href="#features" className="hover:text-ink-950">Features</a></li>
               <li><a href="#security" className="hover:text-ink-950">Security</a></li>
               <li><a href="#faq" className="hover:text-ink-950">FAQ</a></li>
-              <li><Link to="/register" className="hover:text-ink-950">Register your school</Link></li>
+              {/* Schools are added by EasyFlowSchool (owner, 2026-12-07): a demo first. */}
+              <li><a href="#contact" className="hover:text-ink-950">Get started</a></li>
             </ul>
           </nav>
           <nav aria-label="Legal and contact" className="text-sm">

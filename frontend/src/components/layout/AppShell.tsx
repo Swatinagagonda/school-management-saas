@@ -56,7 +56,7 @@ export function AppShell() {
   const location = useLocation()
   const here = locate(location.pathname)
   const section = here?.parent.tabs
-    ? { label: here.parent.label, tabs: visibleTabs(here.parent, can, user?.staffMember === true, user?.roles ?? [], user?.decidesLeave !== false) }
+    ? { label: here.parent.label, ordered: here.parent.ordered, tabs: visibleTabs(here.parent, can, user?.staffMember === true, user?.roles ?? [], user?.decidesLeave !== false) }
     : null
 
   // Close the drawer on navigation, otherwise it covers the page just opened.

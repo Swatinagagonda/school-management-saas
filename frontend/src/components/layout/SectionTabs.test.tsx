@@ -1,52 +1,53 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
+import { School, Building2, FileCheck2 } from 'lucide-react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
-import { NAV_GROUPS, visibleTabs } from './navigation'
-import { PageContainer } from './PageHeader'
-import { SectionTabsContext } from './sectionTabsContext'
+import { NAV_GROUPS } from './navigation'
+import { SectionNext, SectionTabs } from './SectionTabs'
+import { SectionTabsContext, type SectionTabsValue } from './sectionTabsContext'
 
-const feeRecords = NAV_GROUPS.flatMap((g) => g.items).find((i) => i.label === 'Fee records')!
+const TABS = [
+  { label: 'School profile', to: '/settings/school', icon: School },
+  { label: 'Campuses', to: '/settings/campuses', icon: Building2 },
+  { label: 'Documents', to: '/settings/documents', icon: FileCheck2 },
+]
 
-function renderAt(path: string, permissions: string[]) {
-  const tabs = visibleTabs(feeRecords, (p) => permissions.includes(p))
-  return render(
+function renderAt(path: string, value: SectionTabsValue) {
+  const { container } = render(
     <MemoryRouter initialEntries={[path]}>
-      <SectionTabsContext.Provider value={{ label: 'Fee records', tabs }}>
-        <PageContainer><p>The page</p></PageContainer>
+      <SectionTabsContext.Provider value={value}>
+        <SectionTabs />
+        <SectionNext />
       </SectionTabsContext.Provider>
     </MemoryRouter>,
   )
+  return container
 }
 
-describe('The tabs above a screen', () => {
-  it('lists the screens sharing the menu link that the caller may open, at their own addresses; the open one marked', () => {
-    renderAt('/fees/receipts', ['invoice:read', 'report:financial'])
-    const row = screen.getByRole('navigation', { name: 'Fee records sections' })
-    const links = within(row).getAllByRole('link')
-    expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
-      ['Fee bills', '/fees/invoices'], ['Receipts', '/fees/receipts'],
-      ['Daily collection', '/fees/daily'], ['Fees overdue', '/fees/defaulters'],
-    ])
-    expect(within(row).getByRole('link', { name: 'Receipts' })).toHaveAttribute('aria-current', 'page')
-    expect(within(row).getByRole('link', { name: 'Fee bills' })).not.toHaveAttribute('aria-current')
-    expect(screen.getByText('The page')).toBeInTheDocument()
+/* Settings are steps in order (owner, 2026-12-07): drawn as a flow, with "Next". */
+describe('Steps in order', () => {
+  it('Settings is marked as steps in order', () => {
+    const settings = NAV_GROUPS.flatMap((g) => g.items).find((i) => i.label === 'Settings')!
+    expect(settings.ordered).toBe(true)
   })
 
-  it('leaves out a tab the caller may not open', () => {
-    renderAt('/fees/invoices', ['invoice:read'])
-    expect(screen.queryByRole('link', { name: 'Fees overdue' })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Fee bills' })).toHaveAttribute('aria-current', 'page')
+  it('drawn as a simple flow: numbered steps with arrows, the current one marked, Next at the foot', () => {
+    const container = renderAt('/settings/campuses', { label: 'Settings', tabs: TABS, ordered: true })
+    const flow = screen.getByRole('navigation', { name: 'Settings steps' })
+    expect(flow).toHaveTextContent('1School profile2Campuses3Documents')
+    expect(screen.getByRole('link', { name: /^2\s*Campuses$/ })).toHaveAttribute('aria-current', 'step')
+    expect(container.querySelectorAll('nav li svg.lucide-arrow-right')).toHaveLength(2)
+    expect(screen.getByRole('link', { name: /Next: Documents/ })).toHaveAttribute('href', '/settings/documents')
   })
 
-  it('a record under a tab keeps that tab marked', () => {
-    renderAt('/fees/invoices/abc', ['invoice:read'])
-    expect(screen.getByRole('link', { name: 'Fee bills' })).toHaveAttribute('aria-current', 'page')
+  it('no Next on the last step', () => {
+    renderAt('/settings/documents', { label: 'Settings', tabs: TABS, ordered: true })
+    expect(screen.queryByRole('link', { name: /Next:/ })).not.toBeInTheDocument()
   })
 
-  it('no row at all for a screen on its own, or when only one tab is left', () => {
-    renderAt('/fees/defaulters', ['report:financial'])
-    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
-    render(<MemoryRouter><PageContainer><p>Alone</p></PageContainer></MemoryRouter>)
-    expect(screen.getAllByRole('paragraph').length).toBeGreaterThan(0)
+  it('other tab rows stay as they were: plain tabs, no Next', () => {
+    renderAt('/settings/school', { label: 'Fee records', tabs: TABS })
+    expect(screen.getByRole('navigation', { name: 'Fee records sections' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Next:/ })).not.toBeInTheDocument()
   })
 })

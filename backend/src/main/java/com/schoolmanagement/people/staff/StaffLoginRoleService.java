@@ -66,6 +66,8 @@ public class StaffLoginRoleService {
     private final TokenRevocationService tokenRevocationService;
     private final AuditLogService audit;
     private final CurrentUser currentUser;
+    /** Only the principal gives or changes the Principal or Admin role (owner, 2026-12-07). */
+    private final TopRoles topRoles;
 
     public StaffLoginRoleService(StaffRepository staffRepository,
                                  UserRepository userRepository,
@@ -73,7 +75,8 @@ public class StaffLoginRoleService {
                                  StaffService staffService,
                                  TokenRevocationService tokenRevocationService,
                                  AuditLogService audit,
-                                 CurrentUser currentUser) {
+                                 CurrentUser currentUser,
+                                 TopRoles topRoles) {
         this.staffRepository = staffRepository;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
@@ -81,12 +84,14 @@ public class StaffLoginRoleService {
         this.tokenRevocationService = tokenRevocationService;
         this.audit = audit;
         this.currentUser = currentUser;
+        this.topRoles = topRoles;
     }
 
     /** The roles a staff sign-in may be given, named and described as the database has them. */
     @Transactional(readOnly = true)
     public List<GrantableRoleResponse> grantableRoles() {
         return RoleAllowList.STAFF.roleCodes().stream()
+                .filter(topRoles::mayGive)
                 .sorted((a, b) -> Integer.compare(rank(a), rank(b)))
                 .map(code -> roleRepository.findSystemRoleByCode(code)
                         .map(role -> new GrantableRoleResponse(role.getCode(), role.getName(), role.getDescription()))
@@ -110,6 +115,9 @@ public class StaffLoginRoleService {
         if (Objects.equals(userId, currentUser.id())) {
             throw new BusinessRuleException("You cannot change your own role. Ask another school admin");
         }
+        topRoles.check(roleCode);
+        // Taking the Principal or Admin role away is the principal's too.
+        staff.getUser().roleCodes().forEach(topRoles::check);
 
         // Every school admin account in the school is locked before anything
         // is counted, in one fixed order. Two admins demoting each other at

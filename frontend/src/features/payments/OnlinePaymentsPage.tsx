@@ -22,6 +22,7 @@ import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useToast } from '@/components/ui/ToastProvider'
 import { formatMoney } from '@/features/finance/money'
 import { useSaved } from '@/lib/useSaved'
+import { SecretInput } from '@/components/ui/SecretInput'
 
 const STATUS_LABELS: Record<OnlinePaymentStatus, string> = {
   RECORDED: 'Recorded',
@@ -144,13 +145,13 @@ function GatewayCard() {
               </div>
               <div>
                 <label htmlFor={`${id}-secret`} className="mb-1.5 block text-sm font-medium text-ink-700">Key secret</label>
-                <input id={`${id}-secret`} type="password" className={fieldStyles} value={keySecret} autoComplete="new-password"
+                <SecretInput id={`${id}-secret`} className={fieldStyles} value={keySecret} autoComplete="new-password"
                   placeholder={s.keySecretSet ? `Set, ending ${s.keySecretEnding}` : 'Not set'}
                   onChange={(e) => setKeySecret(e.target.value)} />
               </div>
               <div>
                 <label htmlFor={`${id}-webhook`} className="mb-1.5 block text-sm font-medium text-ink-700">Webhook secret</label>
-                <input id={`${id}-webhook`} type="password" className={fieldStyles} value={webhookSecret} autoComplete="new-password"
+                <SecretInput id={`${id}-webhook`} className={fieldStyles} value={webhookSecret} autoComplete="new-password"
                   placeholder={s.webhookSecretSet ? 'Set' : 'Not set'} onChange={(e) => setWebhookSecret(e.target.value)} />
               </div>
             </div>

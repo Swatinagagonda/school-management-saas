@@ -110,6 +110,15 @@ public class TenantBootstrap {
     }
 
     /**
+     * Step 1 for a school the Super Admin adds (owner, 2026-12-07): the school alone, committed on its own. Its
+     * first account, the principal, is made in step 2 inside the tenant, with their staff record.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public School createSchool(School school) {
+        return schoolRepository.save(school);
+    }
+
+    /**
      * Compensating action for a failure in step 2.
      *
      * <p>Foreign keys cascade, so removing the school removes its users and

@@ -1,4 +1,5 @@
-import { useId, type InputHTMLAttributes, type ReactNode, type Ref } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
+import { useId, useState, type InputHTMLAttributes, type ReactNode, type Ref } from 'react'
 import { cn } from '@/lib/cn'
 
 interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
@@ -27,6 +28,8 @@ interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
  *
  * The error is wired with aria-describedby and aria-invalid so screen readers
  * announce it, and is shown next to the field rather than only as a toast.
+ *
+ * A password box has an eye to show or hide what was typed (owner, 2026-12-07: "wherever need").
  */
 export function Input({
   label,
@@ -37,9 +40,12 @@ export function Input({
   className,
   required,
   ref,
+  type,
   ...rest
 }: InputProps) {
   const id = useId()
+  const [visible, setVisible] = useState(false)
+  const password = type === 'password'
   const errorId = `${id}-error`
   const hintId = `${id}-hint`
 
@@ -76,6 +82,7 @@ export function Input({
         <input
           id={id}
           ref={ref}
+          type={password && visible ? 'text' : type}
           required={required}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
@@ -85,6 +92,7 @@ export function Input({
             'focus:outline-none focus-visible:outline-none',
             'disabled:bg-ink-50 disabled:text-ink-500 disabled:cursor-not-allowed disabled:shadow-none',
             leftIcon && 'pl-9',
+            password && 'pr-11',
             // A field draws its own focus: brand border and soft halo, red
             // for an invalid one.
             error
@@ -94,6 +102,17 @@ export function Input({
           )}
           {...rest}
         />
+        {password && (
+          <button
+            type="button"
+            onClick={() => setVisible((v) => !v)}
+            disabled={rest.disabled}
+            aria-label={visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+            className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-ink-500 hover:text-ink-800 disabled:opacity-50"
+          >
+            {visible ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+          </button>
+        )}
       </div>
 
       {hint && !error && (

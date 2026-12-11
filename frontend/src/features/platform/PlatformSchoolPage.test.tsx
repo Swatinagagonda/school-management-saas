@@ -12,6 +12,7 @@ import { PlatformSchoolPage } from './PlatformSchoolPage'
 vi.mock('@/api/endpoints/platform', () => ({
   fetchPlatformSchool: vi.fn(), fetchPlatformPlans: vi.fn(), changeSchoolPlan: vi.fn(), extendTrial: vi.fn(),
   markTestSchool: vi.fn(), previewTrial: vi.fn(), reactivateSchool: vi.fn(), saveSchoolNotes: vi.fn(), suspendSchool: vi.fn(),
+  fetchPrincipals: vi.fn(), addPrincipal: vi.fn(), resetPrincipalPassword: vi.fn(), setPrincipalSignIn: vi.fn(),
 }))
 const accessApi = vi.hoisted(() => ({
   school: { load: vi.fn(), save: vi.fn(), add: vi.fn(), signIn: vi.fn(), uploadPhoto: vi.fn(), resetPassword: vi.fn() },
@@ -65,6 +66,7 @@ beforeEach(() => {
   vi.mocked(api.fetchPlatformSchool).mockResolvedValue(SCHOOL)
   vi.mocked(api.fetchPlatformPlans).mockResolvedValue([])
   accessApi.school.load.mockResolvedValue(ACCESS)
+  vi.mocked(api.fetchPrincipals).mockResolvedValue([])
 })
 
 describe('Super Admin, a school: Admin access (2026-11-30)', () => {
@@ -92,5 +94,43 @@ describe('Super Admin, a school: Admin access (2026-11-30)', () => {
     expect(accessApi.school.save).toHaveBeenCalledWith('adm-1', ['AI', 'FEES_VIEW'], null)
     expect(accessApi.own.save).not.toHaveBeenCalled()
     expect(toast.success).toHaveBeenCalledWith("Meena Rao's access is saved. It applies from their next page load.")
+  })
+})
+
+/* The provider gives the school its principal (owner, 2026-12-07). */
+describe('Super Admin, a school: Principal', () => {
+  const USHA = { id: 'p-1', name: 'Usha Krishnan', email: 'usha@school.in', canSignIn: true, mustChangePassword: true }
+
+  it('a school with no principal: add one with a name, phone, sign-in email and password', async () => {
+    vi.mocked(api.addPrincipal).mockResolvedValue(USHA)
+    const user = userEvent.setup()
+    renderPage()
+    expect(await screen.findByText('This school has no principal yet.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add principal' }))
+    await user.type(screen.getByRole('textbox', { name: /Principal's first name/ }), 'Usha')
+    await user.type(screen.getByRole('textbox', { name: /Last name/ }), 'Krishnan')
+    await user.type(screen.getByRole('textbox', { name: /Phone/ }), '+919845000111')
+    await user.type(screen.getByRole('textbox', { name: /Sign-in email/ }), 'usha@school.in')
+    await user.type(screen.getByLabelText(/^Password/), 'StartPass12345')
+    await user.click(screen.getAllByRole('button', { name: 'Add principal' }).at(-1)!)
+    expect(api.addPrincipal).toHaveBeenCalledWith('sch-uuid-7', {
+      firstName: 'Usha', lastName: 'Krishnan', gender: 'FEMALE', phone: '+919845000111', email: 'usha@school.in', password: 'StartPass12345',
+    })
+  })
+
+  it('the principal listed: a new password, and sign-in off', async () => {
+    vi.mocked(api.fetchPrincipals).mockResolvedValue([USHA])
+    vi.mocked(api.resetPrincipalPassword).mockResolvedValue(USHA)
+    vi.mocked(api.setPrincipalSignIn).mockResolvedValue({ ...USHA, canSignIn: false })
+    const user = userEvent.setup()
+    renderPage()
+    expect(await screen.findByText('Usha Krishnan')).toBeInTheDocument()
+    expect(screen.getByText('Changes password at next sign-in')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'New password' }))
+    await user.type(screen.getByLabelText(/^New password/), 'AnotherPass123')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(api.resetPrincipalPassword).toHaveBeenCalledWith('sch-uuid-7', 'p-1', 'AnotherPass123')
+    await user.click(screen.getByRole('button', { name: 'Switch sign-in off' }))
+    expect(api.setPrincipalSignIn).toHaveBeenCalledWith('sch-uuid-7', 'p-1', false)
   })
 })

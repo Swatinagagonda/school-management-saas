@@ -66,6 +66,8 @@ public class StaffService {
     private final StoredFiles storedFiles;
     private final StaffCardLinks cardLinks;
     private final PlanGuard planGuard;
+    /** Only the principal gives the Principal or Admin role (owner, 2026-12-07). */
+    private final TopRoles topRoles;
 
     public StaffService(StaffRepository staffRepository,
                         CampusRepository campusRepository,
@@ -78,9 +80,11 @@ public class StaffService {
                         FileStorage fileStorage,
                         StoredFiles storedFiles,
                         StaffCardLinks cardLinks,
-                        PlanGuard planGuard) {
+                        PlanGuard planGuard,
+                        TopRoles topRoles) {
         this.cardLinks = cardLinks;
         this.planGuard = planGuard;
+        this.topRoles = topRoles;
         this.passwordResetService = passwordResetService;
         this.fileStorage = fileStorage;
         this.storedFiles = storedFiles;
@@ -414,6 +418,7 @@ public class StaffService {
      * it to the children it may see.
      */
     private User createLogin(CreateLoginRequest request, String firstName, String lastName) {
+        topRoles.check(request.roleCode());
         return accountProvisioner.createAccount(RoleAllowList.STAFF, request.roleCode(),
                 request.email(), request.initialPassword(), firstName, lastName);
     }

@@ -19,3 +19,12 @@ describe('myStaffItems', () => {
     expect(myStaffItems(null, vi.fn())).toEqual([])
   })
 })
+
+/* The principal has neither (owner, 2026-12-07). */
+describe('My salary slips and My ID card: not for the principal', () => {
+  it('a principal on the staff list gets neither; a teacher keeps both', () => {
+    expect(myStaffItems({ staffMember: true, roles: ['PRINCIPAL'] }, vi.fn())).toEqual([])
+    expect(myStaffItems({ staffMember: true, roles: ['TEACHER'] }, vi.fn()).map((i) => 'label' in i ? i.label : '')).toEqual(['My salary slips', 'My ID card'])
+  })
+})
+

@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { AlarmClock, IndianRupee, Search } from 'lucide-react'
+import { AlarmClock, IndianRupee, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { fetchEndingSoon, fetchPlatformSchools } from '@/api/endpoints/platform'
@@ -8,6 +8,7 @@ import { DataTable } from '@/components/data/DataTable'
 import { type DataColumn, usePageFor, usePageSize } from '@/components/data/table'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/Badge'
+import { AddSchoolDialog } from './AddSchoolDialog'
 import { Card, CardBody } from '@/components/ui/Card'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
@@ -66,16 +67,25 @@ export function PlatformSchoolsPage() {
     { key: 'login', header: 'Last sign-in', hideWhenNarrow: true, value: (s) => s.lastLogin, cell: (s) => <span className="text-xs">{whenTime(s.lastLogin)}</span> },
   ]
 
+  const [addingSchool, setAddingSchool] = useState(false)
+
   return (
     <PageContainer width="wide">
       <PageHeader
         title="Schools"
         description="Every school on the platform. Search, then open a school to give a trial, change its plan or suspend it."
         action={
-          <Link to="/platform/payments/record"
-            className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700">
-            <IndianRupee className="size-4" aria-hidden="true" /> Record payment
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            {/* The provider adds each school with its principal (owner, 2026-12-07). */}
+            <button type="button" onClick={() => setAddingSchool(true)}
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg px-4 text-sm font-medium text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50">
+              <Plus className="size-4" aria-hidden="true" /> Add school
+            </button>
+            <Link to="/platform/payments/record"
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700">
+              <IndianRupee className="size-4" aria-hidden="true" /> Record payment
+            </Link>
+          </div>
         }
       />
       {(ending.data?.length ?? 0) > 0 && (
@@ -134,6 +144,7 @@ export function PlatformSchoolsPage() {
           )}
         </CardBody>
       </Card>
+      {addingSchool && <AddSchoolDialog onClose={() => setAddingSchool(false)} />}
     </PageContainer>
   )
 }

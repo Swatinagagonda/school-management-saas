@@ -11,6 +11,7 @@ import { ErrorState, Skeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useToast } from '@/components/ui/ToastProvider'
 import { useSaved } from '@/lib/useSaved'
+import { SecretInput } from '@/components/ui/SecretInput'
 
 const PORTAL_LABELS: Record<AiPortal, string> = {
   TEACHER: 'Teachers',
@@ -160,7 +161,7 @@ function SettingsForm() {
           </fieldset>
           <div className="max-w-md">
             <label htmlFor={`${id}-key`} className="mb-1.5 block text-sm font-medium text-ink-700">Anthropic key</label>
-            <input id={`${id}-key`} type="password" className={fieldStyles} value={apiKey} autoComplete="new-password"
+            <SecretInput id={`${id}-key`} className={fieldStyles} value={apiKey} autoComplete="new-password"
               disabled={!s.keyStorageReady}
               placeholder={s.keySaved ? `Saved, ending ${s.keyLast4}` : 'Not saved'}
               onChange={(e) => setApiKey(e.target.value)} />

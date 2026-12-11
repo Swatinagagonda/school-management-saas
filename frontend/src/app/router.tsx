@@ -38,7 +38,8 @@ function page<M extends Record<string, unknown>>(
  * about to be redirected to would add a network round trip to the first thing
  * they see.
  */
-const RegisterSchoolPage = page(() => import('@/features/auth/RegisterSchoolPage'), 'RegisterSchoolPage')
+// The public sign-up is closed (owner, 2026-12-07): /register explains how a school joins.
+const RegistrationClosedPage = page(() => import('@/features/auth/RegistrationClosedPage'), 'RegistrationClosedPage')
 const ChangePasswordPage = page(() => import('@/features/auth/ChangePasswordPage'), 'ChangePasswordPage')
 const ForgotPasswordPage = page(() => import('@/features/auth/ForgotPasswordPage'), 'ForgotPasswordPage')
 const ResetPasswordPage = page(() => import('@/features/auth/ResetPasswordPage'), 'ResetPasswordPage')
@@ -170,7 +171,7 @@ export const router = createBrowserRouter([
     path: '/register',
     element: (
       <Suspense fallback={<PageSkeleton />}>
-        <RegisterSchoolPage />
+        <RegistrationClosedPage />
       </Suspense>
     ),
   },
@@ -337,7 +338,7 @@ export const router = createBrowserRouter([
       { path: 'payroll', element: <RoleOnly permission="payroll:read"><SalaryPage /></RoleOnly> },
       // Leave: your own, and the requests whoever decides works through.
       { path: 'leave/mine', element: <RoleOnly permission="leave:request" notForRole="PRINCIPAL"><MyLeavePage /></RoleOnly> },
-      { path: 'my/salary-slips', element: <MySalarySlipsPage /> },
+      { path: 'my/salary-slips', element: <RoleOnly notForRole="PRINCIPAL"><MySalarySlipsPage /></RoleOnly> },
       { path: 'leave/requests', element: <RoleOnly anyPermission={['leave:approve', 'attendance:mark']}><LeaveRequestsPage /></RoleOnly> },
       { path: 'fees/defaulters', element: <RoleOnly permission="report:financial"><DefaultersPage /></RoleOnly> },
       { path: 'finance', element: <RoleOnly permission="report:financial"><FinanceOverviewPage /></RoleOnly> },

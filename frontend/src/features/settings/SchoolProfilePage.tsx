@@ -15,6 +15,8 @@ import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { setMoneyCurrency } from '@/features/finance/money'
 import { useSaved } from '@/lib/useSaved'
+import { SaveStatus } from '@/components/ui/SaveStatus'
+import { PrincipalPhotoCard } from './PrincipalPhotoCard'
 import { SchoolLogoCard } from './SchoolLogoCard'
 import { SchoolSignatureCard } from './SchoolSignatureCard'
 
@@ -189,6 +191,10 @@ export function SchoolProfilePage() {
           <SchoolSignatureCard signatureUrl={data.signatureUrl} />
         </div>
       )}
+      {/* The principal's own photo (owner, 2026-12-11); the card hides itself for anyone else. */}
+      <div className="mb-6 empty:hidden">
+        <PrincipalPhotoCard />
+      </div>
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
         {formError && (
@@ -309,7 +315,9 @@ export function SchoolProfilePage() {
           </CardBody>
         </Card>
 
-        <div className="flex justify-end gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {/* Plain words beside Save (owner, 2026-12-07): the message at the top is out of sight down here. */}
+          <SaveStatus changed={isDirty} saved={saved} />
           <Button type="submit" isLoading={isSubmitting} disabled={!isDirty} saved={button.saved}>
             Save changes
           </Button>
