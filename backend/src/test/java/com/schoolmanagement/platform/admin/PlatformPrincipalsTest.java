@@ -165,6 +165,30 @@ class PlatformPrincipalsTest {
                 .isEqualTo(201);
     }
 
+    @Test
+    @DisplayName("the principal puts up and removes their own photo; it is served as their own; a school admin cannot use it")
+    void principalOwnPhoto() throws Exception {
+        String email = "photo+" + UUID.randomUUID().toString().substring(0, 8) + "@school.test";
+        JsonNode added = json.readTree(send(superAdmin, post("/api/v1/platform/schools"), schoolBody("Photo School", email), 201));
+        Long principalId = tx.execute(s -> userRepository.findByUuid(UUID.fromString(added.get("principal").get("id").asText())).orElseThrow().getId());
+        jdbc.update("UPDATE users SET must_change_password = FALSE WHERE id = ?", principalId);
+        org.springframework.mock.web.MockMultipartFile png = new org.springframework.mock.web.MockMultipartFile(
+                "file", "me.png", "image/png", com.schoolmanagement.common.storage.TestImages.png(40, 40));
+
+        assertThat(status(principalId, get("/api/v1/me/photo"))).isEqualTo(204);
+        assertThat(status(principalId, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/v1/me/photo").file(png)))
+                .isEqualTo(204);
+        var served = mvc.perform(get("/api/v1/me/photo").header(HttpHeaders.AUTHORIZATION, token(principalId))).andReturn().getResponse();
+        assertThat(served.getStatus()).isEqualTo(200);
+        assertThat(served.getContentType()).startsWith("image/");
+        assertThat(status(principalId, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/me/photo"))).isEqualTo(204);
+        assertThat(status(principalId, get("/api/v1/me/photo"))).isEqualTo(204);
+
+        // Only the principal: an admin sets no photo through it.
+        assertThat(status(otherAdmin, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/v1/me/photo").file(png)))
+                .isEqualTo(403);
+    }
+
     // =====================================================================
 
     private static String schoolBody(String name, String email) {
@@ -195,7 +219,7 @@ class PlatformPrincipalsTest {
         return response.getContentAsString();
     }
 
-    private int status(Long userId, MockHttpServletRequestBuilder request) throws Exception {
+    private int status(Long userId, org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder<?> request) throws Exception {
         return mvc.perform(request.header(HttpHeaders.AUTHORIZATION, token(userId))).andReturn().getResponse().getStatus();
     }
 
