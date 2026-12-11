@@ -265,6 +265,16 @@ describe('Admission: the payment plan', () => {
     expect(screen.queryByRole('radiogroup', { name: 'Payment plan' })).not.toBeInTheDocument()
   })
 
+  // The real server leaves the empty field out (non_null): the Fees step broke with "reading 'split'" (owner, 2026-12-11).
+  it('per-charge class fees, with "year to pay" left out as the server sends it: the step opens, no plan to choose', async () => {
+    vi.mocked(financeApi.fetchStudentPlan).mockResolvedValue({ plan: 'MONTHLY', chosen: false, allowed: ['MONTHLY'], parts: [], settled: false } as never)
+    renderAt('/students/admit/st-21/fees')
+    expect(await screen.findByText('Admission fee')).toBeInTheDocument()
+    await waitFor(() => expect(financeApi.fetchStudentPlan).toHaveBeenCalled())
+    expect(screen.queryByText('This screen ran into a problem')).not.toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: 'Payment plan' })).not.toBeInTheDocument()
+  })
+
   it('yearly class fees: the school default is marked, and another school plan is saved in one tap', async () => {
     vi.mocked(financeApi.fetchStudentPlan).mockResolvedValue(YEARLY_VIEW as never)
     vi.mocked(financeApi.chooseStudentPlan).mockResolvedValue({ ...YEARLY_VIEW, plan: 'TWO_TERMS', chosen: true } as never)
