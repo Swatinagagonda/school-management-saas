@@ -260,24 +260,49 @@ describe('Admission: Student profile step link (owner, 2026-12-11)', () => {
   })
 })
 
+// Owner, 2026-12-11: "in documents should include fee receipt".
+describe('Admission: fee receipts with the other papers', () => {
+  it('the Documents step lists the fee receipts; Done has a Print fee receipt button beside the other papers', async () => {
+    auth.permissions = ['student:create', 'invoice:read']
+    vi.mocked(financeApi.fetchStudentPayments).mockResolvedValue([
+      { id: 'pay-5', receiptNumber: 'RCT-2026-000005', amount: '5000.00', paymentDate: '2026-12-11' },
+    ] as never)
+    const first = renderAt('/students/admit/st-21/documents')
+    expect(await screen.findByRole('link', { name: 'Print receipt RCT-2026-000005' })).toHaveAttribute('href', '/print/receipt/pay-5')
+    first.unmount()
+    // Done: the fee receipt is one more paper button, not a box of its own (owner, 2026-12-11).
+    renderAt('/students/admit/st-21/done')
+    expect(await screen.findByRole('link', { name: 'Print fee receipt' })).toHaveAttribute('href', '/print/receipt/pay-5')
+    expect(screen.queryByRole('heading', { name: 'Receipts' })).not.toBeInTheDocument()
+  })
+
+  it('without invoice:read no receipts are shown', async () => {
+    auth.permissions = ['student:create']
+    renderAt('/students/admit/st-21/documents')
+    expect(await screen.findByRole('heading', { name: 'Documents' })).toBeInTheDocument()
+    expect(financeApi.fetchStudentPayments).not.toHaveBeenCalled()
+  })
+})
+
 describe('Done: every paper for the family (owner, 2026-12-07)', () => {
-  it('offers the admission receipt, and "Download all papers" saves the receipt, the document receipt and the ID card', async () => {
+  // Owner, 2026-12-11: no admission receipt; the admission form (parent and school copy) and the fee receipt cover it.
+  it('no admission receipt; "Download all papers" saves the admission form, the document receipt and the ID card', async () => {
     vi.mocked(documentsApi.fetchStudentDocuments).mockResolvedValue([{ documentTypeId: 'tc', status: 'RECEIVED' }] as never)
     const user = userEvent.setup()
     renderAt('/students/admit/st-21/done')
-    await user.click(await screen.findByRole('button', { name: 'Download admission receipt' }))
-    expect(pdfApi.downloadAdmissionReceipt).toHaveBeenCalledWith('st-21')
+    expect(await screen.findByRole('button', { name: 'Download admission form' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Download admission receipt' })).not.toBeInTheDocument()
 
-    vi.mocked(pdfApi.downloadAdmissionReceipt).mockClear()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Download document receipt' })).toBeInTheDocument())
     await user.click(screen.getByRole('button', { name: 'Download all papers' }))
     await waitFor(() => expect(pdfApi.downloadStudentIdCard).toHaveBeenCalledWith('st-21'))
-    expect(pdfApi.downloadAdmissionReceipt).toHaveBeenCalledWith('st-21')
+    expect(pdfApi.downloadAdmissionFormPdf).toHaveBeenCalledWith('st-21')
+    expect(pdfApi.downloadAdmissionReceipt).not.toHaveBeenCalled()
     expect(pdfApi.downloadDocumentsProof).toHaveBeenCalledWith('st-21')
     expect(await screen.findByText('3 papers are in your downloads.')).toBeInTheDocument()
   })
 
-  it('without a document received, "Download all papers" saves the receipt and the ID card only', async () => {
+  it('without a document received, "Download all papers" saves the admission form and the ID card only', async () => {
     const user = userEvent.setup()
     renderAt('/students/admit/st-21/done')
     await user.click(await screen.findByRole('button', { name: 'Download all papers' }))
@@ -379,6 +404,36 @@ describe('Admission: the payment plan', () => {
     expect(await screen.findByText('RCT-2026-000005')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Print receipt RCT-2026-000005' })).toHaveAttribute('href', '/print/receipt/pay-5')
     expect(screen.getByRole('link', { name: 'All fee receipts' })).toHaveAttribute('href', '/fees/receipts')
+  })
+
+  // Owner, 2026-12-11: "I did not choose Monthly but the bill is monthly". A plan ticked but not saved holds the bill.
+  it('a plan chosen but not saved holds the bill until it is saved, or the saved one is chosen again', async () => {
+    auth.permissions = ['student:create', 'fee:generate']
+    vi.mocked(financeApi.fetchStudentPlan).mockResolvedValue(YEARLY_VIEW as never)
+    const user = userEvent.setup()
+    renderAt('/students/admit/st-21/fees')
+    const make = await screen.findByRole('button', { name: 'Make the fee bill' })
+    expect(make).toBeEnabled()
+    await user.click(screen.getByRole('radio', { name: /Own plan/ }))
+    expect(screen.getByRole('button', { name: 'Make the fee bill' })).toBeDisabled()
+    expect(screen.getByText(/Save the payment plan first/)).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /^Monthly/ }))
+    expect(screen.getByRole('button', { name: 'Make the fee bill' })).toBeEnabled()
+    expect(financeApi.makeFirstBill).not.toHaveBeenCalled()
+  })
+
+  // Owner, 2026-12-11: one feature in two places. The step says the plans come from Fee setup and links there.
+  it('says the plans come from Fee setup, with a link for whoever may change them', async () => {
+    vi.mocked(financeApi.fetchStudentPlan).mockResolvedValue(YEARLY_VIEW as never)
+    auth.permissions = ['student:create', 'fee:collect', 'fee:manage']
+    const first = renderAt('/students/admit/st-21/fees')
+    expect(await screen.findByText(/The plans your school offers, set in Fee setup/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Change in Fee setup' })).toHaveAttribute('href', '/fees/setup?tab=plans')
+    first.unmount()
+    auth.permissions = ['student:create', 'fee:collect']
+    renderAt('/students/admit/st-21/fees')
+    expect(await screen.findByText(/The plans your school offers/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Change in Fee setup' })).not.toBeInTheDocument()
   })
 
   it('once a bill is made the plan is settled and no longer shown', async () => {

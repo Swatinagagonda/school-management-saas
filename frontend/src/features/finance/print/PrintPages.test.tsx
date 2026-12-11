@@ -92,6 +92,7 @@ describe('printouts', () => {
       bills: PAYMENT.allocations.map((a: { invoiceNumber: string }) => ({ invoiceNumber: a.invoiceNumber, billingPeriod: '2026-12',
         lines: [{ name: 'Tuition fee', amount: '2083.33' }, { name: 'Admission fee', amount: '5000.00' }, { name: 'Discount', amount: '-500.00' }] })),
       balanceDue: '4166.68', nextDueAmount: '4166.68', nextDueDate: '2027-01-15', nextDueLabel: 'Part 2',
+      yearToPay: '8333.36', paidThisYear: '2083.33', remainingThisYear: '6250.03',
     })
     renderAt('/print/receipt/p1', '/print/receipt/:id', <ReceiptPrintPage />)
     const parent = await screen.findByRole('region', { name: 'Parent copy' })
@@ -100,7 +101,12 @@ describe('printouts', () => {
     expect(within(parent).getAllByText('Tuition fee').length).toBeGreaterThan(0)
     expect(within(parent).getAllByText('Admission fee').length).toBeGreaterThan(0)
     expect(within(parent).getAllByText('Discount').length).toBeGreaterThan(0)
-    expect(within(parent).getByText('Still to pay (all bills)')).toBeInTheDocument()
+    expect(within(parent).getByText('Still due on bills made')).toBeInTheDocument()
+    // The year's totals (owner, 2026-12-11): the whole, paid now, paid so far, what remains.
+    expect(within(parent).getByText('Fees for this year').nextElementSibling).toHaveTextContent('₹8,333.36')
+    expect(within(parent).getByText('Paid now').nextElementSibling).toHaveTextContent('₹12,500.00')
+    expect(within(parent).getByText('Paid so far this year').nextElementSibling).toHaveTextContent('₹2,083.33')
+    expect(within(parent).getByText('Remaining for the year').nextElementSibling).toHaveTextContent('₹6,250.03')
     expect(within(parent).getByText(/by .*2027 \(Part 2\)/)).toBeInTheDocument()
   })
 

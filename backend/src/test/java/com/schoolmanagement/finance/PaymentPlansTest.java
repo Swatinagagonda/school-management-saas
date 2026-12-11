@@ -80,6 +80,8 @@ class PaymentPlansTest {
     @Autowired private FeePlanService plans;
     @Autowired private FeeSetupService setup;
     @Autowired private InvoiceService invoices;
+    @Autowired private PaymentService payments;
+    @Autowired private FeePrintService prints;
     @Autowired private AcademicStructureService academics;
     @Autowired private EnrollmentService enrollments;
     @Autowired private StudentService students;
@@ -209,7 +211,7 @@ class PaymentPlansTest {
     }
 
     @Test
-    @DisplayName("mid-year (option b): joined in December, Monthly pays December and January only; Two terms nothing left; Yearly the months-left share")
+    @DisplayName("mid-year (option b): joined in December, Monthly pays December and January only; Two terms past both dates and Yearly the months-left share in December")
     void midYear() {
         StudentDetail monthly = enrolled("Dev", LocalDate.of(2026, 12, 5));
         StudentDetail terms = enrolled("Esha", LocalDate.of(2026, 12, 5));
@@ -223,7 +225,9 @@ class PaymentPlansTest {
         assertThat(bill(monthly, "2026-11")).isNull();
         assertThat(net(monthly, "2026-12")).isEqualByComparingTo("4150.00");
         assertThat(net(monthly, "2027-01")).isEqualByComparingTo("4150.07");
-        assertThat(as(() -> invoices.forStudent(terms.id()))).isEmpty();
+        // Both term dates passed (owner, 2026-12-11, "ok a"): the months-left share in December, not nothing.
+        assertThat(net(terms, "2026-12")).isEqualByComparingTo("8300.07");
+        assertThat(bill(terms, "2027-01")).isNull();
         assertThat(net(yearly, "2026-12")).isEqualByComparingTo("8300.07");
         assertThat(bill(yearly, "2027-01")).isNull();
         // How the year to pay is made up (owner, 2026-12-11): the whole year, and the months left from December.
@@ -234,6 +238,23 @@ class PaymentPlansTest {
         assertThat(year.to()).isEqualTo("2027-01");
         assertThat(year.monthsAmount()).isEqualTo("8300.07");
         assertThat(new BigDecimal(year.yearFees())).isGreaterThan(new BigDecimal(year.monthsAmount()));
+    }
+
+    @Test
+    @DisplayName("a receipt on yearly fees shows the year's fees, paid so far and what remains, months not yet billed included")
+    void receiptYearTotals() {
+        StudentDetail tara = enrolled("Tara", LocalDate.of(2024, 6, 1));
+        generate("2026-04");
+        InvoiceSummary april = bill(tara, "2026-04");
+        BigDecimal due = new BigDecimal(april.balanceAmount());
+        com.schoolmanagement.finance.dto.PaymentResponse paid = as(() -> payments.record(
+                new com.schoolmanagement.finance.dto.RecordPaymentRequest(tara.id(), due, PaymentMethod.CASH, null, null, null, List.of())));
+        var receipt = as(() -> prints.receipt(paid.id()));
+        String year = as(() -> plans.studentPlan(tara.id())).yearToPay();
+        assertThat(receipt.yearToPay()).isEqualTo(year);
+        assertThat(new BigDecimal(receipt.paidThisYear())).isEqualByComparingTo(due);
+        assertThat(new BigDecimal(receipt.remainingThisYear())).isEqualByComparingTo(new BigDecimal(year).subtract(due));
+        assertThat(new BigDecimal(receipt.remainingThisYear())).isPositive();
     }
 
     @Test
