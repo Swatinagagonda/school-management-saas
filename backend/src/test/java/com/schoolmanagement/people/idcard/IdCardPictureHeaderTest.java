@@ -35,6 +35,23 @@ class IdCardPictureHeaderTest {
     }
 
     @Test
+    @DisplayName("the school name's colour can be chosen for a light picture (owner, 2026-12-11); a wrong code is refused")
+    void ownColour() {
+        IdCardStyleOptions maroon = new IdCardStyleOptions("UPRIGHT", "#7A1F2B", "#F3C9A5", null, null, "PICTURE", null,
+                List.of("CLASS_SECTION"), null, null, null, null, null, null, null, null, null, null, true, null, null,
+                true, null, null, "OWN_PICTURE", "#7A1F2B");
+        CardLayout card = IdCardStyleRenderer.layout(BuiltInDesigns.Kind.STUDENT, IdCardStylePolicy.check(BuiltInDesigns.Kind.STUDENT, maroon));
+        for (String name : List.of("School name", "Card title", "Session")) {
+            assertThat(one(card.front(), name).color()).as(name + " in the chosen colour").isEqualTo("#7A1F2B");
+        }
+        IdCardStyleOptions wrong = new IdCardStyleOptions("UPRIGHT", "#7A1F2B", null, null, null, "PICTURE", null,
+                List.of("CLASS_SECTION"), null, null, null, null, null, null, null, null, null, null, false, null, null,
+                true, null, null, null, "maroon");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> IdCardStylePolicy.check(BuiltInDesigns.Kind.STUDENT, wrong))
+                .isInstanceOf(com.schoolmanagement.common.error.BusinessRuleException.class).hasMessageContaining("school name colour");
+    }
+
+    @Test
     @DisplayName("chosen: the logo, the school's name, the title and the session in white on the picture; no band covers its design")
     void chosen() {
         CardLayout card = IdCardStyleRenderer.layout(BuiltInDesigns.Kind.STUDENT, options("PICTURE", true, null));
