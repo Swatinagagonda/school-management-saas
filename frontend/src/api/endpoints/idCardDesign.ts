@@ -159,6 +159,11 @@ export interface IdCardStyleOptions {
   backBackground?: 'PLAIN' | 'PICTURE'
   /** On an upright card: the school name beside the logo, or on its own line, larger (2026-12-06). */
   schoolName?: IdCardSchoolName
+  /**
+   * The ready-made design this style was copied from (owner, 2026-12-11): it keeps that design's layout, and only
+   * that design's options apply. Absent: the style's own layout.
+   */
+  base?: IdCardLook | null
 }
 
 export interface IdCardStyle {

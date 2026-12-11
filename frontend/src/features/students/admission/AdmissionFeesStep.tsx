@@ -16,16 +16,13 @@ import { formatMoney, isPositive } from '@/features/finance/money'
 import { PrintLink } from '@/features/finance/print/PrintLink'
 import { localToday, showMonth } from '@/lib/dates'
 import { errorText } from '../useStudentPdfs'
+import { MethodButtons } from '@/features/finance/MethodButtons'
+import { NEEDS_REFERENCE } from '@/features/finance/paymentMethods'
+import { startReceiptTab } from '@/features/finance/print/receiptTab'
 import { AdmissionSteps } from './AdmissionSteps'
+import { StudentReceipts } from './StudentReceipts'
 import { StudentPlanPicker } from './StudentPlanPicker'
 
-const METHODS: { value: PaymentMethod; label: string }[] = [
-  { value: 'CASH', label: 'Cash' },
-  { value: 'ONLINE', label: 'Online / UPI' },
-  { value: 'CHEQUE', label: 'Cheque' },
-  { value: 'BANK_TRANSFER', label: 'Bank transfer' },
-  { value: 'CARD', label: 'Card' },
-]
 
 /**
  * Admission step 2, Fees (owner, 2026-12-07), right after the profile: the class's fees for this month, an
@@ -44,6 +41,7 @@ export function AdmissionFeesStep() {
   const bill = useQuery({ queryKey: ['students', id, 'first-bill'], queryFn: () => fetchFirstBill(id), enabled: Boolean(id), retry: false })
   const [problem, setProblem] = useState<string | null>(null)
   const [paid, setPaid] = useState<PaymentResponse | null>(null)
+  const [planUnsaved, setPlanUnsaved] = useState(false)
 
   const make = useMutation({
     mutationFn: () => makeFirstBill(id),
@@ -68,7 +66,7 @@ export function AdmissionFeesStep() {
         {problem && <Alert tone="danger">{problem}</Alert>}
 
         {/* The plan first, so the bill follows it (owner, 2026-12-07); only for yearly class fees, before any bill. */}
-        {!bill.data?.existing && <StudentPlanPicker studentId={id} />}
+        {!bill.data?.existing && <StudentPlanPicker studentId={id} onUnsavedChange={setPlanUnsaved} />}
 
         {bill.isLoading && <Skeleton className="h-40 w-full" />}
         {bill.isError && (
@@ -120,9 +118,17 @@ export function AdmissionFeesStep() {
                 <Alert tone="info">Nothing on this fee list is due this month. The monthly run will bill this student.</Alert>
               )}
               {!existing && b.lines.length > 0 && (
-                <Button onClick={() => make.mutate()} isLoading={make.isPending}>
-                  Make the fee bill
-                </Button>
+                <div className="space-y-2">
+                  {/* The bill follows the saved plan: a plan chosen but not saved would be ignored (owner, 2026-12-11). */}
+                  {planUnsaved && (
+                    <Alert tone="warning">
+                      Save the payment plan first: press its &quot;Use&quot; button above. The bill follows the saved plan.
+                    </Alert>
+                  )}
+                  <Button onClick={() => make.mutate()} isLoading={make.isPending} disabled={planUnsaved}>
+                    Make the fee bill
+                  </Button>
+                </div>
               )}
               {existing && <Alert tone="success">The fee bill is made. The monthly run will not bill this month again.</Alert>}
             </CardBody>
@@ -156,6 +162,9 @@ export function AdmissionFeesStep() {
           )
         )}
 
+        {/* This student's receipts, still here when you come back to this step (owner, 2026-12-11). */}
+        {can('invoice:read') && <StudentReceipts studentId={id} key={paid?.id ?? 'none'} />}
+
         <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 -mx-4 flex justify-end gap-3 border-t border-ink-200 bg-canvas/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
           <Button type="button" variant={existing ? 'primary' : 'secondary'} onClick={() => navigate(next)}>
             {existing ? 'Continue' : 'Skip for now'}
@@ -170,9 +179,14 @@ export function AdmissionFeesStep() {
 function CollectBox({ studentId, balance, onPaid }: { studentId: string; balance: string; onPaid: (p: PaymentResponse) => void }) {
   const [amount, setAmount] = useState(balance)
   const [method, setMethod] = useState<PaymentMethod>('CASH')
+  const [reference, setReference] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
+  const needsReference = NEEDS_REFERENCE.includes(method)
   const collect = useMutation({
-    mutationFn: () => recordPayment({ studentId, amount: amount.trim(), method, allocations: [] }),
+    mutationFn: () => recordPayment({
+      studentId, amount: amount.trim(), method, allocations: [],
+      referenceNumber: needsReference ? reference.trim() || undefined : undefined,
+    }),
     onSuccess: onPaid,
     onError: (err) => setProblem(errorText(err, 'Could not record the payment.')),
   })
@@ -181,19 +195,25 @@ function CollectBox({ studentId, balance, onPaid }: { studentId: string; balance
       <CardHeader title="Collect admission fee now" description="Optional. The family can also pay later at Fee collection." />
       <CardBody className="space-y-4">
         {problem && <Alert tone="danger">{problem}</Alert>}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm font-medium text-ink-700">
-            Amount
-            <input className={`${fieldStyles} mt-1`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <label className="block max-w-xs text-sm font-medium text-ink-700">
+          Amount
+          <input className={`${fieldStyles} mt-1`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </label>
+        <MethodButtons value={method} onChange={setMethod} />
+        {/* Only for UPI, cheque or bank transfer: the server needs it to match the bank statement. */}
+        {needsReference && (
+          <label className="block max-w-xs text-sm font-medium text-ink-700">
+            Reference
+            <input className={`${fieldStyles} mt-1`} placeholder="Cheque or transaction number" value={reference}
+              onChange={(e) => setReference(e.target.value)} />
           </label>
-          <label className="block text-sm font-medium text-ink-700">
-            Paid by
-            <select className={`${fieldStyles} mt-1`} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
-              {METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-            </select>
-          </label>
-        </div>
-        <Button onClick={() => collect.mutate()} isLoading={collect.isPending} disabled={!isPositive(amount.trim())}>
+        )}
+        <Button onClick={() => {
+          // The receipt opens straight after the payment (owner, 2026-12-11).
+          const tab = startReceiptTab()
+          collect.mutate(undefined, { onSuccess: (payment) => tab.show(payment.id), onError: () => tab.cancel() })
+        }} isLoading={collect.isPending}
+          disabled={!isPositive(amount.trim()) || (needsReference && !reference.trim())}>
           Collect {formatMoney(amount.trim() || '0')}
         </Button>
       </CardBody>

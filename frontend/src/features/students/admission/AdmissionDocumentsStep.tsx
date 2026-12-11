@@ -7,7 +7,9 @@ import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { AdmissionDocuments, type AdmissionDocumentChoices } from '../AdmissionDocuments'
+import { useAuth } from '@/features/auth/AuthProvider'
 import { AdmissionSteps } from './AdmissionSteps'
+import { StudentReceipts } from './StudentReceipts'
 
 /**
  * Admission step 2, Documents (owner, 2026-11-06): tick what the family handed in, original or copy, from the
@@ -17,6 +19,7 @@ export function AdmissionDocumentsStep() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { can } = useAuth()
   const student = useQuery({ queryKey: ['students', id], queryFn: () => fetchStudent(id), enabled: Boolean(id) })
   const [documents, setDocuments] = useState<AdmissionDocumentChoices>({})
   const [saving, setSaving] = useState(false)
@@ -51,6 +54,8 @@ export function AdmissionDocumentsStep() {
         {problem && <Alert tone="danger">{problem}</Alert>}
         <AdmissionDocuments value={documents} onChange={setDocuments} />
         <p className="text-sm text-ink-500">Anything not here yet can be received later, on the student&apos;s Documents card.</p>
+        {/* The fee receipts with the other papers (owner, 2026-12-11). */}
+        {can('invoice:read') && <StudentReceipts studentId={id} />}
 
         <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 -mx-4 flex justify-end gap-3 border-t border-ink-200 bg-canvas/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
           <Button type="button" variant="secondary" onClick={() => navigate(done)} disabled={saving}>

@@ -30,6 +30,11 @@ import { cn } from '@/lib/cn'
 import { CARD_THEMES, themeOf, type CardTheme } from './cardThemes'
 
 type Tab = 'COLOURS' | 'DETAILS' | 'PHOTO' | 'BACK'
+/** The ready-made designs a style can be copied from (owner, 2026-12-11). */
+const BASE_LABELS: Record<string, string> = {
+  CLASSIC: 'Classic', MODERN_UPRIGHT: 'Modern upright', MODERN_SIDEWAYS: 'Modern sideways', OWN_PICTURE: 'My own picture',
+}
+
 const TABS: { id: Tab; label: string }[] = [
   { id: 'COLOURS', label: 'Colours' },
   { id: 'DETAILS', label: 'Details' },
@@ -207,6 +212,11 @@ function Editor({ style }: { style: IdCardStyle }) {
   // Cards on the school's own picture are upright (the picture is a standing card), whatever was chosen before.
   const onPicture = options.background === 'PICTURE'
   const sideways = options.orientation === 'SIDEWAYS' && !onPicture
+  // Copied from a ready-made design (owner, 2026-12-11, "ok a"): it keeps that design's layout, so only the options
+  // that design has are shown; the rest would change nothing.
+  const base = options.base ?? null
+  const fixed = base !== null
+  const classic = base === 'CLASSIC'
   // An upright card with more than four details has room for one own line (2026-12-06); the server says the same.
   const full = !sideways && (options.details ?? []).length > 4
   const hasBackPicture = Boolean(style.kind === 'STAFF' ? design.data?.staffBackPictureUrl : design.data?.studentBackPictureUrl)
@@ -238,6 +248,12 @@ function Editor({ style }: { style: IdCardStyle }) {
               <p className="mt-1 text-xs text-ink-600">{style.kind === 'STAFF' ? 'Staff cards' : 'Student cards'}</p>
             </div>
 
+            {fixed && (
+              <p className="rounded-lg border border-brand-100 bg-brand-50 px-3 py-2 text-sm text-ink-800" data-testid="base-note">
+                Copied from {BASE_LABELS[base!] ?? 'a ready-made design'}: it keeps that design&apos;s layout. These are the
+                options {BASE_LABELS[base!] ?? 'it'} has.
+              </p>
+            )}
             <div className="divide-y divide-ink-100 rounded-lg border border-ink-200">
               <Section id="COLOURS" open={open} onToggle={toggle}>
                 <>
@@ -247,6 +263,7 @@ function Editor({ style }: { style: IdCardStyle }) {
                   <h4 className="pt-1 text-sm font-semibold text-ink-900">Custom colours</h4>
                   <ColourField label="Main colour" note="The band, with white writing on it."
                     value={options.mainColour ?? '#0D2B54'} onChange={(v) => set({ mainColour: v })} />
+                  {!fixed && (<>
                   <ColourField label="Second colour" note="The line under the band."
                     value={options.secondColour ?? '#F2B705'} onChange={(v) => set({ secondColour: v })} />
                   <ColourField label="Text colour" note="The name and details. It must be easy to read on the background."
@@ -283,11 +300,13 @@ function Editor({ style }: { style: IdCardStyle }) {
                     options={[{ value: 'NOTO_SANS', label: 'Noto Sans' }, { value: 'NOTO_SERIF', label: 'Noto Serif' }]}
                     onChange={(v) => set({ font: v })} />
                   <p className="-mt-3 text-xs text-ink-600">Both write English, Kannada and Hindi names.</p>
+                  </>)}
                 </>
               </Section>
 
               <Section id="DETAILS" open={open} onToggle={toggle}>
                 <>
+                  {!fixed && (<>
                   <Choice label="Card shape" value={onPicture ? 'UPRIGHT' : options.orientation ?? 'UPRIGHT'}
                     options={onPicture ? [{ value: 'UPRIGHT', label: 'Upright' }]
                       : [{ value: 'UPRIGHT', label: 'Upright' }, { value: 'SIDEWAYS', label: 'Sideways' }]}
@@ -298,6 +317,7 @@ function Editor({ style }: { style: IdCardStyle }) {
                       gradient background in Colours.
                     </p>
                   )}
+                  </>)}
                   <fieldset>
                     <legend className="mb-2 text-sm font-medium text-ink-800">Details on the card, in order</legend>
                     <ul className="divide-y divide-ink-100 rounded-lg border border-ink-200" aria-label="Details shown">
@@ -332,6 +352,7 @@ function Editor({ style }: { style: IdCardStyle }) {
                       <p className="mt-1 text-xs text-ink-600">Phone numbers, email and addresses start off: anyone who finds a lost card can read them.</p>
                     )}
                   </fieldset>
+                  {!fixed && (<>
                   <fieldset>
                     <legend className="mb-1 text-sm font-medium text-ink-800">Your own lines</legend>
                     <p className="mb-2 text-xs text-ink-600">
@@ -362,11 +383,30 @@ function Editor({ style }: { style: IdCardStyle }) {
                     options={[{ value: 'NONE', label: 'None' }, { value: 'THIN', label: 'Thin' }, { value: 'THICK', label: 'Thick' }]}
                     onChange={(v) => set({ border: v })} />
                   <p className="-mt-3 text-xs text-ink-600">The border is drawn in the main colour, on both sides of the card.</p>
+                  </>)}
                 </>
               </Section>
 
               <Section id="PHOTO" open={open} onToggle={toggle}>
                 <>
+                  {fixed ? (
+                    <>
+                      {!classic && (
+                        <Choice label="Photo shape" value={options.photoShape === 'ROUND' ? 'ROUND' : 'SQUARE'}
+                          options={[{ value: 'SQUARE', label: 'Square' }, { value: 'ROUND', label: 'Round' }]}
+                          onChange={(v) => set({ photoShape: v })} />
+                      )}
+                      <Choice label="Logo" value={options.logoPosition === 'LEFT' ? 'LEFT' : 'RIGHT'}
+                        options={[{ value: 'LEFT', label: 'Left' }, { value: 'RIGHT', label: 'Right' }]}
+                        onChange={(v) => set({ logoPosition: v })} />
+                      {base === 'MODERN_UPRIGHT' && (
+                        <Choice label="School name" value={options.schoolName ?? 'BESIDE'}
+                          options={[{ value: 'BESIDE', label: 'Beside the logo' }, { value: 'OWN_LINE', label: 'On its own line, larger' }]}
+                          onChange={(v) => set({ schoolName: v })} />
+                      )}
+                      {classic && <p className="text-xs text-ink-600">Classic keeps its own photo and text.</p>}
+                    </>
+                  ) : (<>
                   <Choice label="Photo shape" value={options.photoShape ?? 'ROUNDED'}
                     options={[{ value: 'ROUNDED', label: 'Rounded corners' }, { value: 'SQUARE', label: 'Square' }, { value: 'ROUND', label: 'Round' }]}
                     onChange={(v) => set({ photoShape: v })} />
@@ -407,9 +447,11 @@ function Editor({ style }: { style: IdCardStyle }) {
                     </span>
                   </label>
                   <CardSignature url={design.data?.cardSignatureUrl ?? null} onError={setError} />
+                  </>)}
                 </>
               </Section>
 
+              {!classic && (
               <Section id="BACK" open={open} onToggle={toggle}>
                 <>
                 <label className="flex items-start gap-3 text-sm">
@@ -424,7 +466,7 @@ function Editor({ style }: { style: IdCardStyle }) {
                     </span>
                   </span>
                 </label>
-                {options.back && (
+                {options.back && !fixed && (
                   <>
                     <Choice label="Back background" value={options.backBackground ?? 'PLAIN'}
                       options={[
@@ -491,6 +533,7 @@ function Editor({ style }: { style: IdCardStyle }) {
                 )}
                 </>
               </Section>
+              )}
             </div>
 
             <div className="flex justify-end gap-2 border-t border-ink-100 pt-4">

@@ -249,15 +249,25 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'Parent messages', to: '/messages', icon: MessageSquareText, permission: 'messaging:manage' },
     ],
   },
+  // No "Administration" heading and no drop-down (owner, 2026-12-11): Admin role management, AI and Settings are each
+  // a plain link, like Reports and Help (a group of one shows no heading).
   {
-    label: 'Administration',
+    // Admin access (owner, 2026-11-30), renamed "Admin role management" (owner, 2026-12-07): the principal chooses
+    // which features each school admin may use.
+    label: 'Admin role management',
+    icon: UserCog,
+    items: [{ label: 'Admin role management', to: '/admin-access', icon: UserCog, permission: 'role:manage' }],
+  },
+  {
+    // AI for three portals (owner, 2026-11-28): its own link, not a Settings tab.
+    label: 'AI',
+    icon: Sparkles,
+    items: [{ label: 'AI', to: '/ai', icon: Sparkles, permission: 'ai:configure' }],
+  },
+  {
+    label: 'Settings',
     icon: Settings,
     items: [
-      // AI for three portals (owner, 2026-11-28): its own link, not a Settings tab; the school admin, with the
-      // ai:configure, switched by the principal under Admin access. Before Settings, so Help stays last and Settings just above it.
-      // Admin access (owner, 2026-11-30): the principal chooses which features each school admin may use.
-      { label: 'Admin access', to: '/admin-access', icon: UserCog, permission: 'role:manage' },
-      { label: 'AI', to: '/ai', icon: Sparkles, permission: 'ai:configure' },
       { ...tabbed('Settings', Settings, [
         { label: 'School profile', to: '/settings/school', icon: School, permission: 'school:read' },
         { label: 'Campuses', to: '/settings/campuses', icon: Building2, permission: 'school:read' },

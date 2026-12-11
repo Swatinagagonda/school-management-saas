@@ -428,8 +428,7 @@ public class IdCardService {
             } catch (IllegalArgumentException e) {
                 throw new BusinessRuleException("Choose one of the school's card styles.");
             }
-            return new Printing(loaded().chosen(), styleLayout(kind, id)
-                    .orElseThrow(() -> ResourceNotFoundException.of("Card style", id)));
+            return stylePrinting(kind, id).orElseThrow(() -> ResourceNotFoundException.of("Card style", id));
         }
         if (look == null || look.isBlank()) {
             Long schoolId = TenantContext.require();
@@ -437,9 +436,9 @@ public class IdCardService {
                     .map(School::getIdCardDesign).orElse(null);
             String byDefault = design == null ? null : design.styleFor(kind.name());
             if (byDefault != null) {
-                Optional<CardLayout> layout = styleLayout(kind, UUID.fromString(byDefault));
-                if (layout.isPresent()) {
-                    return new Printing(loaded().chosen(), layout.get());
+                Optional<Printing> style = stylePrinting(kind, UUID.fromString(byDefault));
+                if (style.isPresent()) {
+                    return style.get();
                 }
             }
         }
@@ -447,11 +446,45 @@ public class IdCardService {
         return new Printing(chosen, designs.layout(chosen, kind));
     }
 
-    /** One of this school's saved styles for this kind of card, drawn; empty when there is none such. */
-    private Optional<CardLayout> styleLayout(BuiltInDesigns.Kind kind, UUID id) {
+    /**
+     * One of this school's saved styles for this kind of card, ready to print; empty when there is none such. A style
+     * copied from a ready-made design is drawn by that design (owner, 2026-12-11, "ok a"), else by its own layout.
+     */
+    private Optional<Printing> stylePrinting(BuiltInDesigns.Kind kind, UUID id) {
         return styles.findByUuid(id)
                 .filter(s -> java.util.Objects.equals(s.getSchoolId(), TenantContext.require()) && s.getKind() == kind)
-                .map(s -> IdCardStyleRenderer.layout(kind, json.readValue(s.getOptions(), IdCardStyleOptions.class)));
+                .map(s -> printingOf(kind, json.readValue(s.getOptions(), IdCardStyleOptions.class)));
+    }
+
+    private Printing printingOf(BuiltInDesigns.Kind kind, IdCardStyleOptions options) {
+        if (options.base() == null) {
+            return new Printing(loaded().chosen(), IdCardStyleRenderer.layout(kind, options));
+        }
+        IdCardDesignPolicy.Chosen chosen = fromStyle(loaded().chosen(), kind, options);
+        return new Printing(chosen, designs.layout(chosen, kind));
+    }
+
+    /**
+     * The school's design with this kind's choices taken from a style copied from a ready-made design: its design,
+     * main colour, logo side, details, photo shape, back (never on Classic) and school name. The other kind's
+     * choices stay as the school saved them.
+     */
+    static IdCardDesignPolicy.Chosen fromStyle(IdCardDesignPolicy.Chosen school, BuiltInDesigns.Kind kind,
+                                               IdCardStyleOptions o) {
+        String look = o.base();
+        String logo = "LEFT".equals(o.logoPosition()) ? "HEADER_LEFT" : "HEADER_RIGHT";
+        String shape = "ROUND".equals(o.photoShape()) ? "ROUND" : IdCardDesignPolicy.SQUARE;
+        boolean back = !IdCardDesignPolicy.Look.CLASSIC.name().equals(look) && Boolean.TRUE.equals(o.back());
+        if (kind == BuiltInDesigns.Kind.STAFF) {
+            return new IdCardDesignPolicy.Chosen(school.brandColour(), school.logoPosition(), school.fields(),
+                    o.details().isEmpty() ? school.staffFields() : o.details(), school.look(), look, o.mainColour(), logo,
+                    school.back(), back, school.photoShape(), shape, school.textSize(), school.staffTextSize(),
+                    school.schoolName(), o.schoolName());
+        }
+        return new IdCardDesignPolicy.Chosen(o.mainColour(), logo, o.details().isEmpty() ? school.fields() : o.details(),
+                school.staffFields(), look, school.staffLook(), school.staffBrandColour(), school.staffLogoPosition(),
+                back, school.staffBack(), shape, school.staffPhotoShape(), school.textSize(), school.staffTextSize(),
+                o.schoolName(), school.staffSchoolName());
     }
 
     /**
@@ -460,7 +493,12 @@ public class IdCardService {
      */
     @Transactional(readOnly = true)
     public IdCardPreviewImage previewStyle(BuiltInDesigns.Kind kind, IdCardStyleOptions options, IdCardLayoutPdf.Side side) {
-        CardLayout layout = IdCardStyleRenderer.layout(kind, IdCardStylePolicy.check(kind, options));
+        IdCardStyleOptions checked = IdCardStylePolicy.check(kind, options);
+        if (checked.base() != null) {
+            // Copied from a ready-made design: the preview is that design, in the style's choices, on a sample.
+            return previewDesign(fromStyle(loaded().chosen(), kind, checked), kind, null, side);
+        }
+        CardLayout layout = IdCardStyleRenderer.layout(kind, checked);
         if (side == IdCardLayoutPdf.Side.BACK && layout.back() == null) {
             throw new BusinessRuleException("The back side is off.");
         }

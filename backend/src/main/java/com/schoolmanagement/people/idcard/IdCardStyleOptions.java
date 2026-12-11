@@ -58,7 +58,14 @@ public record IdCardStyleOptions(
         List<String> backLines,
         Boolean pictureHeader,
         String backBackground,
-        String schoolName
+        String schoolName,
+        /**
+         * The ready-made design this style was copied from (owner, 2026-12-11, "ok a"): CLASSIC, MODERN_UPRIGHT,
+         * MODERN_SIDEWAYS or OWN_PICTURE. The style is then drawn by that design, in its own colour, logo side,
+         * details, photo shape, back and school name, so a copy looks like what it was copied from. Null: the style's
+         * own layout, as before.
+         */
+        String base
 ) {
     public IdCardStyleOptions {
         orientation = orDefault(orientation, "UPRIGHT");
@@ -85,6 +92,19 @@ public record IdCardStyleOptions(
         pictureHeader = Boolean.TRUE.equals(pictureHeader);
         backBackground = orDefault(backBackground, "PLAIN");
         schoolName = orDefault(schoolName, "BESIDE");
+        base = base == null || base.isBlank() ? null : base.strip();
+    }
+
+    /** Options as saved before a style could keep its ready-made design (2026-12-11): its own layout. */
+    public IdCardStyleOptions(String orientation, String mainColour, String secondColour, String textColour,
+                              String backgroundColour, String background, String font, List<String> details,
+                              List<String> customLines, String photoShape, String photoSize, String photoPosition,
+                              Boolean photoBorder, String logoPosition, String logoSize, Boolean signature,
+                              String corners, String border, Boolean back, List<String> backDetails,
+                              List<String> backLines, Boolean pictureHeader, String backBackground, String schoolName) {
+        this(orientation, mainColour, secondColour, textColour, backgroundColour, background, font, details,
+                customLines, photoShape, photoSize, photoPosition, photoBorder, logoPosition, logoSize, signature,
+                corners, border, back, backDetails, backLines, pictureHeader, backBackground, schoolName, null);
     }
 
     /** Options as saved before the school name's place (2026-12-06): beside the logo. */

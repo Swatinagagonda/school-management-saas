@@ -434,6 +434,9 @@ public class InvoiceService {
                 ? List.of(YearMonth.from(settings.getTerm1Due()), YearMonth.from(settings.getTerm2Due()))
                 : FeePlanSplit.months(effective == FeePlan.YEARLY ? FeePlan.YEARLY : FeePlan.MONTHLY, first, months, null, null);
         final YearMonth from = joined;
+        // Two terms, joined after the last term date (owner, 2026-12-11, "ok a"): no term is left, so the months-left
+        // share is billed in the month they joined, as Yearly does, instead of nothing at all.
+        boolean noTermLeft = effective == FeePlan.TWO_TERMS && partMonths.stream().allMatch(m -> m.isBefore(from));
 
         List<PlanLine> lines = new ArrayList<>();
         List<FeeStructureItem> billed = new ArrayList<>();
@@ -442,7 +445,7 @@ public class InvoiceService {
             BigDecimal off = discountFor(concessions, item.getFeeHead(), gross, on);
             BigDecimal amount;
             BigDecimal discount;
-            if (effective == FeePlan.YEARLY) {
+            if (effective == FeePlan.YEARLY || noTermLeft) {
                 // Whole year in the first month; joined later: the months-left share, in the month they joined.
                 YearMonth billMonth = from.isAfter(first) ? from : first;
                 if (!period.equals(billMonth)) {
@@ -470,7 +473,7 @@ public class InvoiceService {
         }
 
         LocalDate dueDate = null;
-        if (effective == FeePlan.TWO_TERMS && !lines.isEmpty()) {
+        if (effective == FeePlan.TWO_TERMS && !noTermLeft && !lines.isEmpty()) {
             dueDate = YearMonth.from(settings.getTerm1Due()).equals(period) ? settings.getTerm1Due() : settings.getTerm2Due();
             if (dueDate.isBefore(on)) {
                 dueDate = on;
@@ -482,7 +485,8 @@ public class InvoiceService {
             long termsLeft = partMonths.stream().filter(m -> !m.isBefore(from)).count();
             note = effective == FeePlan.TWO_TERMS
                     ? "Billed from %s: %s".formatted(monthName(from),
-                            termsLeft == 2 ? "both terms" : termsLeft == 1 ? "Term 2 only" : "no term left this year")
+                            termsLeft == 2 ? "both terms" : termsLeft == 1 ? "Term 2 only"
+                                    : "no term left, so %d of %d months now".formatted(left, months))
                     : "Billed from %s: %d of %d months".formatted(monthName(from), left, months);
         }
         return new PlanBill(lines, billed, dueDate, note);
@@ -567,6 +571,25 @@ public class InvoiceService {
      */
     @Transactional(readOnly = true)
     public BigDecimal yearToPay(UUID studentId) {
+        YearShare share = yearShare(studentId);
+        return share == null ? null : share.toPay();
+    }
+
+    /**
+     * How the year to pay is made up (owner, 2026-12-11: "₹25,000 set, why ₹8,333?"): the year's fees, the months
+     * left for a mid-year joiner and their amount, the discount on them, and the total. Null when not yearly.
+     *
+     * @param yearFees      the class's yearly amounts, the whole year, before any discount
+     * @param monthsAmount  the share for the months left (all of yearFees when joined in the first month)
+     * @param discount      the discount on those months
+     * @param toPay         monthsAmount less discount: what an own plan's parts add up to
+     */
+    public record YearShare(BigDecimal yearFees, BigDecimal monthsAmount, BigDecimal discount, BigDecimal toPay,
+                            YearMonth from, YearMonth to, int monthsLeft, int monthsInYear) {
+    }
+
+    @Transactional(readOnly = true)
+    public YearShare yearShare(UUID studentId) {
         AcademicSession session = academics.requireCurrentSession();
         Student student = studentRepository.findByUuid(studentId)
                 .filter(candidate -> !candidate.isDeleted())
@@ -585,13 +608,20 @@ public class InvoiceService {
                 settings.getBillingMonths(), null, null);
         YearMonth from = joinedMonth(student, session);
         List<StudentConcession> concessions = concessionRepository.findForStudents(List.of(student.getId()), session.getId());
-        BigDecimal total = BigDecimal.ZERO;
+        BigDecimal yearFees = BigDecimal.ZERO;
+        BigDecimal monthsAmount = BigDecimal.ZERO;
+        BigDecimal discount = BigDecimal.ZERO;
         for (FeeStructureItem item : splitItems(items, student.getId(), optionalChoices(List.of(student.getId()), session))) {
             BigDecimal[] share = monthsLeftShare(item.getAmount(),
                     discountFor(concessions, item.getFeeHead(), item.getAmount(), clock.today()), monthly, from);
-            total = total.add(share[0].subtract(share[1]));
+            yearFees = yearFees.add(item.getAmount());
+            monthsAmount = monthsAmount.add(share[0]);
+            discount = discount.add(share[1]);
         }
-        return total;
+        int left = (int) monthly.stream().filter(month -> !month.isBefore(from)).count();
+        YearMonth start = monthly.stream().filter(month -> !month.isBefore(from)).findFirst().orElse(from);
+        return new YearShare(yearFees, monthsAmount, discount, monthsAmount.subtract(discount),
+                start, monthly.get(monthly.size() - 1), left, monthly.size());
     }
 
     /** Whether the student has any fee bill this school year, a cancelled one aside: then the plan is settled. */

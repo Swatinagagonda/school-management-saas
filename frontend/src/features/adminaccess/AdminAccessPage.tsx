@@ -36,7 +36,7 @@ function errorText(err: unknown, fallback: string) {
 
 
 /**
- * Administration › Admin access. The principal chooses which features each school admin may use (2026-11-30).
+ * Admin role management (a plain menu link since 2026-12-11). The principal chooses which features each school admin may use (2026-11-30).
  * Like the video the owner sent (2026-12-01): a heading with "Add admin", count boxes, then a table with search,
  * Columns, Excel / CSV / PDF / Print, each admin's sign-in switch, and a "Permissions" pop-up with small switches in
  * groups. The server refuses what is switched off, and the admin's menu hides it; a change applies from the admin's
@@ -46,7 +46,7 @@ export function AdminAccessPage() {
   return (
     <PageContainer>
       <AdminAccessPanel queryKey={['admin-access']} api={adminAccessApi}
-        header={{ title: 'Admin access', description: 'Your school\'s admin accounts: their sign-in and what each one may open.' }} />
+        header={{ title: 'Admin role management', description: 'Your school\'s admin accounts: their sign-in and what each one may open.' }} />
     </PageContainer>
   )
 }

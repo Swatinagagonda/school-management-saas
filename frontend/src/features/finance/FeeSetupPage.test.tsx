@@ -64,13 +64,13 @@ const CLASS_5: FeeStructureResponse = {
     amount: '2500.00', frequency: 'MONTHLY', dueDayOfMonth: 10 }],
 }
 
-function renderPage() {
+function renderPage(path = '/fees/setup') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
       <ToastProvider>
         <ConfirmProvider>
-          <MemoryRouter>
+          <MemoryRouter initialEntries={[path]}>
             <FeeSetupPage />
           </MemoryRouter>
         </ConfirmProvider>
@@ -532,6 +532,14 @@ describe('Payment plans', () => {
     finance.fetchOptionalCounts.mockResolvedValue({})
     finance.fetchPlanSettings.mockResolvedValue({ allowed: ['MONTHLY'], defaultPlan: 'MONTHLY', billingMonths: 12 })
     finance.fetchPlanSettings.mockResolvedValue({ ...SETTINGS, allowed: [...SETTINGS.allowed] })
+  })
+
+  // Owner, 2026-12-11: one feature in two places. The admission Fees step links here with ?tab=plans.
+  it('"?tab=plans" opens Payment plans straight away, and says families pick one at admission', async () => {
+    finance.fetchFeeStructures.mockResolvedValue([YEARLY_LIST])
+    renderPage('/fees/setup?tab=plans')
+    expect(await screen.findByRole('tab', { name: 'Payment plans' })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByText(/Each family picks one of these when the student is admitted/)).toBeInTheDocument()
   })
 
   it('a yearly list shows its year and what each allowed plan costs, the parts adding up exactly', async () => {

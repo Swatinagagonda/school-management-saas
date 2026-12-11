@@ -44,12 +44,20 @@ final class DocumentsProofPdf {
 
     static byte[] write(PdfLetterhead.Head school, String studentName, List<Detail> details, List<Line> lines) {
         return write(school, studentName, details, lines,
-                "The school has received the documents marked below for this student.");
+                "The school has received the documents marked below for this student.",
+                // A parent copy and a school copy (owner, 2026-12-11), like the admission form.
+                List.of("Parent copy", "School copy"));
     }
 
     /** The same receipt with its own first line (a staff member's, owner 2026-11-07). */
     static byte[] write(PdfLetterhead.Head school, String studentName, List<Detail> details, List<Line> lines,
                         String intro) {
+        return write(school, studentName, details, lines, intro, java.util.Collections.singletonList(null));
+    }
+
+    /** The receipt once per copy, each starting on a new page marked with its copy; a null copy is unmarked. */
+    static byte[] write(PdfLetterhead.Head school, String studentName, List<Detail> details, List<Line> lines,
+                        String intro, List<String> copies) {
         try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             document.getDocumentInformation().setTitle("Documents received - " + studentName);
             document.getDocumentInformation().setCreator("EasyFlowSchool");
@@ -57,10 +65,15 @@ final class DocumentsProofPdf {
             PdfLetterhead.Images images = PdfLetterhead.images(document, school);
             float right = WIDTH - MARGIN;
 
+            for (String copy : copies) {
             PDPage page = new PDPage(PDRectangle.A4);
             document.addPage(page);
             PDPageContentStream content = new PDPageContentStream(document, page);
             PdfLetterhead.watermark(text, content, school, images, PDRectangle.A4);
+            if (copy != null) {
+                String mark = copy.toUpperCase(java.util.Locale.ROOT);
+                text.draw(content, mark, right - text.width(mark, 8.5f, true), HEIGHT - MARGIN + 12, 8.5f, true, MUTED);
+            }
             float y = PdfLetterhead.draw(text, content, school, images, MARGIN, right, HEIGHT - MARGIN);
 
             y -= 32;
@@ -121,6 +134,7 @@ final class DocumentsProofPdf {
             float w = text.width("Received by (school office)", 10, false);
             text.draw(content, "Received by (school office)", signLeft + (190 - w) / 2, bottom + 6, 10, false, MUTED);
             content.close();
+            }
 
             int pages = document.getNumberOfPages();
             for (int i = 0; i < pages; i++) {

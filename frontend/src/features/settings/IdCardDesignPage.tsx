@@ -196,6 +196,9 @@ function optionsFrom(choice: IdCardDesignChoice, kind: IdCardKind): IdCardStyleO
     photoShape: choice[keys.shape] === 'ROUND' ? 'ROUND' : 'ROUNDED',
     logoPosition: choice[keys.logo] === 'HEADER_LEFT' ? 'LEFT' : 'RIGHT',
     back: choice[keys.back],
+    // The copy keeps this design's layout (owner, 2026-12-11, "ok a"): Classic stays Classic.
+    base: look,
+    schoolName: choice[keys.name],
   }
 }
 
@@ -646,6 +649,10 @@ function DesignForm({ saved, kind, setKind, open, setOpen }: {
     onError: (err) => setError(errorText(err, 'The copy could not be saved.')),
   })
   const looks = LOOKS.filter((l) => l.look !== 'OWN_PICTURE' || pictureUrl)
+  // One of the school's own styles prints (owner, 2026-12-11): the ready-made options below would not change it, and
+  // touching them switched the screen to a ready-made design. So they are hidden, and the page says how to change it.
+  const styleOn = Boolean(defaultStyle)
+  const styleName = (styles.data ?? []).find((x) => x.id === defaultStyle)?.name ?? 'your own style'
 
   async function onMakeDefault(only: IdCardLook) {
     if (changed && !(await confirm({
@@ -703,14 +710,14 @@ function DesignForm({ saved, kind, setKind, open, setOpen }: {
               <legend className="sr-only">Design</legend>
               <div role="radiogroup" aria-label="Design" className="grid gap-2 sm:grid-cols-2">
                 {looks.map((l) => {
-                  const on = look === l.look
+                  const on = !styleOn && look === l.look
                   const isDefault = !defaultStyle && saved[keys.look] === l.look
                   return (
                     <div key={l.look} data-testid={`look-card-${l.look}`} className={cn('cursor-pointer rounded-lg border',
                       on ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-ink-200 hover:border-ink-300')}
-                      onClick={(e) => { if (onCardItself(e)) { set(withLook(choice, kind, l.look)); showPreview() } }}>
+                      onClick={(e) => { if (!styleOn && onCardItself(e)) { set(withLook(choice, kind, l.look)); showPreview() } }}>
                       <button type="button" role="radio" aria-checked={on}
-                        onClick={() => { set(withLook(choice, kind, l.look)); showPreview() }}
+                        onClick={() => { if (!styleOn) { set(withLook(choice, kind, l.look)); showPreview() } }}
                         className="w-full p-3 pb-2 text-left">
                         <span className="flex items-center justify-between gap-2">
                           <span className="text-sm font-semibold text-ink-900">{l.label}</span>
@@ -752,8 +759,14 @@ function DesignForm({ saved, kind, setKind, open, setOpen }: {
               hasPicture={Boolean(pictureUrl)}
               hasBackPicture={Boolean(kind === 'STAFF' ? saved.staffBackPictureUrl : saved.studentBackPictureUrl)}
               onChanged={updated} onError={setError} />
+            {styleOn && (
+              <Alert tone="info" title={`"${styleName}" prints on ${kind === 'STAFF' ? 'staff' : 'student'} cards`}>
+                Change it with Edit under Your card styles. To print a ready-made design instead, press Make default on it above.
+              </Alert>
+            )}
             </Section>
 
+            {!styleOn && (<>
             <Section {...sections} title="Colour and logo"
               summary={`${ready?.name ?? colour} · logo ${choice[keys.logo] === 'HEADER_LEFT' ? 'top left' : 'top right'}`}>
             <fieldset>
@@ -830,11 +843,12 @@ function DesignForm({ saved, kind, setKind, open, setOpen }: {
             </fieldset>
             <fieldset>
               <legend className="sr-only">School name</legend>
-              <div className={cn(look !== 'MODERN_UPRIGHT' && 'opacity-60')}>
-                <Pair label="School name" value={choice[keys.name] ?? 'BESIDE'} disabled={look !== 'MODERN_UPRIGHT'}
+              {/* Shown only where it applies, not greyed out (owner, 2026-12-11). */}
+              {look === 'MODERN_UPRIGHT' && (
+                <Pair label="School name" value={choice[keys.name] ?? 'BESIDE'} disabled={false}
                   options={[{ value: 'BESIDE', label: 'Beside the logo' }, { value: 'OWN_LINE', label: 'On its own line, larger' }]}
                   onChange={(v) => set({ [keys.name]: v })} />
-              </div>
+              )}
               <p className="mt-1.5 text-xs text-ink-600">
                 {look === 'MODERN_UPRIGHT'
                   ? 'On its own line, a long school name prints larger and in full, on up to two lines.'
@@ -869,14 +883,16 @@ function DesignForm({ saved, kind, setKind, open, setOpen }: {
               : `${choice[keys.shape] === 'ROUND' ? 'Round' : 'Square'} photo · ${choice[keys.size] === 'LARGE' ? 'large' : 'normal'} text`}>
             <fieldset>
               <legend className="sr-only">Photo and text</legend>
-              <div className={cn('flex flex-wrap gap-6', look === 'CLASSIC' && 'opacity-60')}>
-                <Pair label="Photo shape" value={choice[keys.shape] ?? 'SQUARE'} disabled={look === 'CLASSIC'}
+              {look !== 'CLASSIC' && (
+              <div className="flex flex-wrap gap-6">
+                <Pair label="Photo shape" value={choice[keys.shape] ?? 'SQUARE'} disabled={false}
                   options={[{ value: 'SQUARE', label: 'Square' }, { value: 'ROUND', label: 'Round' }]}
                   onChange={(v) => set({ [keys.shape]: v })} />
-                <Pair label="Text size" value={choice[keys.size] ?? 'NORMAL'} disabled={look === 'CLASSIC'}
+                <Pair label="Text size" value={choice[keys.size] ?? 'NORMAL'} disabled={false}
                   options={[{ value: 'NORMAL', label: 'Normal' }, { value: 'LARGE', label: 'Large' }]}
                   onChange={(v) => set({ [keys.size]: v })} />
               </div>
+              )}
               {look === 'CLASSIC' && (
                 <p className="mt-1.5 text-xs text-ink-600">Classic keeps its own photo and text. Choose a Modern design above to change these.</p>
               )}
@@ -886,9 +902,11 @@ function DesignForm({ saved, kind, setKind, open, setOpen }: {
             <Section {...sections} title="Back side" summary={back && look !== 'CLASSIC' ? 'Printed' : 'Front only'}>
             <fieldset>
               <legend className="sr-only">Back side</legend>
-              <label className={cn('flex items-start gap-3 text-sm', look === 'CLASSIC' && 'opacity-60')}>
-                <input type="checkbox" className="mt-0.5 size-4" checked={back} disabled={look === 'CLASSIC'}
-                  onChange={(e) => set({ [keys.back]: e.target.checked })} />
+              <label className="flex items-start gap-3 text-sm">
+                {look !== 'CLASSIC' && (
+                  <input type="checkbox" className="mt-0.5 size-4" checked={back}
+                    onChange={(e) => set({ [keys.back]: e.target.checked })} />
+                )}
                 <span>
                   <span className="font-medium text-ink-900">Print the back side</span>
                   <span className="block text-xs text-ink-600">
@@ -903,6 +921,8 @@ function DesignForm({ saved, kind, setKind, open, setOpen }: {
             </fieldset>
             </Section>
 
+            </>)}
+
             <Section {...sections} title="Your pictures" defaultOpen={false}
               summary={`Front: ${pictureUrl ? 'uploaded' : 'none'} · back: ${(kind === 'STAFF' ? saved.staffBackPictureUrl : saved.studentBackPictureUrl) ? 'uploaded' : 'none'}`}>
               <OwnPicture kind={kind} url={pictureUrl ?? null} onChanged={updated} onError={setError} />
@@ -911,6 +931,7 @@ function DesignForm({ saved, kind, setKind, open, setOpen }: {
             </Section>
 
             {/* Always in reach (2026-12-06): Reset, Try print and Save stay at the bottom of the screen while scrolling. */}
+            {!styleOn && (
             <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 bg-white/95 px-1 py-3 backdrop-blur">
               <Button
                 variant="secondary"
@@ -942,6 +963,7 @@ function DesignForm({ saved, kind, setKind, open, setOpen }: {
                 </Button>
               </div>
             </div>
+            )}
           </CardBody>
         </Card>
 
@@ -952,10 +974,16 @@ function DesignForm({ saved, kind, setKind, open, setOpen }: {
             {kind === 'STAFF'
               ? (can('staff:read') && <StaffPicker chosen={member} onChoose={setMember} />)
               : <StudentPicker chosen={student} onChoose={setStudent} />}
+            {styleOn ? (
+              <p className="rounded-lg border border-ink-200 bg-ink-50 p-3 text-sm text-ink-700">
+                &quot;{styleName}&quot; prints on these cards. See it with Try print or Edit under Your card styles.
+              </p>
+            ) : (
             <div data-fixed-colors className="flex flex-wrap items-start justify-center gap-3 rounded-lg border border-ink-200 bg-white p-3">
               <PreviewPicture query={front} side="Front" kind={kind} person={person} />
               {showBack && <PreviewPicture query={backPicture} side="Back" kind={kind} person={person} />}
             </div>
+            )}
             {changed && <p className="text-xs text-ink-600">Not saved yet: only this preview has changed.</p>}
           </CardBody>
         </Card>

@@ -66,8 +66,8 @@ const BEFORE: ({ label: string; to: string } & Rule)[] = [
   // Added 2026-11-28 (owner): AI for three portals, its own menu link (not a Settings tab), managed by the school
   // admin; ai:configure since V65 (2026-11-30), switched by the principal under Admin access.
   { label: 'AI', to: '/ai', permission: 'ai:configure' },
-  // Added 2026-11-30 (owner): Admin access, for the principal (role:manage, moved to the principal by V65).
-  { label: 'Admin access', to: '/admin-access', permission: 'role:manage' },
+  // Added 2026-11-30 (owner): Admin access, for the principal (role:manage, moved to the principal by V65). Renamed "Admin role management" (owner, 2026-12-07).
+  { label: 'Admin role management', to: '/admin-access', permission: 'role:manage' },
 ]
 
 /** The system roles' permissions, as the database grants them (V3 to V46). */
@@ -186,9 +186,9 @@ describe('Admin access in the menu', () => {
   }
 
   it('the principal has it; the school admin, the clerk, the accountant and a teacher do not', () => {
-    expect(labels('PRINCIPAL')).toContain('Admin access')
+    expect(labels('PRINCIPAL')).toContain('Admin role management')
     for (const role of ['SCHOOL_ADMIN', 'OFFICE_CLERK', 'ACCOUNTANT', 'TEACHER', 'STAFF']) {
-      expect(labels(role), role).not.toContain('Admin access')
+      expect(labels(role), role).not.toContain('Admin role management')
     }
   })
 })

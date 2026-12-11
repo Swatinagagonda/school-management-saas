@@ -52,7 +52,9 @@ public final class AdmissionFormPdf {
         return form(school, "Admission form", "Admission no. " + admissionNumber, photo,
                 new Section("The student", student, 3),
                 List.of(new Section("Class this session", placement, 3), new Section("Address and contact", contact, 2)),
-                parents, DECLARATION, "Signature of parent or guardian", "Signature of the principal");
+                parents, DECLARATION, "Signature of parent or guardian", "Signature of the principal",
+                // A parent copy and a school copy (owner, 2026-12-11), one page each.
+                List.of("Parent copy", "School copy"));
     }
 
     /**
@@ -62,17 +64,31 @@ public final class AdmissionFormPdf {
     public static byte[] form(PdfLetterhead.Head school, String title, String numberLine, byte[] photo, Section first,
                               List<Section> sections, List<Parent> parents, String declaration, String leftSign,
                               String rightSign) {
+        return form(school, title, numberLine, photo, first, sections, parents, declaration, leftSign, rightSign,
+                java.util.Collections.singletonList(null));
+    }
+
+    /** The same form, one page per copy, each marked with its copy ("Parent copy"); a null copy is unmarked. */
+    public static byte[] form(PdfLetterhead.Head school, String title, String numberLine, byte[] photo, Section first,
+                              List<Section> sections, List<Parent> parents, String declaration, String leftSign,
+                              String rightSign, List<String> copies) {
         try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             document.getDocumentInformation().setTitle(title + " - " + numberLine);
             document.getDocumentInformation().setCreator("EasyFlowSchool");
             PdfText text = new PdfText(document);
             PdfLetterhead.Images images = PdfLetterhead.images(document, school);
             float right = WIDTH - MARGIN;
+            for (int copyIndex = 0; copyIndex < copies.size(); copyIndex++) {
+            String copy = copies.get(copyIndex);
             PDPage page = new PDPage(PDRectangle.A4);
             document.addPage(page);
 
             try (PDPageContentStream content = new PDPageContentStream(document, page)) {
                 PdfLetterhead.watermark(text, content, school, images, PDRectangle.A4);
+                if (copy != null) {
+                    String mark = copy.toUpperCase(java.util.Locale.ROOT);
+                    text.draw(content, mark, right - text.width(mark, 8.5f, true), HEIGHT - MARGIN - 2, 8.5f, true, MUTED);
+                }
                 float y = PdfLetterhead.draw(text, content, school, images, MARGIN, right - 150, HEIGHT - MARGIN);
                 text.draw(content, title, right - text.width(title, 16, true), HEIGHT - MARGIN - 18, 16, true, INK);
                 String number = numberLine;
@@ -149,7 +165,8 @@ public final class AdmissionFormPdf {
                     String label = i == 0 ? leftSign : rightSign;
                     text.draw(content, label, left, signY - 12, 9, false, MUTED);
                 }
-                PdfLetterhead.footer(text, content, school, MARGIN, right, MARGIN - 18, 1, 1);
+                PdfLetterhead.footer(text, content, school, MARGIN, right, MARGIN - 18, copyIndex + 1, copies.size());
+            }
             }
             document.save(out);
             return out.toByteArray();

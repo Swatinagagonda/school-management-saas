@@ -62,7 +62,7 @@ export function PaymentPlansSection() {
   return (
     <Card>
       <CardHeader title="Payment plans" icon={<CalendarClock className="size-[18px]" aria-hidden="true" />}
-        description="For class fees entered as yearly amounts: how families may pay the year. Other class fees are not affected." />
+        description="For class fees entered as yearly amounts: the plans your school offers. Each family picks one of these when the student is admitted, on the Fees step. Other class fees are not affected." />
       <CardBody className="space-y-5">
         {query.isPending && <TableSkeleton rows={3} columns={2} />}
         {query.isError && <ErrorState message="Payment plans could not be loaded." onRetry={() => void query.refetch()} />}

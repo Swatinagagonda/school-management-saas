@@ -9,10 +9,12 @@ import { z } from 'zod'
 import { isPhoneNumber, PHONE_MESSAGE } from '@/lib/phone'
 import { ApiError } from '@/api/client'
 import { fetchCampuses } from '@/api/endpoints/schoolAdmin'
-import { fetchClasses } from '@/api/endpoints/academics'
+import { enrolStudent, fetchClasses, fetchEnrollmentHistory, transferEnrollment } from '@/api/endpoints/academics'
+import { fetchFirstBill } from '@/api/endpoints/finance'
+import { Alert } from '@/components/ui/Alert'
 import { fetchEnquiry } from '@/api/endpoints/enquiries'
-import { admitStudent, fetchStudent, updateStudent, uploadStudentPhoto } from '@/api/endpoints/students'
-import type { Gender, GuardianMatch, Relationship, StudentRequest } from '@/api/types'
+import { addGuardian, admitStudent, fetchStudent, removeGuardian, removeStudentPhoto, updateStudent, uploadStudentPhoto } from '@/api/endpoints/students'
+import type { Gender, GuardianMatch, GuardianRequest, Relationship, StudentRequest } from '@/api/types'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
@@ -58,6 +60,22 @@ const guardianSchema = z.object({
 /** A parent row with nothing typed in it: not saved. */
 function isBlankParent(g: { firstName: string; lastName: string; phone: string; existingGuardianId: string }): boolean {
   return !g.firstName.trim() && !g.lastName.trim() && !g.phone.trim() && !g.existingGuardianId
+}
+
+/** A parent row as the server takes it. */
+function toGuardian(g: FormValues['guardians'][number]): GuardianRequest {
+  return {
+    firstName: g.firstName,
+    lastName: g.lastName,
+    phone: g.phone,
+    email: g.email || undefined,
+    occupation: g.occupation || undefined,
+    relationship: g.relationship as Relationship,
+    primary: g.primary,
+    emergencyContact: g.emergencyContact,
+    canPickup: g.canPickup,
+    existingGuardianId: g.existingGuardianId || undefined,
+  }
 }
 
 /** An empty parent row: Father, the main contact, open from the start of an admission (owner, 2026-12-07). */
@@ -107,10 +125,17 @@ const RELATIONSHIPS: Relationship[] = [
   'FATHER', 'MOTHER', 'GUARDIAN', 'GRANDPARENT', 'SIBLING', 'OTHER',
 ]
 
-export function StudentFormPage() {
+/**
+ * `admission`: step 1 again for a student just admitted (owner, 2026-12-11): back from Fees or Documents, the
+ * saved profile opens in this form with the admission steps on top, not the full profile page; saving goes on to
+ * the next step.
+ */
+export function StudentFormPage({ admission = false }: { admission?: boolean } = {}) {
   const { id } = useParams<{ id: string }>()
   const button = useSaved()
   const isEdit = Boolean(id)
+  // The class, the parents and the photo: on a new admission, and on step 1 again (owner, 2026-12-11, "ok a").
+  const placing = !isEdit || admission
   // Documents handed in at admission (owner, 2026-11-06), recorded once the student is admitted.
   // The photo chosen before the student exists; uploaded right after the student is saved (owner, 2026-11-06).
   const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null)
@@ -133,13 +158,32 @@ export function StudentFormPage() {
   const { data: classes } = useQuery({
     queryKey: ['academics', 'classes'],
     queryFn: fetchClasses,
-    enabled: !isEdit,
+    enabled: placing,
   })
 
   const existing = useQuery({
     queryKey: ['students', id],
     queryFn: () => fetchStudent(id!),
     enabled: isEdit,
+  })
+
+  // Step 1 again: where the student sits now, and whether the first bill was already made (owner, 2026-12-11).
+  const history = useQuery({
+    queryKey: ['students', id, 'enrollments'],
+    queryFn: () => fetchEnrollmentHistory(id!),
+    enabled: admission && isEdit,
+  })
+  const current = history.data?.find((e) => e.status === 'ENROLLED')
+  const firstBill = useQuery({
+    queryKey: ['students', id, 'first-bill'],
+    queryFn: () => fetchFirstBill(id!),
+    enabled: admission && isEdit && canBillAtAdmission(can),
+    retry: false,
+  })
+  const savedParents = admission ? existing.data?.guardians ?? [] : []
+  const dropParent = useMutation({
+    mutationFn: (guardianId: string) => removeGuardian(id!, guardianId),
+    onSuccess: (student) => queryClient.setQueryData(['students', id], student),
   })
 
   const enquiry = useQuery({
@@ -164,8 +208,9 @@ export function StudentFormPage() {
       campusId: '', previousSchool: '', classId: '', sectionId: '', rollNumber: '',
       bloodGroup: '', nationality: '', religion: '',
       phone: '', email: '', address: '', city: '',
-      // The Father row is open from the start: parent details without an extra click (owner, 2026-12-07).
-      guardians: [blankParent('FATHER', true)],
+      // The Father row is open from the start of a new admission (owner, 2026-12-07). Editing starts with none: a row
+      // drawn before the saved student fills the form left a half-made parent behind that blocked Save (2026-12-11).
+      guardians: isEdit ? [] : [blankParent('FATHER', true)],
     },
   })
 
@@ -193,8 +238,12 @@ export function StudentFormPage() {
     setValue(`guardians.${index}.existingGuardianId`, '')
   }
 
+  const loaded = useRef(false)
   useEffect(() => {
     if (!existing.data) return
+    // Step 1 again: filled in once; a later refresh (a photo, a parent removed) keeps what was typed.
+    if (admission && loaded.current) return
+    loaded.current = true
     const s = existing.data
     reset({
       firstName: s.firstName,
@@ -218,7 +267,19 @@ export function StudentFormPage() {
       // and removed individually against the real records.
       guardians: [],
     })
-  }, [existing.data, reset])
+  }, [existing.data, reset, admission])
+
+  // Step 1 again: the class and section the student is in now, once the class list is there to show them.
+  const placed = useRef(false)
+  useEffect(() => {
+    if (!admission || placed.current || !existing.data || !history.data || !classes) return
+    placed.current = true
+    if (current) {
+      setValue('classId', current.classId)
+      setValue('sectionId', current.sectionId)
+      setValue('rollNumber', current.rollNumber ?? '')
+    }
+  }, [admission, existing.data, history.data, classes, current, setValue])
 
   // Filled in from the enquiry once, when it arrives; after that the form is
   // the clerk's. Nothing from the enquiry is typed again. It waits for the
@@ -241,9 +302,34 @@ export function StudentFormPage() {
     })
   }, [enquiry.data, classes, reset])
 
+  /** Step 1 again (owner, 2026-12-11): place or move the student, then add the new parents. */
+  async function saveAdmissionExtras(values: FormValues) {
+    const section = values.sectionId
+    if (section && section !== current?.sectionId) {
+      const rollNumber = values.rollNumber || undefined
+      if (current) await transferEnrollment(current.id, { sectionId: section, rollNumber })
+      else await enrolStudent({ studentId: id!, sectionId: section, rollNumber })
+    }
+    // Each parent added is taken off the form, so trying again after a failure never adds one twice.
+    const rows = values.guardians.map((g, index) => ({ g, index })).filter(({ g }) => !isBlankParent(g))
+    const added: number[] = []
+    try {
+      for (const { g, index } of rows) {
+        await addGuardian(id!, toGuardian(g))
+        added.push(index)
+      }
+    } finally {
+      if (added.length) guardians.remove(added)
+    }
+  }
+
   const mutation = useMutation({
-    mutationFn: (payload: StudentRequest) =>
-      isEdit ? updateStudent(id!, payload) : enquiryId ? admitStudent(payload, enquiryId) : admitStudent(payload),
+    mutationFn: async ({ payload, values }: { payload: StudentRequest; values: FormValues }) => {
+      if (!isEdit) return enquiryId ? admitStudent(payload, enquiryId) : admitStudent(payload)
+      const saved = await updateStudent(id!, payload)
+      if (admission) await saveAdmissionExtras(values)
+      return saved
+    },
     onSuccess: async (student) => {
       if (!isEdit && photo) {
         // A photo that fails to upload can be added later on the student's page; the admission stands.
@@ -251,16 +337,24 @@ export function StudentFormPage() {
       }
       void queryClient.invalidateQueries({ queryKey: ['students'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      if (admission) void queryClient.invalidateQueries({ queryKey: ['enrollments'] })
       if (enquiryId) void queryClient.invalidateQueries({ queryKey: ['enquiries'] })
       // A new admission goes on to Fees for whoever bills (owner, 2026-12-07), else Documents (2026-11-06).
-      button.markSavedThen(() => navigate(isEdit ? `/students/${student.id}` : afterProfile(student.id, canBillAtAdmission(can))))
+      button.markSavedThen(() => navigate(isEdit && !admission ? `/students/${student.id}` : afterProfile(student.id, canBillAtAdmission(can))))
     },
   })
 
+  // Save never fails silently (owner, 2026-12-11): when something blocks it, say so beside the button too.
+  const [blocked, setBlocked] = useState(false)
+  function onInvalid() {
+    setBlocked(true)
+  }
+
   async function onSubmit(values: FormValues) {
+    setBlocked(false)
     setFormError(null)
     try {
-      await mutation.mutateAsync({
+      await mutation.mutateAsync({ values, payload: {
         firstName: values.firstName,
         lastName: values.lastName,
         dateOfBirth: values.dateOfBirth,
@@ -281,19 +375,8 @@ export function StudentFormPage() {
         city: values.city || undefined,
         guardians: isEdit
           ? undefined
-          : values.guardians.filter((g) => !isBlankParent(g)).map((g) => ({
-              firstName: g.firstName,
-              lastName: g.lastName,
-              phone: g.phone,
-              email: g.email || undefined,
-              occupation: g.occupation || undefined,
-              relationship: g.relationship as Relationship,
-              primary: g.primary,
-              emergencyContact: g.emergencyContact,
-              canPickup: g.canPickup,
-              existingGuardianId: g.existingGuardianId || undefined,
-            })),
-      })
+          : values.guardians.filter((g) => !isBlankParent(g)).map(toGuardian),
+      } })
     } catch (err) {
       if (err instanceof ApiError) {
         // Field errors from the server land beside the field they concern.
@@ -313,6 +396,11 @@ export function StudentFormPage() {
       }
     }
   }
+
+  // Step 1 again: the roll number belongs to the section, so it changes only with a new section.
+  const rollLocked = admission && Boolean(current) && watch('sectionId') === current?.sectionId
+  const billStays = admission && Boolean(firstBill.data?.existing) && Boolean(current)
+    && Boolean(watch('classId')) && watch('classId') !== current?.classId
 
   if (isEdit && existing.isPending) {
     return (
@@ -346,9 +434,9 @@ export function StudentFormPage() {
 
   return (
     <PageContainer width="narrow">
-      {!isEdit && <AdmissionSteps current="profile" />}
+      {(!isEdit || admission) && <AdmissionSteps current="profile" studentId={admission ? id : undefined} />}
       <PageHeader
-        title={isEdit ? 'Edit student' : 'Admit student'}
+        title={isEdit && !admission ? 'Edit student' : 'Admit student'}
         description={
           isEdit
             ? `Admission number ${existing.data?.admissionNumber ?? ''}`
@@ -356,7 +444,7 @@ export function StudentFormPage() {
         }
       />
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
+      <form onSubmit={handleSubmit(onSubmit, onInvalid)} noValidate className="space-y-6">
         {enquiry.data && (
           <div
             role="status"
@@ -445,7 +533,7 @@ export function StudentFormPage() {
               </select>
             </div>
 
-            {!isEdit && (
+            {placing && (
               <>
                 <div>
                   <label htmlFor="classId" className="mb-1.5 block text-sm font-medium text-ink-700">
@@ -454,7 +542,7 @@ export function StudentFormPage() {
                   <select
                     id="classId"
                     className={fieldStyles}
-                    {...register('classId', { onChange: () => setValue('sectionId', '') })}
+                    {...register('classId', { onChange: () => { setValue('sectionId', ''); if (admission) setValue('rollNumber', '') } })}
                   >
                     <option value="">Not yet — place later</option>
                     {classes?.map((c) => (
@@ -469,7 +557,12 @@ export function StudentFormPage() {
                   <select
                     id="sectionId"
                     className={fieldStyles}
-                    {...register('sectionId')}
+                    // Step 1 again: a roll number belongs to its section, so a new section starts without one.
+                    {...register('sectionId', {
+                      onChange: (e) => {
+                        if (admission && current) setValue('rollNumber', e.target.value === current.sectionId ? current.rollNumber ?? '' : '')
+                      },
+                    })}
                   >
                     <option value="">{chosenClass ? 'Choose a section' : 'Choose a class first'}</option>
                     {chosenClass?.sections.map((s) => (
@@ -479,10 +572,19 @@ export function StudentFormPage() {
                 </div>
                 <Input
                   label="Roll number"
-                  hint="Optional"
+                  hint={rollLocked ? 'Changed from the class list, or with a new section' : 'Optional'}
+                  disabled={rollLocked}
                   error={errors.rollNumber?.message}
                   {...register('rollNumber')}
                 />
+                {/* "ok a" (owner, 2026-12-11): a class change after the first bill is allowed; the bill stays. */}
+                {billStays && (
+                  <div className="sm:col-span-2">
+                    <Alert tone="warning">
+                      The fee bill made for {current?.className} stays as it is; change it from Fee bills.
+                    </Alert>
+                  </div>
+                )}
               </>
             )}
 
@@ -504,7 +606,7 @@ export function StudentFormPage() {
           </CardBody>
         </Card>
 
-        {!isEdit && (
+        {placing && (
           <Card>
             <CardHeader
               title="Guardians"
@@ -519,7 +621,7 @@ export function StudentFormPage() {
                     // Mother next if there is a Father row and no Mother yet; otherwise another guardian.
                     const has = (r: string) => watch('guardians').some((g) => g.relationship === r)
                     const next = has('FATHER') && !has('MOTHER') ? 'MOTHER' : has('MOTHER') && !has('FATHER') ? 'FATHER' : 'GUARDIAN'
-                    guardians.append(blankParent(next, guardians.fields.length === 0))
+                    guardians.append(blankParent(next, guardians.fields.length === 0 && savedParents.length === 0))
                   }}
                 >
                   Add guardian
@@ -527,7 +629,34 @@ export function StudentFormPage() {
               }
             />
             <CardBody className="space-y-4">
-              {guardians.fields.length === 0 && (
+              {/* Step 1 again: the parents already saved, each removable (owner, 2026-12-11). */}
+              {savedParents.map((g) => (
+                <div key={g.id} className="flex items-center justify-between gap-3 rounded-md border border-ink-200 p-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-ink-900">{g.fullName}</p>
+                    <p className="truncate text-xs text-ink-600">
+                      {g.relationship.charAt(0) + g.relationship.slice(1).toLowerCase()} · {g.phone}{g.primary ? ' · Main contact' : ''}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="dangerGhost"
+                    size="sm"
+                    isLoading={dropParent.isPending && dropParent.variables === g.id}
+                    onClick={() => dropParent.mutate(g.id)}
+                    leftIcon={<Trash2 className="size-4" aria-hidden="true" />}
+                    aria-label={`Remove ${g.fullName}`}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              ))}
+              {dropParent.isError && (
+                <p role="alert" className="text-sm text-danger-700">
+                  {dropParent.error instanceof ApiError ? dropParent.error.message : 'Could not remove this guardian.'}
+                </p>
+              )}
+              {guardians.fields.length === 0 && savedParents.length === 0 && (
                 <p className="text-sm text-ink-500">
                   No guardians added. You can also add them later from the student's page.
                 </p>
@@ -681,13 +810,32 @@ export function StudentFormPage() {
           />
         )}
 
+        {/* Step 1 again: the saved student's photo, changed straight away (owner, 2026-12-11). */}
+        {admission && existing.data && (
+          <PhotoCard
+            name={existing.data.fullName}
+            firstName={existing.data.firstName}
+            photoUrl={existing.data.photoUrl ?? null}
+            canEdit
+            inputId="admission-photo-file"
+            upload={(file) => uploadStudentPhoto(id!, file).then((s) => queryClient.setQueryData(['students', id], s))}
+            remove={() => removeStudentPhoto(id!).then((s) => queryClient.setQueryData(['students', id], s))}
+            invalidate={['students', id]}
+          />
+        )}
+
         {/* On a phone the buttons stay at the bottom of the screen. */}
         <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 -mx-4 flex justify-end gap-3 border-t border-ink-200 bg-canvas/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
+          {(blocked || formError) && (
+            <p role="alert" className="mr-auto self-center text-sm text-danger-700">
+              {formError ?? 'Some details need fixing: see the fields marked in red.'}
+            </p>
+          )}
           <Button type="button" variant="secondary" onClick={() => navigate('/students')}>
             Cancel
           </Button>
           <Button type="submit" isLoading={isSubmitting} saved={button.saved}>
-            {isEdit ? 'Save changes' : 'Save and continue'}
+            {isEdit && !admission ? 'Save changes' : 'Save and continue'}
           </Button>
         </div>
       </form>

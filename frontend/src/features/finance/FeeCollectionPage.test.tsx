@@ -119,3 +119,26 @@ describe('Fee collection', () => {
     expect(financeApi.fetchBillingCheck).not.toHaveBeenCalled()
   })
 })
+
+/* "Make it easy input" (owner, 2026-12-11): the method is one tap; the receipt opens straight after the payment. */
+describe('Fee collection: one tap and the receipt', () => {
+  it('UPI in one tap asks for the reference; saving opens the receipt', async () => {
+    const tab = { opener: {}, closed: false, location: { href: '' }, close: vi.fn() }
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab as never)
+    vi.mocked(financeApi.recordPayment).mockResolvedValue({ id: 'pay-9', receiptNumber: 'RCP-9' } as never)
+    const user = userEvent.setup()
+    renderPage()
+    await pickAsha(user)
+    await screen.findByLabelText('Amount')
+    expect(screen.getByRole('radio', { name: 'Cash' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.queryByLabelText('Reference')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'UPI / Online' }))
+    await user.type(screen.getByLabelText('Reference'), 'UPI123')
+    await user.click(screen.getByRole('button', { name: /Record payment/ }))
+    expect(await screen.findByText(/Receipt RCP-9/)).toBeInTheDocument()
+    expect(vi.mocked(financeApi.recordPayment).mock.calls[0][0]).toMatchObject({ method: 'ONLINE', referenceNumber: 'UPI123' })
+    expect(open).toHaveBeenCalled()
+    expect(tab.location.href).toBe('/print/receipt/pay-9')
+    open.mockRestore()
+  })
+})

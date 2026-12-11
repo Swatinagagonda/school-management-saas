@@ -141,7 +141,7 @@ describe('The sidebar: plain Home buttons, dropdown groups, single buttons', () 
 
   it('a group of one link is never folded: Reports and Settings are one tap away; so is Home', () => {
     const { nav, view } = renderSidebar('/')
-    for (const group of ['Reports', 'Administration', 'Home']) {
+    for (const group of ['Reports', 'Administration', 'Settings', 'AI', 'Admin role management', 'Home']) {
       expect(nav.queryByRole('button', { name: group })).not.toBeInTheDocument()
     }
     expect(nav.getByRole('link', { name: 'Reports' })).toHaveAttribute('href', '/reports')
@@ -217,6 +217,6 @@ describe('Page header colours', () => {
         </SectionTabsContext.Provider>
       </MemoryRouter>,
     )
-    expect(screen.getByText('Administration · Settings')).not.toHaveClass('lg:hidden')
+    expect(screen.getByText('Settings')).not.toHaveClass('lg:hidden')
   })
 })
