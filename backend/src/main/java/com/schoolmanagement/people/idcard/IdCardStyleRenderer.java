@@ -195,15 +195,17 @@ final class IdCardStyleRenderer {
         double w = layout.widthMm();
         double logoX = logoLeft ? 3 : w - 14;
         double nameX = logoLeft ? 15.5 : 3;
+        // White unless the school chose another colour for a light picture (owner, 2026-12-11).
+        String ink = options.headerColour();
         java.util.List<CardLayout.Layer> header = "OWN_LINE".equals(options.schoolName())
-                ? BuiltInDesigns.nameOnItsOwnLine(w, staff, "#FFFFFF", "#FFFFFF")
+                ? BuiltInDesigns.nameOnItsOwnLine(w, staff, ink, ink)
                 : java.util.List.of(
                 BuiltInDesigns.image(CardLayout.Type.LOGO, "Logo", logoX, 2.5, 11, 11),
                 BuiltInDesigns.field("School name", CardLayout.Field.SCHOOL_NAME, nameX, 2.5, w - 18.5, 7.5, 8.5,
-                        "#FFFFFF", true, "LEFT"),
+                        ink, true, "LEFT"),
                 BuiltInDesigns.text("Card title", staff ? "STAFF IDENTITY CARD" : "STUDENT IDENTITY CARD", nameX, 10,
-                        w - 18.5, 4, 5.5, "#FFFFFF", true, "LEFT"),
-                BuiltInDesigns.field("Session", CardLayout.Field.SESSION, nameX, 14, w - 18.5, 4, 5.5, "#FFFFFF",
+                        w - 18.5, 4, 5.5, ink, true, "LEFT"),
+                BuiltInDesigns.field("Session", CardLayout.Field.SESSION, nameX, 14, w - 18.5, 4, 5.5, ink,
                         false, "LEFT"));
         java.util.List<CardLayout.Layer> front = new java.util.ArrayList<>();
         for (CardLayout.Layer l : layout.front()) {

@@ -296,6 +296,10 @@ function Editor({ style }: { style: IdCardStyle }) {
                       </span>
                     </label>
                   )}
+                  {options.background === 'PICTURE' && options.pictureHeader && (
+                    <NameColour value={options.headerColour ?? '#FFFFFF'} main={options.mainColour ?? '#0D2B54'}
+                      onChange={(v) => set({ headerColour: v })} />
+                  )}
                   <Choice label="Font" value={options.font ?? 'NOTO_SANS'}
                     options={[{ value: 'NOTO_SANS', label: 'Noto Sans' }, { value: 'NOTO_SERIF', label: 'Noto Serif' }]}
                     onChange={(v) => set({ font: v })} />
@@ -399,7 +403,25 @@ function Editor({ style }: { style: IdCardStyle }) {
                       <Choice label="Logo" value={options.logoPosition === 'LEFT' ? 'LEFT' : 'RIGHT'}
                         options={[{ value: 'LEFT', label: 'Left' }, { value: 'RIGHT', label: 'Right' }]}
                         onChange={(v) => set({ logoPosition: v })} />
-                      {base === 'MODERN_UPRIGHT' && (
+                      {/* My own picture: the school's name and logo on top of the picture (owner, 2026-12-11). */}
+                      {base === 'OWN_PICTURE' && (
+                        <label className="flex items-start gap-3 text-sm">
+                          <input type="checkbox" className="mt-0.5 size-4" checked={Boolean(options.pictureHeader)}
+                            onChange={(e) => set({ pictureHeader: e.target.checked })} />
+                          <span>
+                            <span className="font-medium text-ink-900">Print the school&apos;s name and logo at the top</span>
+                            <span className="block text-xs text-ink-600">
+                              Straight onto the top of your picture. Leave it off if your picture already shows the
+                              school&apos;s name.
+                            </span>
+                          </span>
+                        </label>
+                      )}
+                      {base === 'OWN_PICTURE' && options.pictureHeader && (
+                        <NameColour value={options.headerColour ?? '#FFFFFF'} main={options.mainColour ?? '#0D2B54'}
+                          onChange={(v) => set({ headerColour: v })} />
+                      )}
+                      {(base === 'MODERN_UPRIGHT' || (base === 'OWN_PICTURE' && options.pictureHeader)) && (
                         <Choice label="School name" value={options.schoolName ?? 'BESIDE'}
                           options={[{ value: 'BESIDE', label: 'Beside the logo' }, { value: 'OWN_LINE', label: 'On its own line, larger' }]}
                           onChange={(v) => set({ schoolName: v })} />
@@ -644,6 +666,42 @@ function Choice<T extends string>({ label, value, options, onChange }: {
           </button>
         ))}
       </div>
+    </div>
+  )
+}
+
+/**
+ * The school name's colour on a picture (owner, 2026-12-11: "not working"): one tap on a ready colour, because the
+ * browser's picker starts on white in the corner of its box, where moving the rainbow bar changes nothing.
+ */
+function NameColour({ value, main, onChange }: { value: string; main: string; onChange: (v: string) => void }) {
+  const ready = [
+    { name: 'White', hex: '#FFFFFF' }, { name: 'Black', hex: '#111111' }, { name: 'Navy', hex: '#0D2B54' },
+    { name: 'Maroon', hex: '#7A1F2B' }, { name: 'Main colour', hex: main.toUpperCase() },
+  ].filter((c, i, all) => all.findIndex((x) => x.hex === c.hex) === i)
+  return (
+    <div>
+      <p className="mb-1.5 text-sm font-medium text-ink-800">School name colour</p>
+      <div role="radiogroup" aria-label="School name colour" className="flex flex-wrap items-center gap-2">
+        {ready.map((c) => {
+          const on = value.toUpperCase() === c.hex
+          return (
+            <button key={c.hex} type="button" role="radio" aria-checked={on} aria-label={c.name} title={c.name}
+              onClick={() => onChange(c.hex)} data-fixed-colors
+              className={cn('flex h-9 items-center gap-2 rounded-lg border px-2.5 text-sm',
+                on ? 'border-brand-500 ring-1 ring-brand-500' : 'border-ink-200 hover:border-ink-300')}>
+              <span className="size-5 rounded-full border border-ink-300" style={{ backgroundColor: c.hex }} />
+              {c.name}
+            </button>
+          )
+        })}
+        <label className="flex h-9 items-center gap-2 rounded-lg border border-ink-200 px-2.5 text-sm">
+          <input type="color" value={value} onChange={(e) => onChange(e.target.value.toUpperCase())}
+            aria-label="Another school name colour" className="h-6 w-8 cursor-pointer rounded border border-ink-200" />
+          Other
+        </label>
+      </div>
+      <p className="mt-1 text-xs text-ink-600">White suits a dark picture; on a light picture choose Black, Navy or Maroon.</p>
     </div>
   )
 }

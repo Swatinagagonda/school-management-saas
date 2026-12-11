@@ -649,3 +649,42 @@ describe('ID card style editor: a copy of a ready-made design', () => {
     expect(screen.queryByText('Photo position')).not.toBeInTheDocument()
   })
 })
+
+/* Owner, 2026-12-11: "where is the school name?" A My own picture copy can print the name and logo on top. */
+describe('ID card style editor: a copy of My own picture', () => {
+  it('offers the school name and logo at the top; ticked, it reaches the preview and the name position appears', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options, base: 'OWN_PICTURE', background: 'PICTURE' } }])
+    renderPage()
+    expect(await screen.findByTestId('base-note', {}, { timeout: 5000 })).toHaveTextContent('Copied from My own picture')
+    const photo = screen.getByRole('button', { name: 'Photo and logo' })
+    if (photo.getAttribute('aria-expanded') === 'false') await user.click(photo)
+    expect(screen.queryByText('School name')).not.toBeInTheDocument()
+    await user.click(screen.getByLabelText(/Print the school's name and logo at the top/))
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenCalledWith('STUDENT',
+      expect.objectContaining({ pictureHeader: true, base: 'OWN_PICTURE' }), 'FRONT'))
+    expect(screen.getByText('School name')).toBeInTheDocument()
+  })
+})
+
+/* Owner, 2026-12-11: white was unreadable on a light picture. The school name's colour can be chosen. */
+describe('ID card style editor: the school name colour on a picture', () => {
+  it('appears once the name is printed on the picture, white to start, and reaches the preview', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options, base: 'OWN_PICTURE',
+      background: 'PICTURE', pictureHeader: true } }])
+    renderPage()
+    await screen.findByTestId('base-note', {}, { timeout: 5000 })
+    const photo = screen.getByRole('button', { name: 'Photo and logo' })
+    if (photo.getAttribute('aria-expanded') === 'false') await user.click(photo)
+    const colours = screen.getByRole('radiogroup', { name: 'School name colour' })
+    expect(within(colours).getByRole('radio', { name: 'White' })).toHaveAttribute('aria-checked', 'true')
+    // One tap on a ready colour (owner, 2026-12-11: the browser's picker stayed on white).
+    await user.click(within(colours).getByRole('radio', { name: 'Maroon' }))
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenCalledWith('STUDENT',
+      expect.objectContaining({ headerColour: '#7A1F2B' }), 'FRONT'))
+    fireEvent.change(screen.getByLabelText('Another school name colour'), { target: { value: '#1f4e3d' } })
+    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenCalledWith('STUDENT',
+      expect.objectContaining({ headerColour: '#1F4E3D' }), 'FRONT'))
+  })
+})

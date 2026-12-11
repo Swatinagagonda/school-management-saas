@@ -98,7 +98,7 @@ final class IdCardStylePolicy {
         return new IdCardStyleOptions(o.orientation(), main, second, text, background, o.background(), o.font(), details,
                 lines, o.photoShape(), o.photoSize(), o.photoPosition(), o.photoBorder(), o.logoPosition(), o.logoSize(),
                 o.signature(), o.corners(), o.border(), o.back(), backDetails, backLines, o.pictureHeader(),
-                o.backBackground(), o.schoolName(), o.base());
+                o.backBackground(), o.schoolName(), o.base(), colour(o.headerColour(), "school name"));
     }
 
     private static void one(String value, Set<String> allowed, String message) {

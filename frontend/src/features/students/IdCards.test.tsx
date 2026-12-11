@@ -21,6 +21,8 @@ vi.mock('@/api/endpoints/studentPdfs', () => ({
   fetchStaffIdCardPreview: vi.fn(),
   fetchAllStaffIdCards: vi.fn(),
   fetchAllStaffIdCardsPreview: vi.fn(),
+  fetchSectionIdCardCheck: vi.fn(() => Promise.resolve([])),
+  fetchAllStaffIdCardCheck: vi.fn(() => Promise.resolve([])),
 }))
 
 const pdf = new Blob(['%PDF'], { type: 'application/pdf' })
@@ -147,5 +149,56 @@ describe('The ID card preview (2026-12-06): missing photos', () => {
     renderIn(<IdCardPreviewDialog target={{ kind: 'section', id: 's-1', label: 'Grade 5 A' }} onClose={() => {}} />)
     expect(await screen.findByRole('img')).toBeInTheDocument()
     expect(screen.queryByText(/no photo/)).toBeNull()
+  })
+})
+
+/* Owner, 2026-12-11 (from sdev's ID card maker): how the cards come out, and a check before printing. */
+describe('ID cards: output and check before printing', () => {
+  const section = { kind: 'section' as const, id: 'sec-a', label: 'Grade 5 A' }
+  beforeEach(() => {
+    vi.mocked(pdfs.fetchSectionIdCardsPreview).mockResolvedValue({ image: 'data:image/png;base64,AAAA', cards: 30, pages: 4, logo: 'OK' })
+    vi.mocked(pdfs.fetchSectionIdCards).mockResolvedValue({ blob: pdf, fileName: 'id-cards.pdf' })
+  })
+
+  it('lists the cards that need a look, each linked to the student', async () => {
+    vi.mocked(pdfs.fetchSectionIdCardCheck).mockResolvedValue([
+      { id: 'st-9', name: 'Ravi Kumar', problems: ['No photo', 'No blood group'] },
+    ])
+    renderIn(<IdCardPreviewDialog target={section} onClose={() => undefined} />)
+    const list = await screen.findByTestId('check-list')
+    expect(list).toHaveTextContent('1 card needs a look before printing')
+    expect(list).toHaveTextContent('No photo · No blood group')
+    expect(screen.getByRole('link', { name: 'Ravi Kumar' })).toHaveAttribute('href', '/students/st-9')
+  })
+
+  it('says all is well when every card is complete', async () => {
+    vi.mocked(pdfs.fetchSectionIdCardCheck).mockResolvedValue([])
+    renderIn(<IdCardPreviewDialog target={section} onClose={() => undefined} />)
+    expect(await screen.findByTestId('check-ok')).toHaveTextContent('Every card has its photo and details')
+  })
+
+  it('PVC prints and downloads a PDF; pictures download a zip and cannot be printed', async () => {
+    const user = userEvent.setup()
+    renderIn(<IdCardPreviewDialog target={section} onClose={() => undefined} />)
+    await screen.findByRole('img', { name: 'First page of the ID cards for Grade 5 A' })
+    expect(screen.getByRole('radio', { name: 'A4 sheets' })).toHaveAttribute('aria-checked', 'true')
+
+    await user.click(screen.getByRole('radio', { name: 'PVC card printer' }))
+    await user.click(screen.getByRole('button', { name: 'Print' }))
+    await waitFor(() => expect(pdfs.fetchSectionIdCards).toHaveBeenLastCalledWith('sec-a', undefined, undefined, 'PVC'))
+
+    vi.mocked(pdfs.fetchSectionIdCards).mockResolvedValue({ blob: pdf, fileName: 'id-cards-png.zip' })
+    await user.click(screen.getByRole('radio', { name: 'PNG pictures' }))
+    expect(screen.getByRole('button', { name: 'Print' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Download zip' }))
+    await waitFor(() => expect(reports.saveBlob).toHaveBeenCalledWith(pdf, 'id-cards-png.zip'))
+    expect(pdfs.fetchSectionIdCards).toHaveBeenLastCalledWith('sec-a', undefined, undefined, 'PNG')
+  })
+
+  it("a single student's card has no output choice or check", async () => {
+    renderIn(<IdCardPreviewDialog target={{ kind: 'student', id: 'st-1', name: 'Asha Rao' }} onClose={() => undefined} />)
+    await screen.findByRole('img', { name: 'ID card for Asha Rao' })
+    expect(screen.queryByRole('radiogroup', { name: 'How the cards come out' })).not.toBeInTheDocument()
+    expect(pdfs.fetchSectionIdCardCheck).not.toHaveBeenCalled()
   })
 })

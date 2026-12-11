@@ -164,6 +164,8 @@ export interface IdCardStyleOptions {
    * that design's options apply. Absent: the style's own layout.
    */
   base?: IdCardLook | null
+  /** The school name's colour on the school's own picture; white when left out (owner, 2026-12-11). */
+  headerColour?: string
 }
 
 export interface IdCardStyle {

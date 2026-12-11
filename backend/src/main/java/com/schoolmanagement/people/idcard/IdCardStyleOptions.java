@@ -65,7 +65,12 @@ public record IdCardStyleOptions(
          * details, photo shape, back and school name, so a copy looks like what it was copied from. Null: the style's
          * own layout, as before.
          */
-        String base
+        String base,
+        /**
+         * The colour of the school's name, title and session printed on the school's own picture (owner, 2026-12-11:
+         * white could not be read on a light picture). White when left out.
+         */
+        String headerColour
 ) {
     public IdCardStyleOptions {
         orientation = orDefault(orientation, "UPRIGHT");
@@ -93,6 +98,20 @@ public record IdCardStyleOptions(
         backBackground = orDefault(backBackground, "PLAIN");
         schoolName = orDefault(schoolName, "BESIDE");
         base = base == null || base.isBlank() ? null : base.strip();
+        headerColour = orDefault(headerColour, "#FFFFFF");
+    }
+
+    /** Options as saved before the picture header's own colour (2026-12-11): white. */
+    public IdCardStyleOptions(String orientation, String mainColour, String secondColour, String textColour,
+                              String backgroundColour, String background, String font, List<String> details,
+                              List<String> customLines, String photoShape, String photoSize, String photoPosition,
+                              Boolean photoBorder, String logoPosition, String logoSize, Boolean signature,
+                              String corners, String border, Boolean back, List<String> backDetails,
+                              List<String> backLines, Boolean pictureHeader, String backBackground, String schoolName,
+                              String base) {
+        this(orientation, mainColour, secondColour, textColour, backgroundColour, background, font, details,
+                customLines, photoShape, photoSize, photoPosition, photoBorder, logoPosition, logoSize, signature,
+                corners, border, back, backDetails, backLines, pictureHeader, backBackground, schoolName, base, null);
     }
 
     /** Options as saved before a style could keep its ready-made design (2026-12-11): its own layout. */
@@ -104,7 +123,7 @@ public record IdCardStyleOptions(
                               List<String> backLines, Boolean pictureHeader, String backBackground, String schoolName) {
         this(orientation, mainColour, secondColour, textColour, backgroundColour, background, font, details,
                 customLines, photoShape, photoSize, photoPosition, photoBorder, logoPosition, logoSize, signature,
-                corners, border, back, backDetails, backLines, pictureHeader, backBackground, schoolName, null);
+                corners, border, back, backDetails, backLines, pictureHeader, backBackground, schoolName, null, null);
     }
 
     /** Options as saved before the school name's place (2026-12-06): beside the logo. */

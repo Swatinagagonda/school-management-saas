@@ -62,8 +62,25 @@ public class IdCardController {
     @PreAuthorize("hasAuthority('id_card:bulk')")
     @Operation(summary = "ID cards for everyone studying in a section (PDF)")
     public ResponseEntity<byte[]> forSection(@PathVariable UUID sectionId, @RequestParam(required = false) String look,
-                                             @RequestParam(required = false) String validFor) {
-        return pdf(service.forSection(sectionId, look, IdCardService.ValidFor.of(validFor)));
+                                             @RequestParam(required = false) String validFor,
+                                             @RequestParam(required = false) String output) {
+        return pdf(service.forSection(sectionId, look, IdCardService.ValidFor.of(validFor), IdCardService.Output.of(output)));
+    }
+
+    /** "Check before printing" (owner, 2026-12-11): cards missing a photo or a detail, or with a name that shrinks. */
+    @GetMapping("/academics/sections/{sectionId}/id-cards/check")
+    @PreAuthorize("hasAuthority('id_card:bulk')")
+    @Operation(summary = "Before printing a section's cards: who has no photo, a missing detail, or a name that shrinks")
+    public java.util.List<IdCardService.CardCheck> checkSection(@PathVariable UUID sectionId,
+                                                                @RequestParam(required = false) String look) {
+        return service.checkSection(sectionId, look);
+    }
+
+    @GetMapping("/staff/id-cards/check")
+    @PreAuthorize("hasAuthority('staff:read') and hasAuthority('id_card:bulk')")
+    @Operation(summary = "Before printing all staff cards: who has no photo, a missing detail, or a name that shrinks")
+    public java.util.List<IdCardService.CardCheck> checkAllStaff(@RequestParam(required = false) String look) {
+        return service.checkAllStaff(look);
     }
 
     @GetMapping("/id-cards/looks/preview")
@@ -95,8 +112,9 @@ public class IdCardController {
     @PreAuthorize("hasAuthority('staff:read') and hasAuthority('id_card:bulk')")
     @Operation(summary = "ID cards for everyone working here, on leave included (PDF)")
     public ResponseEntity<byte[]> forAllStaff(@RequestParam(required = false) String look,
-                                              @RequestParam(required = false) String validFor) {
-        return pdf(service.forAllStaff(look, IdCardService.ValidFor.of(validFor)));
+                                              @RequestParam(required = false) String validFor,
+                                              @RequestParam(required = false) String output) {
+        return pdf(service.forAllStaff(look, IdCardService.ValidFor.of(validFor), IdCardService.Output.of(output)));
     }
 
     @GetMapping("/staff/{id}/id-card")
@@ -129,7 +147,8 @@ public class IdCardController {
 
     private static ResponseEntity<byte[]> pdf(IdCardFile file) {
         return ResponseEntity.ok()
-                .contentType(MediaType.APPLICATION_PDF)
+                // A zip of pictures or of one PDF a card (2026-12-11), else a PDF.
+                .contentType(file.fileName().endsWith(".zip") ? MediaType.parseMediaType("application/zip") : MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                         .filename(file.fileName()).build().toString())
                 // Children's and staff's photos: never kept by a shared cache.

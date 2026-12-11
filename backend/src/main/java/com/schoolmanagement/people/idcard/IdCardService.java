@@ -73,6 +73,25 @@ public class IdCardService {
     }
 
     /** {@code twoSided} (2026-12-06): fronts and backs on alternate pages, to print on both sides of the paper. */
+    /**
+     * How the cards come out (owner, 2026-12-11, from sdev's ID card maker): A4 sheets to cut (as before), a PVC card
+     * printer (one card to a card-sized page), PNG or JPG pictures (one per side, in a zip), or one PDF per card (zip).
+     */
+    public enum Output {
+        SHEETS, PVC, PNG, JPG, PDF_EACH;
+
+        public static Output of(String value) {
+            if (value == null || value.isBlank()) {
+                return SHEETS;
+            }
+            try {
+                return valueOf(value.strip().toUpperCase(java.util.Locale.ROOT));
+            } catch (IllegalArgumentException e) {
+                throw new BusinessRuleException("Choose A4 sheets, a PVC card printer, PNG or JPG pictures, or a PDF per card.");
+            }
+        }
+    }
+
     public record IdCardFile(String fileName, byte[] pdf, int cards, boolean twoSided, int withoutPhoto) {
 
         public IdCardFile(String fileName, byte[] pdf, int cards) {
@@ -329,6 +348,12 @@ public class IdCardService {
     /** As above, valid for as long as chosen on the Print tab. */
     @Transactional(readOnly = true)
     public IdCardFile forSection(UUID sectionId, String look, ValidFor validFor) {
+        return forSection(sectionId, look, validFor, Output.SHEETS);
+    }
+
+    /** As above, in the chosen output (owner, 2026-12-11): A4 sheets, a PVC printer, pictures, or a PDF per card. */
+    @Transactional(readOnly = true)
+    public IdCardFile forSection(UUID sectionId, String look, ValidFor validFor, Output output) {
         Section section = sections.findByUuid(sectionId)
                 .filter(s -> !s.isDeleted())
                 .orElseThrow(() -> ResourceNotFoundException.of("Section", sectionId));
@@ -343,6 +368,10 @@ public class IdCardService {
             throw new BusinessRuleException("No students are studying in " + group + " this session.");
         }
         Printing printing = printing(BuiltInDesigns.Kind.STUDENT, look);
+        if (output != Output.SHEETS) {
+            log.info("{} ID cards for section {} as {}", cards.size(), section.getId(), output);
+            return produce(BuiltInDesigns.Kind.STUDENT, printing, cards, validFor, output, "id-cards-" + fileSafe(group));
+        }
         byte[] pdf = print(BuiltInDesigns.Kind.STUDENT, printing, cards, validFor);
         log.info("{} ID cards for section {}", cards.size(), section.getId());
         return new IdCardFile("id-cards-" + fileSafe(group) + ".pdf", pdf, cards.size(), twoSided(printing),
@@ -379,11 +408,21 @@ public class IdCardService {
     /** As above, valid for as long as chosen on the Print tab. */
     @Transactional(readOnly = true)
     public IdCardFile forAllStaff(String look, ValidFor validFor) {
+        return forAllStaff(look, validFor, Output.SHEETS);
+    }
+
+    /** As above, in the chosen output (owner, 2026-12-11). */
+    @Transactional(readOnly = true)
+    public IdCardFile forAllStaff(String look, ValidFor validFor, Output output) {
         List<IdCardPdf.Card> cards = working().stream().map(this::card).toList();
         if (cards.isEmpty()) {
             throw new BusinessRuleException("No staff are working here yet.");
         }
         Printing printing = printing(BuiltInDesigns.Kind.STAFF, look);
+        if (output != Output.SHEETS) {
+            log.info("{} staff ID cards as {}", cards.size(), output);
+            return produce(BuiltInDesigns.Kind.STAFF, printing, cards, validFor, output, "staff-id-cards");
+        }
         byte[] pdf = print(BuiltInDesigns.Kind.STAFF, printing, cards, validFor);
         log.info("{} staff ID cards", cards.size());
         return new IdCardFile("staff-id-cards.pdf", pdf, cards.size(), twoSided(printing), withoutPhoto(cards));
@@ -457,11 +496,20 @@ public class IdCardService {
     }
 
     private Printing printingOf(BuiltInDesigns.Kind kind, IdCardStyleOptions options) {
-        if (options.base() == null) {
+        if (drawnAsStyle(options)) {
             return new Printing(loaded().chosen(), IdCardStyleRenderer.layout(kind, options));
         }
         IdCardDesignPolicy.Chosen chosen = fromStyle(loaded().chosen(), kind, options);
         return new Printing(chosen, designs.layout(chosen, kind));
+    }
+
+    /**
+     * Drawn by the style maker: a style of its own, or a copy of My own picture -- the style maker draws the same
+     * picture layout and can also print the school's name and logo on top (owner, 2026-12-11: "where is the school
+     * name?"), which the ready-made picture design cannot.
+     */
+    private static boolean drawnAsStyle(IdCardStyleOptions options) {
+        return options.base() == null || IdCardDesignPolicy.Look.OWN_PICTURE.name().equals(options.base());
     }
 
     /**
@@ -494,7 +542,7 @@ public class IdCardService {
     @Transactional(readOnly = true)
     public IdCardPreviewImage previewStyle(BuiltInDesigns.Kind kind, IdCardStyleOptions options, IdCardLayoutPdf.Side side) {
         IdCardStyleOptions checked = IdCardStylePolicy.check(kind, options);
-        if (checked.base() != null) {
+        if (!drawnAsStyle(checked)) {
             // Copied from a ready-made design: the preview is that design, in the style's choices, on a sample.
             return previewDesign(fromStyle(loaded().chosen(), kind, checked), kind, null, side);
         }
@@ -803,6 +851,174 @@ public class IdCardService {
     }
 
     /** Plain letters, digits and dashes: a file name every computer accepts. */
+    // =====================================================================
+    // Check before printing (owner, 2026-12-11, from sdev's "Check every row")
+
+    /** One card that will not print as it should: whose it is, and what is wrong. */
+    public record CardCheck(UUID id, String name, List<String> problems) {
+    }
+
+    /** The students of a section whose cards miss a photo or a detail on the design, or whose name must shrink. */
+    @Transactional(readOnly = true)
+    public List<CardCheck> checkSection(UUID sectionId, String look) {
+        Section section = sections.findByUuid(sectionId)
+                .filter(s -> !s.isDeleted())
+                .orElseThrow(() -> ResourceNotFoundException.of("Section", sectionId));
+        AcademicSession session = sessions.findByCurrentTrue()
+                .orElseThrow(() -> new BusinessRuleException("There is no current session, so no class has students yet."));
+        Printing printing = printing(BuiltInDesigns.Kind.STUDENT, look);
+        List<java.util.Map.Entry<UUID, IdCardPdf.Card>> cards = enrollments.findEnrolledInSection(section.getId(), session.getId())
+                .stream()
+                .filter(e -> !e.getStudent().isDeleted() && e.getStudent().getStatus() == StudentStatus.ACTIVE)
+                .map(e -> java.util.Map.entry(e.getStudent().getUuid(), card(e.getStudent(), e)))
+                .toList();
+        return check(BuiltInDesigns.Kind.STUDENT, printing, cards);
+    }
+
+    /** The same for everyone working here. */
+    @Transactional(readOnly = true)
+    public List<CardCheck> checkAllStaff(String look) {
+        Printing printing = printing(BuiltInDesigns.Kind.STAFF, look);
+        List<java.util.Map.Entry<UUID, IdCardPdf.Card>> cards = working().stream()
+                .map(s -> java.util.Map.entry(s.getUuid(), card(s))).toList();
+        return check(BuiltInDesigns.Kind.STAFF, printing, cards);
+    }
+
+    /** Details that come from the school, not the person: never missing on one card only. */
+    private static final java.util.Set<CardLayout.Field> SCHOOL_WIDE = java.util.EnumSet.of(CardLayout.Field.SCHOOL_NAME,
+            CardLayout.Field.SCHOOL_ADDRESS, CardLayout.Field.SCHOOL_PHONE, CardLayout.Field.SESSION,
+            CardLayout.Field.VALID_TILL, CardLayout.Field.ACADEMIC_YEAR, CardLayout.Field.NAME);
+
+    private List<CardCheck> check(BuiltInDesigns.Kind kind, Printing printing,
+                                  List<java.util.Map.Entry<UUID, IdCardPdf.Card>> cards) {
+        IdCardPdf.School parts = partsFor(kind, ValidFor.SESSION);
+        CardLayout layout = printing.layout();
+        java.util.Set<CardLayout.Field> shown = java.util.EnumSet.noneOf(CardLayout.Field.class);
+        CardLayout.Layer nameLayer = null;
+        if (layout != null) {
+            List<CardLayout.Layer> all = new java.util.ArrayList<>(layout.front());
+            if (layout.back() != null) {
+                all.addAll(layout.back());
+            }
+            for (CardLayout.Layer l : all) {
+                if (l.field() != null && !l.hidden() && !SCHOOL_WIDE.contains(l.field())) {
+                    shown.add(l.field());
+                }
+                if (l.type() == CardLayout.Type.FIELD && l.field() == CardLayout.Field.NAME && nameLayer == null) {
+                    nameLayer = l;
+                }
+            }
+        } else {
+            List<String> fields = kind == BuiltInDesigns.Kind.STAFF ? printing.chosen().staffFields() : printing.chosen().fields();
+            for (String f : fields) {
+                try {
+                    CardLayout.Field field = CardLayout.Field.valueOf(f);
+                    if (!SCHOOL_WIDE.contains(field)) {
+                        shown.add(field);
+                    }
+                } catch (IllegalArgumentException ignored) {
+                    // A detail with no place on a drawn card.
+                }
+            }
+        }
+        // The name's place: the design's own, or Classic's (the card's width less its margins, at 10 points, bold).
+        double nameWidthMm = nameLayer == null ? CardLayout.SHORT - 8 : nameLayer.w();
+        float nameSize = nameLayer == null ? 10 : (float) nameLayer.size();
+        List<CardCheck> out = new java.util.ArrayList<>();
+        try (org.apache.pdfbox.pdmodel.PDDocument scratch = new org.apache.pdfbox.pdmodel.PDDocument()) {
+            com.schoolmanagement.common.pdf.PdfText text = new com.schoolmanagement.common.pdf.PdfText(scratch);
+            for (var entry : cards) {
+                IdCardPdf.Card card = entry.getValue();
+                Map<CardLayout.Field, String> values = IdCardLayoutPdf.values(parts, card);
+                List<String> problems = new java.util.ArrayList<>();
+                if (card.photo() == null) {
+                    problems.add("No photo");
+                }
+                for (CardLayout.Field field : shown) {
+                    if (!values.containsKey(field)) {
+                        problems.add("No " + words(field));
+                    }
+                }
+                if (text.width(card.name(), nameSize, true) > nameWidthMm * 72 / 25.4) {
+                    problems.add("Long name: printed smaller to fit");
+                }
+                if (!problems.isEmpty()) {
+                    out.add(new CardCheck(entry.getKey(), card.name(), problems));
+                }
+            }
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        return out;
+    }
+
+    private static String words(CardLayout.Field field) {
+        return field == CardLayout.Field.CLASS_SECTION ? "class and section"
+                : field.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
+    }
+
+    /** The cards in an output other than A4 sheets: a PVC printer's PDF, or a zip of pictures or of one PDF a card. */
+    private IdCardFile produce(BuiltInDesigns.Kind kind, Printing printing, List<IdCardPdf.Card> cards, ValidFor validFor,
+                               Output output, String base) {
+        IdCardPdf.School parts = partsFor(kind, validFor);
+        boolean twoSided = twoSided(printing);
+        if (output == Output.PVC) {
+            return new IdCardFile(base + "-pvc.pdf", pvc(kind, printing, parts, cards), cards.size(), twoSided,
+                    withoutPhoto(cards));
+        }
+        try (java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+             java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(bytes)) {
+            java.util.Set<String> used = new java.util.HashSet<>();
+            for (int i = 0; i < cards.size(); i++) {
+                IdCardPdf.Card card = cards.get(i);
+                String name = uniqueName(used, String.format("%03d-%s", i + 1, fileSafe(card.name())));
+                byte[] one = pvc(kind, printing, parts, List.of(card));
+                if (output == Output.PDF_EACH) {
+                    entry(zip, name + ".pdf", one);
+                    continue;
+                }
+                try (org.apache.pdfbox.pdmodel.PDDocument document = org.apache.pdfbox.Loader.loadPDF(one)) {
+                    org.apache.pdfbox.rendering.PDFRenderer renderer = new org.apache.pdfbox.rendering.PDFRenderer(document);
+                    for (int page = 0; page < document.getNumberOfPages(); page++) {
+                        java.awt.image.BufferedImage image = renderer.renderImageWithDPI(page, 300,
+                                org.apache.pdfbox.rendering.ImageType.RGB);
+                        java.io.ByteArrayOutputStream picture = new java.io.ByteArrayOutputStream();
+                        ImageIO.write(image, output == Output.JPG ? "jpg" : "png", picture);
+                        String side = document.getNumberOfPages() > 1 ? (page == 0 ? "-front" : "-back") : "";
+                        entry(zip, name + side + (output == Output.JPG ? ".jpg" : ".png"), picture.toByteArray());
+                    }
+                }
+            }
+            zip.finish();
+            String what = output == Output.PDF_EACH ? "-pdf-each" : output == Output.JPG ? "-jpg" : "-png";
+            return new IdCardFile(base + what + ".zip", bytes.toByteArray(), cards.size(), twoSided, withoutPhoto(cards));
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    /** The cards for a PVC printer, in the look that prints: one card to a card-sized page. */
+    private byte[] pvc(BuiltInDesigns.Kind kind, Printing printing, IdCardPdf.School parts, List<IdCardPdf.Card> cards) {
+        CardLayout layout = printing.layout();
+        return layout == null
+                ? IdCardPdf.pvc(designs.template(printing.chosen(), kind), parts, cards)
+                : IdCardLayoutPdf.pvc(layout, parts, cards, kind == BuiltInDesigns.Kind.STAFF ? "Staff ID cards" : "Student ID cards");
+    }
+
+    private static void entry(java.util.zip.ZipOutputStream zip, String name, byte[] content) throws java.io.IOException {
+        zip.putNextEntry(new java.util.zip.ZipEntry(name));
+        zip.write(content);
+        zip.closeEntry();
+    }
+
+    private static String uniqueName(java.util.Set<String> used, String name) {
+        String candidate = name;
+        for (int n = 2; !used.add(candidate); n++) {
+            candidate = name + "-" + n;
+        }
+        return candidate;
+    }
+
     private static String fileSafe(String value) {
         return value.replaceAll("[^A-Za-z0-9]+", "-").replaceAll("^-|-$", "");
     }

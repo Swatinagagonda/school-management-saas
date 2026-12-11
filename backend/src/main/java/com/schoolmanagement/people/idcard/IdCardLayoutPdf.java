@@ -100,6 +100,32 @@ final class IdCardLayoutPdf {
         }
     }
 
+    /**
+     * Every card for a PVC card printer (owner, 2026-12-11): one card to a page exactly the card's size, its back on
+     * the next page when it has one.
+     */
+    static byte[] pvc(CardLayout layout, IdCardPdf.School school, List<IdCardPdf.Card> cards, String title) {
+        try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            document.getDocumentInformation().setTitle(title + " - " + school.name());
+            document.getDocumentInformation().setCreator("EasyFlowSchool");
+            Shared shared = new Shared(document, school, com.schoolmanagement.common.pdf.PdfFonts.Family.valueOf(layout.font()));
+            PDRectangle size = new PDRectangle((float) layout.widthMm() * MM, (float) layout.heightMm() * MM);
+            for (IdCardPdf.Card card : cards) {
+                for (Side side : layout.back() == null ? List.of(Side.FRONT) : List.of(Side.FRONT, Side.BACK)) {
+                    PDPage page = new PDPage(size);
+                    document.addPage(page);
+                    try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                        card(content, shared, layout, side, card, 0, 0);
+                    }
+                }
+            }
+            document.save(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     /** One side of one card, on a page exactly the card's size: for the designer's preview and "Try print". */
     static byte[] single(CardLayout layout, IdCardPdf.School school, IdCardPdf.Card card, Side side) {
         try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
