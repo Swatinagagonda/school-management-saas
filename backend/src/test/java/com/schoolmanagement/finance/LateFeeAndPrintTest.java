@@ -445,6 +445,20 @@ class LateFeeAndPrintTest {
             assertThat(receipt.payment().allocations()).hasSize(1);
             assertThat(receipt.amountInWords())
                     .isEqualTo("Rupees Two Thousand Five Hundred and Fifty Paise Only");
+            // A receipt with all the information (owner, 2026-12-11): the school year, each fee by name, what is
+            // still owed on all bills and what falls due next.
+            assertThat(receipt.sessionName()).isNotBlank();
+            assertThat(receipt.bills()).hasSize(1);
+            assertThat(receipt.bills().get(0).invoiceNumber()).isEqualTo(receipt.payment().allocations().get(0).invoiceNumber());
+            assertThat(receipt.bills().get(0).lines()).isNotEmpty();
+            assertThat(receipt.bills().get(0).lines()).allSatisfy(line -> assertThat(line.name()).isNotBlank());
+            BigDecimal owed = new BigDecimal(receipt.balanceDue());
+            assertThat(owed).isEqualByComparingTo(new BigDecimal(receipt.payment().allocations().get(0).invoiceBalanceAfter()));
+            if (owed.signum() > 0) {
+                assertThat(new BigDecimal(receipt.nextDueAmount())).isEqualByComparingTo(owed);
+                assertThat(receipt.nextDueLabel()).startsWith("Fee bill ");
+                assertThat(receipt.nextDueDate()).isNotNull();
+            }
         }
 
         @Test

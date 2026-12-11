@@ -226,6 +226,14 @@ class PaymentPlansTest {
         assertThat(as(() -> invoices.forStudent(terms.id()))).isEmpty();
         assertThat(net(yearly, "2026-12")).isEqualByComparingTo("8300.07");
         assertThat(bill(yearly, "2027-01")).isNull();
+        // How the year to pay is made up (owner, 2026-12-11): the whole year, and the months left from December.
+        var year = as(() -> plans.studentPlan(monthly.id())).year();
+        assertThat(year.monthsLeft()).isEqualTo(2);
+        assertThat(year.monthsInYear()).isEqualTo(10);
+        assertThat(year.from()).isEqualTo("2026-12");
+        assertThat(year.to()).isEqualTo("2027-01");
+        assertThat(year.monthsAmount()).isEqualTo("8300.07");
+        assertThat(new BigDecimal(year.yearFees())).isGreaterThan(new BigDecimal(year.monthsAmount()));
     }
 
     @Test
@@ -338,6 +346,10 @@ class PaymentPlansTest {
         as(() -> setup.grantConcession(new ConcessionRequest(kiran.id(), tuition.id(), ConcessionType.PERCENTAGE,
                 new BigDecimal("10.00"), "Sibling discount", START, null, null)));
         assertThat(as(() -> plans.studentPlan(kiran.id())).yearToPay()).isEqualTo("37350.06");
+        var year = as(() -> plans.studentPlan(kiran.id())).year();
+        assertThat(year.monthsLeft()).isEqualTo(year.monthsInYear());
+        assertThat(new BigDecimal(year.discount())).isPositive();
+        assertThat(new BigDecimal(year.monthsAmount()).subtract(new BigDecimal(year.discount()))).isEqualByComparingTo("37350.06");
         assertThatThrownBy(() -> own(kiran, part("30000.00", "2026-05-10"), part("7350.00", "2026-08-10")))
                 .isInstanceOf(BusinessRuleException.class).hasMessageContaining("must match exactly");
         assertThatThrownBy(() -> own(kiran, part("30000.00", "2026-08-10"), part("7350.06", "2026-05-10")))

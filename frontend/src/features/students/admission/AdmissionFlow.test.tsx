@@ -172,6 +172,26 @@ describe('Admission step Fees', () => {
     expect(await screen.findByRole('heading', { name: 'Documents' })).toBeInTheDocument()
   })
 
+  // Owner, 2026-12-11: "make it easy input". The method is one tap; a cheque asks for its number; the receipt opens.
+  it('a cheque in one tap asks for its number, and the receipt opens straight after', async () => {
+    auth.permissions = ['student:create', 'fee:collect']
+    const tab = { opener: {}, closed: false, location: { href: '' }, close: vi.fn() }
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab as never)
+    vi.mocked(financeApi.fetchFirstBill).mockResolvedValue({ ...PREVIEW, existing: BILL } as never)
+    vi.mocked(financeApi.recordPayment).mockResolvedValue({ id: 'pay-2', receiptNumber: 'RCT-2026-000008' } as never)
+    const user = userEvent.setup()
+    renderAt('/students/admit/st-21/fees')
+    expect(await screen.findByText('Collect admission fee now')).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'Cheque' }))
+    expect(screen.getByRole('button', { name: /^Collect / })).toBeDisabled()
+    await user.type(screen.getByRole('textbox', { name: 'Reference' }), 'CHQ 004512')
+    await user.click(screen.getByRole('button', { name: /^Collect / }))
+    await waitFor(() => expect(vi.mocked(financeApi.recordPayment).mock.calls[0][0]).toMatchObject(
+      { studentId: 'st-21', method: 'CHEQUE', referenceNumber: 'CHQ 004512' }))
+    await waitFor(() => expect(tab.location.href).toBe('/print/receipt/pay-2'))
+    open.mockRestore()
+  })
+
   it('with Collect fees alone the bill can be made and collected (owner, 2026-12-07)', async () => {
     auth.permissions = ['student:create', 'fee:collect']
     vi.mocked(financeApi.fetchFirstBill).mockResolvedValue(PREVIEW as never)
@@ -296,7 +316,7 @@ describe('Admission: the payment plan', () => {
     vi.mocked(financeApi.chooseStudentPlan).mockResolvedValue({ ...YEARLY_VIEW, plan: 'TWO_TERMS', chosen: true } as never)
     const user = userEvent.setup()
     renderAt('/students/admit/st-21/fees')
-    expect(await screen.findByText('The year to pay is ₹41,500.07, after discounts.')).toBeInTheDocument()
+    expect(await screen.findByText('The year to pay is ₹41,500.07.')).toBeInTheDocument()
     expect(screen.getByText('(school default)')).toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: 'Two terms' }))
     await user.click(screen.getByRole('button', { name: 'Use Two terms' }))
@@ -311,17 +331,30 @@ describe('Admission: the payment plan', () => {
     await user.click(await screen.findByRole('radio', { name: /Own plan/ }))
     const save = screen.getByRole('button', { name: 'Use Own plan' })
     expect(save).toBeDisabled()
-    expect(screen.getByText('₹41,500.07 still to place.')).toBeInTheDocument()
+    expect(screen.getByText(/₹41,500.07 still to add/)).toBeInTheDocument()
+    expect(screen.getByText(/The parts must add up to/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Split equally' }))
     expect(screen.getByRole('textbox', { name: 'Part 1 amount' })).toHaveValue('20750.03')
     expect(screen.getByRole('textbox', { name: 'Part 2 amount' })).toHaveValue('20750.04')
-    expect(screen.getByText('Adds up to the year exactly.')).toBeInTheDocument()
+    expect(screen.getByText(/✓ Adds up/)).toBeInTheDocument()
     await user.type(screen.getByLabelText('Part 1 due on'), '2026-12-10')
     await user.type(screen.getByLabelText('Part 2 due on'), '2027-01-10')
     await user.click(save)
     await waitFor(() => expect(financeApi.chooseStudentPlan).toHaveBeenCalledWith('st-21', 'OWN', [
       { amount: '20750.03', dueDate: '2026-12-10' }, { amount: '20750.04', dueDate: '2027-01-10' },
     ]))
+  })
+
+  // Owner, 2026-12-11: "I set ₹25,000, why ₹8,333?" The screen says how the year to pay is made up.
+  it('a December joiner sees the whole year, the months left and what is left to pay', async () => {
+    vi.mocked(financeApi.fetchStudentPlan).mockResolvedValue({ ...YEARLY_VIEW, yearToPay: '8333.36',
+      year: { yearFees: '25000.00', monthsAmount: '8333.36', discount: '0.00', from: '2026-12', to: '2027-03', monthsLeft: 4, monthsInYear: 12 } } as never)
+    renderAt('/students/admit/st-21/fees')
+    const box = await screen.findByLabelText('How the year to pay is made up')
+    expect(box).toHaveTextContent('Fees for the whole year₹25,000.00')
+    expect(box).toHaveTextContent(/Joined in .*2026: 4 of 12 months left/)
+    expect(box).toHaveTextContent('To pay this year₹8,333.36')
+    expect(box).not.toHaveTextContent('Discount')
   })
 
   it('once a bill is made the plan is settled and no longer shown', async () => {

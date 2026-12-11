@@ -83,6 +83,27 @@ describe('printouts', () => {
     expect(api.fetchReceiptPrint).toHaveBeenCalledWith('p1')
   })
 
+  // Owner, 2026-12-11: a receipt with all the information.
+  it('a receipt shows the parent, the school year, each fee by name, what is still owed and what is next', async () => {
+    api.fetchReceiptPrint.mockResolvedValue({
+      school: SCHOOL, payment: PAYMENT, className: 'Class 5', sectionName: 'A', rollNumber: '12',
+      amountInWords: 'Rupees Twelve Thousand Five Hundred Only',
+      sessionName: '2026-2027', parentName: 'Ramesh Iyer', parentRelationship: 'FATHER', parentPhone: '+919845000111',
+      bills: PAYMENT.allocations.map((a: { invoiceNumber: string }) => ({ invoiceNumber: a.invoiceNumber, billingPeriod: '2026-12',
+        lines: [{ name: 'Tuition fee', amount: '2083.33' }, { name: 'Admission fee', amount: '5000.00' }, { name: 'Discount', amount: '-500.00' }] })),
+      balanceDue: '4166.68', nextDueAmount: '4166.68', nextDueDate: '2027-01-15', nextDueLabel: 'Part 2',
+    })
+    renderAt('/print/receipt/p1', '/print/receipt/:id', <ReceiptPrintPage />)
+    const parent = await screen.findByRole('region', { name: 'Parent copy' })
+    expect(within(parent).getByText('2026-2027')).toBeInTheDocument()
+    expect(within(parent).getByText('Ramesh Iyer · +919845000111')).toBeInTheDocument()
+    expect(within(parent).getAllByText('Tuition fee').length).toBeGreaterThan(0)
+    expect(within(parent).getAllByText('Admission fee').length).toBeGreaterThan(0)
+    expect(within(parent).getAllByText('Discount').length).toBeGreaterThan(0)
+    expect(within(parent).getByText('Still to pay (all bills)')).toBeInTheDocument()
+    expect(within(parent).getByText(/by .*2027 \(Part 2\)/)).toBeInTheDocument()
+  })
+
   it('prints a voucher in three copies with bank details and the amount after the due date', async () => {
     const sheet: VoucherSheet = {
       school: SCHOOL,
