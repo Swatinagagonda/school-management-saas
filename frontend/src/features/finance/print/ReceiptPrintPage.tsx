@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { Fragment } from 'react'
 import { useParams } from 'react-router-dom'
 import { fetchReceiptPrint } from '@/api/endpoints/finance'
 import type { ReceiptPrint } from '@/api/types'
@@ -83,37 +84,42 @@ function ReceiptCopy({ data, copy }: { data: ReceiptPrint; copy: string }) {
         <p className="mt-2 font-semibold">This reverses receipt {payment.reversalOfReceipt}. No money was received.</p>
       )}
 
+      {/* One fee per row, amounts in one column on the right (owner, 2026-12-11: "keep each fee head in each line"). */}
       <table className="mt-3 w-full border-collapse text-left">
         <thead>
           <tr className="border-y border-[#111]">
-            <th className="py-1 font-semibold">Fee bill</th>
-            <th className="py-1 text-right font-semibold">Amount applied</th>
-            <th className="py-1 text-right font-semibold">Still due on it</th>
+            <th className="py-1 font-semibold">Fee</th>
+            <th className="w-36 py-1 text-right font-semibold">Amount</th>
           </tr>
         </thead>
         <tbody>
           {payment.allocations.map((line) => {
             const bill = data.bills?.find((b) => b.invoiceNumber === line.invoiceNumber)
             return (
-              <tr key={line.invoiceId} className="border-b border-[#ddd] align-top">
-                <td className="py-1">
-                  <span className="font-semibold">{line.invoiceNumber}</span>
-                  {bill?.billingPeriod && <span className="text-[#555]"> · {showMonth(bill.billingPeriod)}</span>}
-                  {/* Each fee by name (owner, 2026-12-11). */}
-                  {bill && bill.lines.length > 0 && (
-                    <ul className="mt-0.5 text-[11px] text-[#333]">
-                      {bill.lines.map((fee, i) => (
-                        <li key={i} className="flex justify-between gap-4">
-                          <span>{fee.name}</span>
-                          <span className="tabular-nums">{formatMoney(fee.amount, school.currency)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </td>
-                <td className="py-1 text-right tabular-nums">{formatMoney(line.allocatedAmount, school.currency)}</td>
-                <td className="py-1 text-right tabular-nums">{formatMoney(line.invoiceBalanceAfter, school.currency)}</td>
-              </tr>
+              <Fragment key={line.invoiceId}>
+                <tr className="bg-[#f4f4f4]">
+                  <td colSpan={2} className="px-1 py-1 text-[11px] font-semibold text-[#333]">
+                    Fee bill {line.invoiceNumber}
+                    {bill?.billingPeriod && <span className="font-normal"> · {showMonth(bill.billingPeriod)}</span>}
+                  </td>
+                </tr>
+                {(bill?.lines ?? []).map((fee, i) => (
+                  <tr key={i} className="border-b border-[#eee]">
+                    <td className="py-1 pl-3">{fee.name}</td>
+                    <td className="py-1 text-right tabular-nums">{formatMoney(fee.amount, school.currency)}</td>
+                  </tr>
+                ))}
+                <tr className="border-b border-[#ddd]">
+                  <td className="py-1 pl-3 font-medium">Paid on this bill</td>
+                  <td className="py-1 text-right font-medium tabular-nums">{formatMoney(line.allocatedAmount, school.currency)}</td>
+                </tr>
+                {Number(line.invoiceBalanceAfter) > 0 && (
+                  <tr className="border-b border-[#ddd]">
+                    <td className="py-1 pl-3">Still due on this bill</td>
+                    <td className="py-1 text-right tabular-nums">{formatMoney(line.invoiceBalanceAfter, school.currency)}</td>
+                  </tr>
+                )}
+              </Fragment>
             )
           })}
         </tbody>
@@ -123,7 +129,6 @@ function ReceiptCopy({ data, copy }: { data: ReceiptPrint; copy: string }) {
             <td className="py-1.5 text-right text-sm font-bold tabular-nums">
               {formatMoney(payment.amount, school.currency)}
             </td>
-            <td />
           </tr>
         </tfoot>
       </table>
@@ -136,10 +141,19 @@ function ReceiptCopy({ data, copy }: { data: ReceiptPrint; copy: string }) {
         <Field label="Received by" value={payment.receivedByName ?? '—'} />
       </dl>
 
-      {/* What is still owed, and what falls due next (owner, 2026-12-11). */}
-      {!payment.reversal && data.balanceDue != null && (
+      {/* The year's totals, one under another, the full width like the fees above (owner, 2026-12-11). */}
+      {!payment.reversal && data.yearToPay && (
+        <dl className="mt-3 w-full space-y-0.5 border-t border-[#ddd] pt-2" aria-label="This year">
+          <Total label="Fees for this year" value={formatMoney(data.yearToPay, school.currency)} />
+          <Total label="Paid now" value={formatMoney(payment.amount, school.currency)} />
+          <Total label="Paid so far this year" value={formatMoney(data.paidThisYear ?? '0', school.currency)} />
+          <Total label="Remaining for the year" value={formatMoney(data.remainingThisYear ?? '0', school.currency)} strong />
+        </dl>
+      )}
+      {/* What is still owed on bills made, and what falls due next (owner, 2026-12-11). */}
+      {!payment.reversal && data.balanceDue != null && (data.yearToPay == null || Number(data.balanceDue) > 0 || data.nextDueAmount) && (
         <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 border-t border-[#ddd] pt-2">
-          <Field label="Still to pay (all bills)" value={formatMoney(data.balanceDue, school.currency)} strong />
+          <Field label="Still due on bills made" value={formatMoney(data.balanceDue, school.currency)} strong={data.yearToPay == null} />
           {data.nextDueAmount && (
             <Field
               label="Next to pay"
@@ -154,6 +168,16 @@ function ReceiptCopy({ data, copy }: { data: ReceiptPrint; copy: string }) {
         <p className="w-44 border-t border-[#111] pt-1 text-center text-[#111]">Authorised signature</p>
       </footer>
     </section>
+  )
+}
+
+/** A line of the year's totals: label on the left, amount on the right. */
+function Total({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className={strong ? 'flex justify-between gap-4 border-t border-[#111] pt-0.5 font-bold' : 'flex justify-between gap-4'}>
+      <dt>{label}</dt>
+      <dd className="tabular-nums">{value}</dd>
+    </div>
   )
 }
 

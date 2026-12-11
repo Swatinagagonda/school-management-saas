@@ -58,6 +58,7 @@ public class FeePrintService {
     private final SchoolClock clock;
     private final com.schoolmanagement.people.guardian.StudentGuardianRepository guardians;
     private final StudentFeePlanRepository studentPlans;
+    private final InvoiceService invoices;
 
     public FeePrintService(PaymentService payments,
                            InvoiceRepository invoiceRepository,
@@ -68,7 +69,8 @@ public class FeePrintService {
                            LateFeeService lateFees,
                            SchoolClock clock,
                            com.schoolmanagement.people.guardian.StudentGuardianRepository guardians,
-                           StudentFeePlanRepository studentPlans) {
+                           StudentFeePlanRepository studentPlans,
+                           InvoiceService invoices) {
         this.payments = payments;
         this.invoiceRepository = invoiceRepository;
         this.paymentRepository = paymentRepository;
@@ -79,6 +81,7 @@ public class FeePrintService {
         this.clock = clock;
         this.guardians = guardians;
         this.studentPlans = studentPlans;
+        this.invoices = invoices;
     }
 
     // =====================================================================
@@ -129,6 +132,22 @@ public class FeePrintService {
             }
         }
 
+        // The year's totals (owner, 2026-12-11): what the year costs, what is paid so far, what remains. Months
+        // not billed yet count, so "remaining" is honest before the later bills are made.
+        String yearToPay = null;
+        String paidThisYear = null;
+        String remaining = null;
+        InvoiceService.YearShare share = enrollment == null ? null : invoices.yearShare(payment.getStudent().getUuid());
+        if (share != null) {
+            Long sessionId = enrollment.getSession().getId();
+            BigDecimal paid = invoiceRepository.findForStudent(studentId).stream()
+                    .filter(i -> !i.isVoided() && i.getSession().getId().equals(sessionId))
+                    .map(Invoice::getPaidAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+            yearToPay = Money.format(share.toPay());
+            paidThisYear = Money.format(paid);
+            remaining = Money.format(share.toPay().subtract(paid).max(BigDecimal.ZERO));
+        }
+
         return new ReceiptPrint(
                 letterhead(school), response,
                 enrollment == null ? null : enrollment.getSchoolClass().getName(),
@@ -141,7 +160,8 @@ public class FeePrintService {
                 parent == null ? null : parent.getGuardian().getPhone(),
                 bills,
                 Money.format(owed),
-                nextAmount, nextDate, nextLabel);
+                nextAmount, nextDate, nextLabel,
+                yearToPay, paidThisYear, remaining);
     }
 
     /** A bill's fees by name, then its discount and late fee, for the receipt. */

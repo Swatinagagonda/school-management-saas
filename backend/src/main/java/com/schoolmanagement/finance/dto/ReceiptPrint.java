@@ -14,6 +14,10 @@ package com.schoolmanagement.finance.dto;
  * @param nextDueAmount    the next amount to pay: the oldest open bill's balance, or an own plan's next part
  * @param nextDueDate      when it falls due
  * @param nextDueLabel     what it is: "Fee bill INV-2026-000012" or "Part 2"
+ * @param yearToPay        this school year's fees for the student (months left, after discounts); null when the class
+ *                         fees are not yearly amounts (owner, 2026-12-11: total, paid now, remaining)
+ * @param paidThisYear     paid so far on this school year's bills
+ * @param remainingThisYear yearToPay less paidThisYear, never below zero
  */
 public record ReceiptPrint(
         Letterhead school,
@@ -30,7 +34,10 @@ public record ReceiptPrint(
         String balanceDue,
         String nextDueAmount,
         java.time.LocalDate nextDueDate,
-        String nextDueLabel
+        String nextDueLabel,
+        String yearToPay,
+        String paidThisYear,
+        String remainingThisYear
 ) {
     /** A fee bill on the receipt: its number, month, and fees by name (with any discount and late fee). */
     public record Bill(String invoiceNumber, String billingPeriod, java.util.List<Line> lines) {

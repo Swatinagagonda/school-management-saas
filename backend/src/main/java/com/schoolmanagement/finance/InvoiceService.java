@@ -434,6 +434,9 @@ public class InvoiceService {
                 ? List.of(YearMonth.from(settings.getTerm1Due()), YearMonth.from(settings.getTerm2Due()))
                 : FeePlanSplit.months(effective == FeePlan.YEARLY ? FeePlan.YEARLY : FeePlan.MONTHLY, first, months, null, null);
         final YearMonth from = joined;
+        // Two terms, joined after the last term date (owner, 2026-12-11, "ok a"): no term is left, so the months-left
+        // share is billed in the month they joined, as Yearly does, instead of nothing at all.
+        boolean noTermLeft = effective == FeePlan.TWO_TERMS && partMonths.stream().allMatch(m -> m.isBefore(from));
 
         List<PlanLine> lines = new ArrayList<>();
         List<FeeStructureItem> billed = new ArrayList<>();
@@ -442,7 +445,7 @@ public class InvoiceService {
             BigDecimal off = discountFor(concessions, item.getFeeHead(), gross, on);
             BigDecimal amount;
             BigDecimal discount;
-            if (effective == FeePlan.YEARLY) {
+            if (effective == FeePlan.YEARLY || noTermLeft) {
                 // Whole year in the first month; joined later: the months-left share, in the month they joined.
                 YearMonth billMonth = from.isAfter(first) ? from : first;
                 if (!period.equals(billMonth)) {
@@ -470,7 +473,7 @@ public class InvoiceService {
         }
 
         LocalDate dueDate = null;
-        if (effective == FeePlan.TWO_TERMS && !lines.isEmpty()) {
+        if (effective == FeePlan.TWO_TERMS && !noTermLeft && !lines.isEmpty()) {
             dueDate = YearMonth.from(settings.getTerm1Due()).equals(period) ? settings.getTerm1Due() : settings.getTerm2Due();
             if (dueDate.isBefore(on)) {
                 dueDate = on;
@@ -482,7 +485,8 @@ public class InvoiceService {
             long termsLeft = partMonths.stream().filter(m -> !m.isBefore(from)).count();
             note = effective == FeePlan.TWO_TERMS
                     ? "Billed from %s: %s".formatted(monthName(from),
-                            termsLeft == 2 ? "both terms" : termsLeft == 1 ? "Term 2 only" : "no term left this year")
+                            termsLeft == 2 ? "both terms" : termsLeft == 1 ? "Term 2 only"
+                                    : "no term left, so %d of %d months now".formatted(left, months))
                     : "Billed from %s: %d of %d months".formatted(monthName(from), left, months);
         }
         return new PlanBill(lines, billed, dueDate, note);

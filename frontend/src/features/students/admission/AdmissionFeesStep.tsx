@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Receipt } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { fetchFirstBill, fetchStudentPayments, grantConcession, makeFirstBill, recordPayment } from '@/api/endpoints/finance'
+import { useNavigate, useParams } from 'react-router-dom'
+import { fetchFirstBill, grantConcession, makeFirstBill, recordPayment } from '@/api/endpoints/finance'
 import { fetchStudent } from '@/api/endpoints/students'
 import type { ConcessionType, PaymentMethod, PaymentResponse } from '@/api/types'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
@@ -14,12 +14,13 @@ import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { formatMoney, isPositive } from '@/features/finance/money'
 import { PrintLink } from '@/features/finance/print/PrintLink'
-import { localToday, showDate, showMonth } from '@/lib/dates'
+import { localToday, showMonth } from '@/lib/dates'
 import { errorText } from '../useStudentPdfs'
 import { MethodButtons } from '@/features/finance/MethodButtons'
 import { NEEDS_REFERENCE } from '@/features/finance/paymentMethods'
 import { startReceiptTab } from '@/features/finance/print/receiptTab'
 import { AdmissionSteps } from './AdmissionSteps'
+import { StudentReceipts } from './StudentReceipts'
 import { StudentPlanPicker } from './StudentPlanPicker'
 
 
@@ -40,6 +41,7 @@ export function AdmissionFeesStep() {
   const bill = useQuery({ queryKey: ['students', id, 'first-bill'], queryFn: () => fetchFirstBill(id), enabled: Boolean(id), retry: false })
   const [problem, setProblem] = useState<string | null>(null)
   const [paid, setPaid] = useState<PaymentResponse | null>(null)
+  const [planUnsaved, setPlanUnsaved] = useState(false)
 
   const make = useMutation({
     mutationFn: () => makeFirstBill(id),
@@ -64,7 +66,7 @@ export function AdmissionFeesStep() {
         {problem && <Alert tone="danger">{problem}</Alert>}
 
         {/* The plan first, so the bill follows it (owner, 2026-12-07); only for yearly class fees, before any bill. */}
-        {!bill.data?.existing && <StudentPlanPicker studentId={id} />}
+        {!bill.data?.existing && <StudentPlanPicker studentId={id} onUnsavedChange={setPlanUnsaved} />}
 
         {bill.isLoading && <Skeleton className="h-40 w-full" />}
         {bill.isError && (
@@ -116,9 +118,17 @@ export function AdmissionFeesStep() {
                 <Alert tone="info">Nothing on this fee list is due this month. The monthly run will bill this student.</Alert>
               )}
               {!existing && b.lines.length > 0 && (
-                <Button onClick={() => make.mutate()} isLoading={make.isPending}>
-                  Make the fee bill
-                </Button>
+                <div className="space-y-2">
+                  {/* The bill follows the saved plan: a plan chosen but not saved would be ignored (owner, 2026-12-11). */}
+                  {planUnsaved && (
+                    <Alert tone="warning">
+                      Save the payment plan first: press its &quot;Use&quot; button above. The bill follows the saved plan.
+                    </Alert>
+                  )}
+                  <Button onClick={() => make.mutate()} isLoading={make.isPending} disabled={planUnsaved}>
+                    Make the fee bill
+                  </Button>
+                </div>
               )}
               {existing && <Alert tone="success">The fee bill is made. The monthly run will not bill this month again.</Alert>}
             </CardBody>
@@ -162,36 +172,6 @@ export function AdmissionFeesStep() {
         </div>
       </div>
     </PageContainer>
-  )
-}
-
-/**
- * The student's fee receipts, each with Print, and a link to every receipt in Fees › Receipts (owner, 2026-12-11:
- * "where is the fee receipt?"). Shown once there is at least one.
- */
-function StudentReceipts({ studentId }: { studentId: string }) {
-  const receipts = useQuery({ queryKey: ['finance', 'student-payments', studentId], queryFn: () => fetchStudentPayments(studentId) })
-  const list = receipts.data ?? []
-  if (list.length === 0) return null
-  return (
-    <Card>
-      <CardHeader
-        title="Receipts"
-        description="Every fee receipt for this student. All the school's receipts are in Fees › Receipts."
-        action={<Link to="/fees/receipts" className="text-sm font-medium text-brand-700 hover:underline">All fee receipts</Link>}
-      />
-      <CardBody className="divide-y divide-ink-100 p-0">
-        {list.map((payment) => (
-          <div key={payment.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-ink-900">{payment.receiptNumber}</p>
-              <p className="text-xs text-ink-600">{showDate(payment.paymentDate)} · {formatMoney(payment.amount)}</p>
-            </div>
-            <PrintLink to={`/print/receipt/${payment.id}`} label={`Print receipt ${payment.receiptNumber}`} compact={false} />
-          </div>
-        ))}
-      </CardBody>
-    </Card>
   )
 }
 

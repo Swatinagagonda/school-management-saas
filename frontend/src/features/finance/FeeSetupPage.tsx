@@ -5,6 +5,7 @@ import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { ConcessionsSection } from './setup/ConcessionsSection'
 import { FeeHeadsSection } from './setup/FeeHeadsSection'
+import { useSearchParams } from 'react-router-dom'
 import { FeeSetupGuide, type SetupTab } from './setup/FeeSetupGuide'
 import { FeeStructuresSection } from './setup/FeeStructuresSection'
 import { LateFeeSection } from './setup/LateFeeSection'
@@ -22,10 +23,14 @@ type Tab = SetupTab
  */
 export function FeeSetupPage() {
   const { can } = useAuth()
-  const [picked, setTab] = useState<Tab>('structures')
+  // "?tab=plans" opens a tab straight away: the admission Fees step links to Payment plans (owner, 2026-12-11).
+  const [params] = useSearchParams()
+  const asked = params.get('tab') as Tab | null
+  const linked = asked !== null && ['heads', 'structures', 'plans', 'concessions', 'late'].includes(asked)
+  const [picked, setTab] = useState<Tab>(linked ? asked : 'structures')
   // A school with no fee heads yet starts at step 1 until a tab is chosen; afterwards Class fees, as before.
   const heads = useQuery({ queryKey: ['fees', 'heads'], queryFn: fetchFeeHeads })
-  const [chosen, setChosen] = useState(false)
+  const [chosen, setChosen] = useState(linked)
   const tab: Tab = !chosen && heads.data?.length === 0 ? 'heads' : picked
   const open = (next: Tab) => {
     setChosen(true)

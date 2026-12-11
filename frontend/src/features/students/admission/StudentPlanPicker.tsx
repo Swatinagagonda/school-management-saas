@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { chooseStudentPlan, fetchStudentPlan } from '@/api/endpoints/finance'
 import type { FeePlan } from '@/api/types'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { fieldStyles } from '@/components/ui/fieldStyles'
+import { useAuth } from '@/features/auth/AuthProvider'
 import { formatMoney } from '@/features/finance/money'
 import { showMonth } from '@/lib/dates'
 import { paiseToAmount, splitPaise } from '@/features/finance/setup/planSplit'
@@ -26,13 +28,23 @@ type Row = { amount: string; dueDate: string }
  * typed for them (amounts and due dates that add up exactly to the year to pay). Shown only when the class fees
  * are yearly amounts and nothing was billed yet; the first bill then follows the plan.
  */
-export function StudentPlanPicker({ studentId }: { studentId: string }) {
+/**
+ * `onUnsavedChange`: told when a plan or parts are chosen but not yet saved, so the bill waits for them (owner,
+ * 2026-12-11: "I did not choose Monthly but the bill is monthly": Own plan was ticked, never saved, and the bill
+ * followed the school default).
+ */
+export function StudentPlanPicker({ studentId, onUnsavedChange }: { studentId: string; onUnsavedChange?: (unsaved: boolean) => void }) {
   const queryClient = useQueryClient()
+  const { can } = useAuth()
   const view = useQuery({ queryKey: ['students', studentId, 'plan'], queryFn: () => fetchStudentPlan(studentId), retry: false })
   const [plan, setPlan] = useState<FeePlan | null>(null)
   // Null until the parts are typed in: until then, the saved own plan's parts, or two empty ones (owner, 2026-12-11:
   // back on this step, the parts typed before show again).
-  const [edited, setRows] = useState<Row[] | null>(null)
+  const [edited, setEdited] = useState<Row[] | null>(null)
+  function setRows(next: Row[]) {
+    setEdited(next)
+    onUnsavedChange?.(true)
+  }
   const saved = view.data?.plan === 'OWN' && view.data.parts.length > 0
     ? view.data.parts.map((p) => ({ amount: p.amount, dueDate: p.dueDate }))
     : null
@@ -43,6 +55,8 @@ export function StudentPlanPicker({ studentId }: { studentId: string }) {
     onSuccess: () => {
       setProblem(null)
       setPlan(null)
+      setEdited(null)
+      onUnsavedChange?.(false)
       void queryClient.invalidateQueries({ queryKey: ['students', studentId] })
     },
     onError: (err) => setProblem(errorText(err, 'Could not save the plan.')),
@@ -81,10 +95,20 @@ export function StudentPlanPicker({ studentId }: { studentId: string }) {
             <div className="flex justify-between gap-3 border-t border-ink-200 pt-1"><dt className="font-medium text-ink-900">To pay this year</dt><dd className="font-semibold text-ink-900">{formatMoney(year)}</dd></div>
           </dl>
         )}
+        {/* One feature in two places (owner, 2026-12-11): the school's plans come from Fee setup. */}
+        <p className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-600">
+          <span>The plans your school offers, set in Fee setup. Choose one for this family.</span>
+          {can('fee:manage') && (
+            <Link to="/fees/setup?tab=plans" className="font-medium text-brand-700 hover:underline">Change in Fee setup</Link>
+          )}
+        </p>
         <div role="radiogroup" aria-label="Payment plan" className="grid gap-2 sm:grid-cols-2">
           {options.map((p) => (
             <label key={p} className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${chosen === p ? 'border-brand-500 bg-brand-50' : 'border-ink-200'}`}>
-              <input type="radio" name="plan" checked={chosen === p} onChange={() => setPlan(p)} />
+              <input type="radio" name="plan" checked={chosen === p} onChange={() => {
+                setPlan(p)
+                onUnsavedChange?.(p !== v.plan || edited !== null)
+              }} />
               {LABELS[p]}{!v.chosen && v.plan === p && <span className="text-xs text-ink-500">(school default)</span>}
             </label>
           ))}

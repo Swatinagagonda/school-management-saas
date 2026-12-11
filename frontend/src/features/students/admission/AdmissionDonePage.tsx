@@ -1,9 +1,9 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { CheckCircle2, Download, FileDown, IdCard, Receipt, UserPlus, UserRound } from 'lucide-react'
+import { CheckCircle2, Download, FileDown, IdCard, UserPlus, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { fetchStudentDocuments } from '@/api/endpoints/documents'
-import { downloadAdmissionFormPdf, downloadAdmissionReceipt, downloadDocumentsProof, downloadStudentIdCard } from '@/api/endpoints/studentPdfs'
+import { downloadAdmissionFormPdf, downloadDocumentsProof, downloadStudentIdCard } from '@/api/endpoints/studentPdfs'
 import { fetchStudent } from '@/api/endpoints/students'
 import { PageContainer } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
@@ -13,17 +13,21 @@ import { useToast } from '@/components/ui/ToastProvider'
 import { DocumentsProofButton } from '../DocumentsProofButton'
 import { IdCardPreviewDialog } from '../IdCards'
 import { errorText } from '../useStudentPdfs'
+import { useAuth } from '@/features/auth/AuthProvider'
 import { AdmissionSteps } from './AdmissionSteps'
+import { FeeReceiptButtons } from './StudentReceipts'
 
 /**
  * Admission's last step, Done (owner, 2026-11-06): the student is admitted, and the papers for the family are one
  * tap each. The admission form as a PDF, the ID card (the existing preview, with Download PDF and Print),
  * the document receipt once at least one document was received, then the student's page or the next
- * admission. Since 2026-12-07 also the admission receipt (with the fees paid at admission, for whoever may see
- * fees) and "Download all papers": the admission receipt, the document receipt and the ID card in one tap.
+ * admission. "Download all papers" saves the admission form, the document receipt and the ID card in one tap. The
+ * admission receipt was removed (owner, 2026-12-11): the admission form (parent and school copy) and the fee
+ * receipt cover it.
  */
 export function AdmissionDonePage() {
   const { id = '' } = useParams()
+  const { can } = useAuth()
   const toast = useToast()
   const [card, setCard] = useState(false)
   const student = useQuery({ queryKey: ['students', id], queryFn: () => fetchStudent(id), enabled: Boolean(id) })
@@ -33,17 +37,13 @@ export function AdmissionDonePage() {
     onError: (err) => toast.error(errorText(err, 'Could not make the admission form.')),
   })
   const documents = useQuery({ queryKey: ['students', id, 'documents'], queryFn: () => fetchStudentDocuments(id), enabled: Boolean(id) })
-  const receipt = useMutation({
-    mutationFn: () => downloadAdmissionReceipt(id),
-    onSuccess: () => toast.success('The admission receipt is in your downloads.'),
-    onError: (err) => toast.error(errorText(err, 'Could not make the admission receipt.')),
-  })
   const s = student.data
   const anyDocument = documents.data?.some((d) => d.status !== 'NOT_RECEIVED') ?? false
   const all = useMutation({
     // One after another, so the browser saves each file; a paper that fails is named, the rest still saved.
     mutationFn: async () => {
-      const papers: [string, () => Promise<void>][] = [['admission receipt', () => downloadAdmissionReceipt(id)]]
+      // The admission form (parent and school copy) leads; the admission receipt is gone (owner, 2026-12-11).
+      const papers: [string, () => Promise<void>][] = [['admission form', () => downloadAdmissionFormPdf(id)]]
       if (anyDocument) papers.push(['document receipt', () => downloadDocumentsProof(id)])
       if (s?.status === 'ACTIVE') papers.push(['ID card', () => downloadStudentIdCard(id)])
       const failed: string[] = []
@@ -88,10 +88,6 @@ export function AdmissionDonePage() {
 
           {/* One tap each, full width on a phone. */}
           <div className="grid gap-2.5 sm:grid-cols-2">
-            <Button size="lg" variant="secondary" onClick={() => receipt.mutate()} isLoading={receipt.isPending}
-              leftIcon={<Receipt className="size-5" aria-hidden="true" />}>
-              Download admission receipt
-            </Button>
             <Button size="lg" variant="secondary" onClick={() => form.mutate()} isLoading={form.isPending} leftIcon={<FileDown className="size-5" aria-hidden="true" />}>
               Download admission form
             </Button>
@@ -101,6 +97,8 @@ export function AdmissionDonePage() {
               </Button>
             )}
             {s && <DocumentsProofButton studentId={id} name={s.fullName} size="lg" label="Download document receipt" />}
+            {/* The fee receipt with the other papers, not in a box of its own (owner, 2026-12-11). */}
+            {can('invoice:read') && <FeeReceiptButtons studentId={id} />}
           </div>
 
           <div className="flex flex-col gap-2 border-t border-ink-100 pt-4 sm:flex-row sm:justify-between">

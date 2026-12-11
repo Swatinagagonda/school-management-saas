@@ -1301,6 +1301,10 @@ export interface ReceiptPrint {
   nextDueAmount?: string | null
   nextDueDate?: string | null
   nextDueLabel?: string | null
+  /** This school year's fees for the student, paid so far, and what remains (owner, 2026-12-11); absent when not yearly. */
+  yearToPay?: string | null
+  paidThisYear?: string | null
+  remainingThisYear?: string | null
 }
 
 export interface Voucher {
