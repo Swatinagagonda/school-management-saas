@@ -289,6 +289,7 @@ export const router = createBrowserRouter([
       { path: 'students/former', element: <RoleOnly permission="student:read"><FormerStudentsPage /></RoleOnly> },
       { path: 'students/new', element: <RoleOnly permission="student:create"><StudentFormPage /></RoleOnly> },
       // Admission steps 2 and 3 (owner, 2026-11-06): documents, then the papers for the family.
+      { path: 'students/admit/:id/profile', element: <RoleOnly permission="student:update"><StudentFormPage admission /></RoleOnly> },
       { path: 'students/admit/:id/documents', element: <RoleOnly permission="student:create"><AdmissionDocumentsStep /></RoleOnly> },
       // Admission step Fees (owner, 2026-12-07): for whoever makes fee bills or collects fees.
       { path: 'students/admit/:id/fees', element: <RoleOnly anyPermission={['fee:generate', 'fee:collect']}><AdmissionFeesStep /></RoleOnly> },

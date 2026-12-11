@@ -14,7 +14,8 @@ export function AdmissionSteps({ current, studentId }: { current: AdmissionStep;
   const { can } = useAuth()
   const page = (step: string) => (studentId ? `/students/admit/${studentId}/${step}` : '/students/new')
   const steps: { key: AdmissionStep; label: string; to: string }[] = [
-    { key: 'profile', label: 'Student profile', to: studentId ? `/students/${studentId}` : '/students/new' },
+    // Back to step 1 opens the saved profile in the admission form (owner, 2026-12-11), for whoever may change it.
+    { key: 'profile', label: 'Student profile', to: studentId ? (can('student:update') ? page('profile') : `/students/${studentId}`) : '/students/new' },
     ...(canBillAtAdmission(can) ? [{ key: 'fees' as const, label: 'Fees', to: page('fees') }] : []),
     { key: 'documents', label: 'Documents', to: page('documents') },
     { key: 'done', label: 'Done', to: page('done') },
