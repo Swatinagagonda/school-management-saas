@@ -16,6 +16,7 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { setMoneyCurrency } from '@/features/finance/money'
 import { useSaved } from '@/lib/useSaved'
 import { SaveStatus } from '@/components/ui/SaveStatus'
+import { PrincipalPhotoCard } from './PrincipalPhotoCard'
 import { SchoolLogoCard } from './SchoolLogoCard'
 import { SchoolSignatureCard } from './SchoolSignatureCard'
 
@@ -190,6 +191,10 @@ export function SchoolProfilePage() {
           <SchoolSignatureCard signatureUrl={data.signatureUrl} />
         </div>
       )}
+      {/* The principal's own photo (owner, 2026-12-11); the card hides itself for anyone else. */}
+      <div className="mb-6 empty:hidden">
+        <PrincipalPhotoCard />
+      </div>
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
         {formError && (

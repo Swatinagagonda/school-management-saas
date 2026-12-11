@@ -25,6 +25,8 @@ interface PhotoCardProps {
   /** Queries to refresh once the photo changes. */
   invalidate: readonly unknown[]
   hint?: string
+  /** The card's heading; "Photo" when not given. */
+  title?: string
 }
 
 /**
@@ -34,7 +36,7 @@ interface PhotoCardProps {
  * The browser checks only save a wasted upload; the server decides by reading
  * the file itself.
  */
-export function PhotoCard({ name, firstName, photoUrl, canEdit, inputId, upload, remove, invalidate, hint }: PhotoCardProps) {
+export function PhotoCard({ name, firstName, photoUrl, canEdit, inputId, upload, remove, invalidate, hint, title = 'Photo' }: PhotoCardProps) {
   const queryClient = useQueryClient()
   const confirm = useConfirm()
   const toast = useToast()
@@ -87,7 +89,7 @@ export function PhotoCard({ name, firstName, photoUrl, canEdit, inputId, upload,
 
   return (
     <Card>
-      <CardHeader title="Photo" icon={<Camera className="size-[18px]" aria-hidden="true" />} />
+      <CardHeader title={title} icon={<Camera className="size-[18px]" aria-hidden="true" />} />
       <CardBody className="space-y-4">
         {error && <Alert tone="danger">{error}</Alert>}
         <div className="flex flex-wrap items-center gap-4">
