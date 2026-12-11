@@ -223,6 +223,22 @@ describe('Admission step Fees', () => {
   })
 })
 
+describe('Admission: Student profile step link (owner, 2026-12-11)', () => {
+  it('from Fees, Student profile opens the admission form for whoever may change the student', async () => {
+    auth.permissions = ['student:create', 'student:update', 'fee:collect']
+    vi.mocked(financeApi.fetchFirstBill).mockResolvedValue(PREVIEW as never)
+    renderAt('/students/admit/st-21/fees')
+    expect(await screen.findByRole('link', { name: /Student profile/ })).toHaveAttribute('href', '/students/admit/st-21/profile')
+  })
+
+  it('without student:update it still goes to the student page', async () => {
+    auth.permissions = ['student:create', 'fee:collect']
+    vi.mocked(financeApi.fetchFirstBill).mockResolvedValue(PREVIEW as never)
+    renderAt('/students/admit/st-21/fees')
+    expect(await screen.findByRole('link', { name: /Student profile/ })).toHaveAttribute('href', '/students/st-21')
+  })
+})
+
 describe('Done: every paper for the family (owner, 2026-12-07)', () => {
   it('offers the admission receipt, and "Download all papers" saves the receipt, the document receipt and the ID card', async () => {
     vi.mocked(documentsApi.fetchStudentDocuments).mockResolvedValue([{ documentTypeId: 'tc', status: 'RECEIVED' }] as never)
