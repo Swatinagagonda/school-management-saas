@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { formatMoney } from '@/features/finance/money'
+import { showMonth } from '@/lib/dates'
 import { paiseToAmount, splitPaise } from '@/features/finance/setup/planSplit'
 import { errorText } from '../useStudentPdfs'
 
@@ -53,9 +54,27 @@ export function StudentPlanPicker({ studentId }: { studentId: string }) {
 
   return (
     <Card>
-      <CardHeader title="How the family pays" description={`The year to pay is ${formatMoney(year)}, after discounts.`} />
+      <CardHeader title="How the family pays" description={`The year to pay is ${formatMoney(year)}.`} />
       <CardBody className="space-y-4">
         {problem && <Alert tone="danger">{problem}</Alert>}
+        {/* How the year to pay is made up (owner, 2026-12-11: "I set ₹25,000, why ₹8,333?"). */}
+        {v.year && (
+          <dl className="space-y-1 rounded-lg bg-ink-50 px-3 py-2.5 text-sm" aria-label="How the year to pay is made up">
+            <div className="flex justify-between gap-3"><dt className="text-ink-600">Fees for the whole year</dt><dd className="font-medium text-ink-900">{formatMoney(v.year.yearFees)}</dd></div>
+            {v.year.monthsLeft < v.year.monthsInYear && (
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-600">
+                  Joined in {showMonth(v.year.from)}: {v.year.monthsLeft} of {v.year.monthsInYear} months left ({showMonth(v.year.from)} to {showMonth(v.year.to)})
+                </dt>
+                <dd className="font-medium text-ink-900">{formatMoney(v.year.monthsAmount)}</dd>
+              </div>
+            )}
+            {Number(v.year.discount) > 0 && (
+              <div className="flex justify-between gap-3"><dt className="text-ink-600">Discount</dt><dd className="font-medium text-ink-900">−{formatMoney(v.year.discount)}</dd></div>
+            )}
+            <div className="flex justify-between gap-3 border-t border-ink-200 pt-1"><dt className="font-medium text-ink-900">To pay this year</dt><dd className="font-semibold text-ink-900">{formatMoney(year)}</dd></div>
+          </dl>
+        )}
         <div role="radiogroup" aria-label="Payment plan" className="grid gap-2 sm:grid-cols-2">
           {options.map((p) => (
             <label key={p} className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${chosen === p ? 'border-brand-500 bg-brand-50' : 'border-ink-200'}`}>
@@ -67,6 +86,9 @@ export function StudentPlanPicker({ studentId }: { studentId: string }) {
 
         {chosen === 'OWN' && (
           <div className="space-y-2">
+            <p className="text-sm text-ink-700">
+              Type how much the family pays in each part and when. The parts must add up to <span className="font-semibold">{formatMoney(year)}</span>.
+            </p>
             {rows.map((row, i) => (
               <div key={i} className="flex flex-wrap items-end gap-2">
                 <label className="block text-sm font-medium text-ink-700">
@@ -96,9 +118,14 @@ export function StudentPlanPicker({ studentId }: { studentId: string }) {
                 setRows(rows.map((r, j) => ({ ...r, amount: paiseToAmount(each[j]!) })))
               }}>Split equally</Button>
               <span className={`text-sm ${left === 0 ? 'text-success-700' : 'text-warning-700'}`}>
-                {left === 0 ? 'Adds up to the year exactly.' : `${formatMoney(paiseToAmount(Math.abs(left)))} ${left > 0 ? 'still to place' : 'too much'}.`}
+                Typed so far {formatMoney(paiseToAmount(typedPaise))} of {formatMoney(year)}
+                {' · '}
+                {left === 0 ? '✓ Adds up' : `${formatMoney(paiseToAmount(Math.abs(left)))} ${left > 0 ? 'still to add' : 'too much'}`}
               </span>
             </div>
+            {left === 0 && rows.some((r) => !r.dueDate) && (
+              <p className="text-sm text-warning-700">Pick a due date for each part.</p>
+            )}
           </div>
         )}
 

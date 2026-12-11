@@ -56,6 +56,8 @@ public class FeePrintService {
     private final SchoolRepository schoolRepository;
     private final LateFeeService lateFees;
     private final SchoolClock clock;
+    private final com.schoolmanagement.people.guardian.StudentGuardianRepository guardians;
+    private final StudentFeePlanRepository studentPlans;
 
     public FeePrintService(PaymentService payments,
                            InvoiceRepository invoiceRepository,
@@ -64,7 +66,9 @@ public class FeePrintService {
                            StudentConcessionRepository concessionRepository,
                            SchoolRepository schoolRepository,
                            LateFeeService lateFees,
-                           SchoolClock clock) {
+                           SchoolClock clock,
+                           com.schoolmanagement.people.guardian.StudentGuardianRepository guardians,
+                           StudentFeePlanRepository studentPlans) {
         this.payments = payments;
         this.invoiceRepository = invoiceRepository;
         this.paymentRepository = paymentRepository;
@@ -73,6 +77,8 @@ public class FeePrintService {
         this.schoolRepository = schoolRepository;
         this.lateFees = lateFees;
         this.clock = clock;
+        this.guardians = guardians;
+        this.studentPlans = studentPlans;
     }
 
     // =====================================================================
@@ -89,12 +95,72 @@ public class FeePrintService {
         Enrollment enrollment = currentEnrollments(List.of(payment.getStudent().getId()))
                 .get(payment.getStudent().getId());
 
+        // A receipt with all the information (owner, 2026-12-11): the parent, the school year, each fee by name,
+        // what is still owed and what falls due next.
+        Long studentId = payment.getStudent().getId();
+        var parent = guardians.findByStudentId(studentId).stream()
+                .sorted(Comparator.comparing((com.schoolmanagement.people.guardian.StudentGuardian g) -> !g.isPrimary()))
+                .findFirst().orElse(null);
+        List<Long> billIds = payment.getAllocations().stream().map(a -> a.getInvoice().getId()).distinct().toList();
+        Map<Long, Invoice> withItems = billIds.isEmpty() ? Map.of()
+                : invoiceRepository.findWithItemsByIdIn(billIds).stream().collect(Collectors.toMap(Invoice::getId, Function.identity()));
+        List<ReceiptPrint.Bill> bills = billIds.stream().map(withItems::get).filter(Objects::nonNull).map(FeePrintService::billLines).toList();
+        List<Invoice> open = invoiceRepository.findOutstandingForStudent(studentId);
+        BigDecimal owed = open.stream().map(Invoice::getBalanceAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        String nextAmount = null;
+        LocalDate nextDate = null;
+        String nextLabel = null;
+        if (!open.isEmpty()) {
+            Invoice first = open.get(0);
+            nextAmount = Money.format(first.getBalanceAmount());
+            nextDate = first.getDueDate();
+            nextLabel = "Fee bill " + first.getInvoiceNumber();
+        } else if (enrollment != null) {
+            LocalDate today = clock.today();
+            var part = studentPlans.findByStudentIdAndSessionId(studentId, enrollment.getSession().getId())
+                    .filter(plan -> plan.getPlan() == FeePlan.OWN).stream()
+                    .flatMap(plan -> plan.getParts().stream())
+                    .filter(p -> p.getDueDate() != null && p.getDueDate().isAfter(today))
+                    .min(Comparator.comparing(StudentFeePlanPart::getDueDate)).orElse(null);
+            if (part != null) {
+                nextAmount = Money.format(part.getAmount());
+                nextDate = part.getDueDate();
+                nextLabel = "Part " + part.getPartNo();
+            }
+        }
+
         return new ReceiptPrint(
                 letterhead(school), response,
                 enrollment == null ? null : enrollment.getSchoolClass().getName(),
                 enrollment == null ? null : enrollment.getSection().getName(),
                 enrollment == null ? null : enrollment.getRollNumber(),
-                inWords(school, payment.getAmount()));
+                inWords(school, payment.getAmount()),
+                enrollment == null ? null : enrollment.getSession().getName(),
+                parent == null ? null : parent.getGuardian().fullName(),
+                parent == null ? null : parent.getRelationship().name(),
+                parent == null ? null : parent.getGuardian().getPhone(),
+                bills,
+                Money.format(owed),
+                nextAmount, nextDate, nextLabel);
+    }
+
+    /** A bill's fees by name, then its discount and late fee, for the receipt. */
+    private static ReceiptPrint.Bill billLines(Invoice invoice) {
+        List<ReceiptPrint.Line> lines = new java.util.ArrayList<>();
+        for (InvoiceItem item : invoice.getItems()) {
+            String name = item.getDescription() != null && !item.getDescription().isBlank()
+                    ? item.getDescription() : item.getFeeHead().getName();
+            lines.add(new ReceiptPrint.Line(name, Money.format(item.getAmount())));
+        }
+        BigDecimal discount = invoice.getItems().stream().map(InvoiceItem::getDiscountAmount)
+                .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (discount.signum() > 0) {
+            lines.add(new ReceiptPrint.Line("Discount", Money.format(discount.negate())));
+        }
+        if (invoice.getFineAmount() != null && invoice.getFineAmount().signum() > 0) {
+            lines.add(new ReceiptPrint.Line("Late fee", Money.format(invoice.getFineAmount())));
+        }
+        return new ReceiptPrint.Bill(invoice.getInvoiceNumber(), invoice.getBillingPeriod(), lines);
     }
 
     // =====================================================================

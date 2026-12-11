@@ -567,6 +567,25 @@ public class InvoiceService {
      */
     @Transactional(readOnly = true)
     public BigDecimal yearToPay(UUID studentId) {
+        YearShare share = yearShare(studentId);
+        return share == null ? null : share.toPay();
+    }
+
+    /**
+     * How the year to pay is made up (owner, 2026-12-11: "₹25,000 set, why ₹8,333?"): the year's fees, the months
+     * left for a mid-year joiner and their amount, the discount on them, and the total. Null when not yearly.
+     *
+     * @param yearFees      the class's yearly amounts, the whole year, before any discount
+     * @param monthsAmount  the share for the months left (all of yearFees when joined in the first month)
+     * @param discount      the discount on those months
+     * @param toPay         monthsAmount less discount: what an own plan's parts add up to
+     */
+    public record YearShare(BigDecimal yearFees, BigDecimal monthsAmount, BigDecimal discount, BigDecimal toPay,
+                            YearMonth from, YearMonth to, int monthsLeft, int monthsInYear) {
+    }
+
+    @Transactional(readOnly = true)
+    public YearShare yearShare(UUID studentId) {
         AcademicSession session = academics.requireCurrentSession();
         Student student = studentRepository.findByUuid(studentId)
                 .filter(candidate -> !candidate.isDeleted())
@@ -585,13 +604,20 @@ public class InvoiceService {
                 settings.getBillingMonths(), null, null);
         YearMonth from = joinedMonth(student, session);
         List<StudentConcession> concessions = concessionRepository.findForStudents(List.of(student.getId()), session.getId());
-        BigDecimal total = BigDecimal.ZERO;
+        BigDecimal yearFees = BigDecimal.ZERO;
+        BigDecimal monthsAmount = BigDecimal.ZERO;
+        BigDecimal discount = BigDecimal.ZERO;
         for (FeeStructureItem item : splitItems(items, student.getId(), optionalChoices(List.of(student.getId()), session))) {
             BigDecimal[] share = monthsLeftShare(item.getAmount(),
                     discountFor(concessions, item.getFeeHead(), item.getAmount(), clock.today()), monthly, from);
-            total = total.add(share[0].subtract(share[1]));
+            yearFees = yearFees.add(item.getAmount());
+            monthsAmount = monthsAmount.add(share[0]);
+            discount = discount.add(share[1]);
         }
-        return total;
+        int left = (int) monthly.stream().filter(month -> !month.isBefore(from)).count();
+        YearMonth start = monthly.stream().filter(month -> !month.isBefore(from)).findFirst().orElse(from);
+        return new YearShare(yearFees, monthsAmount, discount, monthsAmount.subtract(discount),
+                start, monthly.get(monthly.size() - 1), left, monthly.size());
     }
 
     /** Whether the student has any fee bill this school year, a cancelled one aside: then the plan is settled. */

@@ -11,6 +11,9 @@ import {
   recordPayment,
 } from '@/api/endpoints/finance'
 import type { InvoiceStatus, InvoiceSummary, PaymentMethod, PaymentResponse, StudentSummary } from '@/api/types'
+import { MethodButtons } from './MethodButtons'
+import { NEEDS_REFERENCE } from './paymentMethods'
+import { startReceiptTab } from './print/receiptTab'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
@@ -33,13 +36,6 @@ const STATUS_TONES: Record<InvoiceStatus, BadgeTone> = {
   VOID: 'neutral',
 }
 
-const METHODS: { value: PaymentMethod; label: string }[] = [
-  { value: 'CASH', label: 'Cash' },
-  { value: 'CHEQUE', label: 'Cheque' },
-  { value: 'BANK_TRANSFER', label: 'Bank transfer' },
-  { value: 'CARD', label: 'Card' },
-  { value: 'ONLINE', label: 'Online / UPI' },
-]
 
 const RELATIONSHIP: Record<string, string> = { FATHER: 'Father', MOTHER: 'Mother' }
 
@@ -64,8 +60,6 @@ function billAmount(invoice: InvoiceSummary): string {
     : `Paid ${formatMoneyShort(invoice.netAmount)}`
 }
 
-/** Methods the server refuses without a reference number. */
-const NEEDS_REFERENCE: PaymentMethod[] = ['CHEQUE', 'BANK_TRANSFER', 'ONLINE']
 
 /**
  * The fee counter.
@@ -176,9 +170,12 @@ export function FeeCollectionPage() {
 
   async function onSubmit() {
     setError(null)
+    const tab = startReceiptTab()
     try {
-      await submit.mutateAsync()
+      const payment = await submit.mutateAsync()
+      tab.show(payment.id)
     } catch (err) {
+      tab.cancel()
       setError(err instanceof ApiError ? err.message : 'Could not record this payment.')
     }
   }
@@ -461,23 +458,7 @@ export function FeeCollectionPage() {
                   )}
                 </div>
 
-                <div className="space-y-1.5">
-                  <label htmlFor="method" className="block text-sm font-medium text-ink-700">
-                    Method
-                  </label>
-                  <select
-                    id="method"
-                    className={fieldStyles}
-                    value={method}
-                    onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-                  >
-                    {METHODS.map((m) => (
-                      <option key={m.value} value={m.value}>
-                        {m.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <MethodButtons value={method} onChange={setMethod} />
 
                 <div className="space-y-1.5">
                   <label htmlFor="paymentDate" className="block text-sm font-medium text-ink-700">

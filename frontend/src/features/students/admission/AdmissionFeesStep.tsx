@@ -16,16 +16,12 @@ import { formatMoney, isPositive } from '@/features/finance/money'
 import { PrintLink } from '@/features/finance/print/PrintLink'
 import { localToday, showMonth } from '@/lib/dates'
 import { errorText } from '../useStudentPdfs'
+import { MethodButtons } from '@/features/finance/MethodButtons'
+import { NEEDS_REFERENCE } from '@/features/finance/paymentMethods'
+import { startReceiptTab } from '@/features/finance/print/receiptTab'
 import { AdmissionSteps } from './AdmissionSteps'
 import { StudentPlanPicker } from './StudentPlanPicker'
 
-const METHODS: { value: PaymentMethod; label: string }[] = [
-  { value: 'CASH', label: 'Cash' },
-  { value: 'ONLINE', label: 'Online / UPI' },
-  { value: 'CHEQUE', label: 'Cheque' },
-  { value: 'BANK_TRANSFER', label: 'Bank transfer' },
-  { value: 'CARD', label: 'Card' },
-]
 
 /**
  * Admission step 2, Fees (owner, 2026-12-07), right after the profile: the class's fees for this month, an
@@ -170,9 +166,14 @@ export function AdmissionFeesStep() {
 function CollectBox({ studentId, balance, onPaid }: { studentId: string; balance: string; onPaid: (p: PaymentResponse) => void }) {
   const [amount, setAmount] = useState(balance)
   const [method, setMethod] = useState<PaymentMethod>('CASH')
+  const [reference, setReference] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
+  const needsReference = NEEDS_REFERENCE.includes(method)
   const collect = useMutation({
-    mutationFn: () => recordPayment({ studentId, amount: amount.trim(), method, allocations: [] }),
+    mutationFn: () => recordPayment({
+      studentId, amount: amount.trim(), method, allocations: [],
+      referenceNumber: needsReference ? reference.trim() || undefined : undefined,
+    }),
     onSuccess: onPaid,
     onError: (err) => setProblem(errorText(err, 'Could not record the payment.')),
   })
@@ -181,19 +182,25 @@ function CollectBox({ studentId, balance, onPaid }: { studentId: string; balance
       <CardHeader title="Collect admission fee now" description="Optional. The family can also pay later at Fee collection." />
       <CardBody className="space-y-4">
         {problem && <Alert tone="danger">{problem}</Alert>}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm font-medium text-ink-700">
-            Amount
-            <input className={`${fieldStyles} mt-1`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <label className="block max-w-xs text-sm font-medium text-ink-700">
+          Amount
+          <input className={`${fieldStyles} mt-1`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </label>
+        <MethodButtons value={method} onChange={setMethod} />
+        {/* Only for UPI, cheque or bank transfer: the server needs it to match the bank statement. */}
+        {needsReference && (
+          <label className="block max-w-xs text-sm font-medium text-ink-700">
+            Reference
+            <input className={`${fieldStyles} mt-1`} placeholder="Cheque or transaction number" value={reference}
+              onChange={(e) => setReference(e.target.value)} />
           </label>
-          <label className="block text-sm font-medium text-ink-700">
-            Paid by
-            <select className={`${fieldStyles} mt-1`} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
-              {METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-            </select>
-          </label>
-        </div>
-        <Button onClick={() => collect.mutate()} isLoading={collect.isPending} disabled={!isPositive(amount.trim())}>
+        )}
+        <Button onClick={() => {
+          // The receipt opens straight after the payment (owner, 2026-12-11).
+          const tab = startReceiptTab()
+          collect.mutate(undefined, { onSuccess: (payment) => tab.show(payment.id), onError: () => tab.cancel() })
+        }} isLoading={collect.isPending}
+          disabled={!isPositive(amount.trim()) || (needsReference && !reference.trim())}>
           Collect {formatMoney(amount.trim() || '0')}
         </Button>
       </CardBody>

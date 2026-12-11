@@ -918,6 +918,16 @@ export interface StudentPlanView {
   parts: { amount: string; dueDate: string }[]
   /** A bill was made this school year: the plan can no longer change. */
   settled: boolean
+  /** How the year to pay is made up (owner, 2026-12-11); absent when no plan applies. Months as "2026-12". */
+  year?: {
+    yearFees: string
+    monthsAmount: string
+    discount: string
+    from: string
+    to: string
+    monthsLeft: number
+    monthsInYear: number
+  } | null
 }
 
 /** The school's plans: allowed, the default, billing months, the two term dates. */
@@ -1279,6 +1289,18 @@ export interface ReceiptPrint {
   rollNumber?: string | null
   /** Absent when the school does not bill in rupees. */
   amountInWords?: string | null
+  /** A receipt with all the information (owner, 2026-12-11). */
+  sessionName?: string | null
+  parentName?: string | null
+  parentRelationship?: string | null
+  parentPhone?: string | null
+  /** Each fee bill this payment went to, with its fees by name; a discount is negative. */
+  bills?: { invoiceNumber: string; billingPeriod: string; lines: { name: string; amount: string }[] }[]
+  /** Still owed on all the student's bills, as of printing. */
+  balanceDue?: string | null
+  nextDueAmount?: string | null
+  nextDueDate?: string | null
+  nextDueLabel?: string | null
 }
 
 export interface Voucher {

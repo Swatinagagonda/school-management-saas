@@ -40,8 +40,17 @@ public final class StudentPlan {
      *                   not yearly amounts, and then no plan applies
      * @param parts      an own plan's parts
      * @param settled    a bill was made this school year, so the plan can no longer change
+     * @param year       how the year to pay is made up (owner, 2026-12-11); null when no plan applies
      */
     public record View(FeePlan plan, boolean chosen, Set<FeePlan> allowed, String yearToPay, List<Part> parts,
-                       boolean settled) {
+                       boolean settled, Year year) {
+    }
+
+    /**
+     * How the year to pay is made up, for the screen: "Fees for the year ₹25,000 · joined in December: 4 of 12 months
+     * left (Dec 2026 to Mar 2027), ₹8,333.36". Months as "2026-12".
+     */
+    public record Year(String yearFees, String monthsAmount, String discount, String from, String to,
+                       int monthsLeft, int monthsInYear) {
     }
 }

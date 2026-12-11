@@ -41,13 +41,17 @@ public class FeePlanService {
         com.schoolmanagement.people.student.Student student = student(studentId);
         FeeSettings settings = settingsRepository.findFirstByOrderByIdAsc().orElseGet(FeeSettings::new);
         StudentFeePlan row = studentPlans.findByStudentIdAndSessionId(student.getId(), session.getId()).orElse(null);
-        java.math.BigDecimal year = invoices.yearToPay(studentId);
+        InvoiceService.YearShare share = invoices.yearShare(studentId);
+        java.math.BigDecimal year = share == null ? null : share.toPay();
         return new com.schoolmanagement.finance.dto.StudentPlan.View(
                 row == null ? settings.getDefaultPlan() : row.getPlan(), row != null, settings.getAllowedPlans(),
                 year == null ? null : Money.format(year),
                 row == null ? java.util.List.of() : row.getParts().stream()
                         .map(p -> new com.schoolmanagement.finance.dto.StudentPlan.Part(p.getAmount(), p.getDueDate())).toList(),
-                invoices.billedThisYear(student.getId(), session.getId()));
+                invoices.billedThisYear(student.getId(), session.getId()),
+                share == null ? null : new com.schoolmanagement.finance.dto.StudentPlan.Year(
+                        Money.format(share.yearFees()), Money.format(share.monthsAmount()), Money.format(share.discount()),
+                        share.from().toString(), share.to().toString(), share.monthsLeft(), share.monthsInYear()));
     }
 
     /**
