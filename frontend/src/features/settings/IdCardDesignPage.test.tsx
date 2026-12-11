@@ -32,6 +32,7 @@ vi.mock('@/api/endpoints/idCardDesign', async (original) => ({
   removeIdCardBackPicture: vi.fn(),
   uploadIdCardBackPicture: vi.fn(),
   createIdCardStyle: vi.fn(),
+  fetchDesignerStart: vi.fn(),
   changeIdCardStyle: vi.fn(),
   deleteIdCardStyle: vi.fn(),
   makeIdCardStyleDefault: vi.fn(),
@@ -164,6 +165,26 @@ describe('ID card styles, step 2 (2026-12-03): the design grid', () => {
     await waitFor(() => expect(api.createIdCardStyle).toHaveBeenCalledWith('STUDENT', 'Modern upright copy 2',
       expect.objectContaining({ orientation: 'UPRIGHT', mainColour: '#0D2B54', details: [...ALL], logoPosition: 'RIGHT' })))
     expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('Saved as "Modern upright copy 2"'))
+  })
+
+  // Owner, 2026-12-11 ("ok all"): "Design by hand" starts the free designer from a design or a blank card.
+  it('Design by hand: a blank standing card is fetched and saved as a new style holding that layout', async () => {
+    const user = userEvent.setup()
+    const blank = { widthMm: 53.98, heightMm: 85.6, cornerMm: 3, background: '#FFFFFF', font: 'NOTO_SANS', front: [], back: null }
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([])
+    vi.mocked(api.fetchDesignerStart).mockResolvedValue(blank as never)
+    vi.mocked(api.createIdCardStyle).mockResolvedValue({ ...PRIZE, name: 'Student card by hand' })
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Design by hand' }))
+    const choices = screen.getByRole('list', { name: 'Start from' })
+    expect(within(choices).queryByText('My own picture')).not.toBeInTheDocument()
+    await user.click(within(choices).getByText('Blank, standing'))
+    await waitFor(() => expect(api.fetchDesignerStart).toHaveBeenCalledWith('STUDENT', 'BLANK_UPRIGHT'))
+    await waitFor(() => expect(api.createIdCardStyle).toHaveBeenCalled())
+    const [kind, name, options] = vi.mocked(api.createIdCardStyle).mock.calls[0]!
+    expect(kind).toBe('STUDENT')
+    expect(name).toMatch(/^Student card by hand/)
+    expect(options.layout).toEqual(blank)
   })
 
   it('a saved style that prints has the Default badge, and then no ready-made look does', async () => {
