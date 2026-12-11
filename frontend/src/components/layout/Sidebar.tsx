@@ -54,7 +54,7 @@ interface SidebarProps {
 export function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }: SidebarProps) {
   const { user, can } = useAuth()
   // The Super Admin belongs to no school: their own menu, never the school's (2026-11-07).
-  const groups = user?.platformUser ? PLATFORM_GROUPS : visibleGroups(can, user?.staffMember === true, user?.roles ?? [])
+  const groups = user?.platformUser ? PLATFORM_GROUPS : visibleGroups(can, user?.staffMember === true, user?.roles ?? [], user?.decidesLeave !== false)
   // Counts beside menu items: what is waiting on this reader there. The same
   // cache as the dashboard card, so a decision there lowers this at once.
   const pendingLeave = usePendingLeave(can('leave:approve'))

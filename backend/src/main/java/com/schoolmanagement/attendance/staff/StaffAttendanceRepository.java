@@ -12,6 +12,10 @@ public interface StaffAttendanceRepository extends JpaRepository<StaffAttendance
 
     Optional<StaffAttendance> findByStaffIdAndAttendanceDate(Long staffId, LocalDate date);
 
+    /** A member of staff's days carrying a remark, in order: the "Principal away" days (owner, 2026-12-07). */
+    List<StaffAttendance> findByStaffIdAndRemarksAndAttendanceDateBetweenOrderByAttendanceDate(
+            Long staffId, String remarks, LocalDate from, LocalDate to);
+
     List<StaffAttendance> findByAttendanceDate(LocalDate date);
 
     /** A month of the register at once, for working out salaries. */

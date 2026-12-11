@@ -91,6 +91,8 @@ export interface AuthenticatedUser {
   schoolLogoUrl?: string | null
   /** Linked to a staff record: someone who works here, with their own leave to ask for. */
   staffMember?: boolean
+  /** Decides the school's leave (2026-12-07): the principal, or an admin in a school with no principal. */
+  decidesLeave?: boolean
   /** Signed in to the read-only demo school (2026-11-09). */
   demoSchool?: boolean
   /** "Admin of" one campus (2026-12-01): the campus picker is fixed to it. Null or absent: every campus. */

@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as dashboardApi from '@/api/endpoints/dashboard'
 import * as enquiriesApi from '@/api/endpoints/enquiries'
 import * as financeApi from '@/api/endpoints/finance'
+import * as leaveApi from '@/api/endpoints/leave'
 import * as noticesApi from '@/api/endpoints/notices'
 import * as schoolApi from '@/api/endpoints/schoolAdmin'
 import * as staffAttendanceApi from '@/api/endpoints/staffAttendance'
@@ -19,6 +20,7 @@ vi.mock('@/features/auth/AuthProvider', () => ({
   useAuth: () => ({
     user: { firstName: 'Nadia', schoolName: 'Green Valley', roles: [], permissions: auth.permissions, campusId: auth.campusId },
     can: (permission: string) => auth.permissions.includes(permission),
+    refreshUser: vi.fn(),
   }),
 }))
 
@@ -42,6 +44,10 @@ vi.mock('@/api/endpoints/enquiries', () => ({ fetchEnquiries: vi.fn(), fetchEnqu
 vi.mock('@/api/endpoints/leave', () => ({
   fetchStudentLeaveBoard: vi.fn().mockResolvedValue({ classTeacherOf: [], requests: [] }),
   fetchLeaveRequests: vi.fn().mockResolvedValue([]),
+  // "Principal away" (2026-12-07): not away, and this reader may not change it, unless a test says so.
+  fetchPrincipalAway: vi.fn().mockResolvedValue({ away: false, until: null, canChange: false, principalHasStaffRecord: true }),
+  markPrincipalAway: vi.fn(),
+  principalBack: vi.fn(),
 }))
 
 const page = (content: unknown[], totalElements: number) => ({
@@ -391,5 +397,37 @@ describe('Dashboard', () => {
     renderDashboard()
     expect(await screen.findByRole('row', { name: /^Grade 5 A/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /School figures/ })).not.toBeInTheDocument()
+  })
+})
+
+/* "Principal away" (owner, 2026-12-07): one quiet line, not a banner. */
+describe('Principal away', () => {
+  it('everyone on the staff reads one quiet line while the principal is away', async () => {
+    auth.permissions = ['leave:request']
+    vi.mocked(leaveApi.fetchPrincipalAway).mockResolvedValue({ away: true, until: '2026-12-12', canChange: false, principalHasStaffRecord: true })
+    renderDashboard()
+    expect(await screen.findByText(/Principal away until 12/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Back now' })).not.toBeInTheDocument()
+  })
+
+  it('the principal or an admin marks it with a date, and ends it with Back now', async () => {
+    auth.permissions = ['leave:approve']
+    vi.mocked(leaveApi.fetchPrincipalAway).mockResolvedValue({ away: false, until: null, canChange: true, principalHasStaffRecord: true })
+    vi.mocked(leaveApi.markPrincipalAway).mockResolvedValue({ away: true, until: '2026-12-12', canChange: true, principalHasStaffRecord: true })
+    const user = userEvent.setup()
+    renderDashboard()
+    await user.click(await screen.findByRole('button', { name: 'Principal away?' }))
+    const date = screen.getByLabelText('Away until')
+    await user.clear(date)
+    await user.type(date, '2026-12-12')
+    await user.click(screen.getByRole('button', { name: 'Mark' }))
+    await waitFor(() => expect(leaveApi.markPrincipalAway).toHaveBeenCalledWith('2026-12-12'))
+  })
+
+  it('nothing shows when the principal is here and the reader cannot change it', async () => {
+    auth.permissions = ['leave:request']
+    renderDashboard()
+    await waitFor(() => expect(leaveApi.fetchPrincipalAway).toHaveBeenCalled())
+    expect(screen.queryByText(/Principal away/)).not.toBeInTheDocument()
   })
 })

@@ -67,6 +67,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final StudentAccountStanding studentAccountStanding;
     private final StaffMembership staffMembership;
+    private final com.schoolmanagement.leave.LeaveDecider leaveDecider;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
 
     private final AdminAccessService adminAccess;
@@ -79,6 +80,7 @@ public class AuthService {
                        JwtService jwtService,
                        StudentAccountStanding studentAccountStanding,
                        StaffMembership staffMembership,
+                       com.schoolmanagement.leave.LeaveDecider leaveDecider,
                        PasswordResetTokenRepository passwordResetTokenRepository,
                        AdminAccessService adminAccess) {
         this.adminAccess = adminAccess;
@@ -91,6 +93,7 @@ public class AuthService {
         this.jwtService = jwtService;
         this.studentAccountStanding = studentAccountStanding;
         this.staffMembership = staffMembership;
+        this.leaveDecider = leaveDecider;
     }
 
     // =====================================================================
@@ -407,7 +410,8 @@ public class AuthService {
                         : com.schoolmanagement.common.storage.ImageUpload.apiPath("/settings/school/logo", school.getLogoUrl()),
                 staffMembership.isStaffMember(user),
                 school != null && school.isDemo(),
-                adminAccess.campusUuid(user, access.campusId()));
+                adminAccess.campusUuid(user, access.campusId()),
+                leaveDecider.decidesSchoolLeave(user.getSchoolId(), user.roleCodes(), access.permissions()));
     }
 
     // =====================================================================

@@ -78,6 +78,8 @@ public class LeaveService {
     private final SchoolClock clock;
     private final ApplicationEventPublisher events;
     private final AudienceResolver audiences;
+    /** Who decides (owner, 2026-12-07): the principal; an admin only where there is none. */
+    private final LeaveDecider decider;
 
     public LeaveService(LeaveRequestRepository requests,
                         StaffRepository staffRepository,
@@ -88,7 +90,8 @@ public class LeaveService {
                         CurrentUser currentUser,
                         SchoolClock clock,
                         ApplicationEventPublisher events,
-                        AudienceResolver audiences) {
+                        AudienceResolver audiences,
+                        LeaveDecider decider) {
         this.requests = requests;
         this.staffRepository = staffRepository;
         this.attendance = attendance;
@@ -99,6 +102,7 @@ public class LeaveService {
         this.clock = clock;
         this.events = events;
         this.audiences = audiences;
+        this.decider = decider;
     }
 
     // =====================================================================
@@ -218,6 +222,10 @@ public class LeaveService {
     /** Staff requests of a status (waiting ones when none is given), each with its clash. Never the reason. */
     @Transactional(readOnly = true)
     public List<LeaveSummary> list(LeaveStatus status) {
+        // An admin in a school with a principal decides nothing, so sees no list (owner, 2026-12-07).
+        if (!decider.decidesSchoolLeave()) {
+            return List.of();
+        }
         Set<LeaveStatus> statuses = status == null ? EnumSet.of(LeaveStatus.REQUESTED) : EnumSet.of(status);
         List<LeaveRequest> rows = requests.findStaffByStatuses(statuses);
         if (status != LeaveStatus.REQUESTED && status != null) {
@@ -230,7 +238,7 @@ public class LeaveService {
     @Transactional(readOnly = true)
     public LeaveDetail get(UUID id) {
         LeaveRequest request = find(id);
-        if (!currentUser.has("leave:approve") && !isMine(request)) {
+        if (!decider.decidesSchoolLeave() && !isMine(request)) {
             throw ResourceNotFoundException.of("Leave request", id);
         }
         return detail(request);
@@ -359,6 +367,10 @@ public class LeaveService {
 
     private LeaveRequest waiting(UUID id) {
         LeaveRequest request = find(id);
+        // Only whoever decides the school's leave; to anyone else it does not exist (owner, 2026-12-07).
+        if (!decider.decidesSchoolLeave()) {
+            throw ResourceNotFoundException.of("Leave request", id);
+        }
         if (request.getStatus() != LeaveStatus.REQUESTED) {
             throw new BusinessRuleException("This request is already %s".formatted(request.getStatus().name().toLowerCase()));
         }
