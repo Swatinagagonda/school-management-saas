@@ -334,6 +334,11 @@ class IdCardStyleTest {
             assertThat(ids).as(look).isEqualTo(again).doesNotHaveDuplicates();
             assertThat(a.get("front").toString()).as(look).contains("#7A1F2B", "#B91C1C");
         }
+        // My own picture (2026-12-12): the picture, and the school's name on it in its own colour when chosen.
+        JsonNode own = json.readTree(body(adminA, post(STYLES + "/layout").contentType(MediaType.APPLICATION_JSON).content(
+                "{\"kind\":\"STUDENT\",\"options\":{\"base\":\"OWN_PICTURE\",\"background\":\"PICTURE\","
+                        + "\"pictureHeader\":true,\"headerColour\":\"#7A1F2B\"}}")));
+        assertThat(own.get("front").toString()).contains("PICTURE", "SCHOOL_NAME", "#7A1F2B");
     }
 
     private JsonNode styleNamed(Long admin, String name) throws Exception {

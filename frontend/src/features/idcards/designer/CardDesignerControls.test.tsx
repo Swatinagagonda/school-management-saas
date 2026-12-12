@@ -173,8 +173,13 @@ describe('A template card: nothing in two places, details as the template draws 
     await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Blood group' })).toBeChecked())
     await user.click(screen.getByRole('checkbox', { name: 'Valid till' }))
     await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Valid till' })).toBeChecked())
-    // The template has three rows: a fourth cannot be ticked.
-    expect(screen.getByRole('checkbox', { name: 'Date of birth' })).toBeDisabled()
+    // The template has three rows: full, it says so, and a fourth swaps out the last chosen.
+    expect(screen.getByTestId('details-full')).toHaveTextContent('room for 3. Tick another to swap it for Valid till')
+    expect(screen.getByRole('checkbox', { name: 'Date of birth' })).toBeEnabled()
+    await user.click(screen.getByRole('checkbox', { name: 'Date of birth' }))
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Date of birth' })).toBeChecked())
+    expect(screen.getByRole('checkbox', { name: 'Valid till' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Roll number' })).toBeChecked()
   })
 
   it('photo shape is chosen on the ribbon only; undo takes a colour change back on the ribbon too', async () => {

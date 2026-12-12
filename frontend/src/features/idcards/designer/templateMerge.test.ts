@@ -23,4 +23,13 @@ describe('a template drawn again after its colours or details change', () => {
     const merged = mergeTemplate(card([], [layer('Rules')]), card([], null), card([], [layer('Rules')]))
     expect(merged.back).toBeNull()
   })
+
+  it('swapping a detail on a card whose items had changing ids: the old value goes, the new one comes, never both', () => {
+    const value = (id: string, field: string, name: string) => layer(id, { type: 'FIELD', field, name } as Partial<CardLayer>)
+    const current = card([value('L10', 'ROLL_NUMBER', 'Roll no'), value('L11', 'VALID_TILL', 'Valid till')])
+    const before = card([value('Roll no', 'ROLL_NUMBER', 'Roll no'), value('Valid till', 'VALID_TILL', 'Valid till')])
+    const after = card([value('Roll no', 'ROLL_NUMBER', 'Roll no'), value('Date of birth', 'DATE_OF_BIRTH', 'Date of birth')])
+    const merged = mergeTemplate(before, after, current)
+    expect(merged.front.map((l) => l.field)).toEqual(['ROLL_NUMBER', 'DATE_OF_BIRTH'])
+  })
 })

@@ -695,42 +695,31 @@ describe('ID card style editor: a copy of a ready-made design', () => {
   })
 })
 
-/* Owner, 2026-12-11: "where is the school name?" A My own picture copy can print the name and logo on top. */
+/* Owner, 2026-12-12: "only keep option that only like template": My own picture in the same designer, with only
+   what changes it; the school name and logo on the picture, in their own colour. */
 describe('ID card style editor: a copy of My own picture', () => {
-  it('offers the school name and logo at the top; ticked, it reaches the preview and the name position appears', async () => {
+  const LAID = { widthMm: 53.98, heightMm: 85.6, cornerMm: 3, background: '#FFFFFF', font: 'NOTO_SANS', back: null,
+    front: [{ id: 'Card picture', type: 'PICTURE', name: 'Card picture', x: 0, y: 0, w: 53.98, h: 85.6 }] }
+
+  it('opens in the designer without the colours a picture does not use; the name on the picture and its colour work', async () => {
     const user = userEvent.setup()
     vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options, base: 'OWN_PICTURE', background: 'PICTURE' } }])
+    vi.mocked(api.fetchTemplateLayout).mockResolvedValue(LAID as never)
+    vi.mocked(api.previewIdCardStyle).mockResolvedValue('data:image/png;base64,AAAA' as never)
     renderPage()
-    expect(await screen.findByTestId('base-note', {}, { timeout: 5000 })).toHaveTextContent('Copied from My own picture')
-    const photo = screen.getByRole('button', { name: 'Photo and logo' })
-    if (photo.getAttribute('aria-expanded') === 'false') await user.click(photo)
-    expect(screen.queryByText('School name')).not.toBeInTheDocument()
-    await user.click(screen.getByLabelText(/Print the school's name and logo at the top/))
-    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenCalledWith('STUDENT',
-      expect.objectContaining({ pictureHeader: true, base: 'OWN_PICTURE' }), 'FRONT'))
-    expect(screen.getByText('School name')).toBeInTheDocument()
-  })
-})
-
-/* Owner, 2026-12-11: white was unreadable on a light picture. The school name's colour can be chosen. */
-describe('ID card style editor: the school name colour on a picture', () => {
-  it('appears once the name is printed on the picture, white to start, and reaches the preview', async () => {
-    const user = userEvent.setup()
-    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options, base: 'OWN_PICTURE',
-      background: 'PICTURE', pictureHeader: true } }])
-    renderPage()
-    await screen.findByTestId('base-note', {}, { timeout: 5000 })
-    const photo = screen.getByRole('button', { name: 'Photo and logo' })
-    if (photo.getAttribute('aria-expanded') === 'false') await user.click(photo)
-    const colours = screen.getByRole('radiogroup', { name: 'School name colour' })
-    expect(within(colours).getByRole('radio', { name: 'White' })).toHaveAttribute('aria-checked', 'true')
-    // One tap on a ready colour (owner, 2026-12-11: the browser's picker stayed on white).
-    await user.click(within(colours).getByRole('radio', { name: 'Maroon' }))
-    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenCalledWith('STUDENT',
-      expect.objectContaining({ headerColour: '#7A1F2B' }), 'FRONT'))
-    fireEvent.change(screen.getByLabelText('Another school name colour'), { target: { value: '#1f4e3d' } })
-    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenCalledWith('STUDENT',
-      expect.objectContaining({ headerColour: '#1F4E3D' }), 'FRONT'))
+    const ribbon = await screen.findByRole('toolbar', { name: 'Card ribbon' }, { timeout: 5000 })
+    expect(within(ribbon).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Edit', 'Colours', 'Card', 'Header', 'Photo'])
+    expect(within(ribbon).queryByRole('button', { name: /^Second colour/ })).toBeNull()
+    expect(within(ribbon).queryByRole('button', { name: /^Background/ })).toBeNull()
+    expect(within(ribbon).getByRole('button', { name: /^Photo frame and class/ })).toBeInTheDocument()
+    // Name not on the picture yet: no logo side, no name colour.
+    expect(within(ribbon).queryByLabelText('Logo')).toBeNull()
+    await user.click(within(ribbon).getByRole('checkbox', { name: 'School name and logo on the picture' }))
+    await waitFor(() => expect(api.fetchTemplateLayout).toHaveBeenCalledWith('STUDENT', expect.objectContaining({ pictureHeader: true })))
+    await user.click(await within(ribbon).findByRole('button', { name: 'Name colour: #FFFFFF' }))
+    await user.click(screen.getByRole('radio', { name: 'Name colour #7A1F2B' }))
+    await waitFor(() => expect(api.fetchTemplateLayout).toHaveBeenCalledWith('STUDENT', expect.objectContaining({ headerColour: '#7A1F2B' })))
+    expect(within(ribbon).getByLabelText('Logo')).toBeInTheDocument()
   })
 })
 

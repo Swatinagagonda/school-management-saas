@@ -68,4 +68,21 @@ class ReadyMadeLayoutTest {
         assertThat(one.back().stream().map(CardLayout.Layer::id).toList())
                 .isEqualTo(two.back().stream().map(CardLayout.Layer::id).toList());
     }
+
+    @Test
+    @DisplayName("every template with fixed ids still passes the designer's checks; a date of birth reads as words")
+    void templatesWithFixedIds() {
+        IdCardStyleOptions withBirth = new IdCardStyleOptions("UPRIGHT", "#1F4E3D", "#A3C93A", null, null, null, null,
+                List.of("ROLL_NUMBER", "BLOOD_GROUP", "DATE_OF_BIRTH"), null, null, null, null, null, null, null, null,
+                null, null, false, null, null, null, null, null, "T03");
+        for (StarterTemplates.Template t : StarterTemplates.ALL) {
+            CardLayout layout = IdCardService.stableIds(StarterTemplates.layout(t.id(), BuiltInDesigns.Kind.STUDENT, withBirth));
+            IdCardStylePolicy.free(BuiltInDesigns.Kind.STUDENT, layout);
+            assertThat(layout.front().stream().map(CardLayout.Layer::id).distinct().count()).as(t.name()).isEqualTo(layout.front().size());
+            assertThat(layout.front().stream().map(l -> String.valueOf(l.text()))).as(t.name()).noneMatch(x -> x.contains("_"));
+            assertThat(IdCardService.stableIds(StarterTemplates.layout(t.id(), BuiltInDesigns.Kind.STUDENT, withBirth)).front()
+                    .stream().map(CardLayout.Layer::id).toList()).as(t.name())
+                    .isEqualTo(layout.front().stream().map(CardLayout.Layer::id).toList());
+        }
+    }
 }
