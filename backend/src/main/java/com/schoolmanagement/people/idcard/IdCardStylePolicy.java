@@ -86,7 +86,8 @@ final class IdCardStylePolicy {
         one(o.border(), BORDERS, "Choose no border, a thin one or a thick one.");
         one(o.backBackground(), BACK_BACKGROUNDS, "Choose a plain back or your own back picture.");
         one(o.schoolName(), IdCardDesignPolicy.SCHOOL_NAMES, "Choose where the school name goes: beside the logo or on its own line.");
-        if (o.base() != null) {
+        // A ready-made design, or one of the twenty templates (owner, 2026-12-12: one Templates list).
+        if (o.base() != null && !StarterTemplates.known(o.base())) {
             try {
                 IdCardDesignPolicy.Look.valueOf(o.base());
             } catch (IllegalArgumentException e) {
@@ -152,9 +153,11 @@ final class IdCardStylePolicy {
             if (l.field() != null && (staff ? STUDENT_ONLY : STAFF_ONLY).contains(l.field())) {
                 throw new BusinessRuleException("That detail is not on " + (staff ? "a staff" : "a student's") + " card.");
             }
-            if (l.w() <= 0 || l.h() <= 0 || l.w() > 100 || l.h() > 100
-                    || l.x() < -card.widthMm() || l.y() < -card.heightMm() || l.x() > card.widthMm() * 2 || l.y() > card.heightMm() * 2) {
-                throw new BusinessRuleException("An item is placed off the card.");
+            // Big circles and angled boxes may reach well past the card's edge (curved headers, 2026-12-11), but
+            // every item must still touch the card.
+            if (l.w() <= 0 || l.h() <= 0 || l.w() > 300 || l.h() > 300
+                    || l.x() + l.w() < 0 || l.y() + l.h() < 0 || l.x() > card.widthMm() || l.y() > card.heightMm()) {
+                throw new BusinessRuleException("\"" + (l.name() == null ? "An item" : l.name()) + "\" is placed off the card.");
             }
             if (l.text() != null && l.text().length() > 120) {
                 throw new BusinessRuleException("A text on the card is at most 120 letters.");

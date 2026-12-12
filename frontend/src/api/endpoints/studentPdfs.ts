@@ -94,6 +94,29 @@ export function fetchSectionIdCards(sectionId: string, look?: string, validFor?:
     output && output !== 'SHEETS' && output !== 'PVC' ? 'id-cards.zip' : 'id-cards.pdf')
 }
 
+/** Every student's card, class by class, in one file (owner, 2026-12-11: "Print the whole school"). */
+export function fetchWholeSchoolIdCards(look?: string, validFor?: string, output?: IdCardOutput): Promise<PdfFile> {
+  return fetchPdf(withLook('/id-cards/whole-school', look, validFor, output),
+    output && output !== 'SHEETS' && output !== 'PVC' ? 'id-cards-whole-school.zip' : 'id-cards-whole-school.pdf')
+}
+
+export function fetchWholeSchoolIdCardsPreview(look?: string, validFor?: string): Promise<IdCardPreview> {
+  return fetchPreview(withLook('/id-cards/whole-school/preview', look, validFor))
+}
+
+/** "Ready to print?" (owner, 2026-12-11): how many students and staff have no photo yet. */
+export interface IdCardReadiness {
+  students: number
+  studentsWithoutPhoto: number
+  staff: number
+  staffWithoutPhoto: number
+}
+
+export async function fetchIdCardReadiness(): Promise<IdCardReadiness> {
+  const { data } = await apiClient.get<IdCardReadiness>('/id-cards/readiness')
+  return data
+}
+
 export async function fetchSectionIdCardCheck(sectionId: string, look?: string): Promise<IdCardCheck[]> {
   const { data } = await apiClient.get<IdCardCheck[]>(withLook(`/academics/sections/${sectionId}/id-cards/check`, look))
   return data

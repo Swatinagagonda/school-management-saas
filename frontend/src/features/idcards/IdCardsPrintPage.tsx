@@ -10,6 +10,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { IdCardPreviewDialog, type IdCardTarget } from '@/features/students/IdCards'
+import { QuickPrints, ReadyToPrint } from './PrintExtras'
 import { readLastPrint, rememberLastPrint, type LastPrint } from './lastPrint'
 
 const BASE_LOOKS: IdCardLook[] = ['CLASSIC', 'MODERN_UPRIGHT', 'MODERN_SIDEWAYS']
@@ -66,12 +67,22 @@ export function IdCardsPrintPage() {
   // A chosen style whose own picture was removed prints without it (2026-12-06): say so before printing.
   const missing = (look: string) => look.startsWith('STYLE:')
     && Boolean(saved.data?.styles?.find((s) => `STYLE:${s.id}` === look)?.pictureMissing)
+  // The name of what prints by default: a saved style's own name, or the ready-made design's.
+  const designName = (style?: string | null, look?: IdCardLook) => (style
+    ? saved.data?.styles?.find((x) => x.id === style)?.name ?? 'Your own card'
+    : LOOK_LABELS[look ?? 'CLASSIC'])
   const chosenClass = classes.data?.find((c) => c.id === classId)
   const section = chosenClass?.sections.find((s) => s.id === sectionId)
 
   return (
     <PageContainer>
       <PageHeader title="ID card management" description="Print student and staff ID cards in the school's card design." />
+      {/* Arranged around what a school does (owner, 2026-12-11): is it ready, the quick prints, then by class and staff. */}
+      <ReadyToPrint canStaff={canStaff}
+        studentDesign={designName(saved.data?.studentStyle, saved.data?.student)}
+        staffDesign={saved.data ? designName(saved.data.staffStyle, saved.data.staff) : null} />
+      <QuickPrints onWholeSchool={() => setShowing({ kind: 'school', look: studentLook, validFor: studentValid })}
+        onStudent={(s) => setShowing({ kind: 'student', id: s.id, name: s.name })} />
       {/* Both cards the same height, the sample and the print button lined up at the bottom (owner, 2026-12-11). */}
       <div className="grid items-stretch gap-4 md:grid-cols-2">
         <Card className="flex flex-col">

@@ -186,7 +186,8 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       tabbed('ID card management', IdCard, [
         { label: 'Print', to: '/id-cards', icon: IdCard, permission: 'id_card:bulk' },
-        { label: 'Design', to: '/id-cards/design', icon: IdCard, permission: 'id_card:design' },
+        { label: 'Choose design', to: '/id-cards/design', icon: IdCard, permission: 'id_card:design' },
+        { label: 'School pictures', to: '/id-cards/pictures', icon: IdCard, permission: 'id_card:design' },
       ]),
     ],
   },

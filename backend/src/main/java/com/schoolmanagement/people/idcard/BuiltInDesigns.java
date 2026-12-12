@@ -239,7 +239,7 @@ public final class BuiltInDesigns {
     }
 
     /** The upright back: where to return a found card, the signature line, and on a staff card its QR code. */
-    private static List<Layer> uprightBack(double w, boolean staff, Style style) {
+    static List<Layer> uprightBack(double w, boolean staff, Style style) {
         double h = CardLayout.LONG;
         List<Layer> back = new ArrayList<>(List.of(
                 rect("Band", 0, 0, w, 9, style.colour(), 0),
@@ -262,7 +262,7 @@ public final class BuiltInDesigns {
     }
 
     /** The sideways back: the school's details down the left, the signature line on the right, a staff QR code. */
-    private static List<Layer> sidewaysBack(double w, double h, boolean staff, Style style) {
+    static List<Layer> sidewaysBack(double w, double h, boolean staff, Style style) {
         double column = w - 34;
         List<Layer> back = new ArrayList<>(List.of(
                 rect("Band", 0, 0, w, 8, style.colour(), 0),

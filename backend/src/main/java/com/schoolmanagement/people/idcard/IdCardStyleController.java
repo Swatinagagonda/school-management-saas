@@ -71,6 +71,14 @@ public class IdCardStyleController {
         return idCards.starter("STAFF".equals(kind) ? BuiltInDesigns.Kind.STAFF : BuiltInDesigns.Kind.STUDENT, from);
     }
 
+    /** A card made from a template, laid out item by item, to move about by hand (owner, 2026-12-12). */
+    @PostMapping("/layout")
+    @Operation(summary = "A card made from a template, item by item, for the free designer; saves nothing")
+    public CardLayout layoutOf(@Valid @RequestBody PreviewStyle request) {
+        return idCards.layoutOf(request.kind() == IdCardDesignController.Kind.STAFF ? BuiltInDesigns.Kind.STAFF
+                : BuiltInDesigns.Kind.STUDENT, options(request.options()));
+    }
+
     /** The twenty ready templates for the designer's gallery (owner, 2026-12-11). */
     @GetMapping("/templates")
     @Operation(summary = "The ready card templates the free designer can start from")
@@ -108,6 +116,18 @@ public class IdCardStyleController {
     @Operation(summary = "Change a saved card style's name or options")
     public StyleView change(@PathVariable UUID id, @RequestBody ChangedStyle request) {
         return service.change(id, request.name(), options(request.options()));
+    }
+
+    @PutMapping("/{id}/draft")
+    @Operation(summary = "Save changes to a card style as a draft; what prints stays as it is")
+    public StyleView saveDraft(@PathVariable UUID id, @RequestBody ChangedStyle request) {
+        return service.saveDraft(id, request.name(), options(request.options()));
+    }
+
+    @DeleteMapping("/{id}/draft")
+    @Operation(summary = "Throw away a card style's draft")
+    public StyleView discardDraft(@PathVariable UUID id) {
+        return service.discardDraft(id);
     }
 
     @PutMapping("/{id}/use")

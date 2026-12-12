@@ -10,6 +10,8 @@ import {
   previewIdCardStyle,
   removeIdCardSignature,
   saveAndUseIdCardStyle,
+  fetchDesignerTemplates,
+  fetchTemplateLayout,
   uploadIdCardSignature,
   MAX_CARD_DETAILS,
   PRIVATE_DETAILS,
@@ -28,6 +30,8 @@ import { useToast } from '@/components/ui/ToastProvider'
 import { useDebounced } from '@/hooks/useDebounced'
 import { cn } from '@/lib/cn'
 import { CardDesigner } from './designer/CardDesigner'
+import { designable } from './designer/designerModel'
+import { startOf, useStyleDraft } from './useStyleDraft'
 import { CARD_THEMES, themeOf, type CardTheme } from './cardThemes'
 
 type Tab = 'COLOURS' | 'DETAILS' | 'PHOTO' | 'BACK'
@@ -98,16 +102,29 @@ export function IdCardStyleEditorPage() {
   return (
     <PageContainer>
       <PageHeader title={style ? `Edit "${style.name}"` : 'Edit card style'}
-        description={style?.options.layout ? 'Move, resize and turn anything on the card; the card shows exactly how it will print.'
+        description={style?.options.layout || designable(style?.options.base)
+          ? 'Change its colours and details, and move, resize or turn anything; the card shows exactly how it will print.'
           : 'Choose from the options; the preview shows a sample card as it will print.'} />
       {styles.isPending ? <Skeleton className="h-96 w-full" />
         : styles.isError ? <ErrorState message={errorText(styles.error, 'The card styles could not be loaded.')} onRetry={() => void styles.refetch()} />
           : !style ? <ErrorState message="This card style is not there any more." />
-            // Drawn by hand (2026-12-11): the free designer, not the options.
-            : style.options.layout ? <CardDesigner key={style.id} style={style} />
-              : <Editor key={style.id} style={style} />}
+            // Drawn by hand (2026-12-11): the free designer, not the options. Made from a template (2026-12-12): the
+            // same designer, with the template's colours and details beside the card.
+            : style.options.layout || style.draft?.options.layout ? <CardDesigner key={style.id} style={style} />
+              : designable(style.options.base) ? <TemplateStart key={style.id} style={style} />
+                : <Editor key={style.id} style={style} />}
     </PageContainer>
   )
+}
+
+const TEMPLATE_ID = /^T\d\d$/
+
+/** A template card not yet placed by hand: the template is laid out item by item, then opens in the designer. */
+function TemplateStart({ style }: { style: IdCardStyle }) {
+  const layout = useQuery({ queryKey: ['id-card-template-layout', style.id], queryFn: () => fetchTemplateLayout(style.kind, style.options), retry: false })
+  if (layout.isPending) return <Skeleton className="h-96 w-full" />
+  if (layout.isError) return <ErrorState message={errorText(layout.error, 'The template could not be opened.')} onRetry={() => void layout.refetch()} />
+  return <CardDesigner style={{ ...style, options: { ...style.options, layout: layout.data } }} />
 }
 
 function Editor({ style }: { style: IdCardStyle }) {
@@ -124,9 +141,10 @@ function Editor({ style }: { style: IdCardStyle }) {
     else next.add(id)
     return next
   })
-  const [name, setName] = useState(style.name)
-  const [options, setOptions] = useState<IdCardStyleOptions>(style.options)
+  const [name, setName] = useState(() => startOf(style).name)
+  const [options, setOptions] = useState<IdCardStyleOptions>(() => startOf(style).options)
   const [error, setError] = useState<string | null>(null)
+  const draft = useStyleDraft(style, { name, options }, (saved) => { setName(saved.name); setOptions(saved.options) }, setError)
   const changed = name !== style.name || JSON.stringify(options) !== JSON.stringify(style.options)
   const set = (patch: Partial<IdCardStyleOptions>) => setOptions((o) => ({ ...o, ...patch }))
 
@@ -180,7 +198,7 @@ function Editor({ style }: { style: IdCardStyle }) {
   }
 
   async function onCancel() {
-    if (changed && !(await confirm({
+    if (draft.unsaved && !(await confirm({
       title: 'Leave without saving?',
       description: 'Your changes to this style are not saved yet.',
       confirmLabel: 'Leave without saving',
@@ -221,6 +239,11 @@ function Editor({ style }: { style: IdCardStyle }) {
   const base = options.base ?? null
   const fixed = base !== null
   const classic = base === 'CLASSIC'
+  // Made from one of the twenty templates (owner, 2026-12-12): the same options as a ready-made design, and a way
+  // to move its items by hand.
+  const template = base !== null && TEMPLATE_ID.test(base)
+  const templates = useQuery({ queryKey: ['settings', 'id-card-templates'], queryFn: fetchDesignerTemplates, enabled: template })
+  const baseName = template ? templates.data?.find((t) => t.id === base)?.name ?? 'a template' : BASE_LABELS[base ?? ''] ?? 'a ready-made design'
   // An upright card with more than four details has room for one own line (2026-12-06); the server says the same.
   const full = !sideways && (options.details ?? []).length > 4
   const hasBackPicture = Boolean(style.kind === 'STAFF' ? design.data?.staffBackPictureUrl : design.data?.studentBackPictureUrl)
@@ -240,6 +263,7 @@ function Editor({ style }: { style: IdCardStyle }) {
   return (
     <div className="space-y-4">
       {error && <Alert tone="danger">{error}</Alert>}
+      {draft.banner}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <Card>
           <CardBody className="space-y-5">
@@ -254,8 +278,7 @@ function Editor({ style }: { style: IdCardStyle }) {
 
             {fixed && (
               <p className="rounded-lg border border-brand-100 bg-brand-50 px-3 py-2 text-sm text-ink-800" data-testid="base-note">
-                Copied from {BASE_LABELS[base!] ?? 'a ready-made design'}: it keeps that design&apos;s layout. These are the
-                options {BASE_LABELS[base!] ?? 'it'} has.
+                Copied from {baseName}: it keeps that design&apos;s layout. These are the options {baseName} has.
               </p>
             )}
             <div className="divide-y divide-ink-100 rounded-lg border border-ink-200">
@@ -267,6 +290,10 @@ function Editor({ style }: { style: IdCardStyle }) {
                   <h4 className="pt-1 text-sm font-semibold text-ink-900">Custom colours</h4>
                   <ColourField label="Main colour" note="The band, with white writing on it."
                     value={options.mainColour ?? '#0D2B54'} onChange={(v) => set({ mainColour: v })} />
+                  {template && (
+                    <ColourField label="Second colour" note="The shapes and lines that go with the main colour."
+                      value={options.secondColour ?? '#F2B705'} onChange={(v) => set({ secondColour: v })} />
+                  )}
                   {!fixed && (<>
                   <ColourField label="Second colour" note="The line under the band."
                     value={options.secondColour ?? '#F2B705'} onChange={(v) => set({ secondColour: v })} />
@@ -404,9 +431,13 @@ function Editor({ style }: { style: IdCardStyle }) {
                           options={[{ value: 'SQUARE', label: 'Square' }, { value: 'ROUND', label: 'Round' }]}
                           onChange={(v) => set({ photoShape: v })} />
                       )}
-                      <Choice label="Logo" value={options.logoPosition === 'LEFT' ? 'LEFT' : 'RIGHT'}
-                        options={[{ value: 'LEFT', label: 'Left' }, { value: 'RIGHT', label: 'Right' }]}
-                        onChange={(v) => set({ logoPosition: v })} />
+                      {template ? (
+                        <p className="text-xs text-ink-600">This template places the logo itself. To move it, use Move items by hand.</p>
+                      ) : (
+                        <Choice label="Logo" value={options.logoPosition === 'LEFT' ? 'LEFT' : 'RIGHT'}
+                          options={[{ value: 'LEFT', label: 'Left' }, { value: 'RIGHT', label: 'Right' }]}
+                          onChange={(v) => set({ logoPosition: v })} />
+                      )}
                       {/* My own picture: the school's name and logo on top of the picture (owner, 2026-12-11). */}
                       {base === 'OWN_PICTURE' && (
                         <label className="flex items-start gap-3 text-sm">
@@ -564,6 +595,7 @@ function Editor({ style }: { style: IdCardStyle }) {
 
             <div className="flex justify-end gap-2 border-t border-ink-100 pt-4">
               <Button variant="secondary" onClick={() => void onCancel()}>Cancel</Button>
+              {draft.button}
               <Button variant="secondary" onClick={() => { setError(null); save.mutate() }} isLoading={save.isPending}
                 disabled={!changed || !name.trim() || use.isPending}>
                 Save
@@ -731,7 +763,7 @@ const SIGNATURE_MAX = 2 * 1024 * 1024
  * A signature for ID cards only (step 6, 2026-12-05): uploaded once for the school, used by every card. Without one,
  * the cards print the principal's signature from the school's profile.
  */
-function CardSignature({ url, onError }: { url: string | null; onError: (message: string | null) => void }) {
+export function CardSignature({ url, onError }: { url: string | null; onError: (message: string | null) => void }) {
   const queryClient = useQueryClient()
   const confirm = useConfirm()
   const toast = useToast()

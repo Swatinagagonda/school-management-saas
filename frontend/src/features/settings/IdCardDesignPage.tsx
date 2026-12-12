@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronDown, Copy, ImageUp, Move, Pencil, Plus, Printer, RotateCcw, Search, Trash2, X } from 'lucide-react'
 import { useId, useState, type MouseEvent, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError, fetchImageDataUrl } from '@/api/client'
 import {
   contrastWithWhite,
@@ -116,7 +116,11 @@ export function IdCardDesignPage() {
   const design = useQuery({ queryKey: ['settings', 'id-card-design'], queryFn: fetchIdCardDesign })
   // Kept here, not in the form (2026-12-06): the form starts afresh after each save or upload, but the tab and the
   // open sections stay as the admin left them.
-  const [kind, setKind] = useState<IdCardKind>('STUDENT')
+  // Opened from "Edit" in the Choose design gallery (2026-12-11): ?kind=STAFF&look=MODERN_UPRIGHT.
+  const [params] = useSearchParams()
+  const [kind, setKind] = useState<IdCardKind>(params.get('kind') === 'STAFF' ? 'STAFF' : 'STUDENT')
+  const asked = params.get('look') as IdCardLook | null
+  const startLook = asked && ['CLASSIC', 'MODERN_UPRIGHT', 'MODERN_SIDEWAYS', 'OWN_PICTURE'].includes(asked) ? asked : null
   const [open, setOpen] = useState<Record<string, boolean>>({})
 
   return (
@@ -126,7 +130,7 @@ export function IdCardDesignPage() {
       {design.isError && <ErrorState message="The ID card design could not be loaded." onRetry={() => void design.refetch()} />}
       {/* Fresh from each save or reset, so the form always starts from what is saved. */}
       {design.data && (
-        <DesignForm key={JSON.stringify(design.data)} saved={design.data} kind={kind} setKind={setKind}
+        <DesignForm key={JSON.stringify(design.data)} saved={design.data} kind={kind} setKind={setKind} startLook={startLook}
           open={open} setOpen={(title, value) => setOpen((now) => ({ ...now, [title]: value }))} />
       )}
     </PageContainer>
@@ -536,7 +540,7 @@ const PICTURE_MAX = 2 * 1024 * 1024
  * The server checks it again, re-saves it without hidden data and keeps it with the school's own files. Once there,
  * the "My own picture" look can be chosen; removing it puts cards that used it back to Classic.
  */
-function OwnPicture({ kind, url, onChanged, onError, back = false }: {
+export function OwnPicture({ kind, url, onChanged, onError, back = false }: {
   kind: IdCardKind
   url: string | null
   onChanged: (view: IdCardDesignView) => void
@@ -637,10 +641,12 @@ function colourOk(hex: string) {
 /** Which sections are open, by title; one not yet opened or closed has its own default. */
 type OpenSections = { open: Record<string, boolean>; setOpen: (title: string, open: boolean) => void }
 
-function DesignForm({ saved, kind, setKind, open, setOpen }: {
+function DesignForm({ saved, kind, setKind, open, setOpen, startLook = null }: {
   saved: IdCardDesignView
   kind: IdCardKind
   setKind: (kind: IdCardKind) => void
+  /** The ready-made design chosen with "Edit" in the gallery, shown to start with (2026-12-11). */
+  startLook?: IdCardLook | null
 } & OpenSections) {
   const sections: OpenSections = { open, setOpen }
   const queryClient = useQueryClient()
@@ -648,7 +654,7 @@ function DesignForm({ saved, kind, setKind, open, setOpen }: {
   const toast = useToast()
   const button = useSaved()
   const { can } = useAuth()
-  const [choice, setChoice] = useState<IdCardDesignChoice>(() => choiceOf(saved))
+  const [choice, setChoice] = useState<IdCardDesignChoice>(() => startLook ? withLook(choiceOf(saved), kind, startLook) : choiceOf(saved))
   const [error, setError] = useState<string | null>(null)
   const [student, setStudent] = useState<Person | null>(null)
   const [member, setMember] = useState<Person | null>(null)

@@ -163,7 +163,7 @@ export interface IdCardStyleOptions {
    * The ready-made design this style was copied from (owner, 2026-12-11): it keeps that design's layout, and only
    * that design's options apply. Absent: the style's own layout.
    */
-  base?: IdCardLook | null
+  base?: IdCardLook | string | null
   /** The school name's colour on the school's own picture; white when left out (owner, 2026-12-11). */
   headerColour?: string
   /** A card drawn by hand in the free designer (owner, 2026-12-11): when set, this is what prints. */
@@ -223,6 +223,8 @@ export interface IdCardStyle {
   name: string
   options: IdCardStyleOptions
   changedAt?: string | null
+  /** Changes saved as a draft (V80, owner 2026-12-12): never printed until saved. */
+  draft?: { name: string; options: IdCardStyleOptions; savedAt: string } | null
 }
 
 const STYLES = '/settings/id-card-design/styles'
@@ -232,6 +234,15 @@ export interface DesignerTemplate {
   id: string
   name: string
   sideways: boolean
+  /** The template's own colours, to start a card made from it (2026-12-12). */
+  mainColour?: string
+  secondColour?: string
+}
+
+/** A card made from a template, item by item, to move about by hand (2026-12-12). Saves nothing. */
+export async function fetchTemplateLayout(kind: IdCardKind, options: IdCardStyleOptions): Promise<CardLayout> {
+  const { data } = await apiClient.post<CardLayout>(`${STYLES}/layout`, { kind, options })
+  return data
 }
 
 export async function fetchDesignerTemplates(): Promise<DesignerTemplate[]> {
@@ -270,6 +281,17 @@ export async function changeIdCardStyle(id: string, name: string, options: IdCar
  * "Use for printing" (2026-12-06): saves the style and makes it print for its kind of card, in one call; if the
  * server refuses either part, neither is kept.
  */
+/** "Save as draft": the changes are kept with the style; what prints stays as it is. */
+export async function saveIdCardStyleDraft(id: string, name: string, options: IdCardStyleOptions): Promise<IdCardStyle> {
+  const { data } = await apiClient.put<IdCardStyle>(`${STYLES}/${encodeURIComponent(id)}/draft`, { name, options })
+  return data
+}
+
+export async function discardIdCardStyleDraft(id: string): Promise<IdCardStyle> {
+  const { data } = await apiClient.delete<IdCardStyle>(`${STYLES}/${encodeURIComponent(id)}/draft`)
+  return data
+}
+
 export async function saveAndUseIdCardStyle(id: string, name: string, options: IdCardStyleOptions): Promise<IdCardDesignView> {
   const { data } = await apiClient.put<IdCardDesignView>(`${STYLES}/${encodeURIComponent(id)}/use`, { name, options })
   return data

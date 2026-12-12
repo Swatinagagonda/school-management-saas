@@ -24,9 +24,19 @@ public class IdCardStyleService {
 
     public static final String STYLE_SAVED = "ID_CARD_STYLE_SAVED";
     public static final String STYLE_REMOVED = "ID_CARD_STYLE_REMOVED";
+    public static final String DRAFT_SAVED = "ID_CARD_STYLE_DRAFT_SAVED";
+    public static final String DRAFT_DISCARDED = "ID_CARD_STYLE_DRAFT_DISCARDED";
 
     /** A saved style as the page shows it. */
-    public record StyleView(UUID id, BuiltInDesigns.Kind kind, String name, IdCardStyleOptions options, Instant changedAt) {
+    public record StyleView(UUID id, BuiltInDesigns.Kind kind, String name, IdCardStyleOptions options, Instant changedAt,
+                            Draft draft) {
+        public StyleView(UUID id, BuiltInDesigns.Kind kind, String name, IdCardStyleOptions options, Instant changedAt) {
+            this(id, kind, name, options, changedAt, null);
+        }
+    }
+
+    /** A style's draft (V80, owner 2026-12-12): saved while editing, never printed. */
+    public record Draft(String name, IdCardStyleOptions options, Instant savedAt) {
     }
 
     private final IdCardStyleRepository styles;
@@ -105,6 +115,33 @@ public class IdCardStyleService {
         return view(style);
     }
 
+    /**
+     * "Save as draft" (owner, 2026-12-12): keeps the changes with the style without changing it, so what prints stays
+     * as it is. Checked like a save, so a draft can always be saved for real later. One draft per style; a new one
+     * replaces it.
+     */
+    @Transactional
+    public StyleView saveDraft(UUID id, String name, IdCardStyleOptions options) {
+        IdCardStyle style = find(id);
+        String tidy = name(name);
+        style.saveDraft(tidy, write(IdCardStylePolicy.check(style.getKind(), options)), Instant.now());
+        styles.save(style);
+        audit.record(DRAFT_SAVED, "ID_CARD_STYLE", style.getUuid().toString(), null, Map.of("name", tidy));
+        return view(style);
+    }
+
+    /** "Discard draft": the style stays as it was saved. */
+    @Transactional
+    public StyleView discardDraft(UUID id) {
+        IdCardStyle style = find(id);
+        if (style.getDraftOptions() != null) {
+            style.discardDraft();
+            styles.save(style);
+            audit.record(DRAFT_DISCARDED, "ID_CARD_STYLE", style.getUuid().toString(), null, Map.of("name", style.getName()));
+        }
+        return view(style);
+    }
+
     @Transactional
     public void remove(UUID id) {
         IdCardStyle style = find(id);
@@ -144,7 +181,9 @@ public class IdCardStyleService {
     }
 
     private StyleView view(IdCardStyle style) {
+        Draft draft = style.getDraftOptions() == null ? null : new Draft(style.getDraftName(),
+                json.readValue(style.getDraftOptions(), IdCardStyleOptions.class), style.getDraftSavedAt());
         return new StyleView(style.getUuid(), style.getKind(), style.getName(),
-                json.readValue(style.getOptions(), IdCardStyleOptions.class), style.getUpdatedAt());
+                json.readValue(style.getOptions(), IdCardStyleOptions.class), style.getUpdatedAt(), draft);
     }
 }
