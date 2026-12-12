@@ -57,7 +57,9 @@ const BEFORE: ({ label: string; to: string } & Rule)[] = [
   // Moved 2026-11-30 (owner): ID cards are their own menu link, Print and Design; the design left Settings.
   { label: 'Print', to: '/id-cards', permission: 'id_card:bulk' },
   // id_card:design since V65 (2026-11-30), so the principal can switch ID cards apart from Settings.
-  { label: 'Design', to: '/id-cards/design', permission: 'id_card:design' },
+  // Renamed "Choose design" and joined by "School pictures" (owner, 2026-12-11: arranged around what a school does).
+  { label: 'Choose design', to: '/id-cards/design', permission: 'id_card:design' },
+  { label: 'School pictures', to: '/id-cards/pictures', permission: 'id_card:design' },
   // Added 2026-11-06 (owner): the school's own list of documents it collects.
   { label: 'Documents', to: '/settings/documents', permission: 'school:configure' },
   { label: 'Academic sessions', to: '/settings/sessions', permission: 'academics:manage' },
@@ -167,7 +169,7 @@ describe('ID cards in the menu', () => {
   }
 
   it('the school admin prints and designs; the principal only prints; a teacher has no ID cards link', () => {
-    expect(tabsFor('SCHOOL_ADMIN')).toEqual(['Print', 'Design'])
+    expect(tabsFor('SCHOOL_ADMIN')).toEqual(['Print', 'Choose design', 'School pictures'])
     expect(tabsFor('PRINCIPAL')).toEqual(['Print'])
     expect(tabsFor('TEACHER')).toBeNull()
   })

@@ -90,14 +90,14 @@ class IdCardAuditFixesTest {
             MockHttpServletResponse sample = send(admin, post(DESIGN + "/styles/" + id + "/try-print"));
             assertThat(sample.getStatus()).isEqualTo(200);
             String text = text(sample.getContentAsByteArray());
-            assertThat(text).as(kind).contains("STUDENT".equals(kind) ? "Sample Student" : "Sample Staff")
+            assertThat(text).as(kind).contains("STUDENT".equals(kind) ? "Student Name" : "Staff Name")
                     .doesNotContain("Zarina", "Urmila");
         }
         MockHttpServletResponse design = send(admin, post(DESIGN + "/try-print").contentType(MediaType.APPLICATION_JSON).content("""
                 {"brandColour":"#0D2B54","logoPosition":"HEADER_RIGHT","fields":["CLASS_SECTION"],"staffFields":["EMPLOYEE_ID"],
                  "look":"MODERN_UPRIGHT","staffLook":"CLASSIC","kind":"STUDENT"}"""));
         assertThat(design.getStatus()).as(design.getContentAsString()).isEqualTo(200);
-        assertThat(text(design.getContentAsByteArray())).contains("Sample Student").doesNotContain("Zarina");
+        assertThat(text(design.getContentAsByteArray())).contains("Student Name").doesNotContain("Zarina");
     }
 
     @Test

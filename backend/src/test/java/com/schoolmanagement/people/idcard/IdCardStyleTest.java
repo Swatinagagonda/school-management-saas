@@ -29,6 +29,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.EnumSet;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -264,6 +265,75 @@ class IdCardStyleTest {
                 .content("{\"name\":\"Prize day\",\"options\":{}}")).getStatus()).isEqualTo(404);
         JsonNode theirs = json.readTree(send(adminB, get("/api/v1/settings/id-card-design")).getContentAsString());
         assertThat(theirs.get("studentStyle") == null || theirs.get("studentStyle").isNull()).isTrue();
+    }
+
+    // =====================================================================
+    // Drafts (owner, 2026-12-12, V80: "after editing keep draft option")
+    // =====================================================================
+
+    @Test
+    @DisplayName("Save as draft keeps the changes apart: the style and what prints stay as they were; Save takes the draft in")
+    void draftKeptApart() throws Exception {
+        UUID mine = createWith(adminA, "STUDENT", "Annual day", "{\"mainColour\":\"#0D2B54\"}");
+        body(adminA, post(STYLES + "/" + mine + "/default"));
+        MockHttpServletResponse draft = send(adminA, put(STYLES + "/" + mine + "/draft").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Annual day new\",\"options\":{\"mainColour\":\"#7A1F2B\"}}"));
+        assertThat(draft.getStatus()).as(draft.getContentAsString()).isEqualTo(200);
+
+        JsonNode style = styleNamed(adminA, "Annual day");
+        assertThat(style.get("options").get("mainColour").asText()).isEqualTo("#0D2B54");
+        assertThat(style.get("draft").get("name").asText()).isEqualTo("Annual day new");
+        assertThat(style.get("draft").get("options").get("mainColour").asText()).isEqualTo("#7A1F2B");
+        assertThat(style.get("draft").get("savedAt").isNull()).isFalse();
+        // Still the one that prints, as saved.
+        assertThat(json.readTree(body(adminA, get("/api/v1/settings/id-card-design"))).get("studentStyle").asText())
+                .isEqualTo(mine.toString());
+
+        // A draft is checked like a save.
+        assertThat(send(adminA, put(STYLES + "/" + mine + "/draft").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Annual day\",\"options\":{\"photoShape\":\"OVAL\"}}")).getStatus()).isEqualTo(422);
+
+        // Saving the style takes the draft's changes in; the draft is gone.
+        assertThat(send(adminA, put(STYLES + "/" + mine).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Annual day new\",\"options\":{\"mainColour\":\"#7A1F2B\"}}")).getStatus()).isEqualTo(200);
+        JsonNode saved = styleNamed(adminA, "Annual day new");
+        assertThat(saved.get("options").get("mainColour").asText()).isEqualTo("#7A1F2B");
+        assertThat(saved.get("draft") == null || saved.get("draft").isNull()).isTrue();
+    }
+
+    @Test
+    @DisplayName("Discard draft leaves the style as saved; another school can neither save nor discard A's draft")
+    void draftDiscardAndWall() throws Exception {
+        UUID mine = createWith(adminA, "STAFF", "Staff draft", "{\"mainColour\":\"#0D2B54\"}");
+        String change = "{\"name\":\"Staff draft\",\"options\":{\"mainColour\":\"#7A1F2B\"}}";
+        assertThat(send(adminB, put(STYLES + "/" + mine + "/draft").contentType(MediaType.APPLICATION_JSON).content(change))
+                .getStatus()).isEqualTo(404);
+        body(adminA, put(STYLES + "/" + mine + "/draft").contentType(MediaType.APPLICATION_JSON).content(change));
+        assertThat(send(adminB, delete(STYLES + "/" + mine + "/draft")).getStatus()).isEqualTo(404);
+        assertThat(styleNamed(adminA, "Staff draft").get("draft").isNull()).isFalse();
+
+        JsonNode after = json.readTree(body(adminA, delete(STYLES + "/" + mine + "/draft")));
+        assertThat(after.get("draft") == null || after.get("draft").isNull()).isTrue();
+        assertThat(after.get("options").get("mainColour").asText()).isEqualTo("#0D2B54");
+    }
+
+    @Test
+    @DisplayName("every ready-made design can be laid out item by item, in the style's colours, the same ids each time")
+    void readyMadeLaidOut() throws Exception {
+        for (String look : List.of("CLASSIC", "MODERN_UPRIGHT", "MODERN_SIDEWAYS")) {
+            String request = "{\"kind\":\"STUDENT\",\"options\":{\"base\":\"" + look
+                    + "\",\"mainColour\":\"#7A1F2B\",\"secondColour\":\"#B91C1C\"}}";
+            MockHttpServletResponse first = send(adminA, post(STYLES + "/layout").contentType(MediaType.APPLICATION_JSON).content(request));
+            assertThat(first.getStatus()).as(look + ": " + first.getContentAsString()).isEqualTo(200);
+            JsonNode a = json.readTree(first.getContentAsString());
+            JsonNode b = json.readTree(body(adminA, post(STYLES + "/layout").contentType(MediaType.APPLICATION_JSON).content(request)));
+            List<String> ids = new java.util.ArrayList<>();
+            a.get("front").forEach(l -> ids.add(l.get("id").asText()));
+            List<String> again = new java.util.ArrayList<>();
+            b.get("front").forEach(l -> again.add(l.get("id").asText()));
+            assertThat(ids).as(look).isEqualTo(again).doesNotHaveDuplicates();
+            assertThat(a.get("front").toString()).as(look).contains("#7A1F2B", "#B91C1C");
+        }
     }
 
     private JsonNode styleNamed(Long admin, String name) throws Exception {
