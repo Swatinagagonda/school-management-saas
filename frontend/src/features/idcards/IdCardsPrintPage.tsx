@@ -46,10 +46,13 @@ export function IdCardsPrintPage() {
   const offered = (look: string | null, list: { ready: Option[]; mine: Option[] }) =>
     look !== null && [...list.ready, ...list.mine].some((o) => o.value === look) ? look : null
   // The default is marked in the list, so the office knows which design prints unless they choose another.
-  const mark = (label: string, isDefault: boolean) => (isDefault ? `${label} (default)` : label)
+  // Owner, 2026-12-12 ("make it correct"): "(in use)", in plain words; a card's "(student)" or "(staff)" is left off,
+  // as each list is for one kind of card already.
+  const mark = (label: string, isDefault: boolean) => (isDefault ? `${label} (in use)` : label)
+  const plain = (name: string) => name.replace(/\s*\((student|staff)\)$/i, '')
   const stylesOf = (kind: 'STUDENT' | 'STAFF', byDefault?: string | null) => (saved.data?.styles ?? [])
     .filter((s) => s.kind === kind)
-    .map((s) => ({ value: `STYLE:${s.id}`, label: mark(s.name, s.id === byDefault) }))
+    .map((s) => ({ value: `STYLE:${s.id}`, label: mark(plain(s.name), s.id === byDefault) }))
   const looksOf = (picture?: boolean, look?: IdCardLook, style?: string | null) =>
     (picture ? [...BASE_LOOKS, 'OWN_PICTURE' as const] : BASE_LOOKS)
       .map((l) => ({ value: l as string, label: mark(LOOK_LABELS[l], !style && l === (look ?? 'CLASSIC')) }))
@@ -219,7 +222,7 @@ function LookSelect({ id, looks, value, onChange }: {
         {looks.ready.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
       </optgroup>
       {looks.mine.length > 0 && (
-        <optgroup label="Your card styles">
+        <optgroup label="Your own cards">
           {looks.mine.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
         </optgroup>
       )}

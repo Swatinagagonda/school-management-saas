@@ -17,19 +17,40 @@ export function mergeTemplate(before: CardLayout, after: CardLayout, current: Ca
 }
 
 function mergeSide(before: CardLayer[], after: CardLayer[], current: CardLayer[]): CardLayer[] {
-  const old = new Map(before.map((l) => [l.id, l]))
-  const now = new Map(current.map((l) => [l.id, l]))
+  // The same item in two drawings: the same id, or else the same name and kind (2026-12-12: cards saved before every
+  // item had a fixed id got a second date drawn on top of the first).
+  const oldOfNow = pair(current, before)
+  const oldOfNew = pair(after, before)
+  const nowOfOld = new Map([...oldOfNow].map(([mine, was]) => [was, mine]))
   const merged: CardLayer[] = []
   for (const layer of after) {
-    const was = old.get(layer.id)
-    const mine = now.get(layer.id)
+    const was = oldOfNew.get(layer)
+    const mine = was ? nowOfOld.get(was) : current.find((l) => l.id === layer.id)
     if (was && !mine) continue // deleted by hand
     if (!was || !mine) { merged.push(layer); continue } // new with these choices
-    merged.push({ ...layer, ...pick(was, mine, Object.keys({ ...layer, ...mine }) as (keyof CardLayer)[]) })
+    merged.push({ ...layer, ...pick(was, mine, Object.keys({ ...layer, ...mine }) as (keyof CardLayer)[]), id: layer.id })
   }
   // Added by hand: kept, on top.
-  for (const layer of current) if (!old.has(layer.id) && !after.some((l) => l.id === layer.id)) merged.push(layer)
+  for (const layer of current) {
+    if (!oldOfNow.has(layer) && !merged.some((l) => l.id === layer.id)) merged.push(layer)
+  }
   return merged
+}
+
+/** Each item of {@code from} with its match in {@code to}: by id first, then by name and kind, each matched once. */
+function pair(from: CardLayer[], to: CardLayer[]): Map<CardLayer, CardLayer> {
+  const found = new Map<CardLayer, CardLayer>()
+  const taken = new Set<CardLayer>()
+  for (const l of from) {
+    const m = to.find((t) => t.id === l.id && !taken.has(t))
+    if (m) { found.set(l, m); taken.add(m) }
+  }
+  for (const l of from) {
+    if (found.has(l)) continue
+    const m = to.find((t) => !taken.has(t) && t.name === l.name && t.type === l.type && (t.field ?? null) === (l.field ?? null))
+    if (m) { found.set(l, m); taken.add(m) }
+  }
+  return found
 }
 
 /** The values changed by hand: those that differ from the old drawing. */

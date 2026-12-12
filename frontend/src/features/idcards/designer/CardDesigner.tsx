@@ -60,6 +60,9 @@ export function CardDesigner({ style }: { style: IdCardStyle }) {
   const fromTemplate = designable(style.options.base)
   const readyMade = fromTemplate && !/^T\d\d$/.test(style.options.base ?? '')
   const classic = style.options.base === 'CLASSIC'
+  // My own picture (owner, 2026-12-12: "only keep option that only like template"): the picture gives the colours,
+  // so only what changes it is offered.
+  const ownPicture = style.options.base === 'OWN_PICTURE'
   const [opts, setOpts] = useState<IdCardStyleOptions>(() => ({ ...start.options, layout: undefined }))
   const [savedOpts, setSavedOpts] = useState(() => JSON.stringify({ ...style.options, layout: undefined }))
   const redraw = useMutation({
@@ -285,16 +288,18 @@ export function CardDesigner({ style }: { style: IdCardStyle }) {
         </RibbonGroup>
         {fromTemplate && (
           <RibbonGroup label="Colours">
-            <ColourMenu label="Main colour" value={opts.mainColour ?? '#0D2B54'} disabled={redraw.isPending}
-              onChange={(v) => choose({ mainColour: v })}
-              pairs={CARD_THEMES.map((t) => ({ name: t.name, main: t.mainColour, second: t.secondColour }))}
-              onPair={(p) => choose({ mainColour: p.main, secondColour: p.second })} />
-            <ColourMenu label="Second colour" value={opts.secondColour ?? '#F2B705'} disabled={redraw.isPending}
-              onChange={(v) => choose({ secondColour: v })} />
+            <ColourMenu label={ownPicture ? 'Photo frame and class' : 'Main colour'} value={opts.mainColour ?? '#0D2B54'}
+              disabled={redraw.isPending} onChange={(v) => choose({ mainColour: v })}
+              pairs={ownPicture ? undefined : CARD_THEMES.map((t) => ({ name: t.name, main: t.mainColour, second: t.secondColour }))}
+              onPair={ownPicture ? undefined : (p) => choose({ mainColour: p.main, secondColour: p.second })} />
+            {!ownPicture && (
+              <ColourMenu label="Second colour" value={opts.secondColour ?? '#F2B705'} disabled={redraw.isPending}
+                onChange={(v) => choose({ secondColour: v })} />
+            )}
           </RibbonGroup>
         )}
         <RibbonGroup label="Card">
-          <ColourMenu label="Background" value={layout.background} onChange={(v) => commit({ ...layout, background: v })} />
+          {!ownPicture && <ColourMenu label="Background" value={layout.background} onChange={(v) => commit({ ...layout, background: v })} />}
           <div className="flex flex-col gap-1.5">
             <select value={layout.font} aria-label="Card font" className="h-8 rounded-lg border border-ink-200 px-2 text-sm"
               onChange={(e) => commit({ ...layout, font: e.target.value as CardLayout['font'] })}>
@@ -311,10 +316,25 @@ export function CardDesigner({ style }: { style: IdCardStyle }) {
                 }} />
               Print a back side
             </label>}
+            {ownPicture && opts.back && hasBackPicture && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={opts.backBackground === 'PICTURE'} disabled={redraw.isPending}
+                  onChange={(e) => choose({ backBackground: e.target.checked ? 'PICTURE' : 'PLAIN' })} />
+                My back picture behind it
+              </label>
+            )}
           </div>
         </RibbonGroup>
         {readyMade && (
           <RibbonGroup label="Header">
+            {ownPicture && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={Boolean(opts.pictureHeader)} disabled={redraw.isPending}
+                  onChange={(e) => choose({ pictureHeader: e.target.checked })} />
+                School name and logo on the picture
+              </label>
+            )}
+            {(!ownPicture || opts.pictureHeader) && (<>
             <select aria-label="Logo" disabled={redraw.isPending} className="h-8 rounded-lg border border-ink-200 px-2 text-sm"
               value={opts.logoPosition === 'LEFT' ? 'LEFT' : 'RIGHT'}
               onChange={(e) => choose({ logoPosition: e.target.value as 'LEFT' | 'RIGHT' })}>
@@ -329,6 +349,11 @@ export function CardDesigner({ style }: { style: IdCardStyle }) {
                 <option value="OWN_LINE">Name on its own line</option>
               </select>
             )}
+            {ownPicture && (
+              <ColourMenu label="Name colour" value={opts.headerColour ?? '#FFFFFF'} disabled={redraw.isPending}
+                onChange={(v) => choose({ headerColour: v })} />
+            )}
+            </>)}
           </RibbonGroup>
         )}
         {fromTemplate && !classic && (
@@ -727,13 +752,21 @@ function TemplateDetails({ kind, design, options, busy, onChange, rows, classLin
   return (
     <Card className="h-fit" aria-busy={busy}>
       <CardHeader title="Details" description={`On the card: ${shown.length} of ${rows}. ${always} ${one ? 'is' : 'are'} always there.`} />
+      {/* Full (owner, 2026-12-12: "why details button not working"): the others stay clickable; ticking one swaps out
+          the last chosen, and the note says so. */}
+      {shown.length >= rows && (
+        <p className="mx-4 mt-3 rounded-lg bg-brand-50 px-3 py-2 text-xs text-ink-700" data-testid="details-full">
+          This card has room for {rows}. Tick another to swap it for {FIELD_LABELS[shown[shown.length - 1]!] ?? 'the last one'}, or untick one first.
+        </p>
+      )}
       <CardBody className={cn('max-h-80 space-y-1 overflow-y-auto', busy && 'opacity-60')}>
         {allowed.map((f) => {
           const on = shown.includes(f)
           return (
             <label key={f} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={on} disabled={busy || (!on && shown.length >= rows)}
-                onChange={() => onChange({ details: on ? shown.filter((x) => x !== f) : [...shown, f] })} />
+              <input type="checkbox" checked={on} disabled={busy}
+                onChange={() => onChange({ details: on ? shown.filter((x) => x !== f)
+                  : shown.length >= rows ? [...shown.slice(0, rows - 1), f] : [...shown, f] })} />
               {FIELD_LABELS[f] ?? f}
             </label>
           )

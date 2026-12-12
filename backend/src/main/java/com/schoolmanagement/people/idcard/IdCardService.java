@@ -705,7 +705,7 @@ public class IdCardService {
     public CardLayout layoutOf(BuiltInDesigns.Kind kind, IdCardStyleOptions options) {
         IdCardStyleOptions checked = IdCardStylePolicy.check(kind, options);
         if (checked.base() != null && StarterTemplates.known(checked.base())) {
-            return StarterTemplates.layout(checked.base(), kind, checked);
+            return stableIds(StarterTemplates.layout(checked.base(), kind, checked));
         }
         // The ready-made designs too (owner, 2026-12-12: "make same as template"): laid out item by item from the
         // style's choices, exactly as they print; Classic redrawn item by item.
@@ -719,6 +719,9 @@ public class IdCardService {
         CardLayout layout;
         if (look == IdCardDesignPolicy.Look.CLASSIC) {
             layout = ClassicLayout.layout(kind, designs.template(chosen, kind), checked.secondColour());
+        } else if (look == IdCardDesignPolicy.Look.OWN_PICTURE && "PICTURE".equals(checked.background())) {
+            // My own picture as it prints today: the picture, the school's name on it when chosen, in its colour.
+            layout = IdCardStyleRenderer.layout(kind, checked);
         } else {
             layout = designs.layout(chosen, kind);
             String accent = layout.front().stream().filter(l -> "Band edge".equals(l.name())).map(CardLayout.Layer::fill)

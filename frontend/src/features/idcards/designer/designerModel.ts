@@ -107,8 +107,7 @@ export function itemLabel(layer: CardLayer): string {
   return TYPE_LABELS[layer.type]
 }
 
-// My own picture keeps its own page: its name-on-the-picture options are not on the ribbon.
-const READY_MADE = ['CLASSIC', 'MODERN_UPRIGHT', 'MODERN_SIDEWAYS']
+const READY_MADE = ['CLASSIC', 'MODERN_UPRIGHT', 'MODERN_SIDEWAYS', 'OWN_PICTURE']
 
 /** A card the designer can draw again from its choices: one of the twenty templates, or a ready-made design. */
 export function designable(base: string | null | undefined): boolean {

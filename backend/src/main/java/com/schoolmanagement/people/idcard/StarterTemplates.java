@@ -380,8 +380,19 @@ public final class StarterTemplates {
             case BLOOD_GROUP -> "Blood";
             case VALID_TILL -> "Valid till";
             case ROLL_NUMBER -> "Roll no";
-            default -> field.name();
+            // Every other detail by its printed name (2026-12-12: "DATE_OF_BIRTH" showed as it was spelled in code).
+            default -> printed(field);
         };
+    }
+
+    private static String printed(Field field) {
+        try {
+            String label = IdCardTemplate.Field.valueOf(field.name()).label;
+            return label.charAt(0) + label.substring(1).toLowerCase(java.util.Locale.ROOT);
+        } catch (IllegalArgumentException e) {
+            String words = field.name().replace('_', ' ').toLowerCase(java.util.Locale.ROOT);
+            return Character.toUpperCase(words.charAt(0)) + words.substring(1);
+        }
     }
 
     private static Layer qr(double x, double y, double size) {
