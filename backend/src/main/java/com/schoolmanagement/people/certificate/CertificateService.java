@@ -1,0 +1,243 @@
+package com.schoolmanagement.people.certificate;
+
+import com.schoolmanagement.common.audit.AuditLogService;
+import com.schoolmanagement.common.dto.PageResponse;
+import com.schoolmanagement.common.error.BusinessRuleException;
+import com.schoolmanagement.common.error.ResourceNotFoundException;
+import com.schoolmanagement.iam.user.UserRepository;
+import com.schoolmanagement.people.enrollment.Enrollment;
+import com.schoolmanagement.people.enrollment.EnrollmentRepository;
+import com.schoolmanagement.people.student.Student;
+import com.schoolmanagement.people.student.StudentRepository;
+import com.schoolmanagement.people.student.StudentStatus;
+import com.schoolmanagement.platform.school.SchoolClock;
+import com.schoolmanagement.security.CurrentUser;
+import com.schoolmanagement.tenant.TenantContext;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Student certificates (owner, 2026-12-13, step C1): the office issues awards it has reviewed and confirmed -- never
+ * automatically -- each with its own serial number (CERT-2026-0001, per school and calendar year), the date and who
+ * issued it. The issue history can be searched; a certificate is cancelled with a reason, never deleted, and its
+ * serial stays used. The school wall and the campus limit apply in the database (V81); a read-only school cannot
+ * issue or cancel (ReadOnlyInterceptor), but can see and reprint.
+ */
+@Service
+public class CertificateService {
+
+    public static final String ISSUED = "CERTIFICATE_ISSUED";
+    public static final String CANCELLED = "CERTIFICATE_CANCELLED";
+    /** At most this many in one confirmation: a whole school's class lists, never a runaway request. */
+    public static final int MAX_AT_ONCE = 300;
+
+    /** One award to issue, as the office confirmed it. */
+    public record Award(UUID studentId, CertificateKind kind, String title, String reason, LocalDate periodFrom,
+                        LocalDate periodTo) {
+    }
+
+    /** A certificate as the history shows it. */
+    public record CertificateView(UUID id, UUID studentId, String studentName, String className, CertificateKind kind,
+                                  String title, String reason, LocalDate periodFrom, LocalDate periodTo, String serial,
+                                  LocalDate issuedOn, String issuedBy, boolean cancelled, LocalDate cancelledOn,
+                                  String cancelledBy, String cancelReason) {
+    }
+
+    private final StudentCertificateRepository certificates;
+    private final StudentRepository students;
+    private final EnrollmentRepository enrollments;
+    private final UserRepository users;
+    private final CurrentUser currentUser;
+    private final SchoolClock clock;
+    private final AuditLogService audit;
+    private final JdbcTemplate jdbc;
+
+    public CertificateService(StudentCertificateRepository certificates, StudentRepository students,
+                              EnrollmentRepository enrollments, UserRepository users, CurrentUser currentUser,
+                              SchoolClock clock, AuditLogService audit, JdbcTemplate jdbc) {
+        this.certificates = certificates;
+        this.students = students;
+        this.enrollments = enrollments;
+        this.users = users;
+        this.currentUser = currentUser;
+        this.clock = clock;
+        this.audit = audit;
+        this.jdbc = jdbc;
+    }
+
+    /**
+     * Issues the awards the office confirmed, all or none: every one is checked first, then each gets the next serial.
+     */
+    @Transactional
+    public List<CertificateView> issue(List<Award> awards) {
+        TenantContext.require();
+        if (awards == null || awards.isEmpty()) {
+            throw new BusinessRuleException("Choose at least one student.");
+        }
+        if (awards.size() > MAX_AT_ONCE) {
+            throw new BusinessRuleException("Issue at most " + MAX_AT_ONCE + " certificates at a time.");
+        }
+        LocalDate today = clock.today();
+        String issuer = issuer();
+        record Ready(Student student, Award award, String title, String reason) {
+        }
+        List<Ready> ready = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (Award a : awards) {
+            if (a == null || a.studentId() == null || a.kind() == null) {
+                throw new BusinessRuleException("Each certificate needs a student and an award.");
+            }
+            Student student = students.findByUuid(a.studentId())
+                    .orElseThrow(() -> ResourceNotFoundException.of("Student", a.studentId()));
+            if (student.getStatus() != StudentStatus.ACTIVE) {
+                throw new BusinessRuleException(student.fullName() + " is not a current student.");
+            }
+            String title = title(a);
+            String reason = tidy(a.reason(), 300, "The reason");
+            boolean hasPeriod = a.periodFrom() != null || a.periodTo() != null;
+            if (hasPeriod && (a.periodFrom() == null || a.periodTo() == null)) {
+                throw new BusinessRuleException("Give both dates of the period, or neither.");
+            }
+            if (hasPeriod && a.periodTo().isBefore(a.periodFrom())) {
+                throw new BusinessRuleException("The period ends before it starts.");
+            }
+            if (hasPeriod && a.periodTo().isAfter(today)) {
+                throw new BusinessRuleException("The period cannot end after today.");
+            }
+            if (a.kind() == CertificateKind.ATTENDANCE_100 && !hasPeriod) {
+                throw new BusinessRuleException("100% Attendance needs the period it is for.");
+            }
+            String key = student.getId() + "|" + a.kind() + "|" + title.toLowerCase(Locale.ROOT) + "|" + a.periodFrom() + "|" + a.periodTo();
+            if (!seen.add(key) || certificates.alreadyHas(student.getId(), a.kind(), title, hasPeriod,
+                    hasPeriod ? a.periodFrom() : today, hasPeriod ? a.periodTo() : today)) {
+                throw new BusinessRuleException(student.fullName() + " already has the certificate \"" + title + "\""
+                        + (hasPeriod ? " for this period." : ". Cancel it first to issue it again."));
+            }
+            ready.add(new Ready(student, a, title, reason));
+        }
+        Map<Long, String> classes = classNames(ready.stream().map(r -> r.student().getId()).toList());
+        List<CertificateView> issued = new ArrayList<>();
+        for (Ready r : ready) {
+            StudentCertificate c;
+            try {
+                c = certificates.saveAndFlush(new StudentCertificate(r.student(), r.award().kind(), r.title(),
+                        r.reason(), r.award().periodFrom(), r.award().periodTo(), r.student().fullName(),
+                        classes.get(r.student().getId()), nextSerial(today.getYear()), today, issuer));
+            } catch (DataIntegrityViolationException e) {
+                // Issued by someone else a moment ago (V81's one-award rule): nothing of this confirmation is kept,
+                // and the serials taken roll back with it, so none is skipped.
+                throw new BusinessRuleException(r.student().fullName() + " already has the certificate \"" + r.title()
+                        + "\". Nothing was issued; refresh and try again.");
+            }
+            audit.record(ISSUED, "STUDENT_CERTIFICATE", c.getUuid().toString(), null,
+                    Map.of("serial", c.getSerial(), "title", c.getTitle(), "student", r.student().getUuid().toString()));
+            issued.add(view(c));
+        }
+        return issued;
+    }
+
+    /** The issue history, newest first. Every filter may be left out. */
+    @Transactional(readOnly = true)
+    public PageResponse<CertificateView> history(String text, CertificateKind kind, LocalDate from, LocalDate to,
+                                                 boolean withCancelled, int page, int size) {
+        TenantContext.require();
+        String like = text == null || text.isBlank() ? "%" : "%" + text.strip().toLowerCase(Locale.ROOT)
+                .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        return PageResponse.from(certificates.search(like,
+                kind == null ? EnumSet.allOf(CertificateKind.class) : EnumSet.of(kind),
+                from == null ? LocalDate.of(1900, 1, 1) : from, to == null ? LocalDate.of(9999, 12, 31) : to,
+                withCancelled, PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 100))), this::view);
+    }
+
+    @Transactional(readOnly = true)
+    public CertificateView get(UUID id) {
+        return view(find(id));
+    }
+
+    /** Cancelled with a reason; it stays in the history and its serial is never used again. */
+    @Transactional
+    public CertificateView cancel(UUID id, String why) {
+        StudentCertificate c = find(id);
+        if (c.isCancelled()) {
+            throw new BusinessRuleException("This certificate is already cancelled.");
+        }
+        String reason = tidy(why, 300, "The reason");
+        if (reason == null) {
+            throw new BusinessRuleException("Say why the certificate is cancelled.");
+        }
+        c.cancel(clock.today(), issuer(), reason);
+        certificates.save(c);
+        audit.record(CANCELLED, "STUDENT_CERTIFICATE", c.getUuid().toString(), Map.of("serial", c.getSerial()),
+                Map.of("reason", reason));
+        return view(c);
+    }
+
+    // =====================================================================
+
+    private StudentCertificate find(UUID id) {
+        return certificates.findByUuid(id).orElseThrow(() -> ResourceNotFoundException.of("Certificate", id));
+    }
+
+    /** The next serial for this school and year, taken in the database so two offices never get the same one. */
+    private String nextSerial(int year) {
+        Integer n = jdbc.queryForObject("""
+                INSERT INTO certificate_counters (school_id, year, last_number) VALUES (?, ?, 1)
+                ON CONFLICT (school_id, year) DO UPDATE SET last_number = certificate_counters.last_number + 1
+                RETURNING last_number""", Integer.class, TenantContext.require(), year);
+        return "CERT-%d-%04d".formatted(year, n);
+    }
+
+    private static String title(Award a) {
+        if (a.kind() != CertificateKind.CUSTOM) {
+            return a.kind().title();
+        }
+        String title = tidy(a.title(), 120, "The award's name");
+        if (title == null) {
+            throw new BusinessRuleException("Give the custom award a name.");
+        }
+        return title;
+    }
+
+    private static String tidy(String text, int max, String what) {
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+        String tidy = text.strip().replaceAll("\\s+", " ");
+        if (tidy.length() > max) {
+            throw new BusinessRuleException(what + " is too long: keep it under " + max + " characters.");
+        }
+        return tidy;
+    }
+
+    private Map<Long, String> classNames(List<Long> studentIds) {
+        Map<Long, String> names = new java.util.HashMap<>();
+        for (Enrollment e : enrollments.findCurrentForStudents(studentIds)) {
+            names.putIfAbsent(e.getStudent().getId(), e.getSchoolClass().getName() + " – " + e.getSection().getName());
+        }
+        return names;
+    }
+
+    private String issuer() {
+        Long id = currentUser.id();
+        return id == null ? "Unknown" : users.findById(id).map(u -> u.fullName()).orElse("Unknown");
+    }
+
+    private CertificateView view(StudentCertificate c) {
+        return new CertificateView(c.getUuid(), c.getStudent().getUuid(), c.getStudentName(), c.getClassName(), c.getKind(),
+                c.getTitle(), c.getReason(), c.getPeriodFrom(), c.getPeriodTo(), c.getSerial(), c.getIssuedOn(),
+                c.getIssuedBy(), c.isCancelled(), c.getCancelledOn(), c.getCancelledBy(), c.getCancelReason());
+    }
+}

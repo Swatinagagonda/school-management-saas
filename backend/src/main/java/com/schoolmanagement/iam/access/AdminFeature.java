@@ -59,6 +59,9 @@ public enum AdminFeature {
     /** Owner, 2026-12-06 (V77): no longer always on; admins at the time kept it. */
     STUDENT_ATTENDANCE(Group.STUDENTS, "Student attendance", "Mark and see student attendance.",
             "attendance:mark", "attendance:read"),
+    /** Owner, 2026-12-13 (V81): off for every admin until the principal turns it on. */
+    CERTIFICATES(Group.STUDENTS, "Certificates", "Issue, reprint and cancel student certificates.",
+            "certificate:read", "certificate:issue"),
 
     // Staff
     STAFF_RECORDS(Group.STAFF, "Staff records", "Add, change and remove staff, and their documents.",
@@ -145,10 +148,20 @@ public enum AdminFeature {
     /** Dashboard details: one choice, so these two are never both on. */
     public static final Set<AdminFeature> DASHBOARD_CHOICES = Set.of(DASHBOARD_FULL, DASHBOARD_SELF);
 
-    /** Everything an admin can have at once: every switch, and Full school figures for the dashboard. */
+    /**
+     * Switches a school's first admin does not get with everything else (owner, 2026-12-13): off for every admin until
+     * the principal turns them on.
+     */
+    public static final Set<AdminFeature> PRINCIPAL_TURNS_ON = Set.of(CERTIFICATES);
+
+    /**
+     * Everything an admin can have at once: every switch, and Full school figures for the dashboard; not the ones only
+     * the principal turns on.
+     */
     public static Set<AdminFeature> everything() {
         Set<AdminFeature> all = java.util.EnumSet.allOf(AdminFeature.class);
         all.remove(DASHBOARD_SELF);
+        all.removeAll(PRINCIPAL_TURNS_ON);
         return all;
     }
 
