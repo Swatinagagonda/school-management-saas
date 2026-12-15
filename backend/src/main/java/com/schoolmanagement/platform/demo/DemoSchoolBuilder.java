@@ -1,10 +1,14 @@
 package com.schoolmanagement.platform.demo;
 
+import com.schoolmanagement.iam.account.AccountProvisioner;
+import com.schoolmanagement.iam.account.RoleAllowList;
 import com.schoolmanagement.iam.user.User;
 import com.schoolmanagement.iam.user.UserRepository;
 import com.schoolmanagement.platform.registration.SchoolRegistrationService;
 import com.schoolmanagement.platform.registration.SchoolRegistrationService.DemoStart;
+import com.schoolmanagement.people.staff.Staff;
 import com.schoolmanagement.security.jwt.JwtService;
+import com.schoolmanagement.tenant.TenantContext;
 import jakarta.persistence.EntityManager;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
@@ -81,10 +85,11 @@ public class DemoSchoolBuilder {
     private final TransactionTemplate tx;
     private final Environment environment;
     private final EntityManager em;
+    private final AccountProvisioner accounts;
 
     public DemoSchoolBuilder(SchoolRegistrationService registration, JwtService jwt, UserRepository users,
                              PasswordEncoder passwordEncoder, TransactionTemplate tx,
-                             Environment environment, EntityManager em) {
+                             Environment environment, EntityManager em, AccountProvisioner accounts) {
         this.registration = registration;
         this.jwt = jwt;
         this.users = users;
@@ -92,6 +97,7 @@ public class DemoSchoolBuilder {
         this.tx = tx;
         this.environment = environment;
         this.em = em;
+        this.accounts = accounts;
     }
 
     /** Where the copy got to, so a failed build can be removed. */
@@ -166,6 +172,21 @@ public class DemoSchoolBuilder {
             User user = tx.execute(s -> users.findByEmailAndSchoolId(email, start.schoolId())).orElseThrow(
                     () -> new IllegalStateException("No demo account " + email));
             return call(HttpMethod.POST, uri, body, jwt.issueAccessToken(user.getId(), user.getUuid(), start.schoolId(), Set.of(role)));
+        }
+
+        /**
+         * The copy's principal (owner, 2026-12-07): inside a school only the principal may give the Principal or Admin
+         * role, and the provider gives a school its principal. The builder stands for the provider here, as it does when
+         * it makes the copy's office account: the staff record comes through the API like everyone else's, and its sign-in
+         * with the role is made here. The password is replaced with a random one at the end, as for every account.
+         */
+        void giveTopRole(UUID staffId, String role, String email, String first, String last) {
+            TenantContext.runAs(start.schoolId(), () -> tx.executeWithoutResult(s -> {
+                User login = accounts.createAccount(RoleAllowList.STAFF, role, email, "Demo-" + UUID.randomUUID(), first, last);
+                Staff record = em.createQuery("select s from Staff s where s.uuid = :id", Staff.class)
+                        .setParameter("id", staffId).getSingleResult();
+                record.setUser(login);
+            }));
         }
 
         private JsonNode call(HttpMethod method, String uri, Object body, String token) {
@@ -347,12 +368,17 @@ public class DemoSchoolBuilder {
                 Map<String, Object> body = map("firstName", first, "lastName", last, "gender", p[2],
                         "phone", phone(), "designation", p[3], "staffType", p[4], "joiningDate", sessionStart.minusYears(3).withMonth(6).toString(),
                         "basicSalary", p[5] + ".00");
-                if (role != null) {
+                String email = (first + "." + last).toLowerCase() + DOMAIN;
+                boolean top = "PRINCIPAL".equals(role) || "SCHOOL_ADMIN".equals(role);
+                if (role != null && !top) {
                     // The password is replaced with a random one at the end; nobody ever uses this one.
-                    body.put("login", map("email", (first + "." + last).toLowerCase() + DOMAIN,
-                            "initialPassword", "Demo-" + UUID.randomUUID(), "roleCode", role));
+                    body.put("login", map("email", email, "initialPassword", "Demo-" + UUID.randomUUID(), "roleCode", role));
                 }
-                staff.add(id(api.post("/staff", body)));
+                String id = id(api.post("/staff", body));
+                staff.add(id);
+                if (top) {
+                    api.giveTopRole(UUID.fromString(id), role, email, first, last);
+                }
             }
             for (int i = 0; i < SUBJECTS.length; i++) {
                 teacherFor.put(SUBJECTS[i][0], staff.get(3 + i));
