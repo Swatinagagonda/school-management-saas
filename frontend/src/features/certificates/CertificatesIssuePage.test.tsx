@@ -10,14 +10,18 @@ import { CertificatesIssuePage } from './CertificatesIssuePage'
 
 vi.mock('@/api/endpoints/certificates', async (original) => ({
   ...(await original<typeof import('@/api/endpoints/certificates')>()),
-  issueCertificates: vi.fn(), downloadCertificates: vi.fn(), fetchAttendanceCheck: vi.fn(),
+  issueCertificates: vi.fn(), fetchCertificatesPdf: vi.fn(), fetchAttendanceCheck: vi.fn(),
   fetchCertificateExams: vi.fn(), fetchToppers: vi.fn(), fetchMostImproved: vi.fn(),
 }))
+vi.mock('@/lib/printPdf', () => ({ printPdf: vi.fn() }))
 vi.mock('@/api/endpoints/academics', () => ({ fetchSections: vi.fn() }))
 vi.mock('@/api/endpoints/students', () => ({ fetchStudents: vi.fn() }))
 vi.mock('@/components/ui/ToastProvider', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
 
 const kid = (id: string, fullName: string) => ({ id, fullName, admissionNumber: `ADM-${id}`, firstName: fullName, lastName: '' })
+
+// jsdom has no object URLs; the preview only needs one to show the PDF.
+Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:preview'), revokeObjectURL: vi.fn() })
 
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -51,7 +55,7 @@ describe('Issue certificates', () => {
       { id: 'c1', studentName: 'Asha Rao', title: 'Good Citizenship', serial: 'CERT-2026-0001' },
       { id: 'c2', studentName: 'ಅನನ್ಯ ರಾವ್', title: 'Good Citizenship', serial: 'CERT-2026-0002' },
     ] as never)
-    vi.mocked(api.downloadCertificates).mockResolvedValue()
+    vi.mocked(api.fetchCertificatesPdf).mockResolvedValue({ blob: new Blob(['%PDF']), fileName: 'Certificates-2.pdf' })
     show()
     await user.click(await screen.findByRole('radio', { name: /Good Citizenship/ }))
     await user.type(screen.getByLabelText('One short line for every certificate (if you like)'), 'For helping others.')
@@ -71,7 +75,8 @@ describe('Issue certificates', () => {
     expect(await screen.findByText('2 certificates issued.')).toBeInTheDocument()
     expect(screen.getByText(/CERT-2026-0002/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Print all 2' }))
-    await waitFor(() => expect(api.downloadCertificates).toHaveBeenCalledWith(['c1', 'c2']))
+    await waitFor(() => expect(api.fetchCertificatesPdf).toHaveBeenCalledWith(['c1', 'c2']))
+    expect(await screen.findByRole('dialog', { name: 'Check before printing' })).toBeInTheDocument()
   })
 
   it('a custom award needs its name, and a period needs both dates, before Review', async () => {

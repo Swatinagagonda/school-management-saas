@@ -285,7 +285,8 @@ class CertificateTest {
         // One layout for every award; the title is "Certificate of" and the award, and a reprint keeps it word for word.
         assertThat(pdfTitle(one.getContentAsByteArray())).isEqualTo("Certificate of 100% Attendance");
         assertThat(text).contains("of 100% Attendance", "for achieving 100% attendance from 01-06-2026 to 30-06-2026.")
-                .doesNotContain("AWARD", "Issued by");
+                .contains("AWARD", "Class Teacher", "Academic year 2026-2027", "with our warm congratulations")
+                .doesNotContain("Issued by");
         MockHttpServletResponse again = send(principalA, get(CERTS + "/" + first + "/pdf"));
         assertThat(pdfTitle(again.getContentAsByteArray())).isEqualTo("Certificate of 100% Attendance");
         assertThat(pdfText(again.getContentAsByteArray())).isEqualTo(text);
@@ -305,10 +306,10 @@ class CertificateTest {
     @DisplayName("names in Kannada and Hindi print, on a page with no image at all when there is no logo or signature (no QR, no barcode)")
     void scriptsAndNoCodes() throws Exception {
         CertificatePdf.Printed kannada = new CertificatePdf.Printed("CERT-2026-0007", LocalDate.of(2026, 12, 13), "Meena Rao",
-                "ಅನನ್ಯ ರಾವ್", "Grade 5 – A", CertificateKind.GOOD_CITIZENSHIP, "Good Citizenship", null, null, null, null);
+                "ಅನನ್ಯ ರಾವ್", "Grade 5 – A", CertificateKind.GOOD_CITIZENSHIP, "Good Citizenship", null, null, null, null, "2026-27");
         CertificatePdf.Printed hindi = new CertificatePdf.Printed("CERT-2026-0008", LocalDate.of(2026, 12, 13), "Meena Rao",
                 "अनन्या शर्मा", "Grade 5 – B", CertificateKind.MOST_IMPROVED, "Most Improved Student", "For steady effort all term.",
-                null, null, null);
+                null, null, null, null);
         byte[] pdf = CertificatePdf.write(new com.schoolmanagement.common.pdf.PdfLetterhead.Head("Greenfield Public School",
                 "Mysuru", null, null, null, false, null), null, java.util.List.of(kannada, hindi));
         try (org.apache.pdfbox.pdmodel.PDDocument d = org.apache.pdfbox.Loader.loadPDF(pdf)) {

@@ -4,11 +4,17 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '@/api/endpoints/certificates'
+import * as reports from '@/api/endpoints/reports'
+import { printPdf } from '@/lib/printPdf'
 import { CertificatesHistoryPage } from './CertificatesHistoryPage'
 
 vi.mock('@/api/endpoints/certificates', async (original) => ({
   ...(await original<typeof import('@/api/endpoints/certificates')>()),
-  fetchCertificates: vi.fn(), cancelCertificate: vi.fn(), downloadCertificates: vi.fn(),
+  fetchCertificates: vi.fn(), cancelCertificate: vi.fn(), fetchCertificatesPdf: vi.fn(),
+}))
+vi.mock('@/lib/printPdf', () => ({ printPdf: vi.fn() }))
+vi.mock('@/api/endpoints/reports', async (original) => ({
+  ...(await original<typeof import('@/api/endpoints/reports')>()), saveBlob: vi.fn(),
 }))
 vi.mock('@/hooks/useDebounced', () => ({ useDebounced: <T,>(v: T) => v }))
 vi.mock('@/components/ui/ToastProvider', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
@@ -21,6 +27,9 @@ const cert = (id: string, extra: Partial<api.Certificate> = {}): api.Certificate
   cancelled: false, ...extra,
 })
 const page = (content: api.Certificate[]) => ({ content, page: 0, size: 25, totalElements: content.length, totalPages: 1, first: true, last: true })
+
+// jsdom has no object URLs; the preview only needs one to show the PDF.
+Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:preview'), revokeObjectURL: vi.fn() })
 
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -59,13 +68,23 @@ describe('Certificates issued', () => {
       q: 'asha', kind: 'MOST_IMPROVED', withCancelled: true, page: 0 })))
   })
 
-  it('Reprint downloads the same certificate; Cancel asks why first', async () => {
+  it('Reprint shows the same certificate to check, then Print or Download; Cancel asks why first', async () => {
     const user = userEvent.setup()
-    vi.mocked(api.downloadCertificates).mockResolvedValue()
+    const file = { blob: new Blob(['%PDF'], { type: 'application/pdf' }), fileName: 'Certificate-CERT-2026-0001.pdf' }
+    vi.mocked(api.fetchCertificatesPdf).mockResolvedValue(file)
     vi.mocked(api.cancelCertificate).mockResolvedValue(cert('1', { cancelled: true }))
     show()
     await user.click(await screen.findByRole('button', { name: 'Reprint CERT-2026-0001' }))
-    await waitFor(() => expect(api.downloadCertificates).toHaveBeenCalledWith(['1']))
+    expect(api.fetchCertificatesPdf).toHaveBeenCalledWith(['1'])
+    const view = await screen.findByRole('dialog', { name: 'Check before printing' })
+    expect(within(view).getByTitle('Certificate preview')).toBeInTheDocument()
+    expect(printPdf).not.toHaveBeenCalled()
+    await user.click(within(view).getByRole('button', { name: 'Print' }))
+    expect(printPdf).toHaveBeenCalledWith(file.blob)
+    await user.click(within(view).getByRole('button', { name: 'Download' }))
+    expect(reports.saveBlob).toHaveBeenCalledWith(file.blob, 'Certificate-CERT-2026-0001.pdf')
+    await user.click(within(view).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Check before printing' })).toBeNull())
     await user.click(screen.getByRole('button', { name: 'Cancel CERT-2026-0001' }))
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByRole('button', { name: 'Cancel the certificate' })).toBeDisabled()
