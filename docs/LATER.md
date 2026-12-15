@@ -10,6 +10,7 @@ Each one gets its own plan, and the owner's "ok", only when the owner picks it.
 | Competitions | Custom competitions with prize money. Who pays the prize is still to be decided. |
 | Staff performance tracking | Not started. |
 | Teachers nominate Student of the Class | Each class teacher nominates one student; the principal confirms. Today the office chooses and issues it. Needs a new permission. |
+| Letter template editor | Schools edit the wording of hiring letters themselves. For now the offer letter takes a few optional typed lines per letter (reporting to, probation, working hours, one note). |
 | Student performance tracking | Marks, report cards and attendance exist today; a single view of progress over time would be new. |
 
 The order of work now: student certificates C2, C3, C4, then the full test run, then staff hiring H1 to H5.
