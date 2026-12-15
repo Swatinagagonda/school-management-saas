@@ -11,6 +11,7 @@ import { CertificatesIssuePage } from './CertificatesIssuePage'
 vi.mock('@/api/endpoints/certificates', async (original) => ({
   ...(await original<typeof import('@/api/endpoints/certificates')>()),
   issueCertificates: vi.fn(), downloadCertificates: vi.fn(), fetchAttendanceCheck: vi.fn(),
+  fetchCertificateExams: vi.fn(), fetchToppers: vi.fn(), fetchMostImproved: vi.fn(),
 }))
 vi.mock('@/api/endpoints/academics', () => ({ fetchSections: vi.fn() }))
 vi.mock('@/api/endpoints/students', () => ({ fetchStudents: vi.fn() }))
@@ -27,6 +28,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(academics.fetchSections).mockResolvedValue([{ id: 'sec-a', displayName: 'Grade 5 - A' }] as never)
   vi.mocked(students.fetchStudents).mockResolvedValue({ content: [kid('s1', 'Asha Rao'), kid('s2', 'ಅನನ್ಯ ರಾವ್'), kid('s3', 'Ravi K')] } as never)
+  vi.mocked(api.fetchCertificateExams).mockResolvedValue([])
 })
 
 /* Owner, 2026-12-13, step C2: nothing is issued until the office confirms. */
@@ -156,6 +158,97 @@ describe('Issue certificates: 100% Attendance', () => {
     await waitFor(() => expect(api.issueCertificates).toHaveBeenCalledWith([
       { studentId: 's1', kind: 'ATTENDANCE_100', title: undefined, reason: undefined, periodFrom: '2026-06-01', periodTo: '2026-06-06' },
     ]))
+  })
+})
+
+/* Owner, 2026-12-15, step C4: toppers and the most improved from published results; the office ticks and confirms. */
+describe('Issue certificates: from exam results', () => {
+  const exams = [
+    { id: 'hy', name: 'Half-Yearly', startDate: '2026-09-01', endDate: '2026-09-10', weightage: '40.00' },
+    { id: 'fin', name: 'Final', startDate: '2026-09-21', endDate: '2026-09-25', weightage: '60.00' },
+    { id: 'ut', name: 'Unit Test', startDate: '2026-10-05', endDate: '2026-10-05', weightage: '100.00' },
+  ]
+  const r = (studentId: string, studentName: string, standing: string, extra: object = {}) => ({
+    studentId, studentName, admissionNumber: `ADM-${studentId}`, standing, percentage: '90.00', rank: 1, line: null, ...extra,
+  })
+  const toppers = {
+    className: 'Grade 5 – A', exams: [exams[0]], from: '2026-09-01', to: '2026-09-10',
+    students: [
+      r('s1', 'Asha Rao', 'SUGGESTED', { line: 'for securing first place in class in the Half-Yearly' }),
+      r('s2', 'Bala K', 'SUGGESTED', { line: 'for securing first place in class in the Half-Yearly' }),
+      r('s3', 'Chitra M', 'NOT_SUGGESTED', { rank: 3, percentage: '50.00' }),
+      r('s4', 'Deepa P', 'INCOMPLETE', { rank: null }),
+    ],
+  }
+
+  beforeEach(() => {
+    vi.mocked(api.fetchCertificateExams).mockResolvedValue(exams as never)
+  })
+
+  it('Academic Excellence: pick exams; first in class (ties shown) tickable, nothing ticked; confirm sends exams and their dates', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchToppers).mockResolvedValue(toppers as never)
+    vi.mocked(api.issueCertificates).mockResolvedValue([
+      { id: 'c1', studentName: 'Asha Rao', kind: 'ACADEMIC_EXCELLENCE', title: 'Academic Excellence', serial: 'CERT-2026-0001' },
+    ] as never)
+    show()
+    await user.click(await screen.findByRole('radio', { name: /Academic Excellence/ }))
+    await user.selectOptions(await screen.findByLabelText('Class and section'), 'sec-a')
+    await user.click(await screen.findByRole('checkbox', { name: /Half-Yearly/ }))
+    expect(await screen.findAllByText('First in class (tied) · 90.00%')).toHaveLength(2)
+    expect(api.fetchToppers).toHaveBeenCalledWith('sec-a', ['hy'])
+    expect(screen.getByText('Rank 3 · 50.00%')).toBeInTheDocument()
+    expect(screen.getByText('Incomplete result')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /Chitra M/ })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: /Deepa P/ })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: /Asha Rao/ })).not.toBeChecked()
+    expect(screen.getByText('01-09-2026 to 10-09-2026')).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: /Asha Rao/ }))
+    expect(screen.getByLabelText('Own line for Asha Rao')).toHaveValue('for securing first place in class in the Half-Yearly')
+    await user.click(screen.getByRole('button', { name: 'Review 1 certificate' }))
+    expect(api.issueCertificates).not.toHaveBeenCalled()
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm and issue 1' }))
+    await waitFor(() => expect(api.issueCertificates).toHaveBeenCalledWith([{
+      studentId: 's1', kind: 'ACADEMIC_EXCELLENCE', title: undefined,
+      reason: 'for securing first place in class in the Half-Yearly',
+      periodFrom: '2026-09-01', periodTo: '2026-09-10', examIds: ['hy'],
+    }]))
+  })
+
+  it('Most Improved: exactly two exams; the biggest rise is tickable', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchMostImproved).mockResolvedValue({
+      className: 'Grade 5 – A', exams: exams.slice(0, 2), from: '2026-09-01', to: '2026-09-25',
+      students: [
+        r('s3', 'Chitra M', 'SUGGESTED', { before: '50.00', percentage: '85.00', rise: '35.00', rank: null }),
+        r('s1', 'Asha Rao', 'NOT_SUGGESTED', { before: '90.00', percentage: '80.00', rise: '-10.00', rank: null }),
+      ],
+    } as never)
+    show()
+    await user.click(await screen.findByRole('radio', { name: /Most Improved/ }))
+    await user.selectOptions(await screen.findByLabelText('Class and section'), 'sec-a')
+    await user.click(await screen.findByRole('checkbox', { name: /Half-Yearly/ }))
+    expect(api.fetchMostImproved).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('checkbox', { name: /Final/ }))
+    expect(screen.getByRole('checkbox', { name: /Unit Test/ })).toBeDisabled()
+    expect(await screen.findByText('Most improved · 50.00% → 85.00%')).toBeInTheDocument()
+    expect(api.fetchMostImproved).toHaveBeenCalledWith('sec-a', 'hy', 'fin')
+    expect(screen.getByRole('checkbox', { name: /Asha Rao/ })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: /Chitra M/ })).toBeEnabled()
+  })
+
+  it('Student of the Class: the toppers are a hint only; anyone in the class can be ticked', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchToppers).mockResolvedValue({
+      ...toppers, students: [r('s1', 'Asha Rao', 'SUGGESTED'), r('s3', 'Ravi K', 'NOT_SUGGESTED', { rank: 2 })],
+    } as never)
+    show()
+    await screen.findByRole('option', { name: 'Grade 5 - A' })
+    await user.selectOptions(screen.getByLabelText('Class and section'), 'sec-a')
+    await user.click(await screen.findByRole('checkbox', { name: /Half-Yearly/ }))
+    expect(await screen.findByText('First in class in these exams')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /Ravi K/ })).toBeEnabled()
+    expect(screen.getByRole('checkbox', { name: /Asha Rao/ })).not.toBeChecked()
   })
 })
 
