@@ -37,7 +37,7 @@ describe("School profile: the principal's photo", () => {
     const file = new File(['x'], 'me.png', { type: 'image/png' })
     await user.upload(screen.getByLabelText('Choose a photo file'), file)
     await waitFor(() => expect(staffApi.uploadMyPhoto).toHaveBeenCalled())
-    expect(vi.mocked(staffApi.uploadMyPhoto).mock.calls[0][0]).toBe(file)
+    expect(vi.mocked(staffApi.uploadMyPhoto).mock.calls[0]![0]).toBe(file)
   })
 
   it('anyone else does not see the card', () => {

@@ -187,7 +187,7 @@ describe('Admission step Fees', () => {
     expect(screen.getByRole('button', { name: /^Collect / })).toBeDisabled()
     await user.type(screen.getByRole('textbox', { name: 'Reference' }), 'CHQ 004512')
     await user.click(screen.getByRole('button', { name: /^Collect / }))
-    await waitFor(() => expect(vi.mocked(financeApi.recordPayment).mock.calls[0][0]).toMatchObject(
+    await waitFor(() => expect(vi.mocked(financeApi.recordPayment).mock.calls[0]![0]).toMatchObject(
       { studentId: 'st-21', method: 'CHEQUE', referenceNumber: 'CHQ 004512' }))
     await waitFor(() => expect(tab.location.href).toBe('/print/receipt/pay-2'))
     open.mockRestore()

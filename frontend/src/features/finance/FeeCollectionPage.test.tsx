@@ -136,7 +136,7 @@ describe('Fee collection: one tap and the receipt', () => {
     await user.type(screen.getByLabelText('Reference'), 'UPI123')
     await user.click(screen.getByRole('button', { name: /Record payment/ }))
     expect(await screen.findByText(/Receipt RCP-9/)).toBeInTheDocument()
-    expect(vi.mocked(financeApi.recordPayment).mock.calls[0][0]).toMatchObject({ method: 'ONLINE', referenceNumber: 'UPI123' })
+    expect(vi.mocked(financeApi.recordPayment).mock.calls[0]![0]).toMatchObject({ method: 'ONLINE', referenceNumber: 'UPI123' })
     expect(open).toHaveBeenCalled()
     expect(tab.location.href).toBe('/print/receipt/pay-9')
     open.mockRestore()
