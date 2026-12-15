@@ -4,6 +4,10 @@ import com.schoolmanagement.common.audit.AuditLogService;
 import com.schoolmanagement.common.dto.PageResponse;
 import com.schoolmanagement.common.error.BusinessRuleException;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
+import com.schoolmanagement.common.storage.FileStorage;
+import com.schoolmanagement.platform.school.PrintLetterheadService;
+import com.schoolmanagement.platform.school.School;
+import com.schoolmanagement.platform.school.SchoolRepository;
 import com.schoolmanagement.iam.user.UserRepository;
 import com.schoolmanagement.people.enrollment.Enrollment;
 import com.schoolmanagement.people.enrollment.EnrollmentRepository;
@@ -11,6 +15,8 @@ import com.schoolmanagement.people.student.Student;
 import com.schoolmanagement.people.student.StudentRepository;
 import com.schoolmanagement.people.student.StudentStatus;
 import com.schoolmanagement.platform.school.SchoolClock;
+import com.schoolmanagement.platform.session.AcademicSession;
+import com.schoolmanagement.platform.session.AcademicSessionRepository;
 import com.schoolmanagement.security.CurrentUser;
 import com.schoolmanagement.tenant.TenantContext;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -43,6 +49,10 @@ public class CertificateService {
     public static final String CANCELLED = "CERTIFICATE_CANCELLED";
     /** At most this many in one confirmation: a whole school's class lists, never a runaway request. */
     public static final int MAX_AT_ONCE = 300;
+    /** A custom award's name, short enough that "Certificate of …" always fits on one line (owner, 2026-12-15). */
+    public static final int MAX_AWARD_NAME = 40;
+    /** The one short line on a certificate saying what it is for. */
+    public static final int MAX_LINE = 100;
 
     /** One award to issue, as the office confirmed it. */
     public record Award(UUID studentId, CertificateKind kind, String title, String reason, LocalDate periodFrom,
@@ -64,10 +74,20 @@ public class CertificateService {
     private final SchoolClock clock;
     private final AuditLogService audit;
     private final JdbcTemplate jdbc;
+    private final PrintLetterheadService letterheads;
+    private final SchoolRepository schools;
+    private final FileStorage files;
+    private final AcademicSessionRepository sessions;
+
+    /** A PDF and the name to save it under. */
+    public record CertificateFile(String fileName, byte[] pdf) {
+    }
 
     public CertificateService(StudentCertificateRepository certificates, StudentRepository students,
                               EnrollmentRepository enrollments, UserRepository users, CurrentUser currentUser,
-                              SchoolClock clock, AuditLogService audit, JdbcTemplate jdbc) {
+                              SchoolClock clock, AuditLogService audit, JdbcTemplate jdbc,
+                              PrintLetterheadService letterheads, SchoolRepository schools, FileStorage files,
+                              AcademicSessionRepository sessions) {
         this.certificates = certificates;
         this.students = students;
         this.enrollments = enrollments;
@@ -76,6 +96,10 @@ public class CertificateService {
         this.clock = clock;
         this.audit = audit;
         this.jdbc = jdbc;
+        this.letterheads = letterheads;
+        this.schools = schools;
+        this.files = files;
+        this.sessions = sessions;
     }
 
     /**
@@ -106,7 +130,7 @@ public class CertificateService {
                 throw new BusinessRuleException(student.fullName() + " is not a current student.");
             }
             String title = title(a);
-            String reason = tidy(a.reason(), 300, "The reason");
+            String reason = tidy(a.reason(), MAX_LINE, "The line on the certificate");
             boolean hasPeriod = a.periodFrom() != null || a.periodTo() != null;
             if (hasPeriod && (a.periodFrom() == null || a.periodTo() == null)) {
                 throw new BusinessRuleException("Give both dates of the period, or neither.");
@@ -185,6 +209,40 @@ public class CertificateService {
         return view(c);
     }
 
+    /**
+     * The certificates as printed (step C2), one page each, in the order asked: the same serial, words and date as when
+     * issued, so a reprint is the same certificate. A download, so a read-only school can still print. A cancelled one
+     * is never printed.
+     */
+    @Transactional(readOnly = true)
+    public CertificateFile pdf(List<UUID> ids) {
+        Long schoolId = TenantContext.require();
+        if (ids == null || ids.isEmpty()) {
+            throw new BusinessRuleException("Choose at least one certificate to print.");
+        }
+        if (ids.size() > MAX_AT_ONCE) {
+            throw new BusinessRuleException("Print at most " + MAX_AT_ONCE + " certificates at a time.");
+        }
+        List<AcademicSession> years = sessions.findAllByOrderByStartDateDesc();
+        List<CertificatePdf.Printed> printed = new ArrayList<>();
+        for (UUID id : new java.util.LinkedHashSet<>(ids)) {
+            StudentCertificate c = find(id);
+            if (c.isCancelled()) {
+                throw new BusinessRuleException("Certificate " + c.getSerial() + " was cancelled, so it cannot be printed.");
+            }
+            printed.add(new CertificatePdf.Printed(c.getSerial(), c.getIssuedOn(), c.getIssuedBy(), c.getStudentName(),
+                    c.getClassName(), c.getKind(), c.getTitle(), c.getReason(), c.getPeriodFrom(), c.getPeriodTo(),
+                    yearName(years, c.getPeriodFrom(), c.getPeriodTo())));
+        }
+        // The principal's signature from the school's profile, when there is one.
+        byte[] signature = schools.findById(schoolId).map(School::getSignatureUrl)
+                .flatMap(key -> files.read(schoolId, key)).orElse(null);
+        byte[] pdf = CertificatePdf.write(letterheads.head(), signature, printed);
+        String name = printed.size() == 1 ? "Certificate-" + printed.get(0).serial() + ".pdf"
+                : "Certificates-" + printed.size() + ".pdf";
+        return new CertificateFile(name, pdf);
+    }
+
     // =====================================================================
 
     private StudentCertificate find(UUID id) {
@@ -200,11 +258,21 @@ public class CertificateService {
         return "CERT-%d-%04d".formatted(year, n);
     }
 
+    /** The academic year's name when the period is exactly that year, so the line reads "during the academic year …". */
+    private static String yearName(List<AcademicSession> years, LocalDate from, LocalDate to) {
+        if (from == null || to == null) {
+            return null;
+        }
+        return years.stream().filter(y -> from.equals(y.getStartDate()) && to.equals(y.getEndDate()))
+                .map(AcademicSession::getName).findFirst().orElse(null);
+    }
+
     private static String title(Award a) {
         if (a.kind() != CertificateKind.CUSTOM) {
             return a.kind().title();
         }
-        String title = tidy(a.title(), 120, "The award's name");
+        String typed = a.title() == null ? null : a.title().strip().replaceFirst("(?i)^certificate\\s+of\\s+", "");
+        String title = tidy(typed, MAX_AWARD_NAME, "The award's name");
         if (title == null) {
             throw new BusinessRuleException("Give the custom award a name.");
         }

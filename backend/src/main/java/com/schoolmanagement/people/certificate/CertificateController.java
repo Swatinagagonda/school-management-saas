@@ -5,7 +5,12 @@ import com.schoolmanagement.people.certificate.CertificateService.Award;
 import com.schoolmanagement.people.certificate.CertificateService.CertificateView;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -55,6 +60,29 @@ public class CertificateController {
     @Operation(summary = "One certificate")
     public CertificateView get(@PathVariable UUID id) {
         return service.get(id);
+    }
+
+    @GetMapping("/{id}/pdf")
+    @PreAuthorize("hasAuthority('certificate:read')")
+    @Operation(summary = "One certificate as a PDF, exactly as issued (reprint)")
+    public ResponseEntity<byte[]> pdf(@PathVariable UUID id) {
+        return file(service.pdf(List.of(id)));
+    }
+
+    @GetMapping("/pdf")
+    @PreAuthorize("hasAuthority('certificate:read')")
+    @Operation(summary = "Several certificates in one PDF, one page each, in the order given")
+    public ResponseEntity<byte[]> pdfs(@RequestParam List<UUID> ids) {
+        return file(service.pdf(ids));
+    }
+
+    private static ResponseEntity<byte[]> file(CertificateService.CertificateFile file) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(file.fileName()).build().toString())
+                .cacheControl(CacheControl.noStore())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(file.pdf());
     }
 
     @PostMapping

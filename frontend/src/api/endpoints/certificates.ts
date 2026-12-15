@@ -1,0 +1,105 @@
+import { apiClient } from '@/api/client'
+import type { PageResponse } from '@/api/types'
+import { filenameFrom, saveBlob } from '@/api/endpoints/reports'
+
+/** The awards (owner, 2026-12-13). 100% Attendance comes in step C3, from the attendance records. */
+export type CertificateKind =
+  | 'ATTENDANCE_100' | 'STUDENT_OF_CLASS' | 'ACADEMIC_EXCELLENCE' | 'MOST_IMPROVED' | 'GOOD_CITIZENSHIP' | 'CUSTOM'
+
+export const KIND_LABELS: Record<CertificateKind, string> = {
+  ATTENDANCE_100: '100% Attendance',
+  STUDENT_OF_CLASS: 'Student of the Class',
+  ACADEMIC_EXCELLENCE: 'Academic Excellence',
+  MOST_IMPROVED: 'Most Improved Student',
+  GOOD_CITIZENSHIP: 'Good Citizenship',
+  CUSTOM: 'Your own award',
+}
+
+/** The longest custom award name, so "Certificate of …" always fits on one line; the server keeps the same limit. */
+export const MAX_AWARD_NAME = 40
+/** The one short line saying what a certificate is for. */
+export const MAX_LINE = 100
+
+/**
+ * The certificate's title, the same rule as the printed one (owner, 2026-12-15): "Certificate of" and the award's
+ * name, with Student of the Class as a "Certificate of Honour".
+ */
+export function certificateTitle(kind: CertificateKind, awardName: string): string {
+  return kind === 'STUDENT_OF_CLASS' ? 'Certificate of Honour: Student of the Class' : `Certificate of ${awardName}`
+}
+
+export interface Certificate {
+  id: string
+  studentId: string
+  studentName: string
+  className?: string | null
+  kind: CertificateKind
+  title: string
+  reason?: string | null
+  periodFrom?: string | null
+  periodTo?: string | null
+  serial: string
+  issuedOn: string
+  issuedBy: string
+  cancelled: boolean
+  cancelledOn?: string | null
+  cancelledBy?: string | null
+  cancelReason?: string | null
+}
+
+export interface Award {
+  studentId: string
+  kind: CertificateKind
+  title?: string
+  reason?: string
+  periodFrom?: string
+  periodTo?: string
+}
+
+export interface CertificateFilters {
+  q?: string
+  kind?: CertificateKind | ''
+  from?: string
+  to?: string
+  withCancelled?: boolean
+  page?: number
+  size?: number
+}
+
+const BASE = '/certificates'
+
+export async function fetchCertificates(f: CertificateFilters): Promise<PageResponse<Certificate>> {
+  const params: Record<string, string | number | boolean> = { page: f.page ?? 0, size: f.size ?? 25 }
+  if (f.q?.trim()) params.q = f.q.trim()
+  if (f.kind) params.kind = f.kind
+  if (f.from) params.from = f.from
+  if (f.to) params.to = f.to
+  if (f.withCancelled) params.withCancelled = true
+  const { data } = await apiClient.get<PageResponse<Certificate>>(BASE, { params })
+  return data
+}
+
+/** Issues what the office confirmed, all or none. */
+export async function issueCertificates(awards: Award[]): Promise<Certificate[]> {
+  const { data } = await apiClient.post<Certificate[]>(BASE, { awards })
+  return data
+}
+
+export async function cancelCertificate(id: string, reason: string): Promise<Certificate> {
+  const { data } = await apiClient.post<Certificate>(`${BASE}/${encodeURIComponent(id)}/cancel`, { reason })
+  return data
+}
+
+/** The certificates as printed, one page each, saved straight away: a reprint is the same certificate. */
+export async function downloadCertificates(ids: string[]): Promise<void> {
+  const path = ids.length === 1 ? `${BASE}/${encodeURIComponent(ids[0]!)}/pdf` : `${BASE}/pdf`
+  const response = await apiClient.get<Blob>(path, {
+    responseType: 'blob',
+    timeout: 60_000,
+    params: ids.length === 1 ? undefined : { ids: ids.join(',') },
+  })
+  const fallback = ids.length === 1 ? 'Certificate.pdf' : `Certificates-${ids.length}.pdf`
+  const disposition: unknown = response.headers['content-disposition']
+  saveBlob(response.data, typeof disposition === 'string' && disposition.includes('filename=')
+    ? filenameFrom(disposition, fallback) : fallback)
+}
