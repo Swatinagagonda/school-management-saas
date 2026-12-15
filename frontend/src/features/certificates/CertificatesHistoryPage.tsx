@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Ban, Printer, Search } from 'lucide-react'
 import { useId, useState } from 'react'
 import {
-  cancelCertificate, certificateTitle, downloadCertificates, fetchCertificates, KIND_LABELS, type Certificate, type CertificateKind,
+  cancelCertificate, certificateTitle, fetchCertificatesPdf, fetchCertificates, KIND_LABELS, type Certificate, type CertificateFile, type CertificateKind,
 } from '@/api/endpoints/certificates'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/Alert'
@@ -19,6 +19,7 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { errorText } from '@/features/students/useStudentPdfs'
 import { useDebounced } from '@/hooks/useDebounced'
 import { cn } from '@/lib/cn'
+import { CertificatePreview } from './CertificatePreview'
 
 const day = (iso?: string | null) => (iso ? iso.split('-').reverse().join('-') : '')
 
@@ -41,6 +42,7 @@ export function CertificatesHistoryPage() {
   const [cancelling, setCancelling] = useState<Certificate | null>(null)
   const [why, setWhy] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [preview, setPreview] = useState<CertificateFile | null>(null)
   const search = useDebounced(q, 300)
   const filters = { q: search, kind, from, to, withCancelled, page, size: 25 }
   const list = useQuery({
@@ -49,7 +51,8 @@ export function CertificatesHistoryPage() {
     placeholderData: keepPreviousData,
   })
   const print = useMutation({
-    mutationFn: (certs: Certificate[]) => downloadCertificates(certs.map((c) => c.id)),
+    mutationFn: (certs: Certificate[]) => fetchCertificatesPdf(certs.map((c) => c.id)),
+    onSuccess: (file) => setPreview(file),
     onError: (err) => setError(errorText(err, 'The certificate could not be printed.')),
   })
   const cancel = useMutation({
@@ -118,22 +121,20 @@ export function CertificatesHistoryPage() {
         <Card>
           <Table>
             <THead>
-              <Tr>
-                <Th>Serial</Th>
-                <Th>Student</Th>
-                <Th>Class</Th>
-                <Th>Certificate</Th>
-                <Th>Issued</Th>
-                <Th>Issued by</Th>
-                <Th className="text-right">Actions</Th>
-              </Tr>
+              <Th>Serial</Th>
+              <Th>Student</Th>
+              <Th>Class</Th>
+              <Th>Certificate</Th>
+              <Th>Issued</Th>
+              <Th>Issued by</Th>
+              <Th align="right">Actions</Th>
             </THead>
             <TBody>
               {rows.map((c) => (
                 <Tr key={c.id} className={c.cancelled ? 'text-ink-500' : undefined}>
                   <Td className="whitespace-nowrap font-mono text-xs">{c.serial}</Td>
-                  <Td className="font-medium text-ink-900">{c.studentName}</Td>
-                  <Td>{c.className ?? ''}</Td>
+                  <Td className="whitespace-nowrap font-medium text-ink-900">{c.studentName}</Td>
+                  <Td className="whitespace-nowrap">{c.className ?? ''}</Td>
                   <Td>
                     {certificateTitle(c.kind, c.title)}
                     {c.periodFrom && <span className="block text-xs text-ink-500">{day(c.periodFrom)} to {day(c.periodTo)}</span>}
@@ -146,7 +147,7 @@ export function CertificatesHistoryPage() {
                   </Td>
                   <Td className="whitespace-nowrap">{day(c.issuedOn)}</Td>
                   <Td>{c.issuedBy}</Td>
-                  <Td className="text-right">
+                  <Td align="right">
                     {!c.cancelled && (
                       <span className="inline-flex gap-1">
                         <Button size="sm" variant="secondary" aria-label={`Reprint ${c.serial}`}
@@ -188,6 +189,7 @@ export function CertificatesHistoryPage() {
             placeholder="Printed with the wrong name" className={cn(fieldStyles, 'mt-1')} />
         </label>
       </Modal>
+      <CertificatePreview file={preview} onClose={() => setPreview(null)} />
     </PageContainer>
   )
 }

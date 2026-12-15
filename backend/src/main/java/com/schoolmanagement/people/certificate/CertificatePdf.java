@@ -19,21 +19,23 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
  * A student's certificate (owner, 2026-12-13, step C2; design 2026-12-14; wording 2026-12-15): A4 landscape in deep blue
  * and gold, our own drawing. One layout for every award: the school's name and logo (filled in by itself), the title
- * "Certificate of …", "This is to certify that", the student and their class, one short line saying what it is for,
- * then the principal's signature line, the date of issue and the serial. One page per certificate.
- * Kannada and Devanagari names are shaped by {@link PdfText}. Never a QR code, a barcode or a badge word.
+ * "Certificate of …", "This is to certify that", the student, their class and school year, one short line saying what it
+ * is for and the school's words of congratulation, then the class teacher's and the principal's signature lines, the
+ * date of issue and the serial; the same gold "AWARD" badge on every award (owner, 2026-12-16). One page each.
+ * Kannada and Devanagari names are shaped by {@link PdfText}. Never a QR code or a barcode.
  */
 final class CertificatePdf {
 
     /** One certificate as printed. */
     record Printed(String serial, LocalDate issuedOn, String issuedBy, String studentName, String className,
                    CertificateKind kind, String title, String reason, LocalDate periodFrom, LocalDate periodTo,
-                   String yearName) {
+                   String yearName, String academicYear) {
 
         /** "Certificate of …": the same for every award, and the same on a reprint. */
         String heading() {
@@ -74,6 +76,7 @@ final class CertificatePdf {
                     content.addRect(0, 0, WIDTH, HEIGHT);
                     content.fill();
                     shapes(content);
+                    badge(sans, content, c.issuedOn().getYear());
                     one(sans, serif, content, school, images, c, sign);
                 }
             }
@@ -117,40 +120,59 @@ final class CertificatePdf {
             sans.draw(content, line, middle - sans.width(line, address.size(), false) / 2, ly - 2, address.size(), false, MUTED);
         }
 
-        // The title: "CERTIFICATE", then "of …" on one line that never breaks.
-        y = HEIGHT - 150;
+        // The title: "CERTIFICATE", then "of …" on one line that never breaks, and a gold ornament.
+        y = HEIGHT - 145;
         spaced(serif, content, "CERTIFICATE", y, 46, GOLD, 0.05f);
-        y -= 34;
+        y -= 32;
         String of = c.heading().substring("Certificate ".length());
-        float ofSize = fit(serif, of, 470, 22, 14, false);
-        centred(serif, content, of, y, ofSize, false, GOLD_DARK);
-        y -= 40;
+        centred(serif, content, of, y, fit(serif, of, 450, 22, 14, false), false, GOLD_DARK);
+        ornament(content, y - 16);
+        y -= 46;
         centred(sans, content, "This is to certify that", y, 11, false, NAVY);
 
-        // The student and their class.
-        y -= 46;
-        PdfText.Lines student = serif.layout(c.studentName(), 460, 34, 18, true, 2);
+        // The student, their class and the school year.
+        y -= 42;
+        PdfText.Lines student = serif.layout(c.studentName(), 460, 32, 18, true, 2);
         for (String line : student.lines()) {
             centred(serif, content, line, y, student.size(), true, NAVY);
             y -= student.size() + 4;
         }
         rule(content, CX - 170, CX + 170, y + student.size() - 10, GOLD, 1.1f);
+        List<String> about = new ArrayList<>();
         if (c.className() != null) {
-            y -= 18;
-            String cls = "of " + c.className();
+            about.add("of " + c.className());
+        }
+        if (c.academicYear() != null) {
+            about.add("Academic year " + c.academicYear());
+        }
+        if (!about.isEmpty()) {
+            y -= 16;
+            String cls = String.join("   ·   ", about);
             centred(sans, content, cls, y, fit(sans, cls, 460, 12, 9, false), false, NAVY);
         }
 
-        // One short line: what it is for.
-        y -= 30;
+        // What it is for, then the school's words, the same for every award.
+        y -= 28;
         String why = c.reason() != null ? c.reason() : forWhat(c);
-        centred(sans, content, why, y, fit(sans, why, 480, 11.5f, 8, false), false, MUTED);
+        centred(serif, content, why, y, fit(serif, why, 480, 13, 8.5f, false), false, NAVY);
+        y -= 24;
+        for (String line : CLOSING) {
+            centred(sans, content, line, y, 10, false, MUTED);
+            y -= 14;
+        }
 
-        // The principal, the date and the serial.
+        // The class teacher, the date and the principal.
         float base = 118;
-        float column = 150;
-        float signX = CX - 165 - column / 2;
-        float dateX = CX + 165 - column / 2;
+        float column = 130;
+        float teacherX = CX - 190 - column / 2;
+        float dateX = CX - column / 2;
+        float signX = CX + 190 - column / 2;
+        rule(content, teacherX, teacherX + column, base, NAVY, 0.7f);
+        label(sans, content, "Class Teacher", teacherX, column, base - 14);
+        String day = DAY.format(c.issuedOn());
+        serif.draw(content, day, dateX + (column - serif.width(day, 14, false)) / 2, base + 7, 14, false, NAVY);
+        rule(content, dateX, dateX + column, base, NAVY, 0.7f);
+        label(sans, content, "Date of issue", dateX, column, base - 14);
         if (sign != null) {
             float h = 38;
             float w = Math.min(column, h * sign.getWidth() / (float) sign.getHeight());
@@ -158,12 +180,103 @@ final class CertificatePdf {
         }
         rule(content, signX, signX + column, base, NAVY, 0.7f);
         label(sans, content, "Principal", signX, column, base - 14);
-        String day = DAY.format(c.issuedOn());
-        serif.draw(content, day, dateX + (column - serif.width(day, 15, false)) / 2, base + 7, 15, false, NAVY);
-        rule(content, dateX, dateX + column, base, NAVY, 0.7f);
-        label(sans, content, "Date of issue", dateX, column, base - 14);
-        String ref = "Ref. No.: " + c.serial();
-        centred(sans, content, ref, 70, 8.5f, false, MUTED);
+        centred(sans, content, "Ref. No.: " + c.serial(), 72, 8.5f, false, MUTED);
+    }
+
+    /** The school's words under the reason, the same on every certificate. */
+    private static final String[] CLOSING = {
+            "In recognition of the dedication, discipline and good conduct shown, this certificate is presented",
+            "with our warm congratulations and best wishes for continued success.",
+    };
+
+    /** Two short gold lines with a small diamond between them, under the title. */
+    private static void ornament(PDPageContentStream content, float y) throws IOException {
+        rule(content, CX - 80, CX - 10, y, GOLD, 0.9f);
+        rule(content, CX + 10, CX + 80, y, GOLD, 0.9f);
+        content.setNonStrokingColor(GOLD);
+        content.moveTo(CX, y + 4);
+        content.lineTo(CX + 4, y);
+        content.lineTo(CX, y - 4);
+        content.lineTo(CX - 4, y);
+        content.closePath();
+        content.fill();
+    }
+
+    /**
+     * A gold rosette at the top right with stars, "AWARD" and the year of issue in a deep blue middle (owner,
+     * 2026-12-16: keep the badge). The same badge on every award; drawn, never a picture, a QR code or a barcode.
+     */
+    private static void badge(PdfText text, PDPageContentStream content, int year) throws IOException {
+        float cx = WIDTH - 100;
+        float cy = HEIGHT - 100;
+        float r = 46;
+        content.setNonStrokingColor(GOLD);
+        int steps = 180;
+        for (int i = 0; i <= steps; i++) {
+            double a = 2 * Math.PI * i / steps;
+            float rr = (float) (r + 3.2 * Math.cos(18 * a));
+            float x = cx + rr * (float) Math.cos(a);
+            float y = cy + rr * (float) Math.sin(a);
+            if (i == 0) {
+                content.moveTo(x, y);
+            } else {
+                content.lineTo(x, y);
+            }
+        }
+        content.closePath();
+        content.fill();
+        content.setNonStrokingColor(GOLD_LIGHT);
+        disc(content, cx, cy, r - 7);
+        content.setNonStrokingColor(NAVY);
+        disc(content, cx, cy, r - 10);
+        content.setStrokingColor(GOLD);
+        content.setLineWidth(0.8f);
+        circle(content, cx, cy, r - 14);
+        for (int i = -1; i <= 1; i++) {
+            star(content, cx + i * 9, cy + 18 - Math.abs(i) * 1.5f, 3.4f);
+        }
+        float w = text.width("AWARD", 12, true);
+        text.draw(content, "AWARD", cx - w / 2, cy - 3, 12, true, Color.WHITE);
+        rule(content, cx - 18, cx + 18, cy - 8, GOLD, 0.6f);
+        String y = String.valueOf(year);
+        text.draw(content, y, cx - text.width(y, 9, false) / 2, cy - 20, 9, false, GOLD_LIGHT);
+    }
+
+    private static void star(PDPageContentStream content, float cx, float cy, float r) throws IOException {
+        content.setNonStrokingColor(GOLD_LIGHT);
+        for (int i = 0; i < 10; i++) {
+            double a = Math.PI / 2 + i * Math.PI / 5;
+            float rr = i % 2 == 0 ? r : r * 0.45f;
+            float x = cx + rr * (float) Math.cos(a);
+            float y = cy + rr * (float) Math.sin(a);
+            if (i == 0) {
+                content.moveTo(x, y);
+            } else {
+                content.lineTo(x, y);
+            }
+        }
+        content.closePath();
+        content.fill();
+    }
+
+    private static void disc(PDPageContentStream content, float cx, float cy, float r) throws IOException {
+        path(content, cx, cy, r);
+        content.fill();
+    }
+
+    private static void circle(PDPageContentStream content, float cx, float cy, float r) throws IOException {
+        path(content, cx, cy, r);
+        content.stroke();
+    }
+
+    private static void path(PDPageContentStream content, float cx, float cy, float r) throws IOException {
+        float k = 0.5523f * r;
+        content.moveTo(cx + r, cy);
+        content.curveTo(cx + r, cy + k, cx + k, cy + r, cx, cy + r);
+        content.curveTo(cx - k, cy + r, cx - r, cy + k, cx - r, cy);
+        content.curveTo(cx - r, cy - k, cx - k, cy - r, cx, cy - r);
+        content.curveTo(cx + k, cy - r, cx + r, cy - k, cx + r, cy);
+        content.closePath();
     }
 
     /** The size at which the words fit on one line: the size asked for, or smaller down to the least. */

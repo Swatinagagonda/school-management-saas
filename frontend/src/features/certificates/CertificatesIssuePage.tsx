@@ -3,9 +3,9 @@ import { Award as AwardIcon, CheckCircle2, Printer } from 'lucide-react'
 import { useId, useState } from 'react'
 import { fetchSections } from '@/api/endpoints/academics'
 import {
-  certificateTitle, downloadCertificates, fetchAttendanceCheck, fetchCertificateExams, fetchMostImproved, fetchToppers,
+  certificateTitle, fetchCertificatesPdf, fetchAttendanceCheck, fetchCertificateExams, fetchMostImproved, fetchToppers,
   issueCertificates, KIND_LABELS, MAX_AWARD_NAME, MAX_LINE,
-  type AttendanceRow, type Award, type Certificate, type CertificateKind, type SuggestionRow,
+  type AttendanceRow, type Award, type Certificate, type CertificateFile, type CertificateKind, type SuggestionRow,
 } from '@/api/endpoints/certificates'
 import { fetchStudents } from '@/api/endpoints/students'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
@@ -19,6 +19,7 @@ import { EmptyState, Skeleton } from '@/components/ui/States'
 import { useToast } from '@/components/ui/ToastProvider'
 import { errorText } from '@/features/students/useStudentPdfs'
 import { cn } from '@/lib/cn'
+import { CertificatePreview } from './CertificatePreview'
 
 /** The awards offered here; 100% Attendance is found from the attendance records (step C3). */
 const AWARDS: { kind: CertificateKind; note: string }[] = [
@@ -102,6 +103,7 @@ export function CertificatesIssuePage() {
   const [reviewing, setReviewing] = useState(false)
   const [done, setDone] = useState<Certificate[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [preview, setPreview] = useState<CertificateFile | null>(null)
   const [examIds, setExamIds] = useState<string[]>([])
 
   const sections = useQuery({ queryKey: ['sections'], queryFn: fetchSections })
@@ -190,7 +192,8 @@ export function CertificatesIssuePage() {
     onError: (err) => { setReviewing(false); setError(errorText(err, 'Nothing was issued.')) },
   })
   const print = useMutation({
-    mutationFn: (certs: Certificate[]) => downloadCertificates(certs.map((c) => c.id)),
+    mutationFn: (certs: Certificate[]) => fetchCertificatesPdf(certs.map((c) => c.id)),
+    onSuccess: (file) => setPreview(file),
     onError: (err) => setError(errorText(err, 'The certificates could not be printed.')),
   })
 
@@ -229,6 +232,7 @@ export function CertificatesIssuePage() {
             </div>
           </CardBody>
         </Card>
+        <CertificatePreview file={preview} onClose={() => setPreview(null)} />
       </PageContainer>
     )
   }

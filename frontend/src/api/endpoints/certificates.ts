@@ -139,7 +139,11 @@ export async function cancelCertificate(id: string, reason: string): Promise<Cer
 }
 
 /** The certificates as printed, one page each, saved straight away: a reprint is the same certificate. */
-export async function downloadCertificates(ids: string[]): Promise<void> {
+/** A certificate PDF and the name to save it under. */
+export interface CertificateFile { blob: Blob; fileName: string }
+
+/** The certificates as one PDF (one page each), to view, print or save. */
+export async function fetchCertificatesPdf(ids: string[]): Promise<CertificateFile> {
   const path = ids.length === 1 ? `${BASE}/${encodeURIComponent(ids[0]!)}/pdf` : `${BASE}/pdf`
   const response = await apiClient.get<Blob>(path, {
     responseType: 'blob',
@@ -148,8 +152,14 @@ export async function downloadCertificates(ids: string[]): Promise<void> {
   })
   const fallback = ids.length === 1 ? 'Certificate.pdf' : `Certificates-${ids.length}.pdf`
   const disposition: unknown = response.headers['content-disposition']
-  saveBlob(response.data, typeof disposition === 'string' && disposition.includes('filename=')
-    ? filenameFrom(disposition, fallback) : fallback)
+  const fileName = typeof disposition === 'string' && disposition.includes('filename=')
+    ? filenameFrom(disposition, fallback) : fallback
+  return { blob: new Blob([response.data], { type: 'application/pdf' }), fileName }
+}
+
+export async function downloadCertificates(ids: string[]): Promise<void> {
+  const file = await fetchCertificatesPdf(ids)
+  saveBlob(file.blob, file.fileName)
 }
 
 /** 100% Attendance for a class and period, from the attendance records. Read only: nothing is ticked or issued. */

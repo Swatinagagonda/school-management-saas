@@ -259,7 +259,8 @@ public class CertificateService {
             }
             printed.add(new CertificatePdf.Printed(c.getSerial(), c.getIssuedOn(), c.getIssuedBy(), c.getStudentName(),
                     c.getClassName(), c.getKind(), c.getTitle(), c.getReason(), c.getPeriodFrom(), c.getPeriodTo(),
-                    yearName(years, c.getPeriodFrom(), c.getPeriodTo())));
+                    yearName(years, c.getPeriodFrom(), c.getPeriodTo()),
+                    yearOf(years, c.getPeriodTo() != null ? c.getPeriodTo() : c.getIssuedOn())));
         }
         // The principal's signature from the school's profile, when there is one.
         byte[] signature = schools.findById(schoolId).map(School::getSignatureUrl)
@@ -339,6 +340,12 @@ public class CertificateService {
             return null;
         }
         return years.stream().filter(y -> from.equals(y.getStartDate()) && to.equals(y.getEndDate()))
+                .map(AcademicSession::getName).findFirst().orElse(null);
+    }
+
+    /** The school year a day falls in, by name ("2026-27"), for the line under the student's name. */
+    private static String yearOf(List<AcademicSession> years, LocalDate day) {
+        return years.stream().filter(y -> !day.isBefore(y.getStartDate()) && !day.isAfter(y.getEndDate()))
                 .map(AcademicSession::getName).findFirst().orElse(null);
     }
 
