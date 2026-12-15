@@ -279,6 +279,8 @@ class RoleBoundaryTest {
             // (the teachers') and the other roles' dashboard parts.
             "PRINCIPAL", Set.of(
                     "academics:manage", "academics:read", "ai:configure", "attendance:mark", "attendance:read",
+                    // Student certificates (owner, 2026-12-13, V81): the principal issues and reprints them.
+                    "certificate:issue", "certificate:read",
                     "dashboard:finance", "dashboard:principal", "enquiry:manage", "enquiry:read", "exam:manage",
                     "expense:manage", "fee:collect", "fee:generate", "fee:manage", "fee:reverse",
                     "fee:waive", "id_card:bulk", "id_card:design", "invoice:read", "invoice:void",
