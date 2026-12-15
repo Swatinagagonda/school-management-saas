@@ -257,7 +257,114 @@ class CertificateTest {
         assertThat(history(principalA, "?q=science fair").get("totalElements").asInt()).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("printed as issued: letterhead words, the student, the award, the serial and date; several in one file; cancelled never")
+    void pdf() throws Exception {
+        JsonNode issued = json.readTree(issue(principalA, award(asha, "ATTENDANCE_100", null, "2026-06-01", "2026-06-30"),
+                award(ravi, "CUSTOM", "Best Science Project", null, null)).getContentAsString());
+        String first = issued.get(0).get("id").asText();
+        String second = issued.get(1).get("id").asText();
+
+        MockHttpServletResponse one = send(principalA, get(CERTS + "/" + first + "/pdf"));
+        assertThat(one.getStatus()).isEqualTo(200);
+        assertThat(one.getContentType()).isEqualTo("application/pdf");
+        assertThat(one.getHeader(HttpHeaders.CONTENT_DISPOSITION)).contains("Certificate-CERT-" + YEAR + "-0001.pdf");
+        String text = pdfText(one.getContentAsByteArray());
+        assertThat(text).contains("This is to certify that", "Asha", "Grade 5 – A", "100% Attendance",
+                "01-06-2026 to 30-06-2026", "CERT-" + YEAR + "-0001", "Principal");
+
+        MockHttpServletResponse both = send(principalA, get(CERTS + "/pdf?ids=" + first + "," + second));
+        assertThat(both.getStatus()).isEqualTo(200);
+        try (org.apache.pdfbox.pdmodel.PDDocument d = org.apache.pdfbox.Loader.loadPDF(both.getContentAsByteArray())) {
+            assertThat(d.getNumberOfPages()).isEqualTo(2);
+        }
+        assertThat(pdfText(both.getContentAsByteArray())).contains("Best Science Project", "Ravi");
+
+        // One layout for every award; the title is "Certificate of" and the award, and a reprint keeps it word for word.
+        assertThat(pdfTitle(one.getContentAsByteArray())).isEqualTo("Certificate of 100% Attendance");
+        assertThat(text).contains("of 100% Attendance", "for achieving 100% attendance from 01-06-2026 to 30-06-2026.")
+                .doesNotContain("AWARD", "Issued by");
+        MockHttpServletResponse again = send(principalA, get(CERTS + "/" + first + "/pdf"));
+        assertThat(pdfTitle(again.getContentAsByteArray())).isEqualTo("Certificate of 100% Attendance");
+        assertThat(pdfText(again.getContentAsByteArray())).isEqualTo(text);
+        assertThat(pdfTitle(send(principalA, get(CERTS + "/" + second + "/pdf")).getContentAsByteArray()))
+                .isEqualTo("Certificate of Best Science Project");
+
+        // Another school cannot print it; a cancelled one is never printed.
+        assertThat(send(principalB, get(CERTS + "/" + first + "/pdf")).getStatus()).isEqualTo(404);
+        body(principalA, post(CERTS + "/" + second + "/cancel").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"Wrong project\"}"));
+        MockHttpServletResponse cancelled = send(principalA, get(CERTS + "/" + second + "/pdf"));
+        assertThat(cancelled.getStatus()).isEqualTo(422);
+        assertThat(cancelled.getContentAsString()).contains("cancelled");
+    }
+
+    @Test
+    @DisplayName("names in Kannada and Hindi print, on a page with no image at all when there is no logo or signature (no QR, no barcode)")
+    void scriptsAndNoCodes() throws Exception {
+        CertificatePdf.Printed kannada = new CertificatePdf.Printed("CERT-2026-0007", LocalDate.of(2026, 12, 13), "Meena Rao",
+                "ಅನನ್ಯ ರಾವ್", "Grade 5 – A", CertificateKind.GOOD_CITIZENSHIP, "Good Citizenship", null, null, null, null);
+        CertificatePdf.Printed hindi = new CertificatePdf.Printed("CERT-2026-0008", LocalDate.of(2026, 12, 13), "Meena Rao",
+                "अनन्या शर्मा", "Grade 5 – B", CertificateKind.MOST_IMPROVED, "Most Improved Student", "For steady effort all term.",
+                null, null, null);
+        byte[] pdf = CertificatePdf.write(new com.schoolmanagement.common.pdf.PdfLetterhead.Head("Greenfield Public School",
+                "Mysuru", null, null, null, false, null), null, java.util.List.of(kannada, hindi));
+        try (org.apache.pdfbox.pdmodel.PDDocument d = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            assertThat(d.getNumberOfPages()).isEqualTo(2);
+            for (org.apache.pdfbox.pdmodel.PDPage page : d.getPages()) {
+                for (org.apache.pdfbox.cos.COSName name : page.getResources().getXObjectNames()) {
+                    assertThat(page.getResources().getXObject(name))
+                            .as("nothing drawn as a picture: no QR code, no barcode")
+                            .isNotInstanceOf(org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject.class);
+                }
+            }
+            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(d);
+            assertThat(text).contains("CERT-2026-0007", "CERT-2026-0008", "Good Citizenship", "For steady effort all term.");
+        }
+    }
+
     // =====================================================================
+
+    @Test
+    @DisplayName("the title: Certificate of Honour for Student of the Class; a custom name at most 40 letters, never \"Certificate of\" twice; the academic year by name")
+    void titles() throws Exception {
+        assertThat(CertificateKind.STUDENT_OF_CLASS.heading("Student of the Class")).isEqualTo("Certificate of Honour: Student of the Class");
+        assertThat(CertificateKind.ACADEMIC_EXCELLENCE.heading("Academic Excellence")).isEqualTo("Certificate of Academic Excellence");
+        assertThat(CertificateKind.MOST_IMPROVED.heading("Most Improved Student")).isEqualTo("Certificate of Most Improved Student");
+        assertThat(CertificateKind.GOOD_CITIZENSHIP.heading("Good Citizenship")).isEqualTo("Certificate of Good Citizenship");
+
+        MockHttpServletResponse tooLong = issue(principalA, award(asha, "CUSTOM", "x".repeat(41), null, null));
+        assertThat(tooLong.getStatus()).isEqualTo(422);
+        assertThat(tooLong.getContentAsString()).contains("40");
+        String longLine = "{\"studentId\":\"" + asha.uuid() + "\",\"kind\":\"GOOD_CITIZENSHIP\",\"reason\":\"" + "y".repeat(101) + "\"}";
+        assertThat(issue(principalA, longLine).getStatus()).isEqualTo(422);
+
+        // A last year that ended, so its whole period can be given; the line then names the year.
+        fixture.run(schoolA, () -> jdbc.update("""
+                INSERT INTO academic_sessions (uuid, school_id, name, start_date, end_date, is_current, created_at, updated_at)
+                VALUES (gen_random_uuid(), ?, '2024-25', DATE '2024-06-01', DATE '2025-03-31', FALSE, NOW(), NOW())""",
+                schoolA.id()));
+        JsonNode issued = json.readTree(issue(principalA,
+                award(asha, "CUSTOM", "Certificate of Science Fair", null, null),
+                award(ravi, "STUDENT_OF_CLASS", null, "2024-06-01", "2025-03-31")).getContentAsString());
+        assertThat(issued.get(0).get("title").asText()).isEqualTo("Science Fair");
+        MockHttpServletResponse star = send(principalA, get(CERTS + "/" + issued.get(1).get("id").asText() + "/pdf"));
+        assertThat(pdfTitle(star.getContentAsByteArray())).isEqualTo("Certificate of Honour: Student of the Class");
+        assertThat(pdfText(star.getContentAsByteArray()))
+                .contains("for being chosen Student of the Class during the academic year 2024-25.");
+    }
+
+    private String pdfTitle(byte[] pdf) throws Exception {
+        try (org.apache.pdfbox.pdmodel.PDDocument d = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            return d.getDocumentInformation().getTitle();
+        }
+    }
+
+    private String pdfText(byte[] pdf) throws Exception {
+        try (org.apache.pdfbox.pdmodel.PDDocument d = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            return new org.apache.pdfbox.text.PDFTextStripper().getText(d);
+        }
+    }
 
     private UUID campus(String name) {
         UUID id = UUID.randomUUID();
