@@ -3,8 +3,9 @@ import { Award as AwardIcon, CheckCircle2, Printer } from 'lucide-react'
 import { useId, useState } from 'react'
 import { fetchSections } from '@/api/endpoints/academics'
 import {
-  certificateTitle, downloadCertificates, fetchAttendanceCheck, issueCertificates, KIND_LABELS, MAX_AWARD_NAME, MAX_LINE,
-  type AttendanceRow, type Award, type Certificate, type CertificateKind,
+  certificateTitle, downloadCertificates, fetchAttendanceCheck, fetchCertificateExams, fetchMostImproved, fetchToppers,
+  issueCertificates, KIND_LABELS, MAX_AWARD_NAME, MAX_LINE,
+  type AttendanceRow, type Award, type Certificate, type CertificateKind, type SuggestionRow,
 } from '@/api/endpoints/certificates'
 import { fetchStudents } from '@/api/endpoints/students'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
@@ -23,17 +24,44 @@ import { cn } from '@/lib/cn'
 const AWARDS: { kind: CertificateKind; note: string }[] = [
   { kind: 'ATTENDANCE_100', note: 'Present or late on every day the register was marked. Found from the register; you tick and confirm.' },
   { kind: 'STUDENT_OF_CLASS', note: 'Chosen by the school for the term or the year.' },
-  { kind: 'ACADEMIC_EXCELLENCE', note: 'For excellence in studies.' },
-  { kind: 'MOST_IMPROVED', note: 'For the most improvement in studies and conduct.' },
+  { kind: 'ACADEMIC_EXCELLENCE', note: 'For excellence in studies. Pick exams to see who is first in class.' },
+  { kind: 'MOST_IMPROVED', note: 'For the most improvement in studies and conduct. Pick two exams to see the biggest rise.' },
   { kind: 'GOOD_CITIZENSHIP', note: 'For kindness, responsibility and respect for others.' },
   { kind: 'CUSTOM', note: 'Name the award yourself, for example "Best Science Project".' },
 ]
 
-interface Person { id: string; fullName: string; admissionNumber: string; row?: AttendanceRow }
+/** One student as listed: whether they can be ticked, what the register or the results show, and a suggested line. */
+interface Person {
+  id: string
+  fullName: string
+  admissionNumber: string
+  tickable: boolean
+  status?: { text: string; tone: BadgeTone }
+  line?: string
+}
 
-/** For 100% Attendance only a student the register shows at 100% can be ticked; for other awards, anyone listed. */
-function canTick(p: Person): boolean {
-  return !p.row || p.row.standing === 'FULL'
+/** The awards that can be taken from exam results (step C4); Student of the Class only shows them as a hint. */
+const FROM_EXAMS: CertificateKind[] = ['ACADEMIC_EXCELLENCE', 'STUDENT_OF_CLASS', 'MOST_IMPROVED']
+
+/** A date as dd-mm-yyyy, as on the certificate. */
+function day(iso: string): string {
+  const [y, m, d] = iso.split('-')
+  return `${d}-${m}-${y}`
+}
+
+/** What the exam results show for one student, in plain words. */
+function examStatus(r: SuggestionRow, kind: CertificateKind, tied: boolean): { text: string; tone: BadgeTone } {
+  if (r.standing === 'INCOMPLETE') return { text: kind === 'MOST_IMPROVED' ? 'Not complete in both exams' : 'Incomplete result', tone: 'neutral' }
+  if (r.standing === 'ALREADY_HAS') return { text: 'Already has it', tone: 'info' }
+  if (kind === 'MOST_IMPROVED') {
+    const change = `${r.before}% → ${r.percentage}%`
+    return r.standing === 'SUGGESTED'
+      ? { text: `${tied ? 'Most improved (tied)' : 'Most improved'} · ${change}`, tone: 'success' }
+      : { text: change, tone: 'neutral' }
+  }
+  return r.standing === 'SUGGESTED'
+    ? { text: `${tied ? 'First in class (tied)' : 'First in class'} · ${r.percentage}%`, tone: 'success' }
+    : { text: `Rank ${r.rank} · ${r.percentage}%`, tone: 'neutral' }
 }
 
 /** What the register shows for one student, in plain words. */
@@ -74,6 +102,7 @@ export function CertificatesIssuePage() {
   const [reviewing, setReviewing] = useState(false)
   const [done, setDone] = useState<Certificate[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [examIds, setExamIds] = useState<string[]>([])
 
   const sections = useQuery({ queryKey: ['sections'], queryFn: fetchSections })
   const attendanceMode = kind === 'ATTENDANCE_100'
@@ -88,19 +117,56 @@ export function CertificatesIssuePage() {
     queryFn: () => fetchAttendanceCheck(sectionId, from, to),
     enabled: attendanceMode && Boolean(sectionId) && periodOk,
   })
-  // The people listed: the class's students, or for 100% Attendance the class as the register shows it.
+  // Exam results (step C4): the published exams, then the toppers or the most improved.
+  const usesExams = FROM_EXAMS.includes(kind)
+  const exams = useQuery({
+    queryKey: ['certificates', 'exams', sectionId],
+    queryFn: () => fetchCertificateExams(sectionId),
+    enabled: usesExams && Boolean(sectionId),
+  })
+  const examsReady = kind === 'MOST_IMPROVED' ? examIds.length === 2 : usesExams && examIds.length > 0
+  const suggestions = useQuery({
+    queryKey: ['certificates', 'suggestions', kind === 'MOST_IMPROVED' ? 'improved' : 'toppers', sectionId, examIds],
+    queryFn: () => (kind === 'MOST_IMPROVED'
+      ? fetchMostImproved(sectionId, examIds[0] ?? '', examIds[1] ?? '')
+      : fetchToppers(sectionId, examIds)),
+    enabled: Boolean(sectionId) && examsReady,
+  })
+  // Academic Excellence and Most Improved, once exams are picked, list the class as the results show it.
+  const examMode = examsReady && kind !== 'STUDENT_OF_CLASS'
+  const sugRows = suggestions.data?.students ?? []
+  const tiedFirst = sugRows.filter((r) => r.standing === 'SUGGESTED' || (kind !== 'MOST_IMPROVED' && r.rank === 1)).length > 1
+  const firstInClass = new Set(kind === 'STUDENT_OF_CLASS' ? sugRows.filter((r) => r.rank === 1).map((r) => r.studentId) : [])
+
+  // The people listed: the class's students, the class as the register shows it, or as the results show it.
   const people: Person[] = attendanceMode
-    ? (check.data?.students ?? []).map((r) => ({ id: r.studentId, fullName: r.studentName, admissionNumber: r.admissionNumber, row: r }))
-    : (students.data?.content ?? []).map((s) => ({ id: s.id, fullName: s.fullName, admissionNumber: s.admissionNumber }))
-  const tickable = people.filter(canTick)
+    ? (check.data?.students ?? []).map((r) => ({
+        id: r.studentId, fullName: r.studentName, admissionNumber: r.admissionNumber,
+        tickable: r.standing === 'FULL', status: standing(r, check.data?.markedDays ?? 0),
+      }))
+    : examMode
+      ? sugRows.map((r) => ({
+          id: r.studentId, fullName: r.studentName, admissionNumber: r.admissionNumber,
+          tickable: r.standing === 'SUGGESTED', status: examStatus(r, kind, tiedFirst), line: r.line ?? undefined,
+        }))
+      : (students.data?.content ?? []).map((s) => ({
+          id: s.id, fullName: s.fullName, admissionNumber: s.admissionNumber, tickable: true,
+          status: firstInClass.has(s.id) ? { text: 'First in class in these exams', tone: 'brand' as BadgeTone } : undefined,
+        }))
+  const tickable = people.filter((p) => p.tickable)
   const chosen = tickable.filter((p) => picked.has(p.id))
-  const loading = attendanceMode ? check.isFetching && !check.data : Boolean(sectionId) && students.isPending
-  const loadError = attendanceMode ? check.error : students.error
-  const loaded = attendanceMode ? Boolean(check.data) : Boolean(students.data)
+  const lineFor = (p: Person) => own[p.id] ?? p.line ?? ''
+  const loading = attendanceMode ? check.isFetching && !check.data
+    : examMode ? suggestions.isFetching && !suggestions.data : Boolean(sectionId) && students.isPending
+  const loadError = attendanceMode ? check.error : examMode ? suggestions.error : students.error
+  const loaded = attendanceMode ? Boolean(check.data) : examMode ? Boolean(suggestions.data) : Boolean(students.data)
+  const periodFrom = examMode ? suggestions.data?.from : from || undefined
+  const periodTo = examMode ? suggestions.data?.to : to || undefined
   const award = kind === 'CUSTOM' ? title.trim() : KIND_LABELS[kind]
   const heading = award ? certificateTitle(kind, award) : ''
   const periodHalf = Boolean(from) !== Boolean(to)
-  const ready = chosen.length > 0 && award.length > 0 && !periodHalf && (!from || !to || to >= from)
+  const ready = chosen.length > 0 && award.length > 0
+    && (examMode ? Boolean(suggestions.data) : !periodHalf && (!from || !to || to >= from))
     && (!attendanceMode || periodOk)
 
   const issue = useMutation({
@@ -108,9 +174,10 @@ export function CertificatesIssuePage() {
       studentId: s.id,
       kind,
       title: kind === 'CUSTOM' ? title.trim() : undefined,
-      reason: (own[s.id] ?? '').trim() || reason.trim() || undefined,
-      periodFrom: from || undefined,
-      periodTo: to || undefined,
+      reason: lineFor(s).trim() || reason.trim() || undefined,
+      periodFrom,
+      periodTo,
+      examIds: examMode ? examIds : undefined,
     }))),
     onSuccess: (issued) => {
       setReviewing(false)
@@ -177,7 +244,7 @@ export function CertificatesIssuePage() {
             <div role="radiogroup" aria-label="Award" className="space-y-2">
               {AWARDS.map((a) => (
                 <button key={a.kind} type="button" role="radio" aria-checked={kind === a.kind}
-                  onClick={() => { setKind(a.kind); setPicked(new Set()); setOwn({}) }}
+                  onClick={() => { setKind(a.kind); setPicked(new Set()); setOwn({}); setExamIds([]) }}
                   className={cn('flex w-full items-start gap-3 rounded-lg border px-3 py-2 text-left',
                     kind === a.kind ? 'border-brand-500 bg-brand-50' : 'border-ink-200 hover:bg-ink-50')}>
                   <AwardIcon className={cn('mt-0.5 size-4 shrink-0', kind === a.kind ? 'text-brand-600' : 'text-ink-400')} aria-hidden="true" />
@@ -201,6 +268,11 @@ export function CertificatesIssuePage() {
                 Title on the certificate: <span className="font-semibold text-ink-900">{heading}</span>
               </p>
             )}
+            {examMode ? (
+              <p className="text-sm text-ink-700">
+                Period: <span className="font-medium text-ink-900">{suggestions.data ? `${day(suggestions.data.from)} to ${day(suggestions.data.to)}` : '…'}</span> (the exams' own dates)
+              </p>
+            ) : (
             <fieldset>
               <legend className="text-sm font-medium text-ink-800">{attendanceMode ? 'For the period' : 'For a period (if you like)'}</legend>
               <div className="mt-1 grid grid-cols-2 gap-2">
@@ -213,6 +285,7 @@ export function CertificatesIssuePage() {
               </div>
               {periodHalf && <p className="mt-1 text-xs text-danger-600">Give both dates, or neither.</p>}
             </fieldset>
+            )}
             <label htmlFor={ids.reason} className="block text-sm font-medium text-ink-800">
               One short line for every certificate (if you like)
               <textarea id={ids.reason} value={reason} maxLength={MAX_LINE} rows={2} onChange={(e) => setReason(e.target.value)}
@@ -227,11 +300,35 @@ export function CertificatesIssuePage() {
             <label htmlFor={ids.section} className="block max-w-sm text-sm font-medium text-ink-800">
               Class and section
               <select id={ids.section} value={sectionId} className={cn(fieldStyles, 'mt-1')}
-                onChange={(e) => { setSectionId(e.target.value); setPicked(new Set()); setOwn({}) }}>
+                onChange={(e) => { setSectionId(e.target.value); setPicked(new Set()); setOwn({}); setExamIds([]) }}>
                 <option value="">Choose…</option>
                 {(sections.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.displayName}</option>)}
               </select>
             </label>
+            {usesExams && sectionId && exams.data && (
+              <fieldset className="rounded-lg border border-ink-200 px-3 py-2">
+                <legend className="px-1 text-sm font-medium text-ink-800">
+                  {kind === 'MOST_IMPROVED' ? 'Compare two published exams' : kind === 'STUDENT_OF_CLASS'
+                    ? 'Exams to show who is first in class (a hint only)' : 'Published exams (several are combined by weightage)'}
+                </legend>
+                {exams.data.length === 0 && <p className="text-sm text-ink-600">No published exams for this class this year.</p>}
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  {exams.data.map((x) => {
+                    const on = examIds.includes(x.id)
+                    const full = kind === 'MOST_IMPROVED' && examIds.length >= 2 && !on
+                    return (
+                      <label key={x.id} className={cn('flex items-center gap-2 text-sm', full && 'text-ink-400')}>
+                        <input type="checkbox" checked={on} disabled={full}
+                          onChange={() => { setPicked(new Set()); setOwn({}); setExamIds((now) => (on ? now.filter((i) => i !== x.id) : [...now, x.id])) }} />
+                        {x.name}
+                        <span className="text-xs text-ink-500">{x.weightage}%</span>
+                      </label>
+                    )
+                  })}
+                </div>
+              </fieldset>
+            )}
+            {usesExams && sectionId && exams.isError && <Alert tone="danger">{errorText(exams.error, 'The exams could not be loaded.')}</Alert>}
             {attendanceMode && sectionId && !periodOk && (
               <Alert tone="info">Give both dates of the period; the students with 100% attendance are then found from the register.</Alert>
             )}
@@ -262,8 +359,8 @@ export function CertificatesIssuePage() {
                 </div>
                 <ul className="max-h-[28rem] divide-y divide-ink-100 overflow-y-auto rounded-lg border border-ink-200" aria-label="Students">
                   {people.map((p) => {
-                    const ok = canTick(p)
-                    const status = p.row ? standing(p.row, check.data?.markedDays ?? 0) : null
+                    const ok = p.tickable
+                    const status = p.status
                     return (
                       <li key={p.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
                         <label className={cn('flex min-w-48 flex-1 items-center gap-2 text-sm', !ok && 'text-ink-500')}>
@@ -273,7 +370,7 @@ export function CertificatesIssuePage() {
                         </label>
                         {status && <Badge tone={status.tone}>{status.text}</Badge>}
                         {ok && picked.has(p.id) && (
-                          <input aria-label={`Own line for ${p.fullName}`} value={own[p.id] ?? ''} maxLength={MAX_LINE}
+                          <input aria-label={`Own line for ${p.fullName}`} value={lineFor(p)} maxLength={MAX_LINE}
                             placeholder={reason.trim() ? 'Same line as above' : 'Own line (if you like)'}
                             onChange={(e) => setOwn((o) => ({ ...o, [p.id]: e.target.value }))}
                             className={cn(fieldStyles, 'h-9 max-w-xs flex-1 text-sm')} />
@@ -295,7 +392,7 @@ export function CertificatesIssuePage() {
 
       <Modal open={reviewing} onClose={() => setReviewing(false)} size="md"
         title={`Issue ${chosen.length} ${chosen.length === 1 ? 'certificate' : 'certificates'}?`}
-        description={`${heading}${from && to ? `, ${from} to ${to}` : ''}. Each gets its own serial number; check the names before you confirm.`}
+        description={`${heading}${periodFrom && periodTo ? `, ${day(periodFrom)} to ${day(periodTo)}` : ''}. Each gets its own serial number; check the names before you confirm.`}
         footer={(
           <>
             <Button variant="secondary" onClick={() => setReviewing(false)}>Go back</Button>
@@ -308,8 +405,8 @@ export function CertificatesIssuePage() {
           {chosen.map((s) => (
             <li key={s.id} className="px-3 py-2 text-sm">
               <span className="font-medium text-ink-900">{s.fullName}</span>
-              {((own[s.id] ?? '').trim() || reason.trim()) && (
-                <span className="block text-xs text-ink-600">{(own[s.id] ?? '').trim() || reason.trim()}</span>
+              {(lineFor(s).trim() || reason.trim()) && (
+                <span className="block text-xs text-ink-600">{lineFor(s).trim() || reason.trim()}</span>
               )}
             </li>
           ))}

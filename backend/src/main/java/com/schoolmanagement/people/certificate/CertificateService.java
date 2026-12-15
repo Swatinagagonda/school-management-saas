@@ -54,9 +54,12 @@ public class CertificateService {
     /** The one short line on a certificate saying what it is for. */
     public static final int MAX_LINE = 100;
 
-    /** One award to issue, as the office confirmed it. */
+    /**
+     * One award to issue, as the office confirmed it. {@code examIds}: when Academic Excellence or Most Improved Student
+     * was taken from the exam results (step C4), the exams it was worked out from, so the issue can check it again.
+     */
     public record Award(UUID studentId, CertificateKind kind, String title, String reason, LocalDate periodFrom,
-                        LocalDate periodTo) {
+                        LocalDate periodTo, List<UUID> examIds) {
     }
 
     /** A certificate as the history shows it. */
@@ -79,6 +82,7 @@ public class CertificateService {
     private final FileStorage files;
     private final AcademicSessionRepository sessions;
     private final AttendanceAwardService attendanceAwards;
+    private final ExamAwardService examAwards;
 
     /** A PDF and the name to save it under. */
     public record CertificateFile(String fileName, byte[] pdf) {
@@ -88,7 +92,8 @@ public class CertificateService {
                               EnrollmentRepository enrollments, UserRepository users, CurrentUser currentUser,
                               SchoolClock clock, AuditLogService audit, JdbcTemplate jdbc,
                               PrintLetterheadService letterheads, SchoolRepository schools, FileStorage files,
-                              AcademicSessionRepository sessions, AttendanceAwardService attendanceAwards) {
+                              AcademicSessionRepository sessions, AttendanceAwardService attendanceAwards,
+                              ExamAwardService examAwards) {
         this.certificates = certificates;
         this.students = students;
         this.enrollments = enrollments;
@@ -102,6 +107,7 @@ public class CertificateService {
         this.files = files;
         this.sessions = sessions;
         this.attendanceAwards = attendanceAwards;
+        this.examAwards = examAwards;
     }
 
     /**
@@ -172,6 +178,7 @@ public class CertificateService {
                 }
             }
         }
+        checkExamSuggestions(ready.stream().map(r -> new Suggested(r.student(), r.award())).toList());
         Map<Long, String> classes = classNames(ready.stream().map(r -> r.student().getId()).toList());
         List<CertificateView> issued = new ArrayList<>();
         for (Ready r : ready) {
@@ -276,6 +283,54 @@ public class CertificateService {
                 ON CONFLICT (school_id, year) DO UPDATE SET last_number = certificate_counters.last_number + 1
                 RETURNING last_number""", Integer.class, TenantContext.require(), year);
         return "CERT-%d-%04d".formatted(year, n);
+    }
+
+    private record Suggested(Student student, Award award) {
+    }
+
+    /**
+     * An award taken from the exam results (step C4) is checked again here: the exams are published, the student is
+     * still first in class (or the most improved), and the period is the exams' own. All or none.
+     */
+    private void checkExamSuggestions(List<Suggested> all) {
+        List<Suggested> fromExams = all.stream()
+                .filter(s -> s.award().examIds() != null && !s.award().examIds().isEmpty()).toList();
+        if (fromExams.isEmpty()) {
+            return;
+        }
+        Map<Long, UUID> sectionOf = new java.util.HashMap<>();
+        for (Enrollment e : enrollments.findCurrentForStudents(fromExams.stream().map(s -> s.student().getId()).toList())) {
+            sectionOf.putIfAbsent(e.getStudent().getId(), e.getSection().getUuid());
+        }
+        Map<String, ExamAwardService.Suggestions> worked = new java.util.HashMap<>();
+        for (Suggested s : fromExams) {
+            CertificateKind kind = s.award().kind();
+            List<UUID> exams = s.award().examIds();
+            String name = s.student().fullName();
+            if (kind != CertificateKind.ACADEMIC_EXCELLENCE && kind != CertificateKind.MOST_IMPROVED) {
+                throw new BusinessRuleException("Only Academic Excellence and Most Improved Student come from exam results.");
+            }
+            if (kind == CertificateKind.MOST_IMPROVED && exams.size() != 2) {
+                throw new BusinessRuleException("Most Improved Student compares two exams.");
+            }
+            UUID section = sectionOf.get(s.student().getId());
+            if (section == null) {
+                throw new BusinessRuleException(name + " is not in a class this year.");
+            }
+            ExamAwardService.Suggestions found = worked.computeIfAbsent(kind + "|" + section + "|" + exams,
+                    k -> kind == CertificateKind.ACADEMIC_EXCELLENCE ? examAwards.toppers(section, exams)
+                            : examAwards.improvement(section, exams.get(0), exams.get(1)));
+            boolean suggested = found.students().stream().anyMatch(r -> r.studentId().equals(s.student().getUuid())
+                    && r.standing() == ExamAwardService.Standing.SUGGESTED);
+            if (!suggested) {
+                throw new BusinessRuleException(name + (kind == CertificateKind.ACADEMIC_EXCELLENCE
+                        ? " is not first in class" : " is not the most improved in class")
+                        + " in these published results. Nothing was issued.");
+            }
+            if (!found.from().equals(s.award().periodFrom()) || !found.to().equals(s.award().periodTo())) {
+                throw new BusinessRuleException("The period must be the exams' own dates. Nothing was issued.");
+            }
+        }
     }
 
     /** The academic year's name when the period is exactly that year, so the line reads "during the academic year …". */

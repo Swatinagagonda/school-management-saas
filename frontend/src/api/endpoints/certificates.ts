@@ -54,7 +54,29 @@ export interface Award {
   reason?: string
   periodFrom?: string
   periodTo?: string
+  /** When Academic Excellence or Most Improved was taken from the exam results: the exams, so the issue checks again. */
+  examIds?: string[]
 }
+
+/** A published exam the class sat this school year (step C4). */
+export interface ExamOption { id: string; name: string; startDate: string; endDate: string; weightage: string }
+
+/** Where a student stands in a suggestion from exam results; only SUGGESTED can be ticked. */
+export type SuggestionStanding = 'SUGGESTED' | 'NOT_SUGGESTED' | 'INCOMPLETE' | 'ALREADY_HAS'
+
+export interface SuggestionRow {
+  studentId: string
+  studentName: string
+  admissionNumber: string
+  percentage?: string | null
+  rank?: number | null
+  before?: string | null
+  rise?: string | null
+  standing: SuggestionStanding
+  line?: string | null
+}
+
+export interface Suggestions { className: string; exams: ExamOption[]; from: string; to: string; students: SuggestionRow[] }
 
 /** Where a student stands for 100% Attendance in a period (step C3); only FULL can be ticked. */
 export type AttendanceStanding = 'FULL' | 'NOT_FULL' | 'JOINED_LATER' | 'LEFT_EARLIER' | 'NEEDS_REVIEW' | 'ALREADY_HAS'
@@ -133,5 +155,23 @@ export async function downloadCertificates(ids: string[]): Promise<void> {
 /** 100% Attendance for a class and period, from the attendance records. Read only: nothing is ticked or issued. */
 export async function fetchAttendanceCheck(sectionId: string, from: string, to: string): Promise<AttendanceCheck> {
   const { data } = await apiClient.get<AttendanceCheck>(`${BASE}/attendance-check`, { params: { sectionId, from, to } })
+  return data
+}
+
+/** The published exams a class sat this school year. */
+export async function fetchCertificateExams(sectionId: string): Promise<ExamOption[]> {
+  const { data } = await apiClient.get<ExamOption[]>(`${BASE}/exams`, { params: { sectionId } })
+  return data
+}
+
+/** First in class on one published exam, or several combined by weightage. Read only. */
+export async function fetchToppers(sectionId: string, examIds: string[]): Promise<Suggestions> {
+  const { data } = await apiClient.get<Suggestions>(`${BASE}/toppers`, { params: { sectionId, examIds: examIds.join(',') } })
+  return data
+}
+
+/** The biggest rise in percentage from one published exam to another. Read only. */
+export async function fetchMostImproved(sectionId: string, firstExamId: string, secondExamId: string): Promise<Suggestions> {
+  const { data } = await apiClient.get<Suggestions>(`${BASE}/most-improved`, { params: { sectionId, firstExamId, secondExamId } })
   return data
 }

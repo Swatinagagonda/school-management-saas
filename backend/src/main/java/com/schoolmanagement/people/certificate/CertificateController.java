@@ -38,10 +38,13 @@ public class CertificateController {
 
     private final CertificateService service;
     private final AttendanceAwardService attendanceAwards;
+    private final ExamAwardService examAwards;
 
-    public CertificateController(CertificateService service, AttendanceAwardService attendanceAwards) {
+    public CertificateController(CertificateService service, AttendanceAwardService attendanceAwards,
+                                 ExamAwardService examAwards) {
         this.service = service;
         this.attendanceAwards = attendanceAwards;
+        this.examAwards = examAwards;
     }
 
     /**
@@ -56,6 +59,31 @@ public class CertificateController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return attendanceAwards.check(sectionId, from, to);
+    }
+
+    /** The published exams this class sat this school year (step C4). */
+    @GetMapping("/exams")
+    @PreAuthorize("hasAuthority('certificate:issue')")
+    @Operation(summary = "Published exams a class sat this school year")
+    public List<ExamAwardService.ExamOption> exams(@RequestParam UUID sectionId) {
+        return examAwards.exams(sectionId);
+    }
+
+    /** Academic Excellence: first in class on one exam, or several combined by weightage. Read only. */
+    @GetMapping("/toppers")
+    @PreAuthorize("hasAuthority('certificate:issue')")
+    @Operation(summary = "Who is first in class in published results")
+    public ExamAwardService.Suggestions toppers(@RequestParam UUID sectionId, @RequestParam List<UUID> examIds) {
+        return examAwards.toppers(sectionId, examIds);
+    }
+
+    /** Most Improved Student: the biggest rise from one published exam to another. Read only. */
+    @GetMapping("/most-improved")
+    @PreAuthorize("hasAuthority('certificate:issue')")
+    @Operation(summary = "Who improved most between two published exams")
+    public ExamAwardService.Suggestions mostImproved(@RequestParam UUID sectionId, @RequestParam UUID firstExamId,
+                                                     @RequestParam UUID secondExamId) {
+        return examAwards.improvement(sectionId, firstExamId, secondExamId);
     }
 
     @GetMapping
