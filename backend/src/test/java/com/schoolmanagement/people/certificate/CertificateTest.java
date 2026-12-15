@@ -91,6 +91,7 @@ class CertificateTest {
     @Test
     @DisplayName("issued as confirmed: one serial each, in order, with the date, the issuer and the class as printed")
     void issue() throws Exception {
+        present(asha, "2026-06-01", "2026-06-02");
         MockHttpServletResponse reply = issue(principalA, award(asha, "ATTENDANCE_100", null, "2026-06-01", "2026-06-30"),
                 award(ravi, "GOOD_CITIZENSHIP", null, null, null));
         assertThat(reply.getStatus()).as(reply.getContentAsString()).isEqualTo(201);
@@ -260,6 +261,7 @@ class CertificateTest {
     @Test
     @DisplayName("printed as issued: letterhead words, the student, the award, the serial and date; several in one file; cancelled never")
     void pdf() throws Exception {
+        present(asha, "2026-06-01", "2026-06-02");
         JsonNode issued = json.readTree(issue(principalA, award(asha, "ATTENDANCE_100", null, "2026-06-01", "2026-06-30"),
                 award(ravi, "CUSTOM", "Best Science Project", null, null)).getContentAsString());
         String first = issued.get(0).get("id").asText();
@@ -363,6 +365,19 @@ class CertificateTest {
     private String pdfText(byte[] pdf) throws Exception {
         try (org.apache.pdfbox.pdmodel.PDDocument d = org.apache.pdfbox.Loader.loadPDF(pdf)) {
             return new org.apache.pdfbox.text.PDFTextStripper().getText(d);
+        }
+    }
+
+    /** Asha on Section A's register, present on these days (100% Attendance is only issued from the register). */
+    private void present(StudentRef student, String... days) {
+        for (String day : days) {
+            fixture.run(schoolA, () -> jdbc.update("""
+                    INSERT INTO attendance_records (uuid, school_id, student_id, section_id, session_id, attendance_date,
+                                                    status, marked_at, created_at, updated_at)
+                    VALUES (gen_random_uuid(), ?, ?, (SELECT id FROM sections WHERE uuid = ?),
+                            (SELECT id FROM academic_sessions WHERE school_id = ? AND is_current), CAST(? AS DATE),
+                            'PRESENT', NOW(), NOW(), NOW())""",
+                    schoolA.id(), student.id(), schoolA.sectionA().id(), schoolA.id(), day));
         }
     }
 
