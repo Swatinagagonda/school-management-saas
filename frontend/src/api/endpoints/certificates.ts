@@ -56,6 +56,32 @@ export interface Award {
   periodTo?: string
 }
 
+/** Where a student stands for 100% Attendance in a period (step C3); only FULL can be ticked. */
+export type AttendanceStanding = 'FULL' | 'NOT_FULL' | 'JOINED_LATER' | 'LEFT_EARLIER' | 'NEEDS_REVIEW' | 'ALREADY_HAS'
+
+export interface AttendanceRow {
+  studentId: string
+  studentName: string
+  admissionNumber: string
+  standing: AttendanceStanding
+  attended: number
+  absent: number
+  halfDays: number
+  excused: number
+  notOnRegister: number
+}
+
+export interface AttendanceCheck {
+  sectionId: string
+  className: string
+  from: string
+  to: string
+  schoolDays: number
+  markedDays: number
+  fewMarked: boolean
+  students: AttendanceRow[]
+}
+
 export interface CertificateFilters {
   q?: string
   kind?: CertificateKind | ''
@@ -102,4 +128,10 @@ export async function downloadCertificates(ids: string[]): Promise<void> {
   const disposition: unknown = response.headers['content-disposition']
   saveBlob(response.data, typeof disposition === 'string' && disposition.includes('filename=')
     ? filenameFrom(disposition, fallback) : fallback)
+}
+
+/** 100% Attendance for a class and period, from the attendance records. Read only: nothing is ticked or issued. */
+export async function fetchAttendanceCheck(sectionId: string, from: string, to: string): Promise<AttendanceCheck> {
+  const { data } = await apiClient.get<AttendanceCheck>(`${BASE}/attendance-check`, { params: { sectionId, from, to } })
+  return data
 }

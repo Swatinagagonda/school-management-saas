@@ -37,9 +37,25 @@ public class CertificateController {
     }
 
     private final CertificateService service;
+    private final AttendanceAwardService attendanceAwards;
 
-    public CertificateController(CertificateService service) {
+    public CertificateController(CertificateService service, AttendanceAwardService attendanceAwards) {
         this.service = service;
+        this.attendanceAwards = attendanceAwards;
+    }
+
+    /**
+     * 100% Attendance for a class and period, from the attendance records (step C3): school days, marked days and where
+     * each current student stands. Read only; nothing is ticked or issued.
+     */
+    @GetMapping("/attendance-check")
+    @PreAuthorize("hasAuthority('certificate:issue')")
+    @Operation(summary = "Who has 100% attendance in a class for a period")
+    public AttendanceAwardService.Check attendanceCheck(
+            @RequestParam UUID sectionId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return attendanceAwards.check(sectionId, from, to);
     }
 
     @GetMapping

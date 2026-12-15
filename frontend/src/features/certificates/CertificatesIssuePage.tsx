@@ -3,11 +3,13 @@ import { Award as AwardIcon, CheckCircle2, Printer } from 'lucide-react'
 import { useId, useState } from 'react'
 import { fetchSections } from '@/api/endpoints/academics'
 import {
-  certificateTitle, downloadCertificates, issueCertificates, KIND_LABELS, MAX_AWARD_NAME, MAX_LINE, type Award, type Certificate, type CertificateKind,
+  certificateTitle, downloadCertificates, fetchAttendanceCheck, issueCertificates, KIND_LABELS, MAX_AWARD_NAME, MAX_LINE,
+  type AttendanceRow, type Award, type Certificate, type CertificateKind,
 } from '@/api/endpoints/certificates'
 import { fetchStudents } from '@/api/endpoints/students'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/Alert'
+import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { fieldStyles } from '@/components/ui/fieldStyles'
@@ -17,14 +19,40 @@ import { useToast } from '@/components/ui/ToastProvider'
 import { errorText } from '@/features/students/useStudentPdfs'
 import { cn } from '@/lib/cn'
 
-/** The awards offered here; 100% Attendance comes next (step C3), suggested from the attendance records. */
+/** The awards offered here; 100% Attendance is found from the attendance records (step C3). */
 const AWARDS: { kind: CertificateKind; note: string }[] = [
-  { kind: 'STUDENT_OF_CLASS', note: 'The class teacher’s choice for the term or the year.' },
+  { kind: 'ATTENDANCE_100', note: 'Present or late on every day the register was marked. Found from the register; you tick and confirm.' },
+  { kind: 'STUDENT_OF_CLASS', note: 'Chosen by the school for the term or the year.' },
   { kind: 'ACADEMIC_EXCELLENCE', note: 'For excellence in studies.' },
   { kind: 'MOST_IMPROVED', note: 'For the most improvement in studies and conduct.' },
   { kind: 'GOOD_CITIZENSHIP', note: 'For kindness, responsibility and respect for others.' },
   { kind: 'CUSTOM', note: 'Name the award yourself, for example "Best Science Project".' },
 ]
+
+interface Person { id: string; fullName: string; admissionNumber: string; row?: AttendanceRow }
+
+/** For 100% Attendance only a student the register shows at 100% can be ticked; for other awards, anyone listed. */
+function canTick(p: Person): boolean {
+  return !p.row || p.row.standing === 'FULL'
+}
+
+/** What the register shows for one student, in plain words. */
+function standing(r: AttendanceRow, marked: number): { text: string; tone: BadgeTone } {
+  switch (r.standing) {
+    case 'FULL': return { text: `100% · ${r.attended} of ${marked} days`, tone: 'success' }
+    case 'JOINED_LATER': return { text: 'Joined later', tone: 'neutral' }
+    case 'LEFT_EARLIER': return { text: 'Left earlier', tone: 'neutral' }
+    case 'NEEDS_REVIEW': return { text: 'Needs review: moved class in this period', tone: 'warning' }
+    case 'ALREADY_HAS': return { text: 'Already has it', tone: 'info' }
+    default: {
+      const parts = [
+        r.absent && `${r.absent} absent`, r.halfDays && `${r.halfDays} half day`, r.excused && `${r.excused} excused`,
+        r.notOnRegister && `${r.notOnRegister} not on register`,
+      ].filter(Boolean)
+      return { text: marked === 0 ? 'Not 100% · register not marked' : `Not 100% · ${parts.join(', ')}`, tone: 'neutral' }
+    }
+  }
+}
 
 /**
  * Certificates › Issue (owner, 2026-12-13, step C2): choose the award, the class, then the students; review the list,
@@ -48,17 +76,32 @@ export function CertificatesIssuePage() {
   const [error, setError] = useState<string | null>(null)
 
   const sections = useQuery({ queryKey: ['sections'], queryFn: fetchSections })
+  const attendanceMode = kind === 'ATTENDANCE_100'
+  const periodOk = Boolean(from && to) && to >= from
   const students = useQuery({
     queryKey: ['certificates', 'students', sectionId],
     queryFn: () => fetchStudents({ sectionId, status: 'ACTIVE', size: 100, sort: 'firstName,asc' }),
-    enabled: Boolean(sectionId),
+    enabled: Boolean(sectionId) && !attendanceMode,
   })
-  const list = students.data?.content ?? []
-  const chosen = list.filter((s) => picked.has(s.id))
+  const check = useQuery({
+    queryKey: ['certificates', 'attendance-check', sectionId, from, to],
+    queryFn: () => fetchAttendanceCheck(sectionId, from, to),
+    enabled: attendanceMode && Boolean(sectionId) && periodOk,
+  })
+  // The people listed: the class's students, or for 100% Attendance the class as the register shows it.
+  const people: Person[] = attendanceMode
+    ? (check.data?.students ?? []).map((r) => ({ id: r.studentId, fullName: r.studentName, admissionNumber: r.admissionNumber, row: r }))
+    : (students.data?.content ?? []).map((s) => ({ id: s.id, fullName: s.fullName, admissionNumber: s.admissionNumber }))
+  const tickable = people.filter(canTick)
+  const chosen = tickable.filter((p) => picked.has(p.id))
+  const loading = attendanceMode ? check.isFetching && !check.data : Boolean(sectionId) && students.isPending
+  const loadError = attendanceMode ? check.error : students.error
+  const loaded = attendanceMode ? Boolean(check.data) : Boolean(students.data)
   const award = kind === 'CUSTOM' ? title.trim() : KIND_LABELS[kind]
   const heading = award ? certificateTitle(kind, award) : ''
   const periodHalf = Boolean(from) !== Boolean(to)
   const ready = chosen.length > 0 && award.length > 0 && !periodHalf && (!from || !to || to >= from)
+    && (!attendanceMode || periodOk)
 
   const issue = useMutation({
     mutationFn: () => issueCertificates(chosen.map((s): Award => ({
@@ -134,7 +177,7 @@ export function CertificatesIssuePage() {
             <div role="radiogroup" aria-label="Award" className="space-y-2">
               {AWARDS.map((a) => (
                 <button key={a.kind} type="button" role="radio" aria-checked={kind === a.kind}
-                  onClick={() => setKind(a.kind)}
+                  onClick={() => { setKind(a.kind); setPicked(new Set()); setOwn({}) }}
                   className={cn('flex w-full items-start gap-3 rounded-lg border px-3 py-2 text-left',
                     kind === a.kind ? 'border-brand-500 bg-brand-50' : 'border-ink-200 hover:bg-ink-50')}>
                   <AwardIcon className={cn('mt-0.5 size-4 shrink-0', kind === a.kind ? 'text-brand-600' : 'text-ink-400')} aria-hidden="true" />
@@ -159,13 +202,13 @@ export function CertificatesIssuePage() {
               </p>
             )}
             <fieldset>
-              <legend className="text-sm font-medium text-ink-800">For a period (if you like)</legend>
+              <legend className="text-sm font-medium text-ink-800">{attendanceMode ? 'For the period' : 'For a period (if you like)'}</legend>
               <div className="mt-1 grid grid-cols-2 gap-2">
                 <label htmlFor={ids.from} className="text-xs text-ink-600">From
-                  <input id={ids.from} type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={cn(fieldStyles, 'mt-1')} />
+                  <input id={ids.from} type="date" value={from} onChange={(e) => { setFrom(e.target.value); if (attendanceMode) setPicked(new Set()) }} className={cn(fieldStyles, 'mt-1')} />
                 </label>
                 <label htmlFor={ids.to} className="text-xs text-ink-600">To
-                  <input id={ids.to} type="date" value={to} onChange={(e) => setTo(e.target.value)} className={cn(fieldStyles, 'mt-1')} />
+                  <input id={ids.to} type="date" value={to} onChange={(e) => { setTo(e.target.value); if (attendanceMode) setPicked(new Set()) }} className={cn(fieldStyles, 'mt-1')} />
                 </label>
               </div>
               {periodHalf && <p className="mt-1 text-xs text-danger-600">Give both dates, or neither.</p>}
@@ -189,35 +232,55 @@ export function CertificatesIssuePage() {
                 {(sections.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.displayName}</option>)}
               </select>
             </label>
-            {sectionId && students.isPending && <Skeleton className="h-40 w-full" />}
-            {sectionId && students.isError && <Alert tone="danger">{errorText(students.error, 'The students could not be loaded.')}</Alert>}
-            {sectionId && students.data && list.length === 0 && <EmptyState title="No current students in this class" />}
-            {list.length > 0 && (
+            {attendanceMode && sectionId && !periodOk && (
+              <Alert tone="info">Give both dates of the period; the students with 100% attendance are then found from the register.</Alert>
+            )}
+            {attendanceMode && check.data && (
+              <div className="space-y-2">
+                <p className="text-sm text-ink-700">
+                  Register marked on <span className="font-semibold text-ink-900">{check.data.markedDays} of {check.data.schoolDays}</span> school days in this period.
+                </p>
+                {check.data.fewMarked && (
+                  <Alert tone="warning">
+                    {`The register was not marked on ${check.data.schoolDays - check.data.markedDays} school days in this period. Students are judged only on the days it was marked, so check the register before you issue.`}
+                  </Alert>
+                )}
+              </div>
+            )}
+            {loading && <Skeleton className="h-40 w-full" />}
+            {sectionId && loadError && <Alert tone="danger">{errorText(loadError, 'The students could not be loaded.')}</Alert>}
+            {sectionId && loaded && people.length === 0 && <EmptyState title="No current students in this class" />}
+            {people.length > 0 && (
               <>
                 <div className="flex items-center justify-between text-sm">
                   <label className="flex items-center gap-2">
-                    <input type="checkbox" checked={chosen.length === list.length}
-                      onChange={(e) => setPicked(e.target.checked ? new Set(list.map((s) => s.id)) : new Set())} />
-                    Tick all ({list.length})
+                    <input type="checkbox" checked={tickable.length > 0 && chosen.length === tickable.length} disabled={tickable.length === 0}
+                      onChange={(e) => setPicked(e.target.checked ? new Set(tickable.map((p) => p.id)) : new Set())} />
+                    Tick all ({tickable.length})
                   </label>
                   <span className="text-ink-600">{chosen.length} chosen</span>
                 </div>
                 <ul className="max-h-[28rem] divide-y divide-ink-100 overflow-y-auto rounded-lg border border-ink-200" aria-label="Students">
-                  {list.map((s) => (
-                    <li key={s.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
-                      <label className="flex min-w-48 flex-1 items-center gap-2 text-sm">
-                        <input type="checkbox" checked={picked.has(s.id)} onChange={() => toggle(s.id)} />
-                        <span className="font-medium text-ink-900">{s.fullName}</span>
-                        <span className="text-xs text-ink-500">{s.admissionNumber}</span>
-                      </label>
-                      {picked.has(s.id) && (
-                        <input aria-label={`Own line for ${s.fullName}`} value={own[s.id] ?? ''} maxLength={MAX_LINE}
-                          placeholder={reason.trim() ? 'Same line as above' : 'Own line (if you like)'}
-                          onChange={(e) => setOwn((o) => ({ ...o, [s.id]: e.target.value }))}
-                          className={cn(fieldStyles, 'h-9 max-w-xs flex-1 text-sm')} />
-                      )}
-                    </li>
-                  ))}
+                  {people.map((p) => {
+                    const ok = canTick(p)
+                    const status = p.row ? standing(p.row, check.data?.markedDays ?? 0) : null
+                    return (
+                      <li key={p.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
+                        <label className={cn('flex min-w-48 flex-1 items-center gap-2 text-sm', !ok && 'text-ink-500')}>
+                          <input type="checkbox" checked={ok && picked.has(p.id)} disabled={!ok} onChange={() => toggle(p.id)} />
+                          <span className={cn('font-medium', ok ? 'text-ink-900' : 'text-ink-600')}>{p.fullName}</span>
+                          <span className="text-xs text-ink-500">{p.admissionNumber}</span>
+                        </label>
+                        {status && <Badge tone={status.tone}>{status.text}</Badge>}
+                        {ok && picked.has(p.id) && (
+                          <input aria-label={`Own line for ${p.fullName}`} value={own[p.id] ?? ''} maxLength={MAX_LINE}
+                            placeholder={reason.trim() ? 'Same line as above' : 'Own line (if you like)'}
+                            onChange={(e) => setOwn((o) => ({ ...o, [p.id]: e.target.value }))}
+                            className={cn(fieldStyles, 'h-9 max-w-xs flex-1 text-sm')} />
+                        )}
+                      </li>
+                    )
+                  })}
                 </ul>
               </>
             )}

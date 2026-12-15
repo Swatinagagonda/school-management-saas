@@ -78,6 +78,7 @@ public class CertificateService {
     private final SchoolRepository schools;
     private final FileStorage files;
     private final AcademicSessionRepository sessions;
+    private final AttendanceAwardService attendanceAwards;
 
     /** A PDF and the name to save it under. */
     public record CertificateFile(String fileName, byte[] pdf) {
@@ -87,7 +88,7 @@ public class CertificateService {
                               EnrollmentRepository enrollments, UserRepository users, CurrentUser currentUser,
                               SchoolClock clock, AuditLogService audit, JdbcTemplate jdbc,
                               PrintLetterheadService letterheads, SchoolRepository schools, FileStorage files,
-                              AcademicSessionRepository sessions) {
+                              AcademicSessionRepository sessions, AttendanceAwardService attendanceAwards) {
         this.certificates = certificates;
         this.students = students;
         this.enrollments = enrollments;
@@ -100,6 +101,7 @@ public class CertificateService {
         this.schools = schools;
         this.files = files;
         this.sessions = sessions;
+        this.attendanceAwards = attendanceAwards;
     }
 
     /**
@@ -151,6 +153,24 @@ public class CertificateService {
                         + (hasPeriod ? " for this period." : ". Cancel it first to issue it again."));
             }
             ready.add(new Ready(student, a, title, reason));
+        }
+        // 100% Attendance only for a student the attendance records show at 100% for that period (step C3).
+        Map<String, List<Ready>> attendance = new java.util.LinkedHashMap<>();
+        for (Ready r : ready) {
+            if (r.award().kind() == CertificateKind.ATTENDANCE_100) {
+                attendance.computeIfAbsent(r.award().periodFrom() + "|" + r.award().periodTo(), k -> new ArrayList<>()).add(r);
+            }
+        }
+        for (List<Ready> group : attendance.values()) {
+            Award first = group.get(0).award();
+            Map<Long, AttendanceAwardService.Standing> standings = attendanceAwards.standings(
+                    group.stream().map(r -> r.student().getId()).toList(), first.periodFrom(), first.periodTo());
+            for (Ready r : group) {
+                if (standings.get(r.student().getId()) != AttendanceAwardService.Standing.FULL) {
+                    throw new BusinessRuleException(r.student().fullName()
+                            + " does not have 100% attendance in the records for this period. Nothing was issued.");
+                }
+            }
         }
         Map<Long, String> classes = classNames(ready.stream().map(r -> r.student().getId()).toList());
         List<CertificateView> issued = new ArrayList<>();
