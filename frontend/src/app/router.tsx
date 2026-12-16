@@ -53,11 +53,14 @@ const AdmissionDocumentsStep = page(() => import('@/features/students/admission/
 const AdmissionFeesStep = page(() => import('@/features/students/admission/AdmissionFeesStep'), 'AdmissionFeesStep')
 const AdmissionDonePage = page(() => import('@/features/students/admission/AdmissionDonePage'), 'AdmissionDonePage')
 const FormerStudentsPage = page(() => import('@/features/students/FormerStudentsPage'), 'FormerStudentsPage')
-const StudentFormPage = page(() => import('@/features/students/StudentFormPage'), 'StudentFormPage')
+// Loaded on its own (not through page()) so its "admission" prop keeps its type.
+const StudentFormPage = lazy(async () => ({ default: (await import('@/features/students/StudentFormPage')).StudentFormPage }))
 const StudentDetailPage = page(() => import('@/features/students/StudentDetailPage'), 'StudentDetailPage')
 const AddGuardianPage = page(() => import('@/features/students/AddGuardianPage'), 'AddGuardianPage')
 const BulkAdmissionPage = page(() => import('@/features/students/BulkAdmissionPage'), 'BulkAdmissionPage')
 const EnquiriesPage = page(() => import('@/features/enquiries/EnquiriesPage'), 'EnquiriesPage')
+const CertificatesIssuePage = page(() => import('@/features/certificates/CertificatesIssuePage'), 'CertificatesIssuePage')
+const CertificatesHistoryPage = page(() => import('@/features/certificates/CertificatesHistoryPage'), 'CertificatesHistoryPage')
 const AdmissionFormPrintPage = page(() => import('@/features/students/print/AdmissionFormPrintPage'), 'AdmissionFormPrintPage')
 
 const StaffListPage = page(() => import('@/features/staff/StaffListPage'), 'StaffListPage')
@@ -299,6 +302,8 @@ export const router = createBrowserRouter([
       { path: 'students/:id/edit', element: <RoleOnly permission="student:update"><StudentFormPage /></RoleOnly> },
       { path: 'students/:id/guardians/new', element: <RoleOnly permission="student:update"><AddGuardianPage /></RoleOnly> },
       { path: 'enquiries', element: <RoleOnly permission="enquiry:read"><EnquiriesPage /></RoleOnly> },
+      { path: 'certificates', element: <RoleOnly permission="certificate:issue"><CertificatesIssuePage /></RoleOnly> },
+      { path: 'certificates/history', element: <RoleOnly permission="certificate:read"><CertificatesHistoryPage /></RoleOnly> },
 
       // Teachers and staff.
       { path: 'staff', element: <RoleOnly permission="staff:read"><StaffListPage /></RoleOnly> },

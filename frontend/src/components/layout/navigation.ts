@@ -20,6 +20,7 @@ import {
   FileText,
   Gauge,
   GraduationCap,
+  History,
   IdCard,
   Inbox,
   IndianRupee,
@@ -160,6 +161,11 @@ export const NAV_GROUPS: NavGroup[] = [
       tabbed('Attendance', ClipboardCheck, [
         { label: 'Attendance', to: '/attendance', icon: ClipboardCheck, permission: 'attendance:read' },
         { label: 'Monthly attendance', to: '/attendance/register', icon: CalendarDays, permission: 'attendance:read' },
+      ]),
+      // Student certificates (owner, 2026-12-13, V81): issue awards, and the issue history with reprint.
+      tabbed('Certificates', Award, [
+        { label: 'Issue', to: '/certificates', icon: Award, permission: 'certificate:issue' },
+        { label: 'History', to: '/certificates/history', icon: History, permission: 'certificate:read' },
       ]),
     ],
   },

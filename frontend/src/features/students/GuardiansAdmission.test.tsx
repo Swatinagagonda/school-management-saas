@@ -161,7 +161,7 @@ describe('Admission: back to the student profile step', () => {
     expect(screen.getByRole('heading', { name: 'Photo' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Save and continue/ }))
     await waitFor(() => expect(studentsApi.updateStudent).toHaveBeenCalled())
-    expect(vi.mocked(studentsApi.updateStudent).mock.calls[0][0]).toBe('st-9')
+    expect(vi.mocked(studentsApi.updateStudent).mock.calls[0]![0]).toBe('st-9')
     expect(await screen.findByText('Fees step')).toBeInTheDocument()
     // Nothing moved, nobody added.
     expect(academicsApi.transferEnrollment).not.toHaveBeenCalled()
@@ -181,7 +181,7 @@ describe('Admission: back to the student profile step', () => {
     await user.click(screen.getByRole('button', { name: /Save and continue/ }))
     expect(await screen.findByText('Fees step')).toBeInTheDocument()
     expect(vi.mocked(academicsApi.transferEnrollment).mock.calls[0]).toEqual(['e-1', { sectionId: 's-1b', rollNumber: undefined }])
-    const added = vi.mocked(studentsApi.addGuardian).mock.calls[0]
+    const added = vi.mocked(studentsApi.addGuardian).mock.calls[0]!
     expect(added[0]).toBe('st-9')
     expect(added[1]).toMatchObject({ firstName: 'Meena', lastName: 'Rao', phone: '+919845000222', primary: false })
   })

@@ -21,6 +21,9 @@ const BEFORE: ({ label: string; to: string } & Rule)[] = [
   // Added 2026-11-06 (owner): students who have left, for everyone who can see students.
   { label: 'Past students', to: '/students/former', permission: 'student:read' },
   { label: 'Enquiries', to: '/enquiries', permission: 'enquiry:read' },
+  // Added 2026-12-13 (owner, V81): student certificates, Issue and History.
+  { label: 'Issue', to: '/certificates', permission: 'certificate:issue' },
+  { label: 'History', to: '/certificates/history', permission: 'certificate:read' },
   { label: 'Teachers & staff', to: '/staff', permission: 'staff:read' },
   { label: 'Scan attendance', to: '/scan', permission: 'staff_attendance:mark' },
   { label: 'Staff attendance', to: '/staff/attendance', permission: 'staff_attendance:read' },
@@ -111,10 +114,10 @@ describe('The shorter menu loses nothing', () => {
     }
   }
 
-  it('is shorter: 38 menu links became 19, and the admin sees 18 (20 with Homework, 2026-11-06; the admin has none; 21 and 19 with Help, 2026-11-07; 22 and 20 with AI, 2026-11-28; 23 and 21 with ID cards, 2026-11-30; 24 with Admin access, which only the principal sees)', () => {
-    expect(NAV_GROUPS.flatMap((g) => g.items)).toHaveLength(24)
+  it('is shorter: 38 menu links became 19, and the admin sees 18 (20 with Homework, 2026-11-06; the admin has none; 21 and 19 with Help, 2026-11-07; 22 and 20 with AI, 2026-11-28; 23 and 21 with ID cards, 2026-11-30; 24 with Admin access, which only the principal sees; 25 and 22 with Certificates, 2026-12-13)', () => {
+    expect(NAV_GROUPS.flatMap((g) => g.items)).toHaveLength(25)
     const admin = (p: string) => ROLES.SCHOOL_ADMIN!.includes(p)
-    expect(visibleGroups(admin, false).flatMap((g) => g.items)).toHaveLength(21)
+    expect(visibleGroups(admin, false).flatMap((g) => g.items)).toHaveLength(22)
   })
 
   it('a menu link made of tabs opens the first tab the caller may see', () => {
