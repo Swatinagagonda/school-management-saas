@@ -289,6 +289,8 @@ class RoleBoundaryTest {
                     "id_card:bulk", "id_card:design", "invoice:read", "invoice:void",
                     "leave:approve", "leave:request", "marks:correct", "marks:enter", "marks:publish",
                     "messaging:manage", "notice:manage", "notice:read", "payment_gateway:manage", "payroll:manage",
+                    // Student performance (owner, 2026-12-16, V86): the whole school by class, read-only.
+                    "performance:read",
                     "payroll:read", "portal:manage", "report:academic", "report:financial", "result:read",
                     "role:manage", "school:configure", "school:read", "staff:create", "staff:delete",
                     "staff:read", "staff:update", "staff_attendance:mark", "staff_attendance:read", "staff_card:verify",
