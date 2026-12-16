@@ -87,6 +87,11 @@ describe('Hiring', () => {
     expect(within(dialog).queryByText(/aadhaar/i)).toBeNull()
     const save = within(dialog).getByRole('button', { name: 'Add candidate' })
     expect(save).toBeDisabled()
+    expect(within(dialog).getByText(/are compulsory/)).toBeInTheDocument()
+    for (const label of ['First name', 'Last name', 'Phone', 'Applied for', 'Staff type', 'Applied on']) {
+      expect(within(dialog).getByLabelText(label)).toHaveAttribute('aria-required', 'true')
+    }
+    expect(within(dialog).getByLabelText('Email (if any)')).not.toHaveAttribute('aria-required')
     await user.type(within(dialog).getByLabelText('First name'), 'Meena')
     await user.type(within(dialog).getByLabelText('Last name'), 'Rao')
     await user.type(within(dialog).getByLabelText('Phone'), '+919845000111')
@@ -230,7 +235,7 @@ describe('Hiring', () => {
     expect(within(dialog).getByLabelText(/Basic salary/)).toHaveValue('45000')
     const save = within(dialog).getByRole('button', { name: 'Mark as joined' })
     expect(save).toBeDisabled()
-    await user.selectOptions(within(dialog).getByLabelText('Gender (needed)'), 'FEMALE')
+    await user.selectOptions(within(dialog).getByLabelText('Gender'), 'FEMALE')
     await user.click(save)
     await waitFor(() => expect(api.joinCandidate).toHaveBeenCalledWith('c1', expect.objectContaining({
       firstName: 'Meena', lastName: 'Rao', gender: 'FEMALE', designation: 'Mathematics teacher', joiningDate: '2027-01-05', basicSalary: 45000,
