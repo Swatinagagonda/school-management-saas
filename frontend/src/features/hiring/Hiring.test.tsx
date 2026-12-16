@@ -13,7 +13,7 @@ vi.mock('@/api/endpoints/hiring', async (original) => ({
   fetchCandidates: vi.fn(), fetchStageCounts: vi.fn(), fetchCandidate: vi.fn(), addCandidate: vi.fn(),
   updateCandidate: vi.fn(), changeStage: vi.fn(), deleteCandidate: vi.fn(), addRound: vi.fn(), updateRound: vi.fn(),
   deleteRound: vi.fn(), setOfferedPay: vi.fn(), issueOffer: vi.fn(), fetchLetterPdf: vi.fn(), fetchJoinForm: vi.fn(),
-  joinCandidate: vi.fn(),
+  joinCandidate: vi.fn(), issueJoiningLetter: vi.fn(),
 }))
 const perms = new Set(['hiring:manage', 'hiring:pay'])
 vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ can: (p: string) => perms.has(p) }) }))
@@ -243,5 +243,17 @@ describe('Hiring', () => {
     vi.mocked(api.fetchCandidate).mockResolvedValue(detail({ stage: 'JOINED', nextStages: [], staffId: 's9', staffNumber: 'EMP-0009' }))
     show('/hiring/c1')
     expect(await screen.findByRole('link', { name: 'EMP-0009' })).toHaveAttribute('href', '/staff/s9')
+  })
+
+  /* Owner, 2026-12-16, step H4: a joined candidate's joining letter, from their page. */
+  it('a joined candidate: Joining letter issues for their staff record', async () => {
+    const user = userEvent.setup()
+    perms.add('staff:read')
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail({ stage: 'JOINED', nextStages: [], staffId: 's9', staffNumber: 'EMP-0009' }))
+    vi.mocked(api.issueJoiningLetter).mockResolvedValue([])
+    show('/hiring/c1')
+    await user.click(await screen.findByRole('button', { name: 'Joining letter' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Issue joining letter' }))
+    await waitFor(() => expect(api.issueJoiningLetter).toHaveBeenCalledWith('s9', { reportingTo: undefined, workingHours: undefined, note: undefined }))
   })
 })
