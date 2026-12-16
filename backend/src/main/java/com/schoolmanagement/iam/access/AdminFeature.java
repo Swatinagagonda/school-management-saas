@@ -62,6 +62,9 @@ public enum AdminFeature {
     /** Owner, 2026-12-13 (V81): off for every admin until the principal turns it on. */
     CERTIFICATES(Group.STUDENTS, "Certificates", "Issue, reprint and cancel student certificates.",
             "certificate:read", "certificate:issue"),
+    /** Owner, 2026-12-16 (V86): off for every admin until the principal turns it on. */
+    STUDENT_PERFORMANCE(Group.STUDENTS, "Student performance", "See attendance and published results by class (read-only).",
+            "performance:read"),
 
     // Staff
     STAFF_RECORDS(Group.STAFF, "Staff records", "Add, change and remove staff, and their documents.",
@@ -158,7 +161,7 @@ public enum AdminFeature {
      * Switches a school's first admin does not get with everything else (owner: certificates 2026-12-13, hiring
      * 2026-12-15): off for every admin until the principal turns them on.
      */
-    public static final Set<AdminFeature> PRINCIPAL_TURNS_ON = Set.of(CERTIFICATES, HIRING, HIRING_PAY);
+    public static final Set<AdminFeature> PRINCIPAL_TURNS_ON = Set.of(CERTIFICATES, HIRING, HIRING_PAY, STUDENT_PERFORMANCE);
 
     /**
      * Everything an admin can have at once: every switch, and Full school figures for the dashboard; not the ones only

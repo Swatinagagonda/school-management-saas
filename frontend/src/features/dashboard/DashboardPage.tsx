@@ -52,6 +52,7 @@ import { StudentLeaveCard } from '@/features/leave/StudentLeaveCard'
 import { EnquiriesCard } from '@/features/enquiries/EnquiriesCard'
 import { HomeworkDashboardCard } from '@/features/homework/HomeworkDashboardCard'
 import { PrincipalAiCard } from '@/features/ai/PrincipalAiCard'
+import { PerformanceDashboardCard } from '@/features/performance/StudentPerformancePage'
 import { MarksToEnterCard } from '@/features/exams/PapersToMark'
 import { usePapersToMark } from '@/features/exams/papersToMarkQuery'
 import { QUICK_LINK_LIMIT, visibleShortcuts } from '@/components/layout/shortcuts'
@@ -566,6 +567,8 @@ export function DashboardPage() {
     can('homework:post') && user?.staffMember === true && <HomeworkDashboardCard key="homework" />,
     // Families asking about a place: booked visits first.
     can('enquiry:read') && <EnquiriesCard key="enquiries" />,
+    // Student performance by class, for the principal or an admin the principal allows (owner, 2026-12-16).
+    can('performance:read') && (can('dashboard:principal') || can('dashboard:admin')) && <PerformanceDashboardCard key="performance" />,
     <Attention key="attention" items={attention} />,
     setupCard && <Fragment key="setup">{setupCard}</Fragment>,
     noticeBoard && <Fragment key="notices">{noticeBoard}</Fragment>,
