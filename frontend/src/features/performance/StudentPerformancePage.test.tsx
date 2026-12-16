@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '@/api/endpoints/performance'
 import { PerformanceDashboardCard, StudentPerformancePage } from './StudentPerformancePage'
 
-vi.mock('@/api/endpoints/performance', () => ({ fetchSchoolPerformance: vi.fn() }))
+vi.mock('@/api/endpoints/performance', () => ({ fetchSchoolPerformance: vi.fn(), fetchMySections: vi.fn() }))
 const perms = new Set<string>()
 vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ can: (p: string) => perms.has(p) }) }))
 
@@ -63,12 +63,17 @@ describe('Student performance', () => {
     expect(screen.queryByRole('button', { name: 'Subjects for Grade 5 – B' })).toBeNull()
   })
 
-  it('a teacher does not get the whole school', async () => {
+  it('a class teacher gets their own class, never the whole school; a teacher who is not one is told so', async () => {
     perms.add('performance:read')
     perms.add('dashboard:teacher')
-    show(<StudentPerformancePage />)
-    expect(await screen.findByText('Your classes come next')).toBeInTheDocument()
+    vi.mocked(api.fetchMySections).mockResolvedValue([{ sectionId: 'a', className: 'Grade 5', sectionName: 'A' }])
+    const first = show(<StudentPerformancePage />)
+    expect(await screen.findByRole('link', { name: 'Grade 5 – A' })).toHaveAttribute('href', '/performance/sections/a')
     expect(api.fetchSchoolPerformance).not.toHaveBeenCalled()
+    first.unmount()
+    vi.mocked(api.fetchMySections).mockResolvedValue([])
+    show(<StudentPerformancePage />)
+    expect(await screen.findByText('You are not a class teacher')).toBeInTheDocument()
   })
 
   it('the dashboard card: how many classes and students below the minimum, and a link to the page', async () => {
