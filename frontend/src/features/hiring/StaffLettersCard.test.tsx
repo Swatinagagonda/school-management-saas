@@ -7,7 +7,7 @@ import { StaffLettersCard } from './StaffLettersCard'
 
 vi.mock('@/api/endpoints/hiring', async (original) => ({
   ...(await original<typeof import('@/api/endpoints/hiring')>()),
-  fetchStaffLetters: vi.fn(), issueJoiningLetter: vi.fn(), fetchLetterPdf: vi.fn(),
+  fetchStaffLetters: vi.fn(), issueJoiningLetter: vi.fn(), fetchLetterPdf: vi.fn(), issueExperienceCertificate: vi.fn(),
 }))
 vi.mock('@/lib/printPdf', () => ({ printPdf: vi.fn() }))
 Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:preview'), revokeObjectURL: vi.fn() })
@@ -15,9 +15,13 @@ Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:preview'), revokeObjectU
 const offer: api.Letter = { id: 'l1', kind: 'OFFER', serial: 'OFFER-2026-0001', issuedOn: '2026-12-10', issuedBy: 'Meena Rao', joiningOn: '2026-12-16', canOpen: false }
 const joining: api.Letter = { id: 'l2', kind: 'JOINING', serial: 'JOIN-2026-0001', issuedOn: '2026-12-16', issuedBy: 'Meena Rao', joiningOn: '2026-12-16', canOpen: true }
 
-function show(working = true) {
+function show(working = true, left = false, leftOn: string | null = null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<QueryClientProvider client={client}><StaffLettersCard staffId="s9" name="ಅನನ್ಯ ರಾವ್" working={working} /></QueryClientProvider>)
+  return render(
+    <QueryClientProvider client={client}>
+      <StaffLettersCard staffId="s9" name="ಅನನ್ಯ ರಾವ್" working={working} left={left} leftOn={leftOn} />
+    </QueryClientProvider>,
+  )
 }
 
 beforeEach(() => vi.clearAllMocks())
@@ -48,5 +52,34 @@ describe('Hiring letters on the staff page', () => {
     show(false)
     expect(await screen.findByText('No letters yet.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Joining letter' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Experience certificate' })).toBeNull()
+  })
+
+  /* Owner, 2026-12-16, step H5: the experience certificate, from the staff record. */
+  it('an experience certificate with the school\'s own line, for someone working here', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchStaffLetters).mockResolvedValue([])
+    vi.mocked(api.issueExperienceCertificate).mockResolvedValue([
+      { id: 'l3', kind: 'EXPERIENCE', serial: 'EXP-2026-0001', issuedOn: '2026-12-16', issuedBy: 'Meena Rao', joiningOn: '2020-04-01', canOpen: true },
+    ])
+    show()
+    await user.click(await screen.findByRole('button', { name: 'Experience certificate' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText(/No reason for leaving is printed/)).toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText(/One line of your own/), 'Their work and conduct were found satisfactory.')
+    await user.click(within(dialog).getByRole('button', { name: 'Issue certificate' }))
+    await waitFor(() => expect(api.issueExperienceCertificate).toHaveBeenCalledWith('s9', 'Their work and conduct were found satisfactory.'))
+    expect(await screen.findByText('EXP-2026-0001')).toBeInTheDocument()
+  })
+
+  it('someone who left: the certificate waits for their last working day', async () => {
+    vi.mocked(api.fetchStaffLetters).mockResolvedValue([])
+    const first = show(false, true, null)
+    expect(await screen.findByText(/Add their last working day/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Experience certificate' })).toBeDisabled()
+    first.unmount()
+    show(false, true, '2026-03-31')
+    expect(await screen.findByRole('button', { name: 'Experience certificate' })).toBeEnabled()
+    expect(screen.queryByText(/Add their last working day/)).toBeNull()
   })
 })
