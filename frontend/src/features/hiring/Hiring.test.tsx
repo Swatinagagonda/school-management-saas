@@ -16,7 +16,7 @@ vi.mock('@/api/endpoints/hiring', async (original) => ({
   joinCandidate: vi.fn(), issueJoiningLetter: vi.fn(),
 }))
 const perms = new Set(['hiring:manage', 'hiring:pay'])
-vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ can: (p: string) => perms.has(p) }) }))
+vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ can: (p: string) => perms.has(p), user: { schoolName: 'Greenfield School' } }) }))
 vi.mock('@/lib/printPdf', () => ({ printPdf: vi.fn() }))
 // jsdom has no object URLs; the preview only needs one to show the PDF.
 Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:preview'), revokeObjectURL: vi.fn() })
@@ -174,15 +174,28 @@ describe('Hiring', () => {
     await user.click(screen.getByRole('button', { name: 'Issue offer letter' }))
     const dialog = screen.getByRole('dialog')
     await user.type(within(dialog).getByLabelText('Reporting to'), 'The Principal')
-    await user.type(within(dialog).getByLabelText('Probation period'), 'Six months')
+    await user.selectOptions(within(dialog).getByLabelText('Probation period'), '6')
     await user.click(within(dialog).getByRole('button', { name: 'Issue offer letter' }))
     await waitFor(() => expect(api.issueOffer).toHaveBeenCalledWith('c1', expect.objectContaining({
-      reportingTo: 'The Principal', probation: 'Six months', workingHours: undefined, note: undefined, version: 4,
+      reportingTo: 'The Principal', probation: '6 months', workingHours: undefined, note: undefined, version: 4,
     })))
     expect(await screen.findByText('OFFER-2026-0001')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Open OFFER-2026-0001' }))
     await waitFor(() => expect(api.fetchLetterPdf).toHaveBeenCalledWith('l1'))
     expect(await screen.findByRole('dialog', { name: 'Check before printing' })).toBeInTheDocument()
+  })
+
+  it('asks for the offered pay first, with a way straight to it', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail({ stage: 'SELECTED', nextStages: ['OFFER_SENT', 'REJECTED', 'WITHDRAWN'] }))
+    show('/hiring/c1')
+    await user.click(await screen.findByRole('button', { name: 'Issue offer letter' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('Set the offered pay first.')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Issue offer letter' })).toBeDisabled()
+    await user.click(within(dialog).getByRole('button', { name: 'Set pay' }))
+    expect(await screen.findByLabelText(/Pay a month/)).toBeInTheDocument()
+    expect(api.issueOffer).not.toHaveBeenCalled()
   })
 
   it('without the pay permission: no pay, no offer letter button, and an offer letter does not open', async () => {
@@ -255,5 +268,27 @@ describe('Hiring', () => {
     await user.click(await screen.findByRole('button', { name: 'Joining letter' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Issue joining letter' }))
     await waitFor(() => expect(api.issueJoiningLetter).toHaveBeenCalledWith('s9', { reportingTo: undefined, workingHours: undefined, note: undefined }))
+  })
+
+  /* Owner, 2026-12-16: a ready-to-send message after a round; the app sends nothing itself. */
+  it('a round has Message: the text from the round, the post and the school, changeable; Copy, or open in WhatsApp', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail({}, [
+      { id: 'r1', roundName: 'Demo lesson', interviewer: 'Principal', heldOn: '2026-12-02', result: 'PASSED', notes: 'Strong on fractions' },
+    ]))
+    show('/hiring/c1')
+    await user.click(await screen.findByRole('button', { name: 'Message about Demo lesson' }))
+    const dialog = screen.getByRole('dialog')
+    const box = within(dialog).getByLabelText('Message') as HTMLTextAreaElement
+    expect(box.value).toContain('thank you for attending the Demo lesson for the post of Mathematics teacher at Greenfield School')
+    expect(box.value).toContain('you have cleared this round')
+    expect(box.value).not.toContain('Strong on fractions')
+    const link = within(dialog).getByRole('link', { name: /Open in WhatsApp/ })
+    expect(link.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/919845000111\?text=Dear%20Meena/)
+    await user.click(within(dialog).getByRole('button', { name: 'Copy' }))
+    expect(writeText).toHaveBeenCalledWith(box.value)
+    expect(await within(dialog).findByRole('button', { name: 'Copied' })).toBeInTheDocument()
   })
 })
