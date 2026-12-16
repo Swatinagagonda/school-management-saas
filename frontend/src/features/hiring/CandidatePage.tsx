@@ -3,7 +3,8 @@ import { ArrowLeft, FileText, Pencil, Plus, Trash2, UserCheck } from 'lucide-rea
 import { useId, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
-  addRound, changeStage, deleteCandidate, deleteRound, fetchCandidate, fetchLetterPdf, LETTER_LABELS, RESULT_LABELS,
+  addRound, changeStage, CONSENT_LABELS, deleteCandidate, deleteRound, fetchCandidate, fetchLetterPdf, fetchResume, LETTER_LABELS,
+  removeResume, RESULT_LABELS,
   STAGE_LABELS, updateRound, type CandidateDetail, type HiringStage, type LetterFile, type Round, type RoundResult,
 } from '@/api/endpoints/hiring'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
@@ -18,8 +19,9 @@ import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
 import { Required } from './Required'
 import { showDate } from '@/lib/dates'
+import { saveBlob } from '@/api/endpoints/reports'
 import { CandidateFormDialog } from './CandidateFormDialog'
-import { CONFLICT, conflictOr, STAFF_TYPES } from './hiringShared'
+import { CONFLICT, conflictOr, consentDay, STAFF_TYPES } from './hiringShared'
 import { JoinDialog } from './JoinDialog'
 import { RoundMessageDialog } from './RoundMessageDialog'
 import { JoiningLetterDialog } from './JoiningLetterDialog'
@@ -70,6 +72,16 @@ export function CandidatePage() {
     mutationFn: () => deleteCandidate(id),
     onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['hiring'] }); navigate('/hiring') },
     onError: (err) => setError(conflictOr(err, 'The candidate could not be deleted.')),
+  })
+  const openResume = useMutation({
+    mutationFn: () => fetchResume(id),
+    onSuccess: (file) => saveBlob(file.blob, file.fileName),
+    onError: (err) => setError(conflictOr(err, 'The resume could not be downloaded.')),
+  })
+  const dropResume = useMutation({
+    mutationFn: () => removeResume(id),
+    onSuccess: show,
+    onError: (err) => setError(conflictOr(err, 'The resume could not be removed.')),
   })
   const openLetter = useMutation({
     mutationFn: (letterId: string) => fetchLetterPdf(letterId),
@@ -154,7 +166,40 @@ export function CandidatePage() {
                   )}
                 </Row>
               )}
+              {c.qualification && <Row label="Qualification">{c.qualification}</Row>}
+              {c.experienceYears != null && <Row label="Experience">{c.experienceYears === 1 ? '1 year' : `${c.experienceYears} years`}</Row>}
+              <Row label="Resume">
+                {c.resume ? (
+                  <>
+                    <Button size="sm" variant="secondary" isLoading={openResume.isPending} onClick={() => { setError(null); openResume.mutate() }}
+                      aria-label={`Download the resume, ${c.resume.fileName}`}>
+                      Download
+                    </Button>
+                    <Button size="sm" variant="dangerGhost" className="ml-1" isLoading={dropResume.isPending}
+                      onClick={async () => {
+                        setError(null)
+                        if (await confirm({
+                          title: 'Remove the resume?',
+                          description: `${c.resume?.fileName ?? 'The file'} is deleted. This cannot be undone.`,
+                          confirmLabel: 'Remove resume',
+                          tone: 'danger',
+                        })) dropResume.mutate()
+                      }}>
+                      Remove
+                    </Button>
+                    <span className="mt-1 block truncate text-xs text-ink-500" title={c.resume.fileName}>{c.resume.fileName}</span>
+                  </>
+                ) : <span className="text-ink-500">None. Add one with Change details.</span>}
+              </Row>
               {c.notes && <Row label="Notes"><span className="whitespace-pre-line">{c.notes}</span></Row>}
+              <Row label="Kept on file">
+                {c.keepOnFile && c.keepOnFileAt ? `Yes, for future openings (since ${consentDay(c.keepOnFileAt)})` : 'No'}
+              </Row>
+              <Row label="Agreed to notice">
+                {c.consentAt
+                  ? `${consentDay(c.consentAt)}, ${CONSENT_LABELS[c.consentHow ?? 'IN_PERSON'].toLowerCase()}`
+                  : <span className="text-ink-500">Not recorded (added before December 2026)</span>}
+              </Row>
             </dl>
             {open && (
               <div className="mt-4 border-t border-ink-100 pt-4">

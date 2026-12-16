@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fetchCandidates, fetchStageCounts, STAGE_LABELS, STAGE_ORDER, type HiringStage } from '@/api/endpoints/hiring'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
+import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Pagination } from '@/components/ui/Pagination'
@@ -41,6 +42,15 @@ export function HiringPage() {
     <PageContainer>
       <PageHeader title="Hiring" description="Candidates for posts at the school, from applying to joining."
         action={<Button leftIcon={<Plus className="size-4" aria-hidden="true" />} onClick={() => setAdding(true)}>Add candidate</Button>} />
+      {(counts.data?.removingSoon ?? 0) > 0 && (
+        <div className="mb-4">
+          <Alert tone="warning">
+            {counts.data!.removingSoon === 1 ? '1 application will' : `${counts.data!.removingSoon} applications will`} be removed
+            in 30 days: no activity for almost 12 months (DPDP). Update one to keep it, or record that the candidate
+            agreed to be kept on file.
+          </Alert>
+        </div>
+      )}
       <div role="tablist" aria-label="Stage" className="mb-4 flex flex-wrap gap-2">
         {([undefined, ...STAGE_ORDER] as (HiringStage | undefined)[]).map((s) => {
           const n = s ? counts.data?.byStage[s] : total

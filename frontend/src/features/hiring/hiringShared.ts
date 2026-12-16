@@ -45,3 +45,8 @@ export function whatsappNumber(phone: string): string {
 export function probationText(months: number): string {
   return months === 1 ? '1 month' : `${months} months`
 }
+
+/** The day a candidate agreed to the notice, in India's time: "16 Dec 2026". */
+export function consentDay(at: string): string {
+  return new Date(at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })
+}

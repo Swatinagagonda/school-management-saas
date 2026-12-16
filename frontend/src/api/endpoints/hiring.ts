@@ -47,7 +47,34 @@ export interface Candidate {
   /** The staff record made when they joined (H3). */
   staffId?: string | null
   staffNumber?: string | null
+  /** V88: optional details, the resume (if any), where they came from, and DPDP consent. */
+  qualification?: string | null
+  experienceYears?: number | null
+  resume?: { fileName: string; contentType: string; size: number } | null
+  source?: CandidateSource
+  consentAt?: string | null
+  consentHow?: ConsentHow | null
+  consentNotice?: string | null
+  /** V89: agreed to be kept on file for future openings, and since when. */
+  keepOnFile?: boolean
+  keepOnFileAt?: string | null
 }
+
+export type CandidateSource = 'OFFICE' | 'APPLY_LINK'
+
+/** How a candidate agreed to the school's notice (DPDP Act, 2023). APPLY_LINK only by the apply link itself. */
+export type ConsentHow = 'APPLY_LINK' | 'ON_PAPER' | 'BY_EMAIL' | 'IN_PERSON' | 'BY_PHONE'
+
+export const CONSENT_LABELS: Record<ConsentHow, string> = {
+  APPLY_LINK: 'On the apply link',
+  ON_PAPER: 'Signed on paper',
+  BY_EMAIL: 'By email',
+  IN_PERSON: 'In person',
+  BY_PHONE: 'On the phone',
+}
+
+/** The school's notice to candidates (DPDP Act), with the school's name and contact filled in. */
+export interface HiringNotice { version: string; title: string; points: string[]; agreement: string }
 
 export type LetterKind = 'OFFER' | 'JOINING' | 'EXPERIENCE'
 
@@ -91,11 +118,22 @@ export interface CandidateRequest {
   notes?: string
   /** The version seen, for a change; 409 if someone changed the candidate since. */
   version?: number
+  qualification?: string
+  experienceYears?: number
+  /** Needed for a new candidate; never changed afterwards. */
+  consentHow?: ConsentHow
+  /** Optional: kept on file for future openings; can be withdrawn. */
+  keepOnFile?: boolean
 }
 
 export interface RoundRequest { roundName: string; interviewer: string; heldOn: string; result: RoundResult; notes?: string }
 
-export interface StageCounts { byStage: Record<HiringStage, number>; open: number }
+export interface StageCounts {
+  byStage: Record<HiringStage, number>
+  open: number
+  /** Open applications the 12-month rule removes within 30 days (DPDP). */
+  removingSoon?: number
+}
 
 const BASE = '/hiring'
 
@@ -276,3 +314,38 @@ export async function updateQuestion(id: string, body: QuestionRequest): Promise
 export async function deleteQuestion(id: string, version: number): Promise<void> {
   await apiClient.delete(`${BASE}/questions/${encodeURIComponent(id)}`, { params: { version } })
 }
+
+// ── Resume and the notice (owner, 2026-12-16, V88) ─────────────────────────
+
+export async function fetchHiringNotice(): Promise<HiringNotice> {
+  const { data } = await apiClient.get<HiringNotice>(`${BASE}/notice`)
+  return data
+}
+
+/** Add or replace the resume: a PDF or Word (.docx) file, up to 5 MB. */
+export async function uploadResume(id: string, file: File): Promise<CandidateDetail> {
+  const form = new FormData()
+  form.append('file', file, file.name)
+  const { data } = await apiClient.put<CandidateDetail>(`${BASE}/candidates/${encodeURIComponent(id)}/resume`, form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 120_000,
+  })
+  return data
+}
+
+export async function removeResume(id: string): Promise<CandidateDetail> {
+  const { data } = await apiClient.delete<CandidateDetail>(`${BASE}/candidates/${encodeURIComponent(id)}/resume`)
+  return data
+}
+
+export async function fetchResume(id: string): Promise<LetterFile & { contentType: string }> {
+  const response = await apiClient.get<Blob>(`${BASE}/candidates/${encodeURIComponent(id)}/resume`, { responseType: 'blob', timeout: 60_000 })
+  const disposition: unknown = response.headers['content-disposition']
+  const contentType = String(response.headers['content-type'] ?? 'application/pdf').split(';')[0]!
+  const fileName = typeof disposition === 'string' && disposition.includes('filename=') ? filenameFrom(disposition, 'Resume') : 'Resume'
+  return { blob: new Blob([response.data], { type: contentType }), fileName, contentType }
+}
+
+/** What the resume picker accepts, checked again by the server from the file itself. */
+export const RESUME_ACCEPT = '.pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+export const RESUME_MAX_BYTES = 5 * 1024 * 1024

@@ -4,6 +4,7 @@ import com.schoolmanagement.common.audit.AuditLogService;
 import com.schoolmanagement.common.dto.PageResponse;
 import com.schoolmanagement.common.error.BusinessRuleException;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
+import com.schoolmanagement.common.storage.StoredFiles;
 import com.schoolmanagement.common.validation.PhoneNumber;
 import com.schoolmanagement.people.staff.StaffType;
 import com.schoolmanagement.platform.campus.Campus;
@@ -15,6 +16,8 @@ import jakarta.persistence.EntityManager;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -26,6 +29,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -76,7 +80,21 @@ public class HiringService {
             UUID campusId,
             @Size(max = 2000) String notes,
             /** The version the person saw; needed for a change, not for a new candidate. */
-            Long version) {
+            Long version,
+            @Size(max = 200) String qualification,
+            @Min(value = 0, message = "Years of experience cannot be below 0")
+            @Max(value = 60, message = "Years of experience can be at most 60") Integer experienceYears,
+            /** DPDP: how the candidate agreed to the school's notice; needed for a new candidate, never changed. */
+            ConsentHow consentHow,
+            /** Optional (V89): agreed to be kept on file for future openings; null leaves it as it is. */
+            Boolean keepOnFile) {
+
+        /** The details without the newer optional ones (V88). */
+        public CandidateRequest(String firstName, String lastName, String phone, String email, String appliedFor,
+                                StaffType staffType, LocalDate appliedOn, UUID campusId, String notes, Long version) {
+            this(firstName, lastName, phone, email, appliedFor, staffType, appliedOn, campusId, notes, version,
+                    null, null, null, null);
+        }
     }
 
     /** A month's pay offered, with the version seen. */
@@ -104,7 +122,16 @@ public class HiringService {
                                 /** Only for those with hiring:pay; never sent to anyone else. */
                                 BigDecimal offeredPay,
                                 /** The staff record made when they joined (H3). */
-                                UUID staffId, String staffNumber) {
+                                UUID staffId, String staffNumber,
+                                /** V88: optional details, the resume (if any), where they came from, and DPDP consent. */
+                                String qualification, Integer experienceYears, Resume resume, CandidateSource source,
+                                Instant consentAt, ConsentHow consentHow, String consentNotice,
+                                /** V89: kept on file for future openings, and since when. */
+                                boolean keepOnFile, Instant keepOnFileAt) {
+    }
+
+    /** The resume as listed: its name, type and size; the file itself only through its own address. */
+    public record Resume(String fileName, String contentType, int size) {
     }
 
     /** A letter as listed: never the pay; {@code canOpen} says whether this person may open it. */
@@ -119,8 +146,15 @@ public class HiringService {
     public record CandidateDetail(CandidateView candidate, List<RoundView> rounds, List<LetterView> letters) {
     }
 
-    public record Counts(Map<HiringStage, Long> byStage, long open) {
+    /**
+     * {@code removingSoon}: open applications that the 12-month rule for inactive applications removes within
+     * {@value #WARN_DAYS} days, unless something happens to them first.
+     */
+    public record Counts(Map<HiringStage, Long> byStage, long open, long removingSoon) {
     }
+
+    /** How far ahead the hiring manager is warned (owner, 2026-12-16). */
+    public static final int WARN_DAYS = 30;
 
     private final CandidateRepository candidates;
     private final InterviewRoundRepository rounds;
@@ -130,10 +164,12 @@ public class HiringService {
     private final AuditLogService audit;
     private final EntityManager em;
     private final HiringLetterRepository letters;
+    private final StoredFiles files;
 
     public HiringService(CandidateRepository candidates, InterviewRoundRepository rounds, CampusRepository campuses,
                          CurrentUser currentUser, SchoolClock clock, AuditLogService audit, EntityManager em,
-                         HiringLetterRepository letters) {
+                         HiringLetterRepository letters, StoredFiles files) {
+        this.files = files;
         this.candidates = candidates;
         this.rounds = rounds;
         this.campuses = campuses;
@@ -166,7 +202,8 @@ public class HiringService {
             byStage.put((HiringStage) row[0], (Long) row[1]);
         }
         long open = byStage.entrySet().stream().filter(e -> e.getKey().isOpen()).mapToLong(Map.Entry::getValue).sum();
-        return new Counts(byStage, open);
+        long soon = candidates.staleOpen(inactiveSince(clock.today().plusDays(WARN_DAYS))).size();
+        return new Counts(byStage, open, soon);
     }
 
     @Transactional(readOnly = true)
@@ -180,9 +217,17 @@ public class HiringService {
 
     @Transactional
     public CandidateDetail add(CandidateRequest request) {
+        if (request.consentHow() == null) {
+            throw new BusinessRuleException("Record how the candidate agreed to the school's notice (DPDP Act).");
+        }
+        if (request.consentHow() == ConsentHow.APPLY_LINK) {
+            throw new BusinessRuleException("Only the apply link records an agreement made on the apply link.");
+        }
         LocalDate appliedOn = appliedOn(request.appliedOn());
         Candidate c = new Candidate(appliedOn);
         describe(c, request, appliedOn);
+        c.consented(CandidateSource.OFFICE, request.consentHow(), HiringNotice.VERSION, Instant.now());
+        c.keepOnFile(Boolean.TRUE.equals(request.keepOnFile()), Instant.now());
         c.setCampus(campus(request.campusId()));
         Candidate saved = candidates.saveAndFlush(c);
         // A branch admin's campus is filled in by the database (campus_default); read it back.
@@ -205,6 +250,9 @@ public class HiringService {
             throw new BusinessRuleException("The day they applied cannot be after the day they reached their stage.");
         }
         describe(c, request, appliedOn);
+        if (request.keepOnFile() != null) {
+            c.keepOnFile(request.keepOnFile(), Instant.now());
+        }
         if (request.campusId() != null || currentUser.principal().map(UserPrincipal::getCampusId).isEmpty()) {
             c.setCampus(campus(request.campusId()));
         }
@@ -243,8 +291,10 @@ public class HiringService {
         if (letters.existsByCandidate(c)) {
             throw new BusinessRuleException(c.fullName() + " has letters issued, so the record is kept.");
         }
+        String resume = c.getResumeKey();
         candidates.delete(c);
         candidates.flush();
+        files.removed(c.getSchoolId(), resume);
         audit.record(DELETED, "HIRING_CANDIDATE", c.getUuid().toString(), Map.of("stage", c.getStage().name()), null);
     }
 
@@ -303,8 +353,32 @@ public class HiringService {
         if (!dryRun && !due.isEmpty()) {
             candidates.deleteAll(due);
             candidates.flush();
+            // Their resumes go too, once the removal is committed.
+            due.forEach(c -> files.removed(c.getSchoolId(), c.getResumeKey()));
         }
         return due.size();
+    }
+
+    /**
+     * DPDP (owner, 2026-12-16): removes this school's open applications (Applied, Shortlisted, Interview) with no
+     * activity for {@value #KEEP_MONTHS} months, with their rounds and resumes, unless the candidate agreed to be kept
+     * on file. Selected, Offer sent and Joined never. With {@code dryRun} it only counts. Returns how many. Letter
+     * serials come from their own counters, so none is ever reused. Run inside the school's tenant.
+     */
+    @Transactional
+    public int removeInactive(LocalDate today, boolean dryRun) {
+        List<Candidate> due = candidates.staleOpen(inactiveSince(today));
+        if (!dryRun && !due.isEmpty()) {
+            candidates.deleteAll(due);
+            candidates.flush();
+            due.forEach(c -> files.removed(c.getSchoolId(), c.getResumeKey()));
+        }
+        return due.size();
+    }
+
+    /** The start of the day {@value #KEEP_MONTHS} months before {@code day}, in the school's time. */
+    private Instant inactiveSince(LocalDate day) {
+        return day.minusMonths(KEEP_MONTHS).atStartOfDay(clock.zone()).toInstant();
     }
 
     // =====================================================================
@@ -336,6 +410,7 @@ public class HiringService {
     private static void describe(Candidate c, CandidateRequest r, LocalDate appliedOn) {
         c.describe(r.firstName().strip(), r.lastName().strip(), r.phone().strip(), blank(r.email()),
                 r.appliedFor().strip(), r.staffType(), appliedOn, blank(r.notes()));
+        c.background(blank(r.qualification()), r.experienceYears());
     }
 
     private void describe(InterviewRound round, RoundRequest r) {
@@ -392,7 +467,11 @@ public class HiringService {
                 campus == null ? null : campus.getName(), c.getNotes(), c.getVersion() == null ? 0 : c.getVersion(),
                 currentUser.has(PAY) ? c.getOfferedPay() : null,
                 c.getStaff() == null ? null : c.getStaff().getUuid(),
-                c.getStaff() == null ? null : c.getStaff().getEmployeeNumber());
+                c.getStaff() == null ? null : c.getStaff().getEmployeeNumber(),
+                c.getQualification(), c.getExperienceYears(),
+                c.getResumeKey() == null ? null : new Resume(c.getResumeName(), c.getResumeType(), c.getResumeSize()),
+                c.getSource(), c.getConsentAt(), c.getConsentHow(), c.getConsentNotice(),
+                c.isKeepOnFile(), c.getKeepOnFileAt());
     }
 
     private static String blank(String text) {

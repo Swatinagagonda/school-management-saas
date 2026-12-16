@@ -48,4 +48,19 @@ public interface CandidateRepository extends JpaRepository<Candidate, Long> {
     /** Rejected or Withdrawn on or before this day: due for removal. */
     @Query("SELECT c FROM Candidate c WHERE c.stage IN :stages AND c.stageOn <= :before")
     List<Candidate> dueForRemoval(@Param("stages") Collection<HiringStage> stages, @Param("before") LocalDate before);
+
+    /**
+     * Open applications (Applied, Shortlisted, Interview) with no activity since {@code before}: neither the candidate
+     * nor any of their rounds changed. Never those kept on file at their wish, and never one with a letter.
+     */
+    @Query(value = """
+            SELECT c.* FROM hiring_candidates c
+             WHERE c.stage IN ('APPLIED', 'SHORTLISTED', 'INTERVIEW')
+               AND NOT c.keep_on_file
+               AND NOT EXISTS (SELECT 1 FROM hiring_letters l WHERE l.candidate_id = c.id)
+               AND GREATEST(c.updated_at,
+                            COALESCE((SELECT MAX(r.updated_at) FROM hiring_rounds r WHERE r.candidate_id = c.id), c.updated_at))
+                   < :before
+            """, nativeQuery = true)
+    List<Candidate> staleOpen(@Param("before") java.time.Instant before);
 }
