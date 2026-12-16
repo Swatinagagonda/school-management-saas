@@ -12,8 +12,13 @@ vi.mock('@/api/endpoints/hiring', async (original) => ({
   ...(await original<typeof import('@/api/endpoints/hiring')>()),
   fetchCandidates: vi.fn(), fetchStageCounts: vi.fn(), fetchCandidate: vi.fn(), addCandidate: vi.fn(),
   updateCandidate: vi.fn(), changeStage: vi.fn(), deleteCandidate: vi.fn(), addRound: vi.fn(), updateRound: vi.fn(),
-  deleteRound: vi.fn(),
+  deleteRound: vi.fn(), setOfferedPay: vi.fn(), issueOffer: vi.fn(), fetchLetterPdf: vi.fn(),
 }))
+const perms = new Set(['hiring:manage', 'hiring:pay'])
+vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ can: (p: string) => perms.has(p) }) }))
+vi.mock('@/lib/printPdf', () => ({ printPdf: vi.fn() }))
+// jsdom has no object URLs; the preview only needs one to show the PDF.
+Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:preview'), revokeObjectURL: vi.fn() })
 vi.mock('@/api/endpoints/schoolAdmin', () => ({ fetchCampuses: vi.fn().mockResolvedValue([]) }))
 vi.mock('@/hooks/useDebounced', () => ({ useDebounced: <T,>(v: T) => v }))
 const confirmed = vi.fn(() => Promise.resolve(true))
@@ -25,7 +30,7 @@ const candidate = (over: Partial<api.Candidate> = {}): api.Candidate => ({
   stageOn: '2026-12-01', nextStages: ['SHORTLISTED', 'INTERVIEW', 'SELECTED', 'OFFER_SENT', 'REJECTED', 'WITHDRAWN'],
   campusId: null, campusName: null, notes: null, version: 3, ...over,
 })
-const detail = (over: Partial<api.Candidate> = {}, rounds: api.Round[] = []): api.CandidateDetail => ({ candidate: candidate(over), rounds })
+const detail = (over: Partial<api.Candidate> = {}, rounds: api.Round[] = [], letters: api.Letter[] = []): api.CandidateDetail => ({ candidate: candidate(over), rounds, letters })
 
 function show(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -43,6 +48,9 @@ function show(path: string) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  perms.clear()
+  perms.add('hiring:manage')
+  perms.add('hiring:pay')
   vi.mocked(api.fetchStageCounts).mockResolvedValue({
     byStage: { APPLIED: 2, SHORTLISTED: 0, INTERVIEW: 1, SELECTED: 0, OFFER_SENT: 0, JOINED: 0, REJECTED: 0, WITHDRAWN: 0 }, open: 3,
   })
@@ -142,5 +150,49 @@ describe('Hiring', () => {
     expect(await screen.findByText('Joined')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Change details' })).toBeNull()
+  })
+
+  /* Owner, 2026-12-16, step H2: the offer letter; the pay only with hiring:pay. */
+  it('with the pay permission: sets the pay, issues the offer letter with its optional lines, and opens it to check', async () => {
+    const user = userEvent.setup()
+    const offer: api.Letter = { id: 'l1', kind: 'OFFER', serial: 'OFFER-2026-0001', issuedOn: '2026-12-16', issuedBy: 'Meena Rao', joiningOn: '2027-01-05', canOpen: true }
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail({ stage: 'SELECTED', nextStages: ['OFFER_SENT', 'REJECTED', 'WITHDRAWN'] }))
+    vi.mocked(api.setOfferedPay).mockResolvedValue(detail({ stage: 'SELECTED', offeredPay: 45000, version: 4 }))
+    vi.mocked(api.issueOffer).mockResolvedValue(detail({ stage: 'OFFER_SENT', offeredPay: 45000, version: 5 }, [], [offer]))
+    vi.mocked(api.fetchLetterPdf).mockResolvedValue({ blob: new Blob(['%PDF']), fileName: 'Offer-letter-OFFER-2026-0001.pdf' })
+    show('/hiring/c1')
+    expect(await screen.findByText('Not set')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Set pay' }))
+    const payDialog = screen.getByRole('dialog')
+    await user.type(within(payDialog).getByLabelText(/Pay a month/), '45000')
+    await user.click(within(payDialog).getByRole('button', { name: 'Save pay' }))
+    await waitFor(() => expect(api.setOfferedPay).toHaveBeenCalledWith('c1', 45000, 3))
+    expect(await screen.findByText(/₹45,000.00 a month/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Issue offer letter' }))
+    const dialog = screen.getByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Reporting to'), 'The Principal')
+    await user.type(within(dialog).getByLabelText('Probation period'), 'Six months')
+    await user.click(within(dialog).getByRole('button', { name: 'Issue offer letter' }))
+    await waitFor(() => expect(api.issueOffer).toHaveBeenCalledWith('c1', expect.objectContaining({
+      reportingTo: 'The Principal', probation: 'Six months', workingHours: undefined, note: undefined, version: 4,
+    })))
+    expect(await screen.findByText('OFFER-2026-0001')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Open OFFER-2026-0001' }))
+    await waitFor(() => expect(api.fetchLetterPdf).toHaveBeenCalledWith('l1'))
+    expect(await screen.findByRole('dialog', { name: 'Check before printing' })).toBeInTheDocument()
+  })
+
+  it('without the pay permission: no pay, no offer letter button, and an offer letter does not open', async () => {
+    perms.delete('hiring:pay')
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail({ stage: 'OFFER_SENT', nextStages: ['REJECTED', 'WITHDRAWN'] }, [], [
+      { id: 'l1', kind: 'OFFER', serial: 'OFFER-2026-0001', issuedOn: '2026-12-16', issuedBy: 'Meena Rao', joiningOn: '2027-01-05', canOpen: false },
+    ]))
+    show('/hiring/c1')
+    expect(await screen.findByText('OFFER-2026-0001')).toBeInTheDocument()
+    expect(screen.queryByText('Offered pay')).toBeNull()
+    expect(screen.queryByRole('button', { name: /offer letter/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open OFFER-2026-0001' })).toBeNull()
+    expect(screen.getByText('Opens with the offered pay permission')).toBeInTheDocument()
   })
 })
