@@ -62,6 +62,7 @@ const CertificatesIssuePage = page(() => import('@/features/certificates/Certifi
 const CertificatesHistoryPage = page(() => import('@/features/certificates/CertificatesHistoryPage'), 'CertificatesHistoryPage')
 const HiringPage = page(() => import('@/features/hiring/HiringPage'), 'HiringPage')
 const StudentPerformancePage = page(() => import('@/features/performance/StudentPerformancePage'), 'StudentPerformancePage')
+const SectionPerformancePage = page(() => import('@/features/performance/SectionPerformancePage'), 'SectionPerformancePage')
 const CandidatePage = page(() => import('@/features/hiring/CandidatePage'), 'CandidatePage')
 const AdmissionFormPrintPage = page(() => import('@/features/students/print/AdmissionFormPrintPage'), 'AdmissionFormPrintPage')
 
@@ -305,6 +306,7 @@ export const router = createBrowserRouter([
       { path: 'students/:id/guardians/new', element: <RoleOnly permission="student:update"><AddGuardianPage /></RoleOnly> },
       { path: 'enquiries', element: <RoleOnly permission="enquiry:read"><EnquiriesPage /></RoleOnly> },
       { path: 'performance', element: <RoleOnly permission="performance:read"><StudentPerformancePage /></RoleOnly> },
+      { path: 'performance/sections/:id', element: <RoleOnly permission="performance:read"><SectionPerformancePage /></RoleOnly> },
       { path: 'certificates', element: <RoleOnly permission="certificate:issue"><CertificatesIssuePage /></RoleOnly> },
       { path: 'certificates/history', element: <RoleOnly permission="certificate:read"><CertificatesHistoryPage /></RoleOnly> },
       // Staff hiring (owner, 2026-12-15, step H1).

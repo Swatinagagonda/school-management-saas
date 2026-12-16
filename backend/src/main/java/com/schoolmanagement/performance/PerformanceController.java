@@ -3,8 +3,12 @@ package com.schoolmanagement.performance;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.UUID;
 
 /** Student performance (owner, 2026-12-16): read-only views by role, behind performance:read. */
 @RestController
@@ -22,5 +26,19 @@ public class PerformanceController {
     @Operation(summary = "The whole school by class this year: attendance, how many are below the minimum, published exam averages")
     public PerformanceService.SchoolView school() {
         return service.school();
+    }
+
+    @GetMapping("/sections")
+    @PreAuthorize("hasAuthority('performance:read')")
+    @Operation(summary = "The class sections this person may open: their own as class teacher, or all for the principal")
+    public List<PerformanceService.SectionRef> mySections() {
+        return service.mySections();
+    }
+
+    @GetMapping("/sections/{id}")
+    @PreAuthorize("hasAuthority('performance:read')")
+    @Operation(summary = "One class: each student's attendance and marks subject by subject, and who needs attention")
+    public PerformanceService.SectionView section(@PathVariable UUID id) {
+        return service.section(id);
     }
 }

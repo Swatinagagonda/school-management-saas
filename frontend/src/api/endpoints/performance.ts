@@ -25,3 +25,44 @@ export async function fetchSchoolPerformance(): Promise<SchoolView> {
   const { data } = await apiClient.get<SchoolView>('/performance/school')
   return data
 }
+
+/** A class section someone may open: their own as class teacher, or any for the principal. */
+export interface SectionRef { sectionId: string; className: string; sectionName: string }
+
+export interface PaperHead { subjectId: string; subjectName: string; maxMarks?: string | null; passingMarks?: string | null }
+export interface ExamHead { examId: string; examName: string; startDate: string; papers: PaperHead[] }
+/** One student's mark in one paper; passed is null when there is no mark (absent or not entered). */
+export interface Mark { subjectId: string; marks?: string | null; absent: boolean; passed?: boolean | null }
+export interface StudentExam { examId: string; percentage?: string | null; complete: boolean; marks: Mark[] }
+export interface StudentRow {
+  studentId: string
+  name: string
+  admissionNumber: string
+  attendance?: string | null
+  belowMinimum: boolean
+  exams: StudentExam[]
+}
+export interface Attention { studentId: string; name: string; reasons: string[] }
+export interface SectionView {
+  sectionId: string
+  className: string
+  sectionName: string
+  yearName: string
+  from: string
+  to: string
+  minimum: string
+  exams: ExamHead[]
+  students: StudentRow[]
+  needsAttention: Attention[]
+}
+
+export async function fetchMySections(): Promise<SectionRef[]> {
+  const { data } = await apiClient.get<SectionRef[]>('/performance/sections')
+  return data
+}
+
+/** One class: each student's attendance and marks subject by subject, and who needs attention (P3). */
+export async function fetchSectionPerformance(sectionId: string): Promise<SectionView> {
+  const { data } = await apiClient.get<SectionView>(`/performance/sections/${encodeURIComponent(sectionId)}`)
+  return data
+}

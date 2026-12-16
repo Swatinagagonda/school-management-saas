@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { fetchSchoolPerformance, type SchoolView, type SectionRow } from '@/api/endpoints/performance'
+import { fetchMySections, fetchSchoolPerformance, type SchoolView, type SectionRow } from '@/api/endpoints/performance'
 import { Button } from '@/components/ui/Button'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { Card, CardBody } from '@/components/ui/Card'
@@ -14,7 +14,7 @@ import { showDate } from '@/lib/dates'
 /**
  * Students › Student performance (owner, 2026-12-16). Read only; facts only (counts and percentages), no ratings or
  * rankings of people; only published exam results. Step P2: the whole school by class, for the principal (and an admin
- * the principal allows). A teacher's own classes and subjects come next.
+ * the principal allows); step P3: a class teacher's own class, opened from here.
  */
 export function StudentPerformancePage() {
   const { can } = useAuth()
@@ -23,9 +23,7 @@ export function StudentPerformancePage() {
     <PageContainer>
       <PageHeader title="Student performance"
         description="Attendance and published exam results, as facts: counts and percentages, never a ranking." />
-      {wholeSchool
-        ? <SchoolTable />
-        : <EmptyState title="Your classes come next" description="A teacher's own class and subjects are the next step of this page." />}
+      {wholeSchool ? <SchoolTable /> : <MyClasses />}
     </PageContainer>
   )
 }
@@ -91,6 +89,9 @@ function SchoolTable() {
               {open.has(s.sectionId) && (
                 <Tr>
                   <Td colSpan={5} className="bg-ink-50/60">
+                    <Link to={`/performance/sections/${s.sectionId}`} className="mb-2 inline-block text-sm font-medium text-brand-700 hover:underline">
+                      Each student in {s.className} – {s.sectionName}
+                    </Link>
                     <Subjects row={s} />
                   </Td>
                 </Tr>
@@ -101,6 +102,32 @@ function SchoolTable() {
         </Table>
       </Card>
     </>
+  )
+}
+
+/** A class teacher's own classes (step P3); a teacher who is not one is told so. */
+function MyClasses() {
+  const mine = useQuery({ queryKey: ['performance', 'my-sections'], queryFn: fetchMySections })
+  if (mine.isPending) return <TableSkeleton />
+  if (mine.isError) return <ErrorState title="Your classes could not be loaded" message="Check your connection and try again." onRetry={() => void mine.refetch()} />
+  if (mine.data.length === 0) {
+    return <EmptyState title="You are not a class teacher" description="A class teacher sees their own class here. Your subjects come next." />
+  }
+  return (
+    <Card>
+      <CardBody>
+        <p className="mb-2 text-sm text-ink-600">Your class:</p>
+        <ul className="space-y-1">
+          {mine.data.map((c) => (
+            <li key={c.sectionId}>
+              <Link to={`/performance/sections/${c.sectionId}`} className="font-medium text-brand-700 hover:underline">
+                {c.className} – {c.sectionName}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </CardBody>
+    </Card>
   )
 }
 

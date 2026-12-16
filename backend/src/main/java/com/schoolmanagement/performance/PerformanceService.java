@@ -62,6 +62,41 @@ public class PerformanceService {
     private record Section(long id, UUID uuid, long classId, String className, String name) {
     }
 
+    /** A class section someone may open: their own as class teacher, or any for the principal. */
+    public record SectionRef(UUID sectionId, String className, String sectionName) {
+    }
+
+    /** One subject paper of a published exam in this class. */
+    public record PaperHead(UUID subjectId, String subjectName, String maxMarks, String passingMarks) {
+    }
+
+    public record ExamHead(UUID examId, String examName, LocalDate startDate, List<PaperHead> papers) {
+    }
+
+    /** One student's mark in one paper: the marks, or absent; {@code passed} null when there is no mark. */
+    public record Mark(UUID subjectId, String marks, boolean absent, Boolean passed) {
+    }
+
+    /** One student's result in one published exam: the overall percentage (as on the results page) and each paper. */
+    public record StudentExam(UUID examId, String percentage, boolean complete, List<Mark> marks) {
+    }
+
+    public record StudentRow(UUID studentId, String name, String admissionNumber, String attendance,
+                             boolean belowMinimum, List<StudentExam> exams) {
+    }
+
+    /** A student who needs attention, and why, in plain words: facts only. */
+    public record Attention(UUID studentId, String name, List<String> reasons) {
+    }
+
+    public record SectionView(UUID sectionId, String className, String sectionName, String yearName, LocalDate from,
+                              LocalDate to, String minimum, List<ExamHead> exams, List<StudentRow> students,
+                              List<Attention> needsAttention) {
+    }
+
+    /** How far a student's overall percentage must fall between the last two published exams to be noted. */
+    static final BigDecimal DROP = new BigDecimal("10");
+
     private record Days(long studentId, long sectionId, int counted, BigDecimal earned) {
     }
 
@@ -87,7 +122,7 @@ public class PerformanceService {
     /** The whole school by class: only for the principal, or an admin the principal allows. */
     @Transactional(readOnly = true)
     public SchoolView school() {
-        if (!currentUser.has("dashboard:principal") && !currentUser.has("dashboard:admin")) {
+        if (!wholeSchool()) {
             throw new AccessDeniedException("The whole school's figures are for the principal and the office.");
         }
         Long schoolId = TenantContext.require();
@@ -147,6 +182,149 @@ public class PerformanceService {
                     counted == 0 ? null : percent(earned, counted).toPlainString(), below, averages));
         }
         return new SchoolView(year.getName(), from, to, minimum.toPlainString(), rows);
+    }
+
+    /** The sections this person may open: every visible one for the principal, else those they are class teacher of. */
+    @Transactional(readOnly = true)
+    public List<SectionRef> mySections() {
+        Long schoolId = TenantContext.require();
+        if (wholeSchool()) {
+            return jdbc.query("""
+                    SELECT s.uuid, c.name AS class_name, s.name FROM sections s JOIN school_classes c ON c.id = s.class_id
+                     WHERE s.school_id = ? AND s.deleted_at IS NULL AND c.deleted_at IS NULL
+                     ORDER BY c.numeric_level, c.display_order, c.name, s.name""",
+                    (rs, n) -> new SectionRef(rs.getObject("uuid", UUID.class), rs.getString("class_name"), rs.getString("name")),
+                    schoolId);
+        }
+        return jdbc.query("""
+                SELECT s.uuid, c.name AS class_name, s.name FROM sections s JOIN school_classes c ON c.id = s.class_id
+                  JOIN staff t ON t.id = s.class_teacher_id
+                 WHERE s.school_id = ? AND s.deleted_at IS NULL AND c.deleted_at IS NULL AND t.user_id = ?
+                 ORDER BY c.numeric_level, c.display_order, c.name, s.name""",
+                (rs, n) -> new SectionRef(rs.getObject("uuid", UUID.class), rs.getString("class_name"), rs.getString("name")),
+                schoolId, currentUser.id());
+    }
+
+    /**
+     * One class section (step P3): each current Active student's attendance and marks subject by subject in each
+     * published exam this year, and who needs attention. For its class teacher, or the principal (and an admin the
+     * principal allows); anyone else is refused.
+     */
+    @Transactional(readOnly = true)
+    public SectionView section(UUID sectionId) {
+        Long schoolId = TenantContext.require();
+        Section s = jdbc.query("""
+                SELECT s.id, s.uuid, c.id AS class_id, c.name AS class_name, s.name, t.user_id AS teacher
+                  FROM sections s JOIN school_classes c ON c.id = s.class_id
+                  LEFT JOIN staff t ON t.id = s.class_teacher_id
+                 WHERE s.uuid = ? AND s.school_id = ? AND s.deleted_at IS NULL""",
+                (rs, n) -> {
+                    Long teacher = (Long) rs.getObject("teacher");
+                    if (!wholeSchool() && (teacher == null || !teacher.equals(currentUser.id()))) {
+                        throw new AccessDeniedException("This class's figures are for its class teacher and the principal.");
+                    }
+                    return new Section(rs.getLong("id"), rs.getObject("uuid", UUID.class), rs.getLong("class_id"),
+                            rs.getString("class_name"), rs.getString("name"));
+                }, sectionId, schoolId).stream().findFirst()
+                .orElseThrow(() -> com.schoolmanagement.common.error.ResourceNotFoundException.of("Class", sectionId));
+
+        AcademicSession year = academics.requireCurrentSession();
+        LocalDate from = year.getStartDate();
+        LocalDate today = clock.today();
+        LocalDate to = today.isBefore(year.getEndDate()) ? today : year.getEndDate();
+        BigDecimal minimum = calendar.settings().getMinimumPercentage();
+
+        record Kid(long id, UUID uuid, String name, String number, int counted, BigDecimal earned) {
+        }
+        List<Kid> kids = jdbc.query("""
+                SELECT st.id, st.uuid, st.first_name || ' ' || st.last_name AS name, st.admission_number,
+                       COUNT(a.id) FILTER (WHERE a.status <> 'EXCUSED') AS counted,
+                       COALESCE(SUM(CASE a.status WHEN 'PRESENT' THEN 1.0 WHEN 'LATE' THEN 1.0 WHEN 'HALF_DAY' THEN 0.5
+                                                  ELSE 0 END), 0) AS earned
+                  FROM enrollments e
+                  JOIN students st ON st.id = e.student_id AND st.status = 'ACTIVE' AND st.deleted_at IS NULL
+                  LEFT JOIN attendance_records a ON a.student_id = st.id AND a.attendance_date BETWEEN ? AND ?
+                 WHERE e.school_id = ? AND e.session_id = ? AND e.section_id = ? AND e.status = 'ENROLLED'
+                 GROUP BY st.id, st.uuid, st.first_name, st.last_name, st.admission_number
+                 ORDER BY st.first_name, st.last_name""",
+                (rs, n) -> new Kid(rs.getLong("id"), rs.getObject("uuid", UUID.class), rs.getString("name"),
+                        rs.getString("admission_number"), rs.getInt("counted"), rs.getBigDecimal("earned")),
+                Date.valueOf(from), Date.valueOf(to), schoolId, year.getId(), s.id());
+
+        // Each published exam of this class, oldest first, and every student's result in it, as on the results page.
+        List<Exam> published = exams.findPublishedForClass(year.getId(), s.classId()).stream()
+                .sorted(java.util.Comparator.comparing(Exam::getStartDate).thenComparing(Exam::getName)).toList();
+        List<ExamHead> heads = new ArrayList<>();
+        Map<UUID, Map<UUID, com.schoolmanagement.exams.dto.StudentResultResponse>> byExam = new HashMap<>();
+        for (Exam exam : published) {
+            var cls = results.classResults(exam.getUuid(), s.uuid());
+            Map<UUID, com.schoolmanagement.exams.dto.StudentResultResponse> byStudent = new HashMap<>();
+            Map<UUID, PaperHead> papers = new java.util.LinkedHashMap<>();
+            for (var r : cls.results()) {
+                byStudent.put(r.studentId(), r);
+                for (var p : r.subjects()) {
+                    papers.putIfAbsent(p.subjectId(), new PaperHead(p.subjectId(), p.subjectName(), p.maxMarks(), p.passingMarks()));
+                }
+            }
+            byExam.put(exam.getUuid(), byStudent);
+            heads.add(new ExamHead(exam.getUuid(), exam.getName(), exam.getStartDate(), List.copyOf(papers.values())));
+        }
+
+        List<StudentRow> rows = new ArrayList<>();
+        List<Attention> attention = new ArrayList<>();
+        for (Kid k : kids) {
+            String attendance = k.counted() == 0 ? null : percent(k.earned(), k.counted()).toPlainString();
+            boolean below = k.counted() > 0 && percent(k.earned(), k.counted()).compareTo(minimum) < 0;
+            List<StudentExam> mine = new ArrayList<>();
+            for (ExamHead head : heads) {
+                var r = byExam.get(head.examId()).get(k.uuid());
+                if (r == null) {
+                    mine.add(new StudentExam(head.examId(), null, false, List.of()));
+                    continue;
+                }
+                boolean any = r.subjectsPassed() + r.subjectsFailed() > 0;
+                mine.add(new StudentExam(head.examId(), any ? r.percentage() : null, r.outcome().ranked(),
+                        r.subjects().stream().map(p -> new Mark(p.subjectId(), p.marksObtained(), p.absent(),
+                                p.absent() || p.marksObtained() == null ? null : p.passed())).toList()));
+            }
+            rows.add(new StudentRow(k.uuid(), k.name(), k.number(), attendance, below, mine));
+
+            // Who needs attention, and why: facts only.
+            List<String> reasons = new ArrayList<>();
+            if (below) {
+                reasons.add("Attendance " + attendance + "%, below the minimum of " + minimum.stripTrailingZeros().toPlainString() + "%");
+            }
+            if (heads.size() >= 2) {
+                StudentExam before = mine.get(mine.size() - 2);
+                StudentExam after = mine.get(mine.size() - 1);
+                if (before.percentage() != null && after.percentage() != null) {
+                    BigDecimal fall = new BigDecimal(before.percentage()).subtract(new BigDecimal(after.percentage()));
+                    if (fall.compareTo(DROP) >= 0) {
+                        reasons.add("Down from " + before.percentage() + "% in " + heads.get(heads.size() - 2).examName()
+                                + " to " + after.percentage() + "% in " + heads.get(heads.size() - 1).examName());
+                    }
+                }
+            }
+            if (!heads.isEmpty()) {
+                ExamHead latest = heads.get(heads.size() - 1);
+                for (Mark m : mine.get(mine.size() - 1).marks()) {
+                    if (Boolean.FALSE.equals(m.passed())) {
+                        String subject = latest.papers().stream().filter(p -> p.subjectId().equals(m.subjectId()))
+                                .map(PaperHead::subjectName).findFirst().orElse("a subject");
+                        reasons.add("Below the pass mark in " + subject + " in " + latest.examName());
+                    }
+                }
+            }
+            if (!reasons.isEmpty()) {
+                attention.add(new Attention(k.uuid(), k.name(), reasons));
+            }
+        }
+        return new SectionView(s.uuid(), s.className(), s.name(), year.getName(), from, to, minimum.toPlainString(),
+                heads, rows, attention);
+    }
+
+    private boolean wholeSchool() {
+        return currentUser.has("dashboard:principal") || currentUser.has("dashboard:admin");
     }
 
     /**
