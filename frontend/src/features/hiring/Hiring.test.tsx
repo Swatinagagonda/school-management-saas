@@ -1,0 +1,146 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/api/client'
+import * as api from '@/api/endpoints/hiring'
+import { CandidatePage } from './CandidatePage'
+import { HiringPage } from './HiringPage'
+
+vi.mock('@/api/endpoints/hiring', async (original) => ({
+  ...(await original<typeof import('@/api/endpoints/hiring')>()),
+  fetchCandidates: vi.fn(), fetchStageCounts: vi.fn(), fetchCandidate: vi.fn(), addCandidate: vi.fn(),
+  updateCandidate: vi.fn(), changeStage: vi.fn(), deleteCandidate: vi.fn(), addRound: vi.fn(), updateRound: vi.fn(),
+  deleteRound: vi.fn(),
+}))
+vi.mock('@/api/endpoints/schoolAdmin', () => ({ fetchCampuses: vi.fn().mockResolvedValue([]) }))
+vi.mock('@/hooks/useDebounced', () => ({ useDebounced: <T,>(v: T) => v }))
+const confirmed = vi.fn(() => Promise.resolve(true))
+vi.mock('@/components/ui/ConfirmProvider', () => ({ useConfirm: () => confirmed }))
+
+const candidate = (over: Partial<api.Candidate> = {}): api.Candidate => ({
+  id: 'c1', firstName: 'Meena', lastName: 'Rao', fullName: 'Meena Rao', phone: '+919845000111', email: null,
+  appliedFor: 'Mathematics teacher', staffType: 'TEACHING', appliedOn: '2026-12-01', stage: 'APPLIED',
+  stageOn: '2026-12-01', nextStages: ['SHORTLISTED', 'INTERVIEW', 'SELECTED', 'OFFER_SENT', 'REJECTED', 'WITHDRAWN'],
+  campusId: null, campusName: null, notes: null, version: 3, ...over,
+})
+const detail = (over: Partial<api.Candidate> = {}, rounds: api.Round[] = []): api.CandidateDetail => ({ candidate: candidate(over), rounds })
+
+function show(path: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/hiring" element={<HiringPage />} />
+          <Route path="/hiring/:id" element={<CandidatePage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(api.fetchStageCounts).mockResolvedValue({
+    byStage: { APPLIED: 2, SHORTLISTED: 0, INTERVIEW: 1, SELECTED: 0, OFFER_SENT: 0, JOINED: 0, REJECTED: 0, WITHDRAWN: 0 }, open: 3,
+  })
+})
+
+/* Owner, 2026-12-15, step H1: candidates, stages and interview rounds. */
+describe('Hiring', () => {
+  it('lists candidates with their stage; stage chips with counts filter the list; search by name, phone or post', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchCandidates).mockResolvedValue({
+      content: [candidate(), candidate({ id: 'c2', firstName: 'ಅನನ್ಯ', lastName: 'ರಾವ್', fullName: 'ಅನನ್ಯ ರಾವ್', stage: 'INTERVIEW' })],
+      page: 0, size: 20, totalElements: 2, totalPages: 1, first: true, last: true,
+    } as never)
+    show('/hiring')
+    expect(await screen.findByText('Meena Rao')).toBeInTheDocument()
+    expect(screen.getByText('ಅನನ್ಯ ರಾವ್')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'All (3)' })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Interview (1)' }))
+    await waitFor(() => expect(api.fetchCandidates).toHaveBeenLastCalledWith({ q: '', stage: 'INTERVIEW', page: 0 }))
+    await user.type(screen.getByPlaceholderText('Name, phone or post'), 'maths')
+    await waitFor(() => expect(api.fetchCandidates).toHaveBeenLastCalledWith({ q: 'maths', stage: 'INTERVIEW', page: 0 }))
+  })
+
+  it('adds a candidate (no Aadhaar field) and opens them', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchCandidates).mockResolvedValue({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0, first: true, last: true } as never)
+    vi.mocked(api.addCandidate).mockResolvedValue(detail({ id: 'new' }))
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail({ id: 'new' }))
+    show('/hiring')
+    await user.click(await screen.findByRole('button', { name: 'Add candidate' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).queryByText(/aadhaar/i)).toBeNull()
+    const save = within(dialog).getByRole('button', { name: 'Add candidate' })
+    expect(save).toBeDisabled()
+    await user.type(within(dialog).getByLabelText('First name'), 'Meena')
+    await user.type(within(dialog).getByLabelText('Last name'), 'Rao')
+    await user.type(within(dialog).getByLabelText('Phone'), '+919845000111')
+    await user.type(within(dialog).getByLabelText('Applied for'), 'Mathematics teacher')
+    await user.click(save)
+    await waitFor(() => expect(api.addCandidate).toHaveBeenCalledWith(expect.objectContaining({
+      firstName: 'Meena', lastName: 'Rao', phone: '+919845000111', appliedFor: 'Mathematics teacher', staffType: 'TEACHING',
+    })))
+    expect(await screen.findByRole('link', { name: /Back to hiring/ })).toBeInTheDocument()
+  })
+
+  it('moves the stage with the version seen; Joined is never offered; Rejected asks first', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail())
+    vi.mocked(api.changeStage).mockResolvedValue(detail({ stage: 'REJECTED', nextStages: [] }))
+    show('/hiring/c1')
+    const select = await screen.findByLabelText('Move to')
+    expect(within(select).queryByRole('option', { name: 'Joined' })).toBeNull()
+    await user.selectOptions(select, 'REJECTED')
+    await user.click(screen.getByRole('button', { name: 'Move' }))
+    expect(confirmed).toHaveBeenCalledWith(expect.objectContaining({ title: 'Mark Meena Rao as Rejected?' }))
+    await waitFor(() => expect(api.changeStage).toHaveBeenCalledWith('c1', 'REJECTED', 3))
+    await waitFor(() => expect(screen.queryByLabelText('Move to')).toBeNull())
+    expect(screen.queryByRole('button', { name: 'Add round' })).toBeNull()
+  })
+
+  it('when someone else changed the candidate first: told to reload, with a Reload button', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail())
+    vi.mocked(api.changeStage).mockRejectedValue(new ApiError(409, 'CONCURRENT_MODIFICATION' as never, 'changed', []))
+    show('/hiring/c1')
+    await user.selectOptions(await screen.findByLabelText('Move to'), 'SHORTLISTED')
+    await user.click(screen.getByRole('button', { name: 'Move' }))
+    expect(await screen.findByText('Someone else changed this candidate. Reload to see their changes.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reload' }))
+    await waitFor(() => expect(api.fetchCandidate).toHaveBeenCalledTimes(2))
+  })
+
+  it('records interview rounds as a simple list; delete asks first; a joined candidate has no Delete', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail())
+    vi.mocked(api.addRound).mockResolvedValue(detail({}, [
+      { id: 'r1', roundName: 'Demo lesson', interviewer: 'Principal', heldOn: '2026-12-02', result: 'PASSED', notes: null },
+    ]))
+    vi.mocked(api.deleteCandidate).mockResolvedValue()
+    show('/hiring/c1')
+    await user.click(await screen.findByRole('button', { name: 'Add round' }))
+    const dialog = screen.getByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Round'), 'Demo lesson')
+    await user.type(within(dialog).getByLabelText('Who interviewed'), 'Principal')
+    await user.click(within(dialog).getByRole('button', { name: 'Add round' }))
+    await waitFor(() => expect(api.addRound).toHaveBeenCalledWith('c1', expect.objectContaining({ roundName: 'Demo lesson', interviewer: 'Principal', result: 'PASSED' })))
+    expect(await screen.findByText('Demo lesson · Passed')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(confirmed).toHaveBeenCalledWith(expect.objectContaining({ title: 'Delete Meena Rao?', tone: 'danger' }))
+    await waitFor(() => expect(api.deleteCandidate).toHaveBeenCalledWith('c1'))
+  })
+
+  it('a joined candidate cannot be deleted or changed here', async () => {
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail({ stage: 'JOINED', nextStages: [] }))
+    show('/hiring/c1')
+    expect(await screen.findByText('Joined')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Change details' })).toBeNull()
+  })
+})
