@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
+import { Required } from './Required'
 import { conflictOr, QUESTION_CONFLICT } from './hiringShared'
 
 /**
@@ -53,12 +54,12 @@ export function QuestionDialog({ post, editing, onClose, onSaved }: {
       )}>
       <div className="space-y-3">
         {error && <Alert tone="danger">{error}</Alert>}
-        <label htmlFor={ids.question} className="block text-sm font-medium text-ink-800">Question
-          <textarea id={ids.question} value={form.question} rows={3} maxLength={1000}
+        <label htmlFor={ids.question} className="block text-sm font-medium text-ink-800">Question<Required />
+          <textarea id={ids.question} aria-required="true" value={form.question} rows={3} maxLength={1000}
             onChange={(e) => setForm((f) => ({ ...f, question: e.target.value }))} className={cn(fieldStyles, 'mt-1 h-auto py-2')} />
         </label>
-        <label htmlFor={ids.marks} className="block max-w-[10rem] text-sm font-medium text-ink-800">Marks
-          <input id={ids.marks} inputMode="decimal" value={form.marks} placeholder="5"
+        <label htmlFor={ids.marks} className="block max-w-[10rem] text-sm font-medium text-ink-800">Marks<Required />
+          <input id={ids.marks} aria-required="true" inputMode="decimal" value={form.marks} placeholder="5"
             onChange={(e) => setForm((f) => ({ ...f, marks: e.target.value }))} className={cn(fieldStyles, 'mt-1')} />
         </label>
         {form.marks.trim() !== '' && !marksOk && (

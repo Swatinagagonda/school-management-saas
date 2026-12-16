@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { cn } from '@/lib/cn'
+import { Required, RequiredNote } from './Required'
 import { conflictOr, STAFF_TYPES } from './hiringShared'
 
 /**
@@ -72,10 +73,11 @@ function JoinFields({ candidate, start, onClose, onJoined }: {
   return (
     <div className="space-y-3">
       {error && <Alert tone="danger">{error}</Alert>}
+      <RequiredNote />
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field id={ids.first} label="First name"><input id={ids.first} value={f.firstName} maxLength={80} onChange={set('firstName')} className={cn(fieldStyles, 'mt-1')} /></Field>
-        <Field id={ids.last} label="Last name"><input id={ids.last} value={f.lastName} maxLength={80} onChange={set('lastName')} className={cn(fieldStyles, 'mt-1')} /></Field>
-        <Field id={ids.gender} label="Gender (needed)">
+        <Field id={ids.first} label="First name" required><input id={ids.first} value={f.firstName} maxLength={80} onChange={set('firstName')} className={cn(fieldStyles, 'mt-1')} /></Field>
+        <Field id={ids.last} label="Last name" required><input id={ids.last} value={f.lastName} maxLength={80} onChange={set('lastName')} className={cn(fieldStyles, 'mt-1')} /></Field>
+        <Field id={ids.gender} label="Gender" required>
           <select id={ids.gender} value={f.gender} onChange={set('gender')} className={cn(fieldStyles, 'mt-1')}>
             <option value="">Choose…</option>
             <option value="FEMALE">Female</option>
@@ -83,14 +85,14 @@ function JoinFields({ candidate, start, onClose, onJoined }: {
             <option value="OTHER">Other</option>
           </select>
         </Field>
-        <Field id={ids.phone} label="Phone"><input id={ids.phone} value={f.phone} maxLength={30} onChange={set('phone')} className={cn(fieldStyles, 'mt-1')} /></Field>
-        <Field id={ids.post} label="Designation"><input id={ids.post} value={f.designation} maxLength={100} onChange={set('designation')} className={cn(fieldStyles, 'mt-1')} /></Field>
-        <Field id={ids.type} label="Staff type">
+        <Field id={ids.phone} label="Phone" required><input id={ids.phone} value={f.phone} maxLength={30} onChange={set('phone')} className={cn(fieldStyles, 'mt-1')} /></Field>
+        <Field id={ids.post} label="Designation" required><input id={ids.post} value={f.designation} maxLength={100} onChange={set('designation')} className={cn(fieldStyles, 'mt-1')} /></Field>
+        <Field id={ids.type} label="Staff type" required>
           <select id={ids.type} value={f.staffType} onChange={set('staffType')} className={cn(fieldStyles, 'mt-1')}>
             {STAFF_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
         </Field>
-        <Field id={ids.on} label="Joining date"><input id={ids.on} type="date" value={f.joiningDate} max={today()} onChange={set('joiningDate')} className={cn(fieldStyles, 'mt-1')} /></Field>
+        <Field id={ids.on} label="Joining date" required><input id={ids.on} type="date" value={f.joiningDate} max={today()} onChange={set('joiningDate')} className={cn(fieldStyles, 'mt-1')} /></Field>
         <Field id={ids.dob} label="Date of birth (if you like)"><input id={ids.dob} type="date" value={f.dateOfBirth} onChange={set('dateOfBirth')} className={cn(fieldStyles, 'mt-1')} /></Field>
         <Field id={ids.email} label="Email (if any)"><input id={ids.email} type="email" value={f.email} maxLength={255} onChange={set('email')} className={cn(fieldStyles, 'mt-1')} /></Field>
         {(campuses.data ?? []).length > 1 && (
@@ -125,6 +127,6 @@ function today(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
-  return <label htmlFor={id} className="text-sm font-medium text-ink-800">{label}{children}</label>
+function Field({ id, label, required, children }: { id: string; label: string; required?: boolean; children: React.ReactNode }) {
+  return <label htmlFor={id} className="text-sm font-medium text-ink-800">{label}{required && <Required />}{children}</label>
 }

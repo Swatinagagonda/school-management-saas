@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
+import { Required } from './Required'
 import { conflictOr, probationText } from './hiringShared'
 
 /** The pay offered, a month (hiring:pay only). */
@@ -30,7 +31,7 @@ export function PayDialog({ candidate, onClose, onSaved }: { candidate: Candidat
       )}>
       <div className="space-y-3">
         {error && <Alert tone="danger">{error}</Alert>}
-        <label htmlFor={id} className="block text-sm font-medium text-ink-800">Pay a month (₹)
+        <label htmlFor={id} className="block text-sm font-medium text-ink-800">Pay a month (₹)<Required />
           <input id={id} inputMode="decimal" value={amount} placeholder="45000" onChange={(e) => setAmount(e.target.value)}
             className={cn(fieldStyles, 'mt-1')} />
         </label>
@@ -88,8 +89,8 @@ export function OfferDialog({ candidate, onClose, onIssued, onSetPay }: {
           </Alert>
         )}
         {error && <Alert tone="danger">{error}</Alert>}
-        <label htmlFor={ids.on} className="block max-w-xs text-sm font-medium text-ink-800">Proposed date of joining
-          <input id={ids.on} type="date" value={form.joiningOn} min={inDays(0)} onChange={set('joiningOn')} className={cn(fieldStyles, 'mt-1')} />
+        <label htmlFor={ids.on} className="block max-w-xs text-sm font-medium text-ink-800">Proposed date of joining<Required />
+          <input id={ids.on} type="date" aria-required="true" value={form.joiningOn} min={inDays(0)} onChange={set('joiningOn')} className={cn(fieldStyles, 'mt-1')} />
         </label>
         <p className="text-xs text-ink-500">These lines are for this letter only, and each is optional.</p>
         <div className="grid gap-3 sm:grid-cols-2">

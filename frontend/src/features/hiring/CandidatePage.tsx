@@ -16,6 +16,7 @@ import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
+import { Required } from './Required'
 import { showDate } from '@/lib/dates'
 import { CandidateFormDialog } from './CandidateFormDialog'
 import { CONFLICT, conflictOr, STAFF_TYPES } from './hiringShared'
@@ -346,20 +347,20 @@ function RoundDialog({ candidateId, round, onClose, onSaved }: {
       <div className="space-y-3">
         {error && <Alert tone="danger">{error}</Alert>}
         <div className="grid gap-3 sm:grid-cols-2">
-          <label htmlFor={ids.name} className="text-sm font-medium text-ink-800">Round
-            <input id={ids.name} value={form.roundName} maxLength={100} placeholder="Demo lesson"
+          <label htmlFor={ids.name} className="text-sm font-medium text-ink-800">Round<Required />
+            <input id={ids.name} aria-required="true" value={form.roundName} maxLength={100} placeholder="Demo lesson"
               onChange={(e) => setForm((f) => ({ ...f, roundName: e.target.value }))} className={cn(fieldStyles, 'mt-1')} />
           </label>
-          <label htmlFor={ids.who} className="text-sm font-medium text-ink-800">Who interviewed
-            <input id={ids.who} value={form.interviewer} maxLength={150} placeholder="Principal"
+          <label htmlFor={ids.who} className="text-sm font-medium text-ink-800">Who interviewed<Required />
+            <input id={ids.who} aria-required="true" value={form.interviewer} maxLength={150} placeholder="Principal"
               onChange={(e) => setForm((f) => ({ ...f, interviewer: e.target.value }))} className={cn(fieldStyles, 'mt-1')} />
           </label>
-          <label htmlFor={ids.on} className="text-sm font-medium text-ink-800">Date
-            <input id={ids.on} type="date" value={form.heldOn}
+          <label htmlFor={ids.on} className="text-sm font-medium text-ink-800">Date<Required />
+            <input id={ids.on} aria-required="true" type="date" value={form.heldOn}
               onChange={(e) => setForm((f) => ({ ...f, heldOn: e.target.value }))} className={cn(fieldStyles, 'mt-1')} />
           </label>
-          <label htmlFor={ids.result} className="text-sm font-medium text-ink-800">Result
-            <select id={ids.result} value={form.result}
+          <label htmlFor={ids.result} className="text-sm font-medium text-ink-800">Result<Required />
+            <select id={ids.result} aria-required="true" value={form.result}
               onChange={(e) => setForm((f) => ({ ...f, result: e.target.value as RoundResult }))} className={cn(fieldStyles, 'mt-1')}>
               {RESULTS.map((r) => <option key={r} value={r}>{RESULT_LABELS[r]}</option>)}
             </select>

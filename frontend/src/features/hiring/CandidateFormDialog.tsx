@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
+import { Required, RequiredNote } from './Required'
 import { CONFLICT, conflictOr, STAFF_TYPES } from './hiringShared'
 
 function today(): string {
@@ -71,29 +72,30 @@ export function CandidateFormDialog({ open, onClose, editing, onSaved }: {
       )}>
       <div className="space-y-3">
         {error && <Alert tone={error === CONFLICT ? 'warning' : 'danger'}>{error}</Alert>}
+        <RequiredNote />
         <div className="grid gap-3 sm:grid-cols-2">
-          <label htmlFor={ids.first} className="text-sm font-medium text-ink-800">First name
-            <input id={ids.first} value={form.firstName} maxLength={80} onChange={set('firstName')} className={cn(fieldStyles, 'mt-1')} />
+          <label htmlFor={ids.first} className="text-sm font-medium text-ink-800">First name<Required />
+            <input id={ids.first} aria-required="true" value={form.firstName} maxLength={80} onChange={set('firstName')} className={cn(fieldStyles, 'mt-1')} />
           </label>
-          <label htmlFor={ids.last} className="text-sm font-medium text-ink-800">Last name
-            <input id={ids.last} value={form.lastName} maxLength={80} onChange={set('lastName')} className={cn(fieldStyles, 'mt-1')} />
+          <label htmlFor={ids.last} className="text-sm font-medium text-ink-800">Last name<Required />
+            <input id={ids.last} aria-required="true" value={form.lastName} maxLength={80} onChange={set('lastName')} className={cn(fieldStyles, 'mt-1')} />
           </label>
-          <label htmlFor={ids.phone} className="text-sm font-medium text-ink-800">Phone
-            <input id={ids.phone} value={form.phone} maxLength={30} inputMode="tel" onChange={set('phone')} className={cn(fieldStyles, 'mt-1')} />
+          <label htmlFor={ids.phone} className="text-sm font-medium text-ink-800">Phone<Required />
+            <input id={ids.phone} aria-required="true" value={form.phone} maxLength={30} inputMode="tel" onChange={set('phone')} className={cn(fieldStyles, 'mt-1')} />
           </label>
           <label htmlFor={ids.email} className="text-sm font-medium text-ink-800">Email (if any)
             <input id={ids.email} type="email" value={form.email} maxLength={255} onChange={set('email')} className={cn(fieldStyles, 'mt-1')} />
           </label>
-          <label htmlFor={ids.post} className="text-sm font-medium text-ink-800">Applied for
-            <input id={ids.post} value={form.appliedFor} maxLength={100} placeholder="Mathematics teacher" onChange={set('appliedFor')} className={cn(fieldStyles, 'mt-1')} />
+          <label htmlFor={ids.post} className="text-sm font-medium text-ink-800">Applied for<Required />
+            <input id={ids.post} aria-required="true" value={form.appliedFor} maxLength={100} placeholder="Mathematics teacher" onChange={set('appliedFor')} className={cn(fieldStyles, 'mt-1')} />
           </label>
-          <label htmlFor={ids.type} className="text-sm font-medium text-ink-800">Staff type
-            <select id={ids.type} value={form.staffType} onChange={set('staffType')} className={cn(fieldStyles, 'mt-1')}>
+          <label htmlFor={ids.type} className="text-sm font-medium text-ink-800">Staff type<Required />
+            <select id={ids.type} aria-required="true" value={form.staffType} onChange={set('staffType')} className={cn(fieldStyles, 'mt-1')}>
               {STAFF_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
           </label>
-          <label htmlFor={ids.on} className="text-sm font-medium text-ink-800">Applied on
-            <input id={ids.on} type="date" value={form.appliedOn} max={today()} onChange={set('appliedOn')} className={cn(fieldStyles, 'mt-1')} />
+          <label htmlFor={ids.on} className="text-sm font-medium text-ink-800">Applied on<Required />
+            <input id={ids.on} aria-required="true" type="date" value={form.appliedOn} max={today()} onChange={set('appliedOn')} className={cn(fieldStyles, 'mt-1')} />
           </label>
           {(campuses.data ?? []).length > 1 && (
             <label htmlFor={ids.campus} className="text-sm font-medium text-ink-800">Campus
