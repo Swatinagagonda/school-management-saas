@@ -15,3 +15,30 @@ export const CONFLICT = 'Someone else changed this candidate. Reload to see thei
 export function conflictOr(err: unknown, fallback: string): string {
   return err instanceof ApiError && err.status === 409 ? CONFLICT : errorText(err, fallback)
 }
+
+/**
+ * The message for a candidate after a round (owner, 2026-12-16): in our own words, with the round's own name, the post
+ * and the school; never marks or the interviewer's notes. The office copies it or opens it in WhatsApp; the app sends
+ * nothing itself.
+ */
+export function roundMessage(r: { roundName: string; result: 'PASSED' | 'FAILED' | 'ON_HOLD' }, c: { firstName: string; appliedFor: string },
+  school: string): string {
+  const opening = `Dear ${c.firstName}, thank you for attending the ${r.roundName} for the post of ${c.appliedFor} at ${school}.`
+  const outcome = r.result === 'PASSED'
+    ? 'We are happy to let you know that you have cleared this round. We will contact you about the next step.'
+    : r.result === 'ON_HOLD'
+      ? 'Your result for this round is on hold for now. We will let you know as soon as we can.'
+      : 'After careful thought, we will not be taking your application further at this time. We wish you every success.'
+  return `${opening} ${outcome}\n\n${school}`
+}
+
+/** A phone number as WhatsApp wants it: digits only, with India's 91 when the number has no country code. */
+export function whatsappNumber(phone: string): string {
+  const digits = phone.replace(/\D/g, '')
+  return digits.length === 10 ? `91${digits}` : digits
+}
+
+/** What the offer letter says for the probation: "1 month", "6 months". */
+export function probationText(months: number): string {
+  return months === 1 ? '1 month' : `${months} months`
+}

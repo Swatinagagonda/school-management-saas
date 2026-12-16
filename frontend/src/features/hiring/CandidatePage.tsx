@@ -20,6 +20,7 @@ import { showDate } from '@/lib/dates'
 import { CandidateFormDialog } from './CandidateFormDialog'
 import { CONFLICT, conflictOr, STAFF_TYPES } from './hiringShared'
 import { JoinDialog } from './JoinDialog'
+import { RoundMessageDialog } from './RoundMessageDialog'
 import { JoiningLetterDialog } from './JoiningLetterDialog'
 import { LetterPreview } from './LetterPreview'
 import { OfferDialog, PayDialog } from './OfferDialogs'
@@ -41,6 +42,7 @@ export function CandidatePage() {
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
   const [round, setRound] = useState<Round | 'new' | null>(null)
+  const [messaging, setMessaging] = useState<Round | null>(null)
   const [next, setNext] = useState<HiringStage | ''>('')
   const [paying, setPaying] = useState(false)
   const [offering, setOffering] = useState(false)
@@ -198,8 +200,11 @@ export function CandidatePage() {
                     <p className="text-ink-600">{showDate(r.heldOn)} · {r.interviewer}</p>
                     {r.notes && <p className="mt-1 whitespace-pre-line text-ink-700">{r.notes}</p>}
                   </div>
+                  <span className="flex flex-wrap gap-1">
+                    {/* A ready-to-send message about this round (owner, 2026-12-16): copied or opened in WhatsApp. */}
+                    <Button size="sm" variant="secondary" aria-label={`Message about ${r.roundName}`} onClick={() => setMessaging(r)}>Message</Button>
                   {open && (
-                    <span className="flex gap-1">
+                    <>
                       <Button size="sm" variant="secondary" aria-label={`Change ${r.roundName}`} onClick={() => { setError(null); setRound(r) }}>Change</Button>
                       <Button size="sm" variant="dangerGhost" aria-label={`Remove ${r.roundName}`}
                         onClick={async () => {
@@ -207,8 +212,9 @@ export function CandidatePage() {
                             dropRound.mutate(r.id)
                           }
                         }}>Remove</Button>
-                    </span>
+                    </>
                   )}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -258,7 +264,7 @@ export function CandidatePage() {
 
       {paying && <PayDialog candidate={c} onClose={() => setPaying(false)} onSaved={(fresh) => { setPaying(false); show(fresh) }} />}
       {offering && (
-        <OfferDialog candidate={c} onClose={() => setOffering(false)}
+        <OfferDialog candidate={c} onClose={() => setOffering(false)} onSetPay={() => { setOffering(false); setPaying(true) }}
           onIssued={(fresh) => { setOffering(false); show(fresh) }} />
       )}
       <LetterPreview file={preview} onClose={() => setPreview(null)} />
@@ -279,6 +285,7 @@ export function CandidatePage() {
         <CandidateFormDialog open editing={c} onClose={() => setEditing(false)}
           onSaved={(fresh) => { setEditing(false); show(fresh) }} />
       )}
+      {messaging && <RoundMessageDialog candidate={c} round={messaging} onClose={() => setMessaging(null)} />}
       {round && (
         <RoundDialog candidateId={c.id} round={round === 'new' ? undefined : round} onClose={() => setRound(null)}
           onSaved={(fresh) => { setRound(null); show(fresh) }} />
