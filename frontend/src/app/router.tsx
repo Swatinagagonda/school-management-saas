@@ -10,6 +10,7 @@ import { CHANGE_PASSWORD_PATH, ProtectedRoute } from '@/features/auth/ProtectedR
 import { portalRoute } from '@/features/portal/routes'
 import { SchoolOrPlatformHome } from '@/features/platform/PlatformHome'
 import { PageSkeleton } from '@/components/ui/States'
+import { StudentFormPage } from './StudentFormRoute'
 
 /**
  * Turns a named export into a lazy default export.
@@ -53,8 +54,6 @@ const AdmissionDocumentsStep = page(() => import('@/features/students/admission/
 const AdmissionFeesStep = page(() => import('@/features/students/admission/AdmissionFeesStep'), 'AdmissionFeesStep')
 const AdmissionDonePage = page(() => import('@/features/students/admission/AdmissionDonePage'), 'AdmissionDonePage')
 const FormerStudentsPage = page(() => import('@/features/students/FormerStudentsPage'), 'FormerStudentsPage')
-// Loaded on its own (not through page()) so its "admission" prop keeps its type.
-const StudentFormPage = lazy(async () => ({ default: (await import('@/features/students/StudentFormPage')).StudentFormPage }))
 const StudentDetailPage = page(() => import('@/features/students/StudentDetailPage'), 'StudentDetailPage')
 const AddGuardianPage = page(() => import('@/features/students/AddGuardianPage'), 'AddGuardianPage')
 const BulkAdmissionPage = page(() => import('@/features/students/BulkAdmissionPage'), 'BulkAdmissionPage')

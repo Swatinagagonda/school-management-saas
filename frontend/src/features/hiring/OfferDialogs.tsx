@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
-import { conflictOr } from './CandidateFormDialog'
+import { conflictOr } from './hiringShared'
 
 /** The pay offered, a month (hiring:pay only). */
 export function PayDialog({ candidate, onClose, onSaved }: { candidate: Candidate; onClose: () => void; onSaved: (d: CandidateDetail) => void }) {

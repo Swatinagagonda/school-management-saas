@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
-import { ApiError } from '@/api/client'
 import { addCandidate, updateCandidate, type Candidate, type CandidateDetail } from '@/api/endpoints/hiring'
 import { fetchCampuses } from '@/api/endpoints/schoolAdmin'
 import type { StaffType } from '@/api/types'
@@ -9,20 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
-import { errorText } from '@/features/students/useStudentPdfs'
-
-export const STAFF_TYPES: { value: StaffType; label: string }[] = [
-  { value: 'TEACHING', label: 'Teaching' },
-  { value: 'NON_TEACHING', label: 'Non-teaching' },
-  { value: 'ADMIN', label: 'Office and admin' },
-]
-
-/** The message when someone else changed the candidate first (409). */
-export const CONFLICT = 'Someone else changed this candidate. Reload to see their changes.'
-
-export function conflictOr(err: unknown, fallback: string): string {
-  return err instanceof ApiError && err.status === 409 ? CONFLICT : errorText(err, fallback)
-}
+import { CONFLICT, conflictOr, STAFF_TYPES } from './hiringShared'
 
 function today(): string {
   const d = new Date()

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
-import { conflictOr } from './CandidateFormDialog'
+import { conflictOr } from './hiringShared'
 
 /** Issue a joining letter (owner, 2026-12-16, step H4): a few optional lines for this letter only. No pay on it. */
 export function JoiningLetterDialog({ staffId, name, onClose, onIssued }: {

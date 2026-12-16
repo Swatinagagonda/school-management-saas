@@ -9,7 +9,7 @@ import { Modal } from '@/components/ui/Modal'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
 import { showDate } from '@/lib/dates'
-import { conflictOr } from './CandidateFormDialog'
+import { conflictOr } from './hiringShared'
 import { JoiningLetterDialog } from './JoiningLetterDialog'
 import { LetterPreview } from './LetterPreview'
 

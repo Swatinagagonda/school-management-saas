@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/States'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { cn } from '@/lib/cn'
-import { conflictOr, STAFF_TYPES } from './CandidateFormDialog'
+import { conflictOr, STAFF_TYPES } from './hiringShared'
 
 /**
  * Mark as joined (owner, 2026-12-16, step H3): the staff form, already filled from the candidate and their offer letter.
