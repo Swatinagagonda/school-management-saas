@@ -90,6 +90,25 @@ export async function fetchResult(scope: PortalScope, examId: string): Promise<S
   return data
 }
 
+/** One child's progress this year: their own attendance and marks only; no rank, no class average (P5). */
+export interface PortalProgress {
+  attendance?: string | null
+  minimum: string
+  belowMinimum: boolean
+  exams: {
+    examId: string
+    examName: string
+    startDate: string
+    percentage?: string | null
+    subjects: { subjectName: string; marks?: string | null; maxMarks?: string | null; absent: boolean; passed?: boolean | null }[]
+  }[]
+}
+
+export async function fetchProgress(scope: PortalScope): Promise<PortalProgress> {
+  const { data } = await apiClient.get<PortalProgress>(`${base(scope)}/progress`)
+  return data
+}
+
 export async function fetchTimetable(scope: PortalScope): Promise<TimetableGridResponse> {
   const { data } = await apiClient.get<TimetableGridResponse>(`${base(scope)}/timetable`)
   return data

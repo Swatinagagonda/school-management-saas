@@ -147,6 +147,12 @@ public class PortalService {
         return publishedExams(access.child(childId).getStudent());
     }
 
+    /** One child's progress this year (step P5): only their own; no rank, no class average. */
+    @Transactional(readOnly = true)
+    public com.schoolmanagement.portal.dto.PortalProgress childProgress(UUID childId) {
+        return progress(access.child(childId).getStudent());
+    }
+
     public StudentResultResponse childResult(UUID childId, UUID examId) {
         return result(access.child(childId).getStudent(), examId);
     }
@@ -186,6 +192,12 @@ public class PortalService {
 
     public AttendanceSummaryResponse myAttendance(LocalDate from, LocalDate to) {
         return attendance(access.self(), from, to);
+    }
+
+    /** The signed-in student's own progress this year (step P5). */
+    @Transactional(readOnly = true)
+    public com.schoolmanagement.portal.dto.PortalProgress myProgress() {
+        return progress(access.self());
     }
 
     public List<PortalExam> myResults() {
@@ -334,6 +346,28 @@ public class PortalService {
         return attendanceService.summary(student.getUuid(),
                 from == null ? window[0] : from,
                 to == null ? window[1] : to);
+    }
+
+    /**
+     * One child's progress this year (step P5): attendance, and their own percentage and marks subject by subject in
+     * each published exam, oldest first. The rank and any class figure the result carries are left out here, so they
+     * never reach a family.
+     */
+    private com.schoolmanagement.portal.dto.PortalProgress progress(Student student) {
+        AttendanceSummaryResponse days = attendance(student, null, null);
+        List<com.schoolmanagement.portal.dto.PortalProgress.Exam> list = new java.util.ArrayList<>();
+        for (PortalExam exam : publishedExams(student).stream()
+                .sorted(java.util.Comparator.comparing(PortalExam::startDate)).toList()) {
+            StudentResultResponse r = result(student, exam.id());
+            boolean any = r.subjectsPassed() + r.subjectsFailed() > 0;
+            list.add(new com.schoolmanagement.portal.dto.PortalProgress.Exam(exam.id(), exam.name(), exam.startDate(),
+                    any ? r.percentage() : null,
+                    r.subjects().stream().map(p -> new com.schoolmanagement.portal.dto.PortalProgress.Subject(
+                            p.subjectName(), p.marksObtained(), p.maxMarks(), p.absent(),
+                            p.absent() || p.marksObtained() == null ? null : p.passed())).toList()));
+        }
+        return new com.schoolmanagement.portal.dto.PortalProgress(
+                days.countedDays() > 0 ? days.percentage() : null, days.minimumPercentage(), days.belowMinimum(), list);
     }
 
     /** Published exams the student's class sat this session. */

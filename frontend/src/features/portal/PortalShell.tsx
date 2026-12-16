@@ -1,23 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import {
-  ArrowLeftRight,
-  Award,
-  Bell,
-  BookOpenCheck,
-  CalendarCheck2,
-  CalendarOff,
-  CalendarRange,
-  ChevronDown,
-  CreditCard,
-  Home,
-  KeyRound,
-  LogOut,
-  Megaphone,
-  Receipt,
-  UserRound,
-  type LucideIcon,
-  Sparkles,
-} from 'lucide-react'
+import { ArrowLeftRight, Award, Bell, BookOpenCheck, CalendarCheck2, CalendarOff, CalendarRange, ChevronDown, CreditCard, Home, KeyRound, LogOut, Megaphone, Receipt, Sparkles, TrendingUp, type LucideIcon, UserRound } from 'lucide-react'
 import { Suspense, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { fetchPortalDashboard } from '@/api/endpoints/portal'
@@ -103,6 +85,7 @@ export function PortalShell() {
     items.push(
       { label: 'Attendance', to: `${root}/attendance`, icon: CalendarCheck2 },
       { label: 'Results', to: `${root}/results`, icon: Award },
+      { label: 'Progress', to: `${root}/progress`, icon: TrendingUp },
       { label: 'Timetable', to: `${root}/timetable`, icon: CalendarRange },
       { label: 'Homework', to: `${root}/homework`, icon: BookOpenCheck },
       { label: 'Profile', to: root, icon: UserRound, end: true },
