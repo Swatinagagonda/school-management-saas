@@ -1,0 +1,247 @@
+import { apiClient } from '@/api/client'
+import type { Gender, PageResponse, StaffType } from '@/api/types'
+import { filenameFrom } from '@/api/endpoints/reports'
+
+/** Where a candidate stands (owner, 2026-12-15, step H1). Joined only by the joining step. */
+export type HiringStage =
+  | 'APPLIED' | 'SHORTLISTED' | 'INTERVIEW' | 'SELECTED' | 'OFFER_SENT' | 'JOINED' | 'REJECTED' | 'WITHDRAWN'
+
+export const STAGE_ORDER: HiringStage[] = [
+  'APPLIED', 'SHORTLISTED', 'INTERVIEW', 'SELECTED', 'OFFER_SENT', 'JOINED', 'REJECTED', 'WITHDRAWN',
+]
+
+export const STAGE_LABELS: Record<HiringStage, string> = {
+  APPLIED: 'Applied',
+  SHORTLISTED: 'Shortlisted',
+  INTERVIEW: 'Interview',
+  SELECTED: 'Selected',
+  OFFER_SENT: 'Offer sent',
+  JOINED: 'Joined',
+  REJECTED: 'Rejected',
+  WITHDRAWN: 'Withdrawn',
+}
+
+export type RoundResult = 'PASSED' | 'FAILED' | 'ON_HOLD'
+
+export const RESULT_LABELS: Record<RoundResult, string> = { PASSED: 'Passed', FAILED: 'Failed', ON_HOLD: 'On hold' }
+
+export interface Candidate {
+  id: string
+  firstName: string
+  lastName: string
+  fullName: string
+  phone: string
+  email?: string | null
+  appliedFor: string
+  staffType: StaffType
+  appliedOn: string
+  stage: HiringStage
+  stageOn: string
+  nextStages: HiringStage[]
+  campusId?: string | null
+  campusName?: string | null
+  notes?: string | null
+  version: number
+  /** Only for those with hiring:pay; the server never sends it to anyone else. */
+  offeredPay?: number | string | null
+  /** The staff record made when they joined (H3). */
+  staffId?: string | null
+  staffNumber?: string | null
+}
+
+export type LetterKind = 'OFFER' | 'JOINING' | 'EXPERIENCE'
+
+export const LETTER_LABELS: Record<LetterKind, string> = {
+  OFFER: 'Offer letter',
+  JOINING: 'Joining letter',
+  EXPERIENCE: 'Experience certificate',
+}
+
+/** A letter as listed: never the pay; canOpen says whether this person may open it. */
+export interface Letter {
+  id: string
+  kind: LetterKind
+  serial: string
+  issuedOn: string
+  issuedBy: string
+  joiningOn?: string | null
+  canOpen: boolean
+}
+
+export interface Round {
+  id: string
+  roundName: string
+  interviewer: string
+  heldOn: string
+  result: RoundResult
+  notes?: string | null
+}
+
+export interface CandidateDetail { candidate: Candidate; rounds: Round[]; letters: Letter[] }
+
+export interface CandidateRequest {
+  firstName: string
+  lastName: string
+  phone: string
+  email?: string
+  appliedFor: string
+  staffType: StaffType
+  appliedOn: string
+  campusId?: string
+  notes?: string
+  /** The version seen, for a change; 409 if someone changed the candidate since. */
+  version?: number
+}
+
+export interface RoundRequest { roundName: string; interviewer: string; heldOn: string; result: RoundResult; notes?: string }
+
+export interface StageCounts { byStage: Record<HiringStage, number>; open: number }
+
+const BASE = '/hiring'
+
+export async function fetchCandidates(f: { q?: string; stage?: HiringStage; page?: number; size?: number }): Promise<PageResponse<Candidate>> {
+  const params: Record<string, string | number> = { page: f.page ?? 0, size: f.size ?? 20 }
+  if (f.q?.trim()) params.q = f.q.trim()
+  if (f.stage) params.stage = f.stage
+  const { data } = await apiClient.get<PageResponse<Candidate>>(`${BASE}/candidates`, { params })
+  return data
+}
+
+export async function fetchStageCounts(): Promise<StageCounts> {
+  const { data } = await apiClient.get<StageCounts>(`${BASE}/candidates/counts`)
+  return data
+}
+
+export async function fetchCandidate(id: string): Promise<CandidateDetail> {
+  const { data } = await apiClient.get<CandidateDetail>(`${BASE}/candidates/${encodeURIComponent(id)}`)
+  return data
+}
+
+export async function addCandidate(body: CandidateRequest): Promise<CandidateDetail> {
+  const { data } = await apiClient.post<CandidateDetail>(`${BASE}/candidates`, body)
+  return data
+}
+
+export async function updateCandidate(id: string, body: CandidateRequest): Promise<CandidateDetail> {
+  const { data } = await apiClient.put<CandidateDetail>(`${BASE}/candidates/${encodeURIComponent(id)}`, body)
+  return data
+}
+
+export async function changeStage(id: string, stage: HiringStage, version: number): Promise<CandidateDetail> {
+  const { data } = await apiClient.post<CandidateDetail>(`${BASE}/candidates/${encodeURIComponent(id)}/stage`, { stage, version })
+  return data
+}
+
+export async function deleteCandidate(id: string): Promise<void> {
+  await apiClient.delete(`${BASE}/candidates/${encodeURIComponent(id)}`)
+}
+
+export async function addRound(candidateId: string, body: RoundRequest): Promise<CandidateDetail> {
+  const { data } = await apiClient.post<CandidateDetail>(`${BASE}/candidates/${encodeURIComponent(candidateId)}/rounds`, body)
+  return data
+}
+
+export async function updateRound(id: string, body: RoundRequest): Promise<CandidateDetail> {
+  const { data } = await apiClient.put<CandidateDetail>(`${BASE}/rounds/${encodeURIComponent(id)}`, body)
+  return data
+}
+
+export async function deleteRound(id: string): Promise<CandidateDetail> {
+  const { data } = await apiClient.delete<CandidateDetail>(`${BASE}/rounds/${encodeURIComponent(id)}`)
+  return data
+}
+
+/** The pay offered, a month (hiring:pay only). */
+export async function setOfferedPay(id: string, offeredPay: number, version: number): Promise<CandidateDetail> {
+  const { data } = await apiClient.put<CandidateDetail>(`${BASE}/candidates/${encodeURIComponent(id)}/pay`, { offeredPay, version })
+  return data
+}
+
+export interface OfferRequest {
+  joiningOn: string
+  reportingTo?: string
+  probation?: string
+  workingHours?: string
+  note?: string
+  version: number
+}
+
+/** Issue an offer letter (hiring:pay only); the candidate moves to Offer sent. */
+export async function issueOffer(id: string, body: OfferRequest): Promise<CandidateDetail> {
+  const { data } = await apiClient.post<CandidateDetail>(`${BASE}/candidates/${encodeURIComponent(id)}/offer`, body)
+  return data
+}
+
+/** A letter PDF and the name to save it under. */
+export interface LetterFile { blob: Blob; fileName: string }
+
+/** A hiring letter as it was issued. */
+export async function fetchLetterPdf(id: string): Promise<LetterFile> {
+  const response = await apiClient.get<Blob>(`${BASE}/letters/${encodeURIComponent(id)}/pdf`, { responseType: 'blob', timeout: 60_000 })
+  const disposition: unknown = response.headers['content-disposition']
+  const fileName = typeof disposition === 'string' && disposition.includes('filename=') ? filenameFrom(disposition, 'Letter') : 'Letter.pdf'
+  return { blob: new Blob([response.data], { type: 'application/pdf' }), fileName }
+}
+
+/** The staff form for a joining candidate, filled from the candidate and their offer (H3). */
+export interface JoinForm {
+  firstName: string
+  lastName: string
+  phone: string
+  email?: string | null
+  designation: string
+  staffType: StaffType
+  campusId?: string | null
+  joiningDate: string
+  /** Only for someone who may see the pay and set salaries. */
+  basicSalary?: number | string | null
+  version: number
+}
+
+export interface JoiningStaff {
+  firstName: string
+  lastName: string
+  gender: Gender
+  phone: string
+  designation: string
+  staffType: StaffType
+  joiningDate: string
+  dateOfBirth?: string
+  campusId?: string
+  email?: string
+  address?: string
+  qualification?: string
+  experienceYears?: number
+  basicSalary?: number
+}
+
+export async function fetchJoinForm(id: string): Promise<JoinForm> {
+  const { data } = await apiClient.get<JoinForm>(`${BASE}/candidates/${encodeURIComponent(id)}/join-form`)
+  return data
+}
+
+/** The candidate joins: their staff record is made and they are Joined, in one step, once only. */
+export async function joinCandidate(id: string, staff: JoiningStaff, version: number): Promise<CandidateDetail> {
+  const { data } = await apiClient.post<CandidateDetail>(`${BASE}/candidates/${encodeURIComponent(id)}/join`, { staff, version })
+  return data
+}
+
+/** A staff member's hiring letters, newest first (H4). */
+export async function fetchStaffLetters(staffId: string): Promise<Letter[]> {
+  const { data } = await apiClient.get<Letter[]>(`${BASE}/staff/${encodeURIComponent(staffId)}/letters`)
+  return data
+}
+
+export interface JoiningLetterRequest { reportingTo?: string; workingHours?: string; note?: string }
+
+/** Issue a joining letter for a staff member working here now; returns their letters. */
+export async function issueJoiningLetter(staffId: string, body: JoiningLetterRequest): Promise<Letter[]> {
+  const { data } = await apiClient.post<Letter[]>(`${BASE}/staff/${encodeURIComponent(staffId)}/joining-letter`, body)
+  return data
+}
+
+/** Issue an experience certificate from the staff record (H5); returns their letters. */
+export async function issueExperienceCertificate(staffId: string, note?: string): Promise<Letter[]> {
+  const { data } = await apiClient.post<Letter[]>(`${BASE}/staff/${encodeURIComponent(staffId)}/experience-certificate`, { note })
+  return data
+}

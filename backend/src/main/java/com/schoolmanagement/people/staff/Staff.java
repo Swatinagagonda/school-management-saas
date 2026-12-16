@@ -96,6 +96,10 @@ public class Staff extends TenantAware {
     @Column(name = "joining_date", nullable = false)
     private LocalDate joiningDate;
 
+    /** The last working day of someone who has left (Resigned or Terminated); empty while they work here (V85). */
+    @Column(name = "left_on")
+    private LocalDate leftOn;
+
     @Column(name = "qualification", length = 200)
     private String qualification;
 
@@ -358,6 +362,14 @@ public class Staff extends TenantAware {
 
     public void setStaffType(StaffType staffType) {
         this.staffType = staffType;
+    }
+
+    public LocalDate getLeftOn() {
+        return leftOn;
+    }
+
+    public void setLeftOn(LocalDate leftOn) {
+        this.leftOn = leftOn;
     }
 
     public LocalDate getJoiningDate() {

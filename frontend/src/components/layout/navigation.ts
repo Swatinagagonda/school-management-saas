@@ -4,6 +4,7 @@ import {
   BellRing,
   BookOpen,
   BookOpenCheck,
+  BriefcaseBusiness,
   Building2,
   CalendarCheck2,
   CalendarClock,
@@ -182,6 +183,8 @@ export const NAV_GROUPS: NavGroup[] = [
       ]),
       // Staff loans were removed on 2026-11-07 (owner), so salary is a link of its own.
       { label: 'Staff salary', to: '/payroll', icon: Banknote, permission: 'payroll:read' },
+      // Staff hiring (owner, 2026-12-15): candidates, interview rounds, then letters and joining.
+      { label: 'Hiring', to: '/hiring', icon: BriefcaseBusiness, permission: 'hiring:manage' },
     ],
   },
   {

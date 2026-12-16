@@ -1,0 +1,259 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/api/client'
+import * as api from '@/api/endpoints/hiring'
+import { CandidatePage } from './CandidatePage'
+import { HiringPage } from './HiringPage'
+
+vi.mock('@/api/endpoints/hiring', async (original) => ({
+  ...(await original<typeof import('@/api/endpoints/hiring')>()),
+  fetchCandidates: vi.fn(), fetchStageCounts: vi.fn(), fetchCandidate: vi.fn(), addCandidate: vi.fn(),
+  updateCandidate: vi.fn(), changeStage: vi.fn(), deleteCandidate: vi.fn(), addRound: vi.fn(), updateRound: vi.fn(),
+  deleteRound: vi.fn(), setOfferedPay: vi.fn(), issueOffer: vi.fn(), fetchLetterPdf: vi.fn(), fetchJoinForm: vi.fn(),
+  joinCandidate: vi.fn(), issueJoiningLetter: vi.fn(),
+}))
+const perms = new Set(['hiring:manage', 'hiring:pay'])
+vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ can: (p: string) => perms.has(p) }) }))
+vi.mock('@/lib/printPdf', () => ({ printPdf: vi.fn() }))
+// jsdom has no object URLs; the preview only needs one to show the PDF.
+Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:preview'), revokeObjectURL: vi.fn() })
+vi.mock('@/api/endpoints/schoolAdmin', () => ({ fetchCampuses: vi.fn().mockResolvedValue([]) }))
+vi.mock('@/hooks/useDebounced', () => ({ useDebounced: <T,>(v: T) => v }))
+const confirmed = vi.fn(() => Promise.resolve(true))
+vi.mock('@/components/ui/ConfirmProvider', () => ({ useConfirm: () => confirmed }))
+
+const candidate = (over: Partial<api.Candidate> = {}): api.Candidate => ({
+  id: 'c1', firstName: 'Meena', lastName: 'Rao', fullName: 'Meena Rao', phone: '+919845000111', email: null,
+  appliedFor: 'Mathematics teacher', staffType: 'TEACHING', appliedOn: '2026-12-01', stage: 'APPLIED',
+  stageOn: '2026-12-01', nextStages: ['SHORTLISTED', 'INTERVIEW', 'SELECTED', 'OFFER_SENT', 'REJECTED', 'WITHDRAWN'],
+  campusId: null, campusName: null, notes: null, version: 3, ...over,
+})
+const detail = (over: Partial<api.Candidate> = {}, rounds: api.Round[] = [], letters: api.Letter[] = []): api.CandidateDetail => ({ candidate: candidate(over), rounds, letters })
+
+function show(path: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/hiring" element={<HiringPage />} />
+          <Route path="/hiring/:id" element={<CandidatePage />} />
+          <Route path="/staff/join/:id/documents" element={<p>Documents step</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  perms.clear()
+  perms.add('hiring:manage')
+  perms.add('hiring:pay')
+  vi.mocked(api.fetchStageCounts).mockResolvedValue({
+    byStage: { APPLIED: 2, SHORTLISTED: 0, INTERVIEW: 1, SELECTED: 0, OFFER_SENT: 0, JOINED: 0, REJECTED: 0, WITHDRAWN: 0 }, open: 3,
+  })
+})
+
+/* Owner, 2026-12-15, step H1: candidates, stages and interview rounds. */
+describe('Hiring', () => {
+  it('lists candidates with their stage; stage chips with counts filter the list; search by name, phone or post', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchCandidates).mockResolvedValue({
+      content: [candidate(), candidate({ id: 'c2', firstName: 'ಅನನ್ಯ', lastName: 'ರಾವ್', fullName: 'ಅನನ್ಯ ರಾವ್', stage: 'INTERVIEW' })],
+      page: 0, size: 20, totalElements: 2, totalPages: 1, first: true, last: true,
+    } as never)
+    show('/hiring')
+    expect(await screen.findByText('Meena Rao')).toBeInTheDocument()
+    expect(screen.getByText('ಅನನ್ಯ ರಾವ್')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'All (3)' })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Interview (1)' }))
+    await waitFor(() => expect(api.fetchCandidates).toHaveBeenLastCalledWith({ q: '', stage: 'INTERVIEW', page: 0 }))
+    await user.type(screen.getByPlaceholderText('Name, phone or post'), 'maths')
+    await waitFor(() => expect(api.fetchCandidates).toHaveBeenLastCalledWith({ q: 'maths', stage: 'INTERVIEW', page: 0 }))
+  })
+
+  it('adds a candidate (no Aadhaar field) and opens them', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchCandidates).mockResolvedValue({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0, first: true, last: true } as never)
+    vi.mocked(api.addCandidate).mockResolvedValue(detail({ id: 'new' }))
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail({ id: 'new' }))
+    show('/hiring')
+    await user.click(await screen.findByRole('button', { name: 'Add candidate' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).queryByText(/aadhaar/i)).toBeNull()
+    const save = within(dialog).getByRole('button', { name: 'Add candidate' })
+    expect(save).toBeDisabled()
+    await user.type(within(dialog).getByLabelText('First name'), 'Meena')
+    await user.type(within(dialog).getByLabelText('Last name'), 'Rao')
+    await user.type(within(dialog).getByLabelText('Phone'), '+919845000111')
+    await user.type(within(dialog).getByLabelText('Applied for'), 'Mathematics teacher')
+    await user.click(save)
+    await waitFor(() => expect(api.addCandidate).toHaveBeenCalledWith(expect.objectContaining({
+      firstName: 'Meena', lastName: 'Rao', phone: '+919845000111', appliedFor: 'Mathematics teacher', staffType: 'TEACHING',
+    })))
+    expect(await screen.findByRole('link', { name: /Back to hiring/ })).toBeInTheDocument()
+  })
+
+  it('moves the stage with the version seen; Joined is never offered; Rejected asks first', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail())
+    vi.mocked(api.changeStage).mockResolvedValue(detail({ stage: 'REJECTED', nextStages: [] }))
+    show('/hiring/c1')
+    const select = await screen.findByLabelText('Move to')
+    expect(within(select).queryByRole('option', { name: 'Joined' })).toBeNull()
+    await user.selectOptions(select, 'REJECTED')
+    await user.click(screen.getByRole('button', { name: 'Move' }))
+    expect(confirmed).toHaveBeenCalledWith(expect.objectContaining({ title: 'Mark Meena Rao as Rejected?' }))
+    await waitFor(() => expect(api.changeStage).toHaveBeenCalledWith('c1', 'REJECTED', 3))
+    await waitFor(() => expect(screen.queryByLabelText('Move to')).toBeNull())
+    expect(screen.queryByRole('button', { name: 'Add round' })).toBeNull()
+  })
+
+  it('when someone else changed the candidate first: told to reload, with a Reload button', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail())
+    vi.mocked(api.changeStage).mockRejectedValue(new ApiError(409, 'CONCURRENT_MODIFICATION' as never, 'changed', []))
+    show('/hiring/c1')
+    await user.selectOptions(await screen.findByLabelText('Move to'), 'SHORTLISTED')
+    await user.click(screen.getByRole('button', { name: 'Move' }))
+    expect(await screen.findByText('Someone else changed this candidate. Reload to see their changes.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reload' }))
+    await waitFor(() => expect(api.fetchCandidate).toHaveBeenCalledTimes(2))
+  })
+
+  it('records interview rounds as a simple list; delete asks first; a joined candidate has no Delete', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail())
+    vi.mocked(api.addRound).mockResolvedValue(detail({}, [
+      { id: 'r1', roundName: 'Demo lesson', interviewer: 'Principal', heldOn: '2026-12-02', result: 'PASSED', notes: null },
+    ]))
+    vi.mocked(api.deleteCandidate).mockResolvedValue()
+    show('/hiring/c1')
+    await user.click(await screen.findByRole('button', { name: 'Add round' }))
+    const dialog = screen.getByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Round'), 'Demo lesson')
+    await user.type(within(dialog).getByLabelText('Who interviewed'), 'Principal')
+    await user.click(within(dialog).getByRole('button', { name: 'Add round' }))
+    await waitFor(() => expect(api.addRound).toHaveBeenCalledWith('c1', expect.objectContaining({ roundName: 'Demo lesson', interviewer: 'Principal', result: 'PASSED' })))
+    expect(await screen.findByText('Demo lesson · Passed')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(confirmed).toHaveBeenCalledWith(expect.objectContaining({ title: 'Delete Meena Rao?', tone: 'danger' }))
+    await waitFor(() => expect(api.deleteCandidate).toHaveBeenCalledWith('c1'))
+  })
+
+  it('a joined candidate cannot be deleted or changed here', async () => {
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail({ stage: 'JOINED', nextStages: [] }))
+    show('/hiring/c1')
+    expect(await screen.findByText('Joined')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Change details' })).toBeNull()
+  })
+
+  /* Owner, 2026-12-16, step H2: the offer letter; the pay only with hiring:pay. */
+  it('with the pay permission: sets the pay, issues the offer letter with its optional lines, and opens it to check', async () => {
+    const user = userEvent.setup()
+    const offer: api.Letter = { id: 'l1', kind: 'OFFER', serial: 'OFFER-2026-0001', issuedOn: '2026-12-16', issuedBy: 'Meena Rao', joiningOn: '2027-01-05', canOpen: true }
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail({ stage: 'SELECTED', nextStages: ['OFFER_SENT', 'REJECTED', 'WITHDRAWN'] }))
+    vi.mocked(api.setOfferedPay).mockResolvedValue(detail({ stage: 'SELECTED', offeredPay: 45000, version: 4 }))
+    vi.mocked(api.issueOffer).mockResolvedValue(detail({ stage: 'OFFER_SENT', offeredPay: 45000, version: 5 }, [], [offer]))
+    vi.mocked(api.fetchLetterPdf).mockResolvedValue({ blob: new Blob(['%PDF']), fileName: 'Offer-letter-OFFER-2026-0001.pdf' })
+    show('/hiring/c1')
+    expect(await screen.findByText('Not set')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Set pay' }))
+    const payDialog = screen.getByRole('dialog')
+    await user.type(within(payDialog).getByLabelText(/Pay a month/), '45000')
+    await user.click(within(payDialog).getByRole('button', { name: 'Save pay' }))
+    await waitFor(() => expect(api.setOfferedPay).toHaveBeenCalledWith('c1', 45000, 3))
+    expect(await screen.findByText(/₹45,000.00 a month/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Issue offer letter' }))
+    const dialog = screen.getByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Reporting to'), 'The Principal')
+    await user.type(within(dialog).getByLabelText('Probation period'), 'Six months')
+    await user.click(within(dialog).getByRole('button', { name: 'Issue offer letter' }))
+    await waitFor(() => expect(api.issueOffer).toHaveBeenCalledWith('c1', expect.objectContaining({
+      reportingTo: 'The Principal', probation: 'Six months', workingHours: undefined, note: undefined, version: 4,
+    })))
+    expect(await screen.findByText('OFFER-2026-0001')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Open OFFER-2026-0001' }))
+    await waitFor(() => expect(api.fetchLetterPdf).toHaveBeenCalledWith('l1'))
+    expect(await screen.findByRole('dialog', { name: 'Check before printing' })).toBeInTheDocument()
+  })
+
+  it('without the pay permission: no pay, no offer letter button, and an offer letter does not open', async () => {
+    perms.delete('hiring:pay')
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail({ stage: 'OFFER_SENT', nextStages: ['REJECTED', 'WITHDRAWN'] }, [], [
+      { id: 'l1', kind: 'OFFER', serial: 'OFFER-2026-0001', issuedOn: '2026-12-16', issuedBy: 'Meena Rao', joiningOn: '2027-01-05', canOpen: false },
+    ]))
+    show('/hiring/c1')
+    expect(await screen.findByText('OFFER-2026-0001')).toBeInTheDocument()
+    expect(screen.queryByText('Offered pay')).toBeNull()
+    expect(screen.queryByRole('button', { name: /offer letter/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open OFFER-2026-0001' })).toBeNull()
+    expect(screen.getByText('Opens with the offered pay permission')).toBeInTheDocument()
+  })
+
+  /* Owner, 2026-12-16, step H3: joining, only from Offer sent; the form comes filled; one save. */
+  it('Mark as joined only for Offer sent and someone who adds staff; the form is filled; gender is needed; then the documents step', async () => {
+    const user = userEvent.setup()
+    perms.add('staff:create')
+    perms.add('payroll:manage')
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail({ stage: 'OFFER_SENT', nextStages: ['REJECTED', 'WITHDRAWN'], offeredPay: 45000 }))
+    vi.mocked(api.fetchJoinForm).mockResolvedValue({
+      firstName: 'Meena', lastName: 'Rao', phone: '+919845000111', email: null, designation: 'Mathematics teacher',
+      staffType: 'TEACHING', campusId: null, joiningDate: '2027-01-05', basicSalary: 45000, version: 3,
+    })
+    vi.mocked(api.joinCandidate).mockResolvedValue(detail({ stage: 'JOINED', nextStages: [], staffId: 's9', staffNumber: 'EMP-0009' }))
+    show('/hiring/c1')
+    await user.click(await screen.findByRole('button', { name: 'Mark as joined' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByDisplayValue('Mathematics teacher')).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Joining date')).toHaveValue('2027-01-05')
+    expect(within(dialog).getByLabelText(/Basic salary/)).toHaveValue('45000')
+    const save = within(dialog).getByRole('button', { name: 'Mark as joined' })
+    expect(save).toBeDisabled()
+    await user.selectOptions(within(dialog).getByLabelText('Gender (needed)'), 'FEMALE')
+    await user.click(save)
+    await waitFor(() => expect(api.joinCandidate).toHaveBeenCalledWith('c1', expect.objectContaining({
+      firstName: 'Meena', lastName: 'Rao', gender: 'FEMALE', designation: 'Mathematics teacher', joiningDate: '2027-01-05', basicSalary: 45000,
+    }), 3))
+    expect(await screen.findByText('Documents step')).toBeInTheDocument()
+  })
+
+  it('no Mark as joined before Offer sent, or without the right to add staff; a joined candidate links to their staff record', async () => {
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail({ stage: 'SELECTED', nextStages: ['OFFER_SENT', 'REJECTED', 'WITHDRAWN'] }))
+    perms.add('staff:create')
+    const first = show('/hiring/c1')
+    await screen.findByText('Mathematics teacher', { exact: false })
+    expect(screen.queryByRole('button', { name: 'Mark as joined' })).toBeNull()
+    first.unmount()
+
+    perms.delete('staff:create')
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail({ stage: 'OFFER_SENT', nextStages: ['REJECTED', 'WITHDRAWN'] }))
+    const second = show('/hiring/c1')
+    await screen.findByText('Mathematics teacher', { exact: false })
+    expect(screen.queryByRole('button', { name: 'Mark as joined' })).toBeNull()
+    second.unmount()
+
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail({ stage: 'JOINED', nextStages: [], staffId: 's9', staffNumber: 'EMP-0009' }))
+    show('/hiring/c1')
+    expect(await screen.findByRole('link', { name: 'EMP-0009' })).toHaveAttribute('href', '/staff/s9')
+  })
+
+  /* Owner, 2026-12-16, step H4: a joined candidate's joining letter, from their page. */
+  it('a joined candidate: Joining letter issues for their staff record', async () => {
+    const user = userEvent.setup()
+    perms.add('staff:read')
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail({ stage: 'JOINED', nextStages: [], staffId: 's9', staffNumber: 'EMP-0009' }))
+    vi.mocked(api.issueJoiningLetter).mockResolvedValue([])
+    show('/hiring/c1')
+    await user.click(await screen.findByRole('button', { name: 'Joining letter' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Issue joining letter' }))
+    await waitFor(() => expect(api.issueJoiningLetter).toHaveBeenCalledWith('s9', { reportingTo: undefined, workingHours: undefined, note: undefined }))
+  })
+})

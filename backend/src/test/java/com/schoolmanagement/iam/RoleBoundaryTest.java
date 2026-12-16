@@ -283,7 +283,10 @@ class RoleBoundaryTest {
                     "certificate:issue", "certificate:read",
                     "dashboard:finance", "dashboard:principal", "enquiry:manage", "enquiry:read", "exam:manage",
                     "expense:manage", "fee:collect", "fee:generate", "fee:manage", "fee:reverse",
-                    "fee:waive", "id_card:bulk", "id_card:design", "invoice:read", "invoice:void",
+                    "fee:waive",
+                    // Staff hiring (owner, 2026-12-15, V82): candidates and letters, and the offered pay.
+                    "hiring:manage", "hiring:pay",
+                    "id_card:bulk", "id_card:design", "invoice:read", "invoice:void",
                     "leave:approve", "leave:request", "marks:correct", "marks:enter", "marks:publish",
                     "messaging:manage", "notice:manage", "notice:read", "payment_gateway:manage", "payroll:manage",
                     "payroll:read", "portal:manage", "report:academic", "report:financial", "result:read",

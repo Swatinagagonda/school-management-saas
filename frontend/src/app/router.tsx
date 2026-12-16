@@ -61,6 +61,8 @@ const BulkAdmissionPage = page(() => import('@/features/students/BulkAdmissionPa
 const EnquiriesPage = page(() => import('@/features/enquiries/EnquiriesPage'), 'EnquiriesPage')
 const CertificatesIssuePage = page(() => import('@/features/certificates/CertificatesIssuePage'), 'CertificatesIssuePage')
 const CertificatesHistoryPage = page(() => import('@/features/certificates/CertificatesHistoryPage'), 'CertificatesHistoryPage')
+const HiringPage = page(() => import('@/features/hiring/HiringPage'), 'HiringPage')
+const CandidatePage = page(() => import('@/features/hiring/CandidatePage'), 'CandidatePage')
 const AdmissionFormPrintPage = page(() => import('@/features/students/print/AdmissionFormPrintPage'), 'AdmissionFormPrintPage')
 
 const StaffListPage = page(() => import('@/features/staff/StaffListPage'), 'StaffListPage')
@@ -304,6 +306,9 @@ export const router = createBrowserRouter([
       { path: 'enquiries', element: <RoleOnly permission="enquiry:read"><EnquiriesPage /></RoleOnly> },
       { path: 'certificates', element: <RoleOnly permission="certificate:issue"><CertificatesIssuePage /></RoleOnly> },
       { path: 'certificates/history', element: <RoleOnly permission="certificate:read"><CertificatesHistoryPage /></RoleOnly> },
+      // Staff hiring (owner, 2026-12-15, step H1).
+      { path: 'hiring', element: <RoleOnly permission="hiring:manage"><HiringPage /></RoleOnly> },
+      { path: 'hiring/:id', element: <RoleOnly permission="hiring:manage"><CandidatePage /></RoleOnly> },
 
       // Teachers and staff.
       { path: 'staff', element: <RoleOnly permission="staff:read"><StaffListPage /></RoleOnly> },

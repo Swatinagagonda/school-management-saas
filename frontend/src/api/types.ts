@@ -468,6 +468,8 @@ export interface StaffDetail {
   /** A decimal string, never a JSON number: a number would be a float. */
   basicSalary?: string
   status: StaffStatus
+  /** The last working day of someone who has left (Resigned or Terminated). */
+  leftOn?: string | null
   campusId?: string
   campusName?: string
   hasLogin: boolean
@@ -514,6 +516,8 @@ export interface StaffFilters {
 export interface UpdateStaffStatus {
   status: StaffStatus
   reason?: string
+  /** For Resigned or Terminated: the last working day (today when not given). */
+  lastWorkingDay?: string
 }
 
 /* -------------------------------------------------------------------------- */
