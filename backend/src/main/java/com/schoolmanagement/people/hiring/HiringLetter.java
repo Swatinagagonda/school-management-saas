@@ -56,6 +56,10 @@ public class HiringLetter extends TenantAware {
     @Column(name = "joining_on", updatable = false)
     private LocalDate joiningOn;
 
+    /** The last working day printed on an experience certificate (V85); empty for someone still working here. */
+    @Column(name = "left_on", updatable = false)
+    private LocalDate leftOn;
+
     @Column(name = "pay", precision = 12, scale = 2, updatable = false)
     private BigDecimal pay;
 
@@ -112,6 +116,31 @@ public class HiringLetter extends TenantAware {
         l.workingHours = workingHours;
         l.note = note;
         return l;
+    }
+
+    /**
+     * An experience certificate from the staff record as it is now (step H5): the dates are the record's, never typed;
+     * {@code leftOn} empty for someone still working here.
+     */
+    public static HiringLetter experience(Staff staff, Candidate candidate, String serial, LocalDate issuedOn,
+                                          String issuedBy, String note) {
+        HiringLetter l = new HiringLetter();
+        l.staff = staff;
+        l.candidate = candidate;
+        l.kind = LetterKind.EXPERIENCE;
+        l.serial = serial;
+        l.issuedOn = issuedOn;
+        l.issuedBy = issuedBy;
+        l.personName = staff.fullName();
+        l.post = staff.getDesignation();
+        l.joiningOn = staff.getJoiningDate();
+        l.leftOn = staff.getLeftOn();
+        l.note = note;
+        return l;
+    }
+
+    public LocalDate getLeftOn() {
+        return leftOn;
     }
 
     public UUID getUuid() {

@@ -7,6 +7,7 @@ import com.schoolmanagement.people.hiring.HiringService.CandidateView;
 import com.schoolmanagement.people.hiring.HiringService.Counts;
 import com.schoolmanagement.people.hiring.HiringJoinService.JoinForm;
 import com.schoolmanagement.people.hiring.HiringJoinService.JoinRequest;
+import com.schoolmanagement.people.hiring.HiringLetterService.ExperienceRequest;
 import com.schoolmanagement.people.hiring.HiringLetterService.JoiningRequest;
 import com.schoolmanagement.people.hiring.HiringLetterService.LetterFile;
 import com.schoolmanagement.people.hiring.HiringService.LetterView;
@@ -95,6 +96,14 @@ public class HiringController {
     @Operation(summary = "Issue a joining letter for a staff member working here now")
     public List<LetterView> joiningLetter(@PathVariable UUID id, @Valid @RequestBody JoiningRequest request) {
         return letters.joining(id, request);
+    }
+
+    @PostMapping("/staff/{id}/experience-certificate")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('hiring:manage') and hasAuthority('staff:read')")
+    @Operation(summary = "Issue an experience certificate from the staff record (working here, or left with a last working day)")
+    public List<LetterView> experience(@PathVariable UUID id, @Valid @RequestBody ExperienceRequest request) {
+        return letters.experience(id, request);
     }
 
     @GetMapping("/letters/{id}/pdf")

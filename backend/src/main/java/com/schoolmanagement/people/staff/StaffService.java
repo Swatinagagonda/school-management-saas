@@ -2,6 +2,7 @@ package com.schoolmanagement.people.staff;
 
 import com.schoolmanagement.common.dto.PageResponse;
 import com.schoolmanagement.common.error.BusinessRuleException;
+import com.schoolmanagement.platform.school.SchoolClock;
 import com.schoolmanagement.common.error.ResourceNotFoundException;
 import com.schoolmanagement.iam.password.PasswordResetService;
 import com.schoolmanagement.common.numbering.NumberSequenceService;
@@ -35,6 +36,7 @@ import com.schoolmanagement.common.storage.ImageType;
 import com.schoolmanagement.people.staff.dto.CheckinCard;
 import com.schoolmanagement.tenant.TenantContext;
 import org.springframework.data.domain.Sort;
+import java.time.LocalDate;
 import java.util.Optional;
 
 import java.util.List;
@@ -69,6 +71,8 @@ public class StaffService {
     /** Only the principal gives the Principal or Admin role (owner, 2026-12-07). */
     private final TopRoles topRoles;
 
+    private final SchoolClock clock;
+
     public StaffService(StaffRepository staffRepository,
                         CampusRepository campusRepository,
                         UserRepository userRepository,
@@ -81,7 +85,9 @@ public class StaffService {
                         StoredFiles storedFiles,
                         StaffCardLinks cardLinks,
                         PlanGuard planGuard,
-                        TopRoles topRoles) {
+                        TopRoles topRoles,
+                        SchoolClock clock) {
+        this.clock = clock;
         this.cardLinks = cardLinks;
         this.planGuard = planGuard;
         this.topRoles = topRoles;
@@ -213,6 +219,21 @@ public class StaffService {
         Staff staff = find(id);
         StaffStatus previous = staff.getStatus();
         staff.setStatus(request.status());
+        // The last working day (owner, 2026-12-16, V85): kept for those who have left, cleared for those who have not.
+        if (request.status() == StaffStatus.RESIGNED || request.status() == StaffStatus.TERMINATED) {
+            LocalDate day = request.lastWorkingDay() != null ? request.lastWorkingDay()
+                    : staff.getLeftOn() != null && previous == request.status() ? staff.getLeftOn() : clock.today();
+            if (day.isBefore(staff.getJoiningDate())) {
+                throw new BusinessRuleException("The last working day cannot be before the joining date ("
+                        + staff.getJoiningDate() + ").");
+            }
+            if (day.isAfter(clock.today().plusDays(90))) {
+                throw new BusinessRuleException("The last working day is too far ahead.");
+            }
+            staff.setLeftOn(day);
+        } else {
+            staff.setLeftOn(null);
+        }
 
         if (staff.hasLogin()) {
             User user = staff.getUser();

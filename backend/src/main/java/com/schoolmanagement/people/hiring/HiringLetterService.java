@@ -55,6 +55,10 @@ public class HiringLetterService {
             @Size(max = 500) String note) {
     }
 
+    /** The one optional line typed for an experience certificate (owner, 2026-12-16, step H5). */
+    public record ExperienceRequest(@Size(max = 300) String note) {
+    }
+
     /** A PDF and the name to save it under. */
     public record LetterFile(String fileName, byte[] pdf) {
     }
@@ -129,6 +133,11 @@ public class HiringLetterService {
         Long schoolId = TenantContext.require();
         byte[] signature = schools.findById(schoolId).map(School::getSignatureUrl)
                 .flatMap(key -> files.read(schoolId, key)).orElse(null);
+        if (letter.getKind() == LetterKind.EXPERIENCE) {
+            String number = letter.getStaff() == null ? null : letter.getStaff().getEmployeeNumber();
+            return new LetterFile("Experience-certificate-" + letter.getSerial() + ".pdf",
+                    ExperienceCertificatePdf.write(letterheads.head(), signature, letter, number));
+        }
         if (letter.getKind() == LetterKind.JOINING) {
             String number = letter.getStaff() == null ? null : letter.getStaff().getEmployeeNumber();
             return new LetterFile("Joining-letter-" + letter.getSerial() + ".pdf",
@@ -152,6 +161,32 @@ public class HiringLetterService {
         Candidate from = candidates.findByStaff(s).orElse(null);
         HiringLetter letter = letters.saveAndFlush(HiringLetter.joining(s, from, nextSerial(LetterKind.JOINING, today.getYear()),
                 today, issuer(), blank(request.reportingTo()), blank(request.workingHours()), blank(request.note())));
+        audit.record(ISSUED, "HIRING_LETTER", letter.getUuid().toString(), null,
+                Map.of("serial", letter.getSerial(), "kind", letter.getKind().name()));
+        return staffLetters(staffId);
+    }
+
+    /**
+     * An experience certificate (step H5): for someone working here now ("is working with us ... since ...") or who has
+     * left, Resigned or Terminated ("worked with us ... from ... to ..."), from the real staff record. Not while
+     * suspended. No reason for leaving and no judgement of the person; the one optional line is the school's own.
+     */
+    @Transactional
+    public List<HiringService.LetterView> experience(UUID staffId, ExperienceRequest request) {
+        Staff s = staff.findByUuid(staffId).orElseThrow(() -> ResourceNotFoundException.of("Staff", staffId));
+        boolean working = s.getStatus().isCurrentlyEmployed();
+        boolean left = s.getStatus() == com.schoolmanagement.people.staff.StaffStatus.RESIGNED
+                || s.getStatus() == com.schoolmanagement.people.staff.StaffStatus.TERMINATED;
+        if (!working && !left) {
+            throw new BusinessRuleException("An experience certificate is not issued while " + s.fullName() + " is suspended.");
+        }
+        if (left && s.getLeftOn() == null) {
+            throw new BusinessRuleException("Add " + s.fullName() + "'s last working day on their staff record first.");
+        }
+        LocalDate today = clock.today();
+        Candidate from = candidates.findByStaff(s).orElse(null);
+        HiringLetter letter = letters.saveAndFlush(HiringLetter.experience(s, from,
+                nextSerial(LetterKind.EXPERIENCE, today.getYear()), today, issuer(), blank(request.note())));
         audit.record(ISSUED, "HIRING_LETTER", letter.getUuid().toString(), null,
                 Map.of("serial", letter.getSerial(), "kind", letter.getKind().name()));
         return staffLetters(staffId);

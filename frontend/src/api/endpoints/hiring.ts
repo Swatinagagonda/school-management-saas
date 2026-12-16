@@ -239,3 +239,9 @@ export async function issueJoiningLetter(staffId: string, body: JoiningLetterReq
   const { data } = await apiClient.post<Letter[]>(`${BASE}/staff/${encodeURIComponent(staffId)}/joining-letter`, body)
   return data
 }
+
+/** Issue an experience certificate from the staff record (H5); returns their letters. */
+export async function issueExperienceCertificate(staffId: string, note?: string): Promise<Letter[]> {
+  const { data } = await apiClient.post<Letter[]>(`${BASE}/staff/${encodeURIComponent(staffId)}/experience-certificate`, { note })
+  return data
+}

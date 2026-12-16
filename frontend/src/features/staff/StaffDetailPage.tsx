@@ -25,6 +25,7 @@ import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { useToast } from '@/components/ui/ToastProvider'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { TemporaryPasswordDialog } from '@/features/auth/TemporaryPasswordDialog'
+import { LastWorkingDayDialog } from './LastWorkingDayDialog'
 import { StaffCardPanel } from './StaffCardPanel'
 import { StaffLettersCard } from '@/features/hiring/StaffLettersCard'
 import { StudentDocumentsCard } from '@/features/students/StudentDocumentsCard'
@@ -75,9 +76,12 @@ export function StaffDetailPage() {
   }
 
   const statusMutation = useMutation({
-    mutationFn: (status: StaffStatus) => changeStaffStatus(id!, { status }),
+    mutationFn: (change: { status: StaffStatus; lastWorkingDay?: string }) => changeStaffStatus(id!, change),
     onSuccess: invalidate,
   })
+  // Leaving asks for the last working day (owner, 2026-12-16, V85).
+  const [leaving, setLeaving] = useState<StaffStatus | null>(null)
+  const [leavingError, setLeavingError] = useState<string | null>(null)
 
   const archiveMutation = useMutation({
     mutationFn: () => archiveStaff(id!),
@@ -89,6 +93,11 @@ export function StaffDetailPage() {
 
   async function onChangeStatus(status: StaffStatus) {
     if (!data) return
+    if (status === 'RESIGNED' || status === 'TERMINATED') {
+      setLeavingError(null)
+      setLeaving(status)
+      return
+    }
 
     // Changing to a departure status also suspends their login, so the
     // confirmation says so rather than surprising the administrator.
@@ -106,7 +115,7 @@ export function StaffDetailPage() {
     if (!confirmed) return
 
     try {
-      await statusMutation.mutateAsync(status)
+      await statusMutation.mutateAsync({ status })
       toast.success(`${data.fullName} is now ${humanise(status).toLowerCase()}.`)
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Could not change the status.')
@@ -214,6 +223,9 @@ export function StaffDetailPage() {
                 <Field label="Blood group" value={data.bloodGroup} />
                 <Field label="Type" value={TYPE_LABELS[data.staffType]} />
                 <Field label="Joined" value={showDate(data.joiningDate)} />
+                {(data.status === 'RESIGNED' || data.status === 'TERMINATED') && (
+                  <Field label="Last working day" value={data.leftOn ? showDate(data.leftOn) : 'Not set yet'} />
+                )}
                 <Field label="Years of service" value={String(data.yearsOfService)} />
                 <Field label="Qualification" value={data.qualification} />
                 <Field
@@ -272,7 +284,8 @@ export function StaffDetailPage() {
           {/* Hiring letters (owner, 2026-12-16): for those with the Hiring switch. */}
           {can('hiring:manage') && (
             <StaffLettersCard staffId={data.id} name={data.fullName}
-              working={data.status === 'ACTIVE' || data.status === 'ON_LEAVE'} />
+              working={data.status === 'ACTIVE' || data.status === 'ON_LEAVE'}
+              left={data.status === 'RESIGNED' || data.status === 'TERMINATED'} leftOn={data.leftOn ?? null} />
           )}
 
           {/* Documents handed in when they joined (owner, 2026-11-07): the admin and principal only. Once the
@@ -336,6 +349,11 @@ export function StaffDetailPage() {
                 description="A departure also suspends their sign-in."
               />
               <CardBody className="space-y-2">
+                {(data.status === 'RESIGNED' || data.status === 'TERMINATED') && (
+                  <Button variant="secondary" fullWidth onClick={() => { setLeavingError(null); setLeaving(data.status) }}>
+                    {data.leftOn ? 'Change last working day' : 'Add last working day'}
+                  </Button>
+                )}
                 {ALL_STATUSES.filter((s) => s !== data.status).map((status) => (
                   <Button
                     key={status}
@@ -363,6 +381,22 @@ export function StaffDetailPage() {
           </Card>
         </div>
       </div>
+      {leaving && data && (
+        <LastWorkingDayDialog name={data.fullName} label={leaving === data.status ? 'Last working day' : `Mark as ${humanise(leaving)}`}
+          joiningDate={data.joiningDate} current={leaving === data.status ? data.leftOn : null}
+          warning={leaving !== data.status && data.hasLogin ? 'Their sign-in account will be suspended and all sessions ended.' : undefined}
+          busy={statusMutation.isPending} error={leavingError}
+          onClose={() => setLeaving(null)}
+          onConfirm={async (day) => {
+            try {
+              await statusMutation.mutateAsync({ status: leaving, lastWorkingDay: day })
+              toast.success(leaving === data.status ? 'The last working day is saved.' : `${data.fullName} is now ${humanise(leaving).toLowerCase()}.`)
+              setLeaving(null)
+            } catch (err) {
+              setLeavingError(err instanceof ApiError ? err.message : 'Could not save.')
+            }
+          }} />
+      )}
     </PageContainer>
   )
 }

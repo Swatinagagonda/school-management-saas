@@ -52,6 +52,8 @@ public record StaffDetail(
         @JsonFormat(shape = JsonFormat.Shape.STRING)
         BigDecimal basicSalary,
         StaffStatus status,
+        /** The last working day of someone who has left (V85); null while they work here. */
+        LocalDate leftOn,
         UUID campusId,
         String campusName,
         boolean hasLogin,
