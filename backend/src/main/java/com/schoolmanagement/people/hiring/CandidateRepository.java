@@ -1,0 +1,40 @@
+package com.schoolmanagement.people.hiring;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Tenant- and campus-limited by the database (V82). */
+public interface CandidateRepository extends JpaRepository<Candidate, Long> {
+
+    Optional<Candidate> findByUuid(UUID uuid);
+
+    /**
+     * Candidates by name, phone or post, in these stages, newest first. Every filter is always given (the service
+     * fills in "anything"), so no value is ever empty.
+     */
+    @Query("""
+            SELECT c FROM Candidate c
+             WHERE c.stage IN :stages
+               AND (LOWER(CONCAT(c.firstName, ' ', c.lastName)) LIKE :text
+                    OR c.phone LIKE :text OR LOWER(c.appliedFor) LIKE :text)
+             ORDER BY c.appliedOn DESC, c.id DESC
+            """)
+    Page<Candidate> search(@Param("text") String text, @Param("stages") Collection<HiringStage> stages,
+                           Pageable pageable);
+
+    @Query("SELECT c.stage, COUNT(c) FROM Candidate c GROUP BY c.stage")
+    List<Object[]> countByStage();
+
+    /** Rejected or Withdrawn on or before this day: due for removal. */
+    @Query("SELECT c FROM Candidate c WHERE c.stage IN :stages AND c.stageOn <= :before")
+    List<Candidate> dueForRemoval(@Param("stages") Collection<HiringStage> stages, @Param("before") LocalDate before);
+}

@@ -1,0 +1,127 @@
+import { apiClient } from '@/api/client'
+import type { PageResponse, StaffType } from '@/api/types'
+
+/** Where a candidate stands (owner, 2026-12-15, step H1). Joined only by the joining step. */
+export type HiringStage =
+  | 'APPLIED' | 'SHORTLISTED' | 'INTERVIEW' | 'SELECTED' | 'OFFER_SENT' | 'JOINED' | 'REJECTED' | 'WITHDRAWN'
+
+export const STAGE_ORDER: HiringStage[] = [
+  'APPLIED', 'SHORTLISTED', 'INTERVIEW', 'SELECTED', 'OFFER_SENT', 'JOINED', 'REJECTED', 'WITHDRAWN',
+]
+
+export const STAGE_LABELS: Record<HiringStage, string> = {
+  APPLIED: 'Applied',
+  SHORTLISTED: 'Shortlisted',
+  INTERVIEW: 'Interview',
+  SELECTED: 'Selected',
+  OFFER_SENT: 'Offer sent',
+  JOINED: 'Joined',
+  REJECTED: 'Rejected',
+  WITHDRAWN: 'Withdrawn',
+}
+
+export type RoundResult = 'PASSED' | 'FAILED' | 'ON_HOLD'
+
+export const RESULT_LABELS: Record<RoundResult, string> = { PASSED: 'Passed', FAILED: 'Failed', ON_HOLD: 'On hold' }
+
+export interface Candidate {
+  id: string
+  firstName: string
+  lastName: string
+  fullName: string
+  phone: string
+  email?: string | null
+  appliedFor: string
+  staffType: StaffType
+  appliedOn: string
+  stage: HiringStage
+  stageOn: string
+  nextStages: HiringStage[]
+  campusId?: string | null
+  campusName?: string | null
+  notes?: string | null
+  version: number
+}
+
+export interface Round {
+  id: string
+  roundName: string
+  interviewer: string
+  heldOn: string
+  result: RoundResult
+  notes?: string | null
+}
+
+export interface CandidateDetail { candidate: Candidate; rounds: Round[] }
+
+export interface CandidateRequest {
+  firstName: string
+  lastName: string
+  phone: string
+  email?: string
+  appliedFor: string
+  staffType: StaffType
+  appliedOn: string
+  campusId?: string
+  notes?: string
+  /** The version seen, for a change; 409 if someone changed the candidate since. */
+  version?: number
+}
+
+export interface RoundRequest { roundName: string; interviewer: string; heldOn: string; result: RoundResult; notes?: string }
+
+export interface StageCounts { byStage: Record<HiringStage, number>; open: number }
+
+const BASE = '/hiring'
+
+export async function fetchCandidates(f: { q?: string; stage?: HiringStage; page?: number; size?: number }): Promise<PageResponse<Candidate>> {
+  const params: Record<string, string | number> = { page: f.page ?? 0, size: f.size ?? 20 }
+  if (f.q?.trim()) params.q = f.q.trim()
+  if (f.stage) params.stage = f.stage
+  const { data } = await apiClient.get<PageResponse<Candidate>>(`${BASE}/candidates`, { params })
+  return data
+}
+
+export async function fetchStageCounts(): Promise<StageCounts> {
+  const { data } = await apiClient.get<StageCounts>(`${BASE}/candidates/counts`)
+  return data
+}
+
+export async function fetchCandidate(id: string): Promise<CandidateDetail> {
+  const { data } = await apiClient.get<CandidateDetail>(`${BASE}/candidates/${encodeURIComponent(id)}`)
+  return data
+}
+
+export async function addCandidate(body: CandidateRequest): Promise<CandidateDetail> {
+  const { data } = await apiClient.post<CandidateDetail>(`${BASE}/candidates`, body)
+  return data
+}
+
+export async function updateCandidate(id: string, body: CandidateRequest): Promise<CandidateDetail> {
+  const { data } = await apiClient.put<CandidateDetail>(`${BASE}/candidates/${encodeURIComponent(id)}`, body)
+  return data
+}
+
+export async function changeStage(id: string, stage: HiringStage, version: number): Promise<CandidateDetail> {
+  const { data } = await apiClient.post<CandidateDetail>(`${BASE}/candidates/${encodeURIComponent(id)}/stage`, { stage, version })
+  return data
+}
+
+export async function deleteCandidate(id: string): Promise<void> {
+  await apiClient.delete(`${BASE}/candidates/${encodeURIComponent(id)}`)
+}
+
+export async function addRound(candidateId: string, body: RoundRequest): Promise<CandidateDetail> {
+  const { data } = await apiClient.post<CandidateDetail>(`${BASE}/candidates/${encodeURIComponent(candidateId)}/rounds`, body)
+  return data
+}
+
+export async function updateRound(id: string, body: RoundRequest): Promise<CandidateDetail> {
+  const { data } = await apiClient.put<CandidateDetail>(`${BASE}/rounds/${encodeURIComponent(id)}`, body)
+  return data
+}
+
+export async function deleteRound(id: string): Promise<CandidateDetail> {
+  const { data } = await apiClient.delete<CandidateDetail>(`${BASE}/rounds/${encodeURIComponent(id)}`)
+  return data
+}

@@ -1,0 +1,107 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { BriefcaseBusiness, Plus, Search } from 'lucide-react'
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { fetchCandidates, fetchStageCounts, STAGE_LABELS, STAGE_ORDER, type HiringStage } from '@/api/endpoints/hiring'
+import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
+import { Button } from '@/components/ui/Button'
+import { Card } from '@/components/ui/Card'
+import { Pagination } from '@/components/ui/Pagination'
+import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/States'
+import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table'
+import { fieldStyles } from '@/components/ui/fieldStyles'
+import { useDebounced } from '@/hooks/useDebounced'
+import { cn } from '@/lib/cn'
+import { showDate } from '@/lib/dates'
+import { CandidateFormDialog } from './CandidateFormDialog'
+import { StageBadge } from './StageBadge'
+
+/**
+ * Staff › Hiring (owner, 2026-12-15, step H1): every candidate, newest first, by stage; search by name, phone or post.
+ * Add a candidate here; open one to move their stage and record interview rounds.
+ */
+export function HiringPage() {
+  const navigate = useNavigate()
+  const [stage, setStage] = useState<HiringStage | undefined>(undefined)
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(0)
+  const [adding, setAdding] = useState(false)
+  const q = useDebounced(search.trim(), 300)
+
+  const counts = useQuery({ queryKey: ['hiring', 'counts'], queryFn: fetchStageCounts })
+  const list = useQuery({
+    queryKey: ['hiring', 'candidates', q, stage, page],
+    queryFn: () => fetchCandidates({ q, stage, page }),
+    placeholderData: keepPreviousData,
+  })
+  const rows = list.data?.content ?? []
+  const total = counts.data ? Object.values(counts.data.byStage).reduce((a, b) => a + b, 0) : undefined
+
+  return (
+    <PageContainer>
+      <PageHeader title="Hiring" description="Candidates for posts at the school, from applying to joining."
+        action={<Button leftIcon={<Plus className="size-4" aria-hidden="true" />} onClick={() => setAdding(true)}>Add candidate</Button>} />
+      <div role="tablist" aria-label="Stage" className="mb-4 flex flex-wrap gap-2">
+        {([undefined, ...STAGE_ORDER] as (HiringStage | undefined)[]).map((s) => {
+          const n = s ? counts.data?.byStage[s] : total
+          return (
+            <button key={s ?? 'all'} type="button" role="tab" aria-selected={stage === s}
+              onClick={() => { setStage(s); setPage(0) }}
+              className={cn('rounded-full border px-3 py-1 text-sm',
+                stage === s ? 'border-brand-500 bg-brand-50 font-semibold text-brand-700' : 'border-ink-200 text-ink-700 hover:bg-ink-50')}>
+              {s ? STAGE_LABELS[s] : 'All'}{n !== undefined ? ` (${n})` : ''}
+            </button>
+          )
+        })}
+      </div>
+      <label className="relative mb-4 block max-w-md">
+        <span className="sr-only">Search candidates</span>
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-400" aria-hidden="true" />
+        <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(0) }}
+          placeholder="Name, phone or post" className={cn(fieldStyles, 'pl-9')} />
+      </label>
+
+      {list.isPending && <TableSkeleton />}
+      {list.isError && <ErrorState title="The candidates could not be loaded" message="Check your connection and try again." onRetry={() => void list.refetch()} />}
+      {list.data && rows.length === 0 && (
+        <EmptyState icon={<BriefcaseBusiness className="size-6" aria-hidden="true" />} title="No candidates here" description="Add a candidate when someone applies for a post." />
+      )}
+      {rows.length > 0 && (
+        <Card>
+          <Table>
+            <THead>
+              <Th>Name</Th>
+              <Th>Applied for</Th>
+              <Th>Phone</Th>
+              <Th>Applied on</Th>
+              <Th>Stage</Th>
+            </THead>
+            <TBody>
+              {rows.map((c) => (
+                <Tr key={c.id} className="cursor-pointer" onClick={() => navigate(`/hiring/${c.id}`)}>
+                  <Td className="whitespace-nowrap font-medium text-ink-900">
+                    <a href={`/hiring/${c.id}`} onClick={(e) => { e.preventDefault(); navigate(`/hiring/${c.id}`) }} className="hover:underline">
+                      {c.fullName}
+                    </a>
+                  </Td>
+                  <Td>{c.appliedFor}</Td>
+                  <Td className="whitespace-nowrap">{c.phone}</Td>
+                  <Td className="whitespace-nowrap">{showDate(c.appliedOn)}</Td>
+                  <Td><StageBadge stage={c.stage} /></Td>
+                </Tr>
+              ))}
+            </TBody>
+          </Table>
+          {list.data && list.data.totalPages > 1 && (
+            <Pagination page={list.data.page} totalPages={list.data.totalPages} totalElements={list.data.totalElements}
+              size={list.data.size} first={list.data.first} last={list.data.last} onChange={setPage} isFetching={list.isFetching} />
+          )}
+        </Card>
+      )}
+      {adding && (
+        <CandidateFormDialog open onClose={() => setAdding(false)}
+          onSaved={(saved) => { setAdding(false); navigate(`/hiring/${saved.candidate.id}`) }} />
+      )}
+    </PageContainer>
+  )
+}

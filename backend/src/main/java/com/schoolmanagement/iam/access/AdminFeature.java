@@ -68,6 +68,12 @@ public enum AdminFeature {
     /** Owner, 2026-12-06 (V77): no longer always on; admins at the time kept it. */
     APPROVE_LEAVE(Group.STAFF, "Approve leave", "Approve or turn down staff leave.",
             "leave:approve"),
+    /** Owner, 2026-12-15 (V82): off for every admin until the principal turns it on. */
+    HIRING(Group.STAFF, "Hiring", "Candidates, interview rounds, hiring letters and joining.",
+            "hiring:manage"),
+    /** Owner, 2026-12-15 (V82): its own switch, off for every admin until the principal turns it on. */
+    HIRING_PAY(Group.STAFF, "Hiring: offered pay", "See and set the pay offered to a candidate.",
+            "hiring:pay"),
 
     // Exams
     EXAMS(Group.EXAMS, "Exams", "Make exams, and see results.",
@@ -145,10 +151,20 @@ public enum AdminFeature {
     /** Dashboard details: one choice, so these two are never both on. */
     public static final Set<AdminFeature> DASHBOARD_CHOICES = Set.of(DASHBOARD_FULL, DASHBOARD_SELF);
 
-    /** Everything an admin can have at once: every switch, and Full school figures for the dashboard. */
+    /**
+     * Switches a school's first admin does not get with everything else (owner, 2026-12-15, as for certificates on
+     * 2026-12-13): off for every admin until the principal turns them on.
+     */
+    public static final Set<AdminFeature> PRINCIPAL_TURNS_ON = Set.of(HIRING, HIRING_PAY);
+
+    /**
+     * Everything an admin can have at once: every switch, and Full school figures for the dashboard; not the ones only
+     * the principal turns on.
+     */
     public static Set<AdminFeature> everything() {
         Set<AdminFeature> all = java.util.EnumSet.allOf(AdminFeature.class);
         all.remove(DASHBOARD_SELF);
+        all.removeAll(PRINCIPAL_TURNS_ON);
         return all;
     }
 
