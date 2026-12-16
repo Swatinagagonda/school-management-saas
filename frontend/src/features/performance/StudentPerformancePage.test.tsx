@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '@/api/endpoints/performance'
 import { PerformanceDashboardCard, StudentPerformancePage } from './StudentPerformancePage'
 
-vi.mock('@/api/endpoints/performance', () => ({ fetchSchoolPerformance: vi.fn(), fetchMySections: vi.fn() }))
+vi.mock('@/api/endpoints/performance', () => ({ fetchSchoolPerformance: vi.fn(), fetchMySections: vi.fn(), fetchMySubjects: vi.fn() }))
 const perms = new Set<string>()
 vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ can: (p: string) => perms.has(p) }) }))
 
@@ -63,17 +63,21 @@ describe('Student performance', () => {
     expect(screen.queryByRole('button', { name: 'Subjects for Grade 5 – B' })).toBeNull()
   })
 
-  it('a class teacher gets their own class, never the whole school; a teacher who is not one is told so', async () => {
+  it('a teacher gets their own class and subjects, never the whole school; a teacher with neither is told so', async () => {
     perms.add('performance:read')
     perms.add('dashboard:teacher')
     vi.mocked(api.fetchMySections).mockResolvedValue([{ sectionId: 'a', className: 'Grade 5', sectionName: 'A' }])
+    vi.mocked(api.fetchMySubjects).mockResolvedValue([
+      { sectionId: 'b', className: 'Grade 6', sectionName: 'B', subjectId: 'm', subjectName: 'Mathematics' }])
     const first = show(<StudentPerformancePage />)
     expect(await screen.findByRole('link', { name: 'Grade 5 – A' })).toHaveAttribute('href', '/performance/sections/a')
+    expect(screen.getByRole('link', { name: 'Mathematics, Grade 6 – B' })).toHaveAttribute('href', '/performance/sections/b/subjects/m')
     expect(api.fetchSchoolPerformance).not.toHaveBeenCalled()
     first.unmount()
     vi.mocked(api.fetchMySections).mockResolvedValue([])
+    vi.mocked(api.fetchMySubjects).mockResolvedValue([])
     show(<StudentPerformancePage />)
-    expect(await screen.findByText('You are not a class teacher')).toBeInTheDocument()
+    expect(await screen.findByText('Nothing to show yet')).toBeInTheDocument()
   })
 
   it('the dashboard card: how many classes and students below the minimum, and a link to the page', async () => {
