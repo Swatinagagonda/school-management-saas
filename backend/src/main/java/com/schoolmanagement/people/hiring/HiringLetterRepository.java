@@ -1,5 +1,6 @@
 package com.schoolmanagement.people.hiring;
 
+import com.schoolmanagement.people.staff.Staff;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -14,4 +15,6 @@ public interface HiringLetterRepository extends JpaRepository<HiringLetter, Long
     List<HiringLetter> findByCandidateOrderByIssuedOnDescIdDesc(Candidate candidate);
 
     boolean existsByCandidate(Candidate candidate);
+
+    List<HiringLetter> findByStaffOrderByIssuedOnDescIdDesc(Staff staff);
 }

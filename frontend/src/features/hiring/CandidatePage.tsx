@@ -19,6 +19,7 @@ import { cn } from '@/lib/cn'
 import { showDate } from '@/lib/dates'
 import { CandidateFormDialog, CONFLICT, conflictOr, STAFF_TYPES } from './CandidateFormDialog'
 import { JoinDialog } from './JoinDialog'
+import { JoiningLetterDialog } from './JoiningLetterDialog'
 import { LetterPreview } from './LetterPreview'
 import { OfferDialog, PayDialog } from './OfferDialogs'
 import { StageBadge } from './StageBadge'
@@ -44,6 +45,7 @@ export function CandidatePage() {
   const [offering, setOffering] = useState(false)
   const [preview, setPreview] = useState<LetterFile | null>(null)
   const [joining, setJoining] = useState(false)
+  const [joiningLetter, setJoiningLetter] = useState(false)
   const { can } = useAuth()
   const canPay = can('hiring:pay')
 
@@ -214,7 +216,11 @@ export function CandidatePage() {
 
         <Card>
           <CardHeader title="Letters" description="Each letter keeps its serial and what it printed, so a reprint is the same letter."
-            action={canPay && (c.stage === 'SELECTED' || c.stage === 'OFFER_SENT') ? (
+            action={c.stage === 'JOINED' && c.staffId && can('staff:read') ? (
+              <Button size="sm" leftIcon={<FileText className="size-4" aria-hidden="true" />} onClick={() => { setError(null); setJoiningLetter(true) }}>
+                Joining letter
+              </Button>
+            ) : canPay && (c.stage === 'SELECTED' || c.stage === 'OFFER_SENT') ? (
               <Button size="sm" leftIcon={<FileText className="size-4" aria-hidden="true" />} onClick={() => { setError(null); setOffering(true) }}>
                 {c.stage === 'OFFER_SENT' ? 'New offer letter' : 'Issue offer letter'}
               </Button>
@@ -255,6 +261,10 @@ export function CandidatePage() {
           onIssued={(fresh) => { setOffering(false); show(fresh) }} />
       )}
       <LetterPreview file={preview} onClose={() => setPreview(null)} />
+      {joiningLetter && c.staffId && (
+        <JoiningLetterDialog staffId={c.staffId} name={c.fullName} onClose={() => setJoiningLetter(false)}
+          onIssued={() => { setJoiningLetter(false); void detail.refetch() }} />
+      )}
       {joining && (
         <JoinDialog candidate={c} onClose={() => setJoining(false)}
           onJoined={(fresh) => {

@@ -32,16 +32,16 @@ import java.util.List;
  */
 final class OfferLetterPdf {
 
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd-MM-yyyy");
-    private static final float MARGIN = 56;
+    static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+    static final float MARGIN = 56;
     private static final float WIDTH = PDRectangle.A4.getWidth();
     private static final float HEIGHT = PDRectangle.A4.getHeight();
     private static final Color INK = PdfLetterhead.INK;
     private static final Color MUTED = PdfLetterhead.MUTED;
     private static final Color RULE = PdfLetterhead.RULE;
     /** The body text: a little smaller than a typed letter's, so the whole offer and the acceptance fit one page. */
-    private static final float SIZE = 10f;
-    private static final float LEAD = 13.4f;
+    static final float SIZE = 10f;
+    static final float LEAD = 13.4f;
 
     private OfferLetterPdf() {
     }
@@ -238,7 +238,7 @@ final class OfferLetterPdf {
         return "Rs. " + grouped + paise;
     }
 
-    private static float paragraph(PdfText text, PDPageContentStream content, String words, float y, float width)
+    static float paragraph(PdfText text, PDPageContentStream content, String words, float y, float width)
             throws IOException {
         for (String line : wrap(text, words, width, SIZE, false)) {
             text.draw(content, line, MARGIN, y, SIZE, false, INK);
@@ -248,7 +248,7 @@ final class OfferLetterPdf {
     }
 
     /** "1." and the words beside it, the lines after the first lined up under the words. */
-    private static float numbered(PdfText text, PDPageContentStream content, int n, String words, float y, float width)
+    static float numbered(PdfText text, PDPageContentStream content, int n, String words, float y, float width)
             throws IOException {
         text.draw(content, n + ".", MARGIN + 4, y, SIZE, false, INK);
         for (String line : wrap(text, words, width - 22, SIZE, false)) {
@@ -259,7 +259,7 @@ final class OfferLetterPdf {
     }
 
     /** Words on as many lines as they need, broken between words. */
-    private static List<String> wrap(PdfText text, String words, float max, float size, boolean bold) {
+    static List<String> wrap(PdfText text, String words, float max, float size, boolean bold) {
         List<String> lines = new ArrayList<>();
         StringBuilder line = new StringBuilder();
         for (String word : words.strip().split("\\s+")) {
@@ -279,7 +279,7 @@ final class OfferLetterPdf {
         return lines;
     }
 
-    private static void rule(PDPageContentStream content, float left, float right, float y) throws IOException {
+    static void rule(PDPageContentStream content, float left, float right, float y) throws IOException {
         content.setStrokingColor(RULE);
         content.setLineWidth(0.6f);
         content.moveTo(left, y);
@@ -287,7 +287,7 @@ final class OfferLetterPdf {
         content.stroke();
     }
 
-    private static PDImageXObject signature(PDDocument document, byte[] bytes) {
+    static PDImageXObject signature(PDDocument document, byte[] bytes) {
         if (bytes == null) {
             return null;
         }

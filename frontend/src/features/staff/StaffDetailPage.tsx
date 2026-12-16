@@ -26,6 +26,7 @@ import { useToast } from '@/components/ui/ToastProvider'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { TemporaryPasswordDialog } from '@/features/auth/TemporaryPasswordDialog'
 import { StaffCardPanel } from './StaffCardPanel'
+import { StaffLettersCard } from '@/features/hiring/StaffLettersCard'
 import { StudentDocumentsCard } from '@/features/students/StudentDocumentsCard'
 import { StaffIdCardButton } from '@/features/students/IdCards'
 
@@ -267,6 +268,12 @@ export function StaffDetailPage() {
           />
 
           {can('staff:update') && <StaffCardPanel staffId={data.id} firstName={data.firstName} />}
+
+          {/* Hiring letters (owner, 2026-12-16): for those with the Hiring switch. */}
+          {can('hiring:manage') && (
+            <StaffLettersCard staffId={data.id} name={data.fullName}
+              working={data.status === 'ACTIVE' || data.status === 'ON_LEAVE'} />
+          )}
 
           {/* Documents handed in when they joined (owner, 2026-11-07): the admin and principal only. Once the
               person has left, the originals still with the school come first, each with Returned. */}

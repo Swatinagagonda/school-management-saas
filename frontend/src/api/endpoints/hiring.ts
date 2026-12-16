@@ -225,3 +225,17 @@ export async function joinCandidate(id: string, staff: JoiningStaff, version: nu
   const { data } = await apiClient.post<CandidateDetail>(`${BASE}/candidates/${encodeURIComponent(id)}/join`, { staff, version })
   return data
 }
+
+/** A staff member's hiring letters, newest first (H4). */
+export async function fetchStaffLetters(staffId: string): Promise<Letter[]> {
+  const { data } = await apiClient.get<Letter[]>(`${BASE}/staff/${encodeURIComponent(staffId)}/letters`)
+  return data
+}
+
+export interface JoiningLetterRequest { reportingTo?: string; workingHours?: string; note?: string }
+
+/** Issue a joining letter for a staff member working here now; returns their letters. */
+export async function issueJoiningLetter(staffId: string, body: JoiningLetterRequest): Promise<Letter[]> {
+  const { data } = await apiClient.post<Letter[]>(`${BASE}/staff/${encodeURIComponent(staffId)}/joining-letter`, body)
+  return data
+}

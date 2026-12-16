@@ -95,6 +95,25 @@ public class HiringLetter extends TenantAware {
         return l;
     }
 
+    /** A joining letter for a staff member (and the candidate they joined from, if any), with what it prints. */
+    public static HiringLetter joining(Staff staff, Candidate candidate, String serial, LocalDate issuedOn, String issuedBy,
+                                       String reportingTo, String workingHours, String note) {
+        HiringLetter l = new HiringLetter();
+        l.staff = staff;
+        l.candidate = candidate;
+        l.kind = LetterKind.JOINING;
+        l.serial = serial;
+        l.issuedOn = issuedOn;
+        l.issuedBy = issuedBy;
+        l.personName = staff.fullName();
+        l.post = staff.getDesignation();
+        l.joiningOn = staff.getJoiningDate();
+        l.reportingTo = reportingTo;
+        l.workingHours = workingHours;
+        l.note = note;
+        return l;
+    }
+
     public UUID getUuid() {
         return uuid;
     }

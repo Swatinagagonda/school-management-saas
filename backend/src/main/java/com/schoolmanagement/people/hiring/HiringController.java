@@ -7,7 +7,9 @@ import com.schoolmanagement.people.hiring.HiringService.CandidateView;
 import com.schoolmanagement.people.hiring.HiringService.Counts;
 import com.schoolmanagement.people.hiring.HiringJoinService.JoinForm;
 import com.schoolmanagement.people.hiring.HiringJoinService.JoinRequest;
+import com.schoolmanagement.people.hiring.HiringLetterService.JoiningRequest;
 import com.schoolmanagement.people.hiring.HiringLetterService.LetterFile;
+import com.schoolmanagement.people.hiring.HiringService.LetterView;
 import com.schoolmanagement.people.hiring.HiringLetterService.OfferRequest;
 import com.schoolmanagement.people.hiring.HiringService.PayRequest;
 import com.schoolmanagement.people.hiring.HiringService.RoundRequest;
@@ -32,6 +34,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 /** Staff hiring, step H1: candidates and interview rounds, behind hiring:manage (owner, 2026-12-15). */
@@ -77,6 +80,21 @@ public class HiringController {
     @Operation(summary = "Issue an offer letter (a Selected candidate, or a new version for Offer sent)")
     public CandidateDetail offer(@PathVariable UUID id, @Valid @RequestBody OfferRequest request) {
         return letters.offer(id, request);
+    }
+
+    @GetMapping("/staff/{id}/letters")
+    @PreAuthorize("hasAuthority('hiring:manage') and hasAuthority('staff:read')")
+    @Operation(summary = "A staff member's hiring letters, newest first")
+    public List<LetterView> staffLetters(@PathVariable UUID id) {
+        return letters.staffLetters(id);
+    }
+
+    @PostMapping("/staff/{id}/joining-letter")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('hiring:manage') and hasAuthority('staff:read')")
+    @Operation(summary = "Issue a joining letter for a staff member working here now")
+    public List<LetterView> joiningLetter(@PathVariable UUID id, @Valid @RequestBody JoiningRequest request) {
+        return letters.joining(id, request);
     }
 
     @GetMapping("/letters/{id}/pdf")

@@ -2,6 +2,7 @@ package com.schoolmanagement.people.hiring;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import com.schoolmanagement.people.staff.Staff;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -18,6 +19,9 @@ import java.util.UUID;
 public interface CandidateRepository extends JpaRepository<Candidate, Long> {
 
     Optional<Candidate> findByUuid(UUID uuid);
+
+    /** The candidate a staff member joined from, if they came through hiring. */
+    Optional<Candidate> findByStaff(Staff staff);
 
     /** The candidate, locked until the transaction ends: two people joining the same candidate wait for each other. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

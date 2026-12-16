@@ -6,6 +6,8 @@ import com.schoolmanagement.common.error.ResourceNotFoundException;
 import com.schoolmanagement.common.storage.FileStorage;
 import com.schoolmanagement.iam.user.UserRepository;
 import com.schoolmanagement.people.hiring.HiringService.CandidateDetail;
+import com.schoolmanagement.people.staff.Staff;
+import com.schoolmanagement.people.staff.StaffRepository;
 import com.schoolmanagement.platform.school.PrintLetterheadService;
 import com.schoolmanagement.platform.school.School;
 import com.schoolmanagement.platform.school.SchoolClock;
@@ -20,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -45,6 +48,13 @@ public class HiringLetterService {
             Long version) {
     }
 
+    /** The optional lines typed for one joining letter (owner, 2026-12-16, step H4). */
+    public record JoiningRequest(
+            @Size(max = 150) String reportingTo,
+            @Size(max = 100) String workingHours,
+            @Size(max = 500) String note) {
+    }
+
     /** A PDF and the name to save it under. */
     public record LetterFile(String fileName, byte[] pdf) {
     }
@@ -60,11 +70,12 @@ public class HiringLetterService {
     private final PrintLetterheadService letterheads;
     private final SchoolRepository schools;
     private final FileStorage files;
+    private final StaffRepository staff;
 
     public HiringLetterService(HiringService hiring, HiringLetterRepository letters, CandidateRepository candidates,
                                JdbcTemplate jdbc, SchoolClock clock, CurrentUser currentUser, UserRepository users,
                                AuditLogService audit, PrintLetterheadService letterheads, SchoolRepository schools,
-                               FileStorage files) {
+                               FileStorage files, StaffRepository staff) {
         this.hiring = hiring;
         this.letters = letters;
         this.candidates = candidates;
@@ -76,6 +87,7 @@ public class HiringLetterService {
         this.letterheads = letterheads;
         this.schools = schools;
         this.files = files;
+        this.staff = staff;
     }
 
     @Transactional
@@ -117,8 +129,45 @@ public class HiringLetterService {
         Long schoolId = TenantContext.require();
         byte[] signature = schools.findById(schoolId).map(School::getSignatureUrl)
                 .flatMap(key -> files.read(schoolId, key)).orElse(null);
+        if (letter.getKind() == LetterKind.JOINING) {
+            String number = letter.getStaff() == null ? null : letter.getStaff().getEmployeeNumber();
+            return new LetterFile("Joining-letter-" + letter.getSerial() + ".pdf",
+                    JoiningLetterPdf.write(letterheads.head(), signature, letter, number));
+        }
         byte[] pdf = OfferLetterPdf.write(letterheads.head(), signature, letter);
         return new LetterFile("Offer-letter-" + letter.getSerial() + ".pdf", pdf);
+    }
+
+    /**
+     * A joining letter for a staff member who is working here now (step H4): any staff member, whether or not they came
+     * through hiring; linked to their candidate when they did. No pay on it. A new version gets a new serial.
+     */
+    @Transactional
+    public List<HiringService.LetterView> joining(UUID staffId, JoiningRequest request) {
+        Staff s = staff.findByUuid(staffId).orElseThrow(() -> ResourceNotFoundException.of("Staff", staffId));
+        if (!s.getStatus().isCurrentlyEmployed()) {
+            throw new BusinessRuleException("A joining letter is for someone working here now; " + s.fullName() + " is not.");
+        }
+        LocalDate today = clock.today();
+        Candidate from = candidates.findByStaff(s).orElse(null);
+        HiringLetter letter = letters.saveAndFlush(HiringLetter.joining(s, from, nextSerial(LetterKind.JOINING, today.getYear()),
+                today, issuer(), blank(request.reportingTo()), blank(request.workingHours()), blank(request.note())));
+        audit.record(ISSUED, "HIRING_LETTER", letter.getUuid().toString(), null,
+                Map.of("serial", letter.getSerial(), "kind", letter.getKind().name()));
+        return staffLetters(staffId);
+    }
+
+    /** A staff member's hiring letters, newest first; an offer letter opens only with hiring:pay. */
+    @Transactional(readOnly = true)
+    public List<HiringService.LetterView> staffLetters(UUID staffId) {
+        Staff s = staff.findByUuid(staffId).orElseThrow(() -> ResourceNotFoundException.of("Staff", staffId));
+        boolean pay = currentUser.has(HiringService.PAY);
+        List<HiringLetter> all = new java.util.ArrayList<>(letters.findByStaffOrderByIssuedOnDescIdDesc(s));
+        candidates.findByStaff(s).ifPresent(c -> letters.findByCandidateOrderByIssuedOnDescIdDesc(c).stream()
+                .filter(l -> all.stream().noneMatch(x -> x.getId().equals(l.getId()))).forEach(all::add));
+        all.sort(java.util.Comparator.comparing(HiringLetter::getIssuedOn).thenComparing(HiringLetter::getId).reversed());
+        return all.stream().map(l -> new HiringService.LetterView(l.getUuid(), l.getKind(), l.getSerial(), l.getIssuedOn(),
+                l.getIssuedBy(), l.getJoiningOn(), l.getKind() != LetterKind.OFFER || pay)).toList();
     }
 
     // =====================================================================
