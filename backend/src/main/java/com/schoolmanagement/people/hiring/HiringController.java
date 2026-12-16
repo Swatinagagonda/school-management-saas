@@ -5,11 +5,19 @@ import com.schoolmanagement.people.hiring.HiringService.CandidateDetail;
 import com.schoolmanagement.people.hiring.HiringService.CandidateRequest;
 import com.schoolmanagement.people.hiring.HiringService.CandidateView;
 import com.schoolmanagement.people.hiring.HiringService.Counts;
+import com.schoolmanagement.people.hiring.HiringLetterService.LetterFile;
+import com.schoolmanagement.people.hiring.HiringLetterService.OfferRequest;
+import com.schoolmanagement.people.hiring.HiringService.PayRequest;
 import com.schoolmanagement.people.hiring.HiringService.RoundRequest;
 import com.schoolmanagement.people.hiring.HiringService.StageRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,9 +38,39 @@ import java.util.UUID;
 public class HiringController {
 
     private final HiringService service;
+    private final HiringLetterService letters;
 
-    public HiringController(HiringService service) {
+    public HiringController(HiringService service, HiringLetterService letters) {
         this.service = service;
+        this.letters = letters;
+    }
+
+    @PutMapping("/candidates/{id}/pay")
+    @PreAuthorize("hasAuthority('hiring:manage') and hasAuthority('hiring:pay')")
+    @Operation(summary = "Set the pay offered, a month (with the version seen)")
+    public CandidateDetail pay(@PathVariable UUID id, @Valid @RequestBody PayRequest request) {
+        return service.setPay(id, request);
+    }
+
+    @PostMapping("/candidates/{id}/offer")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('hiring:manage') and hasAuthority('hiring:pay')")
+    @Operation(summary = "Issue an offer letter (a Selected candidate, or a new version for Offer sent)")
+    public CandidateDetail offer(@PathVariable UUID id, @Valid @RequestBody OfferRequest request) {
+        return letters.offer(id, request);
+    }
+
+    @GetMapping("/letters/{id}/pdf")
+    @PreAuthorize("hasAuthority('hiring:manage')")
+    @Operation(summary = "A hiring letter as issued, as a PDF (an offer letter needs hiring:pay)")
+    public ResponseEntity<byte[]> letter(@PathVariable UUID id) {
+        LetterFile file = letters.pdf(id);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .cacheControl(CacheControl.noStore())
+                .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(file.fileName()).build().toString())
+                .body(file.pdf());
     }
 
     @GetMapping("/candidates")

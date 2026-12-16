@@ -1,5 +1,6 @@
 import { apiClient } from '@/api/client'
 import type { PageResponse, StaffType } from '@/api/types'
+import { filenameFrom } from '@/api/endpoints/reports'
 
 /** Where a candidate stands (owner, 2026-12-15, step H1). Joined only by the joining step. */
 export type HiringStage =
@@ -41,6 +42,27 @@ export interface Candidate {
   campusName?: string | null
   notes?: string | null
   version: number
+  /** Only for those with hiring:pay; the server never sends it to anyone else. */
+  offeredPay?: number | string | null
+}
+
+export type LetterKind = 'OFFER' | 'JOINING' | 'EXPERIENCE'
+
+export const LETTER_LABELS: Record<LetterKind, string> = {
+  OFFER: 'Offer letter',
+  JOINING: 'Joining letter',
+  EXPERIENCE: 'Experience certificate',
+}
+
+/** A letter as listed: never the pay; canOpen says whether this person may open it. */
+export interface Letter {
+  id: string
+  kind: LetterKind
+  serial: string
+  issuedOn: string
+  issuedBy: string
+  joiningOn?: string | null
+  canOpen: boolean
 }
 
 export interface Round {
@@ -52,7 +74,7 @@ export interface Round {
   notes?: string | null
 }
 
-export interface CandidateDetail { candidate: Candidate; rounds: Round[] }
+export interface CandidateDetail { candidate: Candidate; rounds: Round[]; letters: Letter[] }
 
 export interface CandidateRequest {
   firstName: string
@@ -124,4 +146,36 @@ export async function updateRound(id: string, body: RoundRequest): Promise<Candi
 export async function deleteRound(id: string): Promise<CandidateDetail> {
   const { data } = await apiClient.delete<CandidateDetail>(`${BASE}/rounds/${encodeURIComponent(id)}`)
   return data
+}
+
+/** The pay offered, a month (hiring:pay only). */
+export async function setOfferedPay(id: string, offeredPay: number, version: number): Promise<CandidateDetail> {
+  const { data } = await apiClient.put<CandidateDetail>(`${BASE}/candidates/${encodeURIComponent(id)}/pay`, { offeredPay, version })
+  return data
+}
+
+export interface OfferRequest {
+  joiningOn: string
+  reportingTo?: string
+  probation?: string
+  workingHours?: string
+  note?: string
+  version: number
+}
+
+/** Issue an offer letter (hiring:pay only); the candidate moves to Offer sent. */
+export async function issueOffer(id: string, body: OfferRequest): Promise<CandidateDetail> {
+  const { data } = await apiClient.post<CandidateDetail>(`${BASE}/candidates/${encodeURIComponent(id)}/offer`, body)
+  return data
+}
+
+/** A letter PDF and the name to save it under. */
+export interface LetterFile { blob: Blob; fileName: string }
+
+/** A hiring letter as it was issued. */
+export async function fetchLetterPdf(id: string): Promise<LetterFile> {
+  const response = await apiClient.get<Blob>(`${BASE}/letters/${encodeURIComponent(id)}/pdf`, { responseType: 'blob', timeout: 60_000 })
+  const disposition: unknown = response.headers['content-disposition']
+  const fileName = typeof disposition === 'string' && disposition.includes('filename=') ? filenameFrom(disposition, 'Letter') : 'Letter.pdf'
+  return { blob: new Blob([response.data], { type: 'application/pdf' }), fileName }
 }

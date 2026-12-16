@@ -12,6 +12,8 @@ import com.schoolmanagement.platform.school.SchoolClock;
 import com.schoolmanagement.security.CurrentUser;
 import com.schoolmanagement.security.UserPrincipal;
 import jakarta.persistence.EntityManager;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -23,6 +25,7 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -56,6 +59,9 @@ public class HiringService {
     public static final String CHANGED = "HIRING_CANDIDATE_CHANGED";
     public static final String STAGE_CHANGED = "HIRING_STAGE_CHANGED";
     public static final String DELETED = "HIRING_CANDIDATE_DELETED";
+    public static final String PAY_SET = "HIRING_PAY_SET";
+    /** Who sees and sets the offered pay (owner, 2026-12-15: a switch of its own). */
+    public static final String PAY = "hiring:pay";
     /** How long a Rejected or Withdrawn candidate is kept (owner, 2026-12-15). */
     public static final int KEEP_MONTHS = 12;
 
@@ -73,6 +79,13 @@ public class HiringService {
             Long version) {
     }
 
+    /** A month's pay offered, with the version seen. */
+    public record PayRequest(
+            @NotNull(message = "Give the pay offered") @DecimalMin(value = "1.00", message = "The pay must be more than zero")
+            @Digits(integer = 10, fraction = 2, message = "Give the pay in rupees and paise") BigDecimal offeredPay,
+            Long version) {
+    }
+
     public record StageRequest(@NotNull(message = "Choose the stage") HiringStage stage, Long version) {
     }
 
@@ -87,14 +100,21 @@ public class HiringService {
     public record CandidateView(UUID id, String firstName, String lastName, String fullName, String phone, String email,
                                 String appliedFor, StaffType staffType, LocalDate appliedOn, HiringStage stage,
                                 LocalDate stageOn, List<HiringStage> nextStages, UUID campusId, String campusName,
-                                String notes, long version) {
+                                String notes, long version,
+                                /** Only for those with hiring:pay; never sent to anyone else. */
+                                BigDecimal offeredPay) {
+    }
+
+    /** A letter as listed: never the pay; {@code canOpen} says whether this person may open it. */
+    public record LetterView(UUID id, LetterKind kind, String serial, LocalDate issuedOn, String issuedBy,
+                             LocalDate joiningOn, boolean canOpen) {
     }
 
     public record RoundView(UUID id, String roundName, String interviewer, LocalDate heldOn, RoundResult result,
                             String notes) {
     }
 
-    public record CandidateDetail(CandidateView candidate, List<RoundView> rounds) {
+    public record CandidateDetail(CandidateView candidate, List<RoundView> rounds, List<LetterView> letters) {
     }
 
     public record Counts(Map<HiringStage, Long> byStage, long open) {
@@ -107,9 +127,11 @@ public class HiringService {
     private final SchoolClock clock;
     private final AuditLogService audit;
     private final EntityManager em;
+    private final HiringLetterRepository letters;
 
     public HiringService(CandidateRepository candidates, InterviewRoundRepository rounds, CampusRepository campuses,
-                         CurrentUser currentUser, SchoolClock clock, AuditLogService audit, EntityManager em) {
+                         CurrentUser currentUser, SchoolClock clock, AuditLogService audit, EntityManager em,
+                         HiringLetterRepository letters) {
         this.candidates = candidates;
         this.rounds = rounds;
         this.campuses = campuses;
@@ -117,6 +139,7 @@ public class HiringService {
         this.clock = clock;
         this.audit = audit;
         this.em = em;
+        this.letters = letters;
     }
 
     // =====================================================================
@@ -215,9 +238,26 @@ public class HiringService {
         if (c.getStage() == HiringStage.JOINED) {
             throw new BusinessRuleException(c.fullName() + " has joined, so the record is kept.");
         }
+        if (letters.existsByCandidate(c)) {
+            throw new BusinessRuleException(c.fullName() + " has letters issued, so the record is kept.");
+        }
         candidates.delete(c);
         candidates.flush();
         audit.record(DELETED, "HIRING_CANDIDATE", c.getUuid().toString(), Map.of("stage", c.getStage().name()), null);
+    }
+
+    /** The pay offered, a month (hiring:pay only). Not once the candidate is final. */
+    @Transactional
+    public CandidateDetail setPay(UUID id, PayRequest request) {
+        Candidate c = find(id);
+        sameVersion(c, request.version());
+        if (!c.getStage().isOpen()) {
+            throw new BusinessRuleException(c.fullName() + " is " + label(c.getStage()) + "; the pay can no longer be changed.");
+        }
+        c.setOfferedPay(request.offeredPay().setScale(2, java.math.RoundingMode.HALF_UP));
+        candidates.saveAndFlush(c);
+        audit.record(PAY_SET, "HIRING_CANDIDATE", c.getUuid().toString(), null, null);
+        return detail(c);
     }
 
     @Transactional
@@ -320,7 +360,26 @@ public class HiringService {
             list.add(new RoundView(r.getUuid(), r.getRoundName(), r.getInterviewer(), r.getHeldOn(), r.getResult(),
                     r.getNotes()));
         }
-        return new CandidateDetail(view(c), list);
+        boolean pay = currentUser.has(PAY);
+        List<LetterView> issued = letters.findByCandidateOrderByIssuedOnDescIdDesc(c).stream()
+                .map(l -> new LetterView(l.getUuid(), l.getKind(), l.getSerial(), l.getIssuedOn(), l.getIssuedBy(),
+                        l.getJoiningOn(), l.getKind() != LetterKind.OFFER || pay))
+                .toList();
+        return new CandidateDetail(view(c), list, issued);
+    }
+
+    /** For the letters: the candidate, found within this school and campus. */
+    Candidate findCandidate(UUID id) {
+        return find(id);
+    }
+
+    /** For the letters: the version seen must still be the candidate's. */
+    static void checkVersion(Candidate c, Long seen) {
+        sameVersion(c, seen);
+    }
+
+    CandidateDetail detailOf(Candidate c) {
+        return detail(c);
     }
 
     private CandidateView view(Candidate c) {
@@ -328,7 +387,8 @@ public class HiringService {
         return new CandidateView(c.getUuid(), c.getFirstName(), c.getLastName(), c.fullName(), c.getPhone(),
                 c.getEmail(), c.getAppliedFor(), c.getStaffType(), c.getAppliedOn(), c.getStage(), c.getStageOn(),
                 List.copyOf(c.getStage().next()), campus == null ? null : campus.getUuid(),
-                campus == null ? null : campus.getName(), c.getNotes(), c.getVersion() == null ? 0 : c.getVersion());
+                campus == null ? null : campus.getName(), c.getNotes(), c.getVersion() == null ? 0 : c.getVersion(),
+                currentUser.has(PAY) ? c.getOfferedPay() : null);
     }
 
     private static String blank(String text) {

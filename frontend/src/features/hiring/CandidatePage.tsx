@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, FileText, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
-  addRound, changeStage, deleteCandidate, deleteRound, fetchCandidate, RESULT_LABELS, STAGE_LABELS, updateRound,
-  type CandidateDetail, type HiringStage, type Round, type RoundResult,
+  addRound, changeStage, deleteCandidate, deleteRound, fetchCandidate, fetchLetterPdf, LETTER_LABELS, RESULT_LABELS,
+  STAGE_LABELS, updateRound, type CandidateDetail, type HiringStage, type LetterFile, type Round, type RoundResult,
 } from '@/api/endpoints/hiring'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/Alert'
@@ -13,10 +13,13 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { Modal } from '@/components/ui/Modal'
 import { ErrorState, Skeleton } from '@/components/ui/States'
+import { useAuth } from '@/features/auth/AuthProvider'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
 import { showDate } from '@/lib/dates'
 import { CandidateFormDialog, CONFLICT, conflictOr, STAFF_TYPES } from './CandidateFormDialog'
+import { LetterPreview } from './LetterPreview'
+import { OfferDialog, PayDialog } from './OfferDialogs'
 import { StageBadge } from './StageBadge'
 
 const RESULTS: RoundResult[] = ['PASSED', 'FAILED', 'ON_HOLD']
@@ -36,6 +39,11 @@ export function CandidatePage() {
   const [editing, setEditing] = useState(false)
   const [round, setRound] = useState<Round | 'new' | null>(null)
   const [next, setNext] = useState<HiringStage | ''>('')
+  const [paying, setPaying] = useState(false)
+  const [offering, setOffering] = useState(false)
+  const [preview, setPreview] = useState<LetterFile | null>(null)
+  const { can } = useAuth()
+  const canPay = can('hiring:pay')
 
   const detail = useQuery({ queryKey: ['hiring', 'candidate', id], queryFn: () => fetchCandidate(id) })
   const show = (fresh: CandidateDetail) => {
@@ -54,6 +62,11 @@ export function CandidatePage() {
     mutationFn: () => deleteCandidate(id),
     onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['hiring'] }); navigate('/hiring') },
     onError: (err) => setError(conflictOr(err, 'The candidate could not be deleted.')),
+  })
+  const openLetter = useMutation({
+    mutationFn: (letterId: string) => fetchLetterPdf(letterId),
+    onSuccess: setPreview,
+    onError: (err) => setError(conflictOr(err, 'The letter could not be opened.')),
   })
   const dropRound = useMutation({
     mutationFn: (roundId: string) => deleteRound(roundId),
@@ -113,6 +126,16 @@ export function CandidatePage() {
               {c.email && <Row label="Email">{c.email}</Row>}
               <Row label="Staff type">{STAFF_TYPES.find((t) => t.value === c.staffType)?.label ?? c.staffType}</Row>
               <Row label="Campus">{c.campusName ?? 'Whole school'}</Row>
+              {canPay && (
+                <Row label="Offered pay">
+                  {c.offeredPay != null ? `${rupees(c.offeredPay)} a month` : 'Not set'}
+                  {open && (
+                    <Button size="sm" variant="secondary" className="ml-2" onClick={() => { setError(null); setPaying(true) }}>
+                      {c.offeredPay != null ? 'Change' : 'Set pay'}
+                    </Button>
+                  )}
+                </Row>
+              )}
               {c.notes && <Row label="Notes"><span className="whitespace-pre-line">{c.notes}</span></Row>}
             </dl>
             {open && (
@@ -144,6 +167,7 @@ export function CandidatePage() {
           </CardBody>
         </Card>
 
+        <div className="space-y-6">
         <Card>
           <CardHeader title="Interview rounds" description="A simple record of each round: who interviewed, when, and how it went."
             action={open ? (
@@ -175,8 +199,50 @@ export function CandidatePage() {
             </ul>
           </CardBody>
         </Card>
+
+        <Card>
+          <CardHeader title="Letters" description="Each letter keeps its serial and what it printed, so a reprint is the same letter."
+            action={canPay && (c.stage === 'SELECTED' || c.stage === 'OFFER_SENT') ? (
+              <Button size="sm" leftIcon={<FileText className="size-4" aria-hidden="true" />} onClick={() => { setError(null); setOffering(true) }}>
+                {c.stage === 'OFFER_SENT' ? 'New offer letter' : 'Issue offer letter'}
+              </Button>
+            ) : undefined} />
+          <CardBody>
+            {detail.data.letters.length === 0 && (
+              <p className="text-sm text-ink-600">
+                No letters yet. {c.stage === 'SELECTED' && !canPay ? 'Someone with the offered pay permission issues the offer letter.' : ''}
+              </p>
+            )}
+            <ul className="divide-y divide-ink-100" aria-label="Letters">
+              {detail.data.letters.map((l) => (
+                <li key={l.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                  <span>
+                    <span className="font-semibold text-ink-900">{LETTER_LABELS[l.kind]}</span>
+                    <span className="ml-2 font-mono text-xs text-ink-600">{l.serial}</span>
+                    <span className="block text-ink-600">
+                      Issued {showDate(l.issuedOn)} by {l.issuedBy}{l.joiningOn ? ` · joining ${showDate(l.joiningOn)}` : ''}
+                    </span>
+                  </span>
+                  {l.canOpen ? (
+                    <Button size="sm" variant="secondary" aria-label={`Open ${l.serial}`} isLoading={openLetter.isPending && openLetter.variables === l.id}
+                      onClick={() => { setError(null); openLetter.mutate(l.id) }}>Open</Button>
+                  ) : (
+                    <span className="text-xs text-ink-500">Opens with the offered pay permission</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </CardBody>
+        </Card>
+        </div>
       </div>
 
+      {paying && <PayDialog candidate={c} onClose={() => setPaying(false)} onSaved={(fresh) => { setPaying(false); show(fresh) }} />}
+      {offering && (
+        <OfferDialog candidate={c} onClose={() => setOffering(false)}
+          onIssued={(fresh) => { setOffering(false); show(fresh) }} />
+      )}
+      <LetterPreview file={preview} onClose={() => setPreview(null)} />
       {editing && (
         <CandidateFormDialog open editing={c} onClose={() => setEditing(false)}
           onSaved={(fresh) => { setEditing(false); show(fresh) }} />
@@ -187,6 +253,11 @@ export function CandidatePage() {
       )}
     </PageContainer>
   )
+}
+
+/** "₹45,000.00", grouped the Indian way. */
+function rupees(amount: number | string): string {
+  return `₹${Number(amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {

@@ -12,6 +12,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -62,6 +63,10 @@ public class Candidate extends TenantAware {
     @Column(name = "notes", length = 2000)
     private String notes;
 
+    /** A month's pay offered (V83); seen and set only with hiring:pay. */
+    @Column(name = "offered_pay", precision = 12, scale = 2)
+    private BigDecimal offeredPay;
+
     protected Candidate() {
     }
 
@@ -89,6 +94,14 @@ public class Candidate extends TenantAware {
     public void moveTo(HiringStage to, LocalDate on) {
         this.stage = to;
         this.stageOn = on.isBefore(appliedOn) ? appliedOn : on;
+    }
+
+    public void setOfferedPay(BigDecimal offeredPay) {
+        this.offeredPay = offeredPay;
+    }
+
+    public BigDecimal getOfferedPay() {
+        return offeredPay;
     }
 
     public void setCampus(Campus campus) {
