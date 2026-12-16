@@ -167,7 +167,7 @@ class HiringTest {
         assertThat(count("hiring_rounds", schoolA)).isZero();
 
         String joined = id(add(principalA, "Ravi", "K", "Clerk"));
-        fixture.run(schoolA, () -> jdbc.update("UPDATE hiring_candidates SET stage = 'JOINED' WHERE uuid = ?", UUID.fromString(joined)));
+        linkJoined(joined, "Ravi");
         MockHttpServletResponse refused = send(principalA, delete(HIRING + "/candidates/" + joined));
         assertThat(refused.getStatus()).isEqualTo(422);
         assertThat(refused.getContentAsString()).contains("kept");
@@ -207,7 +207,9 @@ class HiringTest {
         backdate(schoolA, oldRejected, "REJECTED", longAgo);
         backdate(schoolA, oldWithdrawn, "WITHDRAWN", longAgo);
         backdate(schoolA, recentRejected, "REJECTED", LocalDate.now().minusMonths(11));
-        backdate(schoolA, oldJoined, "JOINED", longAgo);
+        backdate(schoolA, oldJoined, "SELECTED", longAgo);
+        linkJoined(oldJoined, "Oldjoined");
+        fixture.run(schoolA, () -> jdbc.update("UPDATE hiring_candidates SET stage_on = ? WHERE uuid = ?", longAgo, UUID.fromString(oldJoined)));
         backdate(schoolB, otherSchool, "REJECTED", longAgo);
 
         assertThat(retention.runFor(schoolA.id(), true)).as("dry run").isEqualTo(2);
@@ -320,6 +322,14 @@ class HiringTest {
         fixture.run(school, () -> jdbc.update(
                 "UPDATE hiring_candidates SET stage = ?, stage_on = ?, applied_on = LEAST(applied_on, ?) WHERE uuid = ?",
                 stage, on, on, UUID.fromString(id)));
+    }
+
+    /** Joined, as the joining step leaves it (V84: Joined exactly when linked to a staff record). */
+    private void linkJoined(String id, String first) {
+        Long userId = fixture.teacher(schoolA, first);
+        fixture.run(schoolA, () -> jdbc.update(
+                "UPDATE hiring_candidates SET stage = 'JOINED', staff_id = (SELECT id FROM staff WHERE user_id = ?) WHERE uuid = ?",
+                userId, UUID.fromString(id)));
     }
 
     private Long count(String table, SchoolRef school) {

@@ -12,7 +12,8 @@ vi.mock('@/api/endpoints/hiring', async (original) => ({
   ...(await original<typeof import('@/api/endpoints/hiring')>()),
   fetchCandidates: vi.fn(), fetchStageCounts: vi.fn(), fetchCandidate: vi.fn(), addCandidate: vi.fn(),
   updateCandidate: vi.fn(), changeStage: vi.fn(), deleteCandidate: vi.fn(), addRound: vi.fn(), updateRound: vi.fn(),
-  deleteRound: vi.fn(), setOfferedPay: vi.fn(), issueOffer: vi.fn(), fetchLetterPdf: vi.fn(),
+  deleteRound: vi.fn(), setOfferedPay: vi.fn(), issueOffer: vi.fn(), fetchLetterPdf: vi.fn(), fetchJoinForm: vi.fn(),
+  joinCandidate: vi.fn(),
 }))
 const perms = new Set(['hiring:manage', 'hiring:pay'])
 vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ can: (p: string) => perms.has(p) }) }))
@@ -40,6 +41,7 @@ function show(path: string) {
         <Routes>
           <Route path="/hiring" element={<HiringPage />} />
           <Route path="/hiring/:id" element={<CandidatePage />} />
+          <Route path="/staff/join/:id/documents" element={<p>Documents step</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -194,5 +196,52 @@ describe('Hiring', () => {
     expect(screen.queryByRole('button', { name: /offer letter/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Open OFFER-2026-0001' })).toBeNull()
     expect(screen.getByText('Opens with the offered pay permission')).toBeInTheDocument()
+  })
+
+  /* Owner, 2026-12-16, step H3: joining, only from Offer sent; the form comes filled; one save. */
+  it('Mark as joined only for Offer sent and someone who adds staff; the form is filled; gender is needed; then the documents step', async () => {
+    const user = userEvent.setup()
+    perms.add('staff:create')
+    perms.add('payroll:manage')
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail({ stage: 'OFFER_SENT', nextStages: ['REJECTED', 'WITHDRAWN'], offeredPay: 45000 }))
+    vi.mocked(api.fetchJoinForm).mockResolvedValue({
+      firstName: 'Meena', lastName: 'Rao', phone: '+919845000111', email: null, designation: 'Mathematics teacher',
+      staffType: 'TEACHING', campusId: null, joiningDate: '2027-01-05', basicSalary: 45000, version: 3,
+    })
+    vi.mocked(api.joinCandidate).mockResolvedValue(detail({ stage: 'JOINED', nextStages: [], staffId: 's9', staffNumber: 'EMP-0009' }))
+    show('/hiring/c1')
+    await user.click(await screen.findByRole('button', { name: 'Mark as joined' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByDisplayValue('Mathematics teacher')).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Joining date')).toHaveValue('2027-01-05')
+    expect(within(dialog).getByLabelText(/Basic salary/)).toHaveValue('45000')
+    const save = within(dialog).getByRole('button', { name: 'Mark as joined' })
+    expect(save).toBeDisabled()
+    await user.selectOptions(within(dialog).getByLabelText('Gender (needed)'), 'FEMALE')
+    await user.click(save)
+    await waitFor(() => expect(api.joinCandidate).toHaveBeenCalledWith('c1', expect.objectContaining({
+      firstName: 'Meena', lastName: 'Rao', gender: 'FEMALE', designation: 'Mathematics teacher', joiningDate: '2027-01-05', basicSalary: 45000,
+    }), 3))
+    expect(await screen.findByText('Documents step')).toBeInTheDocument()
+  })
+
+  it('no Mark as joined before Offer sent, or without the right to add staff; a joined candidate links to their staff record', async () => {
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail({ stage: 'SELECTED', nextStages: ['OFFER_SENT', 'REJECTED', 'WITHDRAWN'] }))
+    perms.add('staff:create')
+    const first = show('/hiring/c1')
+    await screen.findByText('Mathematics teacher', { exact: false })
+    expect(screen.queryByRole('button', { name: 'Mark as joined' })).toBeNull()
+    first.unmount()
+
+    perms.delete('staff:create')
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail({ stage: 'OFFER_SENT', nextStages: ['REJECTED', 'WITHDRAWN'] }))
+    const second = show('/hiring/c1')
+    await screen.findByText('Mathematics teacher', { exact: false })
+    expect(screen.queryByRole('button', { name: 'Mark as joined' })).toBeNull()
+    second.unmount()
+
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail({ stage: 'JOINED', nextStages: [], staffId: 's9', staffNumber: 'EMP-0009' }))
+    show('/hiring/c1')
+    expect(await screen.findByRole('link', { name: 'EMP-0009' })).toHaveAttribute('href', '/staff/s9')
   })
 })
