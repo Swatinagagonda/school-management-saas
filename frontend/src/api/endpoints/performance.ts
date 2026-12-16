@@ -66,3 +66,38 @@ export async function fetchSectionPerformance(sectionId: string): Promise<Sectio
   const { data } = await apiClient.get<SectionView>(`/performance/sections/${encodeURIComponent(sectionId)}`)
   return data
 }
+
+/** A subject someone teaches in a class this year (P4). */
+export interface SubjectRef { sectionId: string; className: string; sectionName: string; subjectId: string; subjectName: string }
+export interface SubjectExam {
+  examId: string
+  examName: string
+  maxMarks?: string | null
+  passingMarks?: string | null
+  average?: string | null
+  marked: number
+  absent: number
+}
+export interface SubjectStudent { studentId: string; name: string; admissionNumber: string; marks: Mark[] }
+export interface SubjectView {
+  sectionId: string
+  className: string
+  sectionName: string
+  subjectId: string
+  subjectName: string
+  yearName: string
+  exams: SubjectExam[]
+  students: SubjectStudent[]
+}
+
+export async function fetchMySubjects(): Promise<SubjectRef[]> {
+  const { data } = await apiClient.get<SubjectRef[]>('/performance/subjects')
+  return data
+}
+
+/** One subject in one class: nothing about other subjects, and no overall figures (P4). */
+export async function fetchSubjectPerformance(sectionId: string, subjectId: string): Promise<SubjectView> {
+  const { data } = await apiClient.get<SubjectView>(
+    `/performance/sections/${encodeURIComponent(sectionId)}/subjects/${encodeURIComponent(subjectId)}`)
+  return data
+}

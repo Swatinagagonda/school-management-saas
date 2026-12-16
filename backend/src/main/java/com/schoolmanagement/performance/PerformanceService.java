@@ -94,6 +94,24 @@ public class PerformanceService {
                               List<Attention> needsAttention) {
     }
 
+    /** A subject someone teaches in a class this year (step P4). */
+    public record SubjectRef(UUID sectionId, String className, String sectionName, UUID subjectId, String subjectName) {
+    }
+
+    /** One student's mark in this subject in each published exam that set it. */
+    public record SubjectStudent(UUID studentId, String name, String admissionNumber, List<Mark> marks) {
+    }
+
+    /** One published exam's paper in this subject, and the class average in it (Absent or no mark left out). */
+    public record SubjectExam(UUID examId, String examName, String maxMarks, String passingMarks, String average,
+                              int marked, int absent) {
+    }
+
+    /** One subject in one class (step P4): nothing about other subjects, and no overall figures. */
+    public record SubjectView(UUID sectionId, String className, String sectionName, UUID subjectId, String subjectName,
+                              String yearName, List<SubjectExam> exams, List<SubjectStudent> students) {
+    }
+
     /** How far a student's overall percentage must fall between the last two published exams to be noted. */
     static final BigDecimal DROP = new BigDecimal("10");
 
@@ -321,6 +339,96 @@ public class PerformanceService {
         }
         return new SectionView(s.uuid(), s.className(), s.name(), year.getName(), from, to, minimum.toPlainString(),
                 heads, rows, attention);
+    }
+
+    /** The subjects this person teaches this year, class by class (from their teaching assignments). */
+    @Transactional(readOnly = true)
+    public List<SubjectRef> mySubjects() {
+        Long schoolId = TenantContext.require();
+        AcademicSession year = academics.requireCurrentSession();
+        return jdbc.query("""
+                SELECT s.uuid AS section, c.name AS class_name, s.name AS section_name, sub.uuid AS subject, sub.name AS subject_name
+                  FROM teacher_assignments ta
+                  JOIN staff t ON t.id = ta.staff_id
+                  JOIN sections s ON s.id = ta.section_id AND s.deleted_at IS NULL
+                  JOIN school_classes c ON c.id = s.class_id AND c.deleted_at IS NULL
+                  JOIN subjects sub ON sub.id = ta.subject_id
+                 WHERE ta.school_id = ? AND ta.session_id = ? AND t.user_id = ?
+                 ORDER BY c.numeric_level, c.display_order, c.name, s.name, sub.name""",
+                (rs, n) -> new SubjectRef(rs.getObject("section", UUID.class), rs.getString("class_name"),
+                        rs.getString("section_name"), rs.getObject("subject", UUID.class), rs.getString("subject_name")),
+                schoolId, year.getId(), currentUser.id());
+    }
+
+    /**
+     * One subject in one class (step P4): each published exam that set it, the class average in it, and each current
+     * Active student's mark. For the teacher who teaches it there this year, or the principal; anyone else is refused.
+     */
+    @Transactional(readOnly = true)
+    public SubjectView subject(UUID sectionId, UUID subjectId) {
+        Long schoolId = TenantContext.require();
+        AcademicSession year = academics.requireCurrentSession();
+        record Head(long sectionId, long classId, String className, String sectionName, String subjectName, boolean teaches) {
+        }
+        Head h = jdbc.query("""
+                SELECT s.id, c.id AS class_id, c.name AS class_name, s.name AS section_name, sub.name AS subject_name,
+                       EXISTS (SELECT 1 FROM teacher_assignments ta JOIN staff t ON t.id = ta.staff_id
+                                WHERE ta.section_id = s.id AND ta.subject_id = sub.id AND ta.session_id = ?
+                                  AND t.user_id = ?) AS teaches
+                  FROM sections s JOIN school_classes c ON c.id = s.class_id, subjects sub
+                 WHERE s.uuid = ? AND sub.uuid = ? AND s.school_id = ? AND sub.school_id = ? AND s.deleted_at IS NULL""",
+                (rs, n) -> new Head(rs.getLong("id"), rs.getLong("class_id"), rs.getString("class_name"),
+                        rs.getString("section_name"), rs.getString("subject_name"), rs.getBoolean("teaches")),
+                year.getId(), currentUser.id(), sectionId, subjectId, schoolId, schoolId).stream().findFirst()
+                .orElseThrow(() -> com.schoolmanagement.common.error.ResourceNotFoundException.of("Class or subject", sectionId));
+        if (!h.teaches() && !wholeSchool()) {
+            throw new AccessDeniedException("This subject's figures are for the teacher who teaches it here, and the principal.");
+        }
+
+        Map<UUID, String> active = new java.util.LinkedHashMap<>();
+        Map<UUID, String> numbers = new HashMap<>();
+        jdbc.query("""
+                SELECT st.uuid, st.first_name || ' ' || st.last_name AS name, st.admission_number
+                  FROM enrollments e JOIN students st ON st.id = e.student_id AND st.status = 'ACTIVE' AND st.deleted_at IS NULL
+                 WHERE e.school_id = ? AND e.session_id = ? AND e.section_id = ? AND e.status = 'ENROLLED'
+                 ORDER BY st.first_name, st.last_name""",
+                rs -> {
+                    UUID id = rs.getObject("uuid", UUID.class);
+                    active.put(id, rs.getString("name"));
+                    numbers.put(id, rs.getString("admission_number"));
+                }, schoolId, year.getId(), h.sectionId());
+
+        List<SubjectExam> heads = new ArrayList<>();
+        Map<UUID, List<Mark>> marks = new HashMap<>();
+        List<Exam> published = exams.findPublishedForClass(year.getId(), h.classId()).stream()
+                .sorted(java.util.Comparator.comparing(Exam::getStartDate).thenComparing(Exam::getName)).toList();
+        for (Exam exam : published) {
+            var cls = results.classResults(exam.getUuid(), sectionId);
+            var paper = cls.results().stream().flatMap(r -> r.subjects().stream())
+                    .filter(p -> p.subjectId().equals(subjectId)).findFirst().orElse(null);
+            if (paper == null) {
+                continue; // this exam did not set this subject
+            }
+            SubjectAverage avg = subjects(cls.results()).stream().filter(a -> a.subjectId().equals(subjectId))
+                    .findFirst().orElseThrow();
+            heads.add(new SubjectExam(exam.getUuid(), exam.getName(), paper.maxMarks(), paper.passingMarks(),
+                    avg.average(), avg.marked(), avg.absent()));
+            for (var r : cls.results()) {
+                if (!active.containsKey(r.studentId())) {
+                    continue;
+                }
+                var p = r.subjects().stream().filter(x -> x.subjectId().equals(subjectId)).findFirst().orElse(null);
+                marks.computeIfAbsent(r.studentId(), k -> new ArrayList<>()).add(p == null
+                        ? new Mark(subjectId, null, false, null)
+                        : new Mark(subjectId, p.marksObtained(), p.absent(),
+                                p.absent() || p.marksObtained() == null ? null : p.passed()));
+            }
+        }
+        List<SubjectStudent> students = new ArrayList<>();
+        active.forEach((id, name) -> students.add(new SubjectStudent(id, name, numbers.get(id),
+                marks.getOrDefault(id, List.of()))));
+        return new SubjectView(sectionId, h.className(), h.sectionName(), subjectId, h.subjectName(), year.getName(),
+                heads, students);
     }
 
     private boolean wholeSchool() {

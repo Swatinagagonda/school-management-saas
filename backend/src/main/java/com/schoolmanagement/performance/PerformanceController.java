@@ -41,4 +41,18 @@ public class PerformanceController {
     public PerformanceService.SectionView section(@PathVariable UUID id) {
         return service.section(id);
     }
+
+    @GetMapping("/subjects")
+    @PreAuthorize("hasAuthority('performance:read')")
+    @Operation(summary = "The subjects this person teaches this year, class by class")
+    public List<PerformanceService.SubjectRef> mySubjects() {
+        return service.mySubjects();
+    }
+
+    @GetMapping("/sections/{sectionId}/subjects/{subjectId}")
+    @PreAuthorize("hasAuthority('performance:read')")
+    @Operation(summary = "One subject in one class: its published papers, the class average in each, each student's mark")
+    public PerformanceService.SubjectView subject(@PathVariable UUID sectionId, @PathVariable UUID subjectId) {
+        return service.subject(sectionId, subjectId);
+    }
 }
