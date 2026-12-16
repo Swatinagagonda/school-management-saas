@@ -245,3 +245,34 @@ export async function issueExperienceCertificate(staffId: string, note?: string)
   const { data } = await apiClient.post<Letter[]>(`${BASE}/staff/${encodeURIComponent(staffId)}/experience-certificate`, { note })
   return data
 }
+
+// ── The interview question bank (owner, 2026-12-16, V87, step Q1) ─────────
+
+export interface Question { id: string; post: string; question: string; marks: number | string; answerKey?: string | null; version: number }
+export interface QuestionPost { post: string; questions: number }
+export interface QuestionRequest { post: string; question: string; marks: number; answerKey?: string; version?: number }
+
+/** Posts with questions, and posts candidates applied for, A to Z. */
+export async function fetchQuestionPosts(): Promise<QuestionPost[]> {
+  const { data } = await apiClient.get<QuestionPost[]>(`${BASE}/questions/posts`)
+  return data
+}
+
+export async function fetchQuestions(post: string): Promise<Question[]> {
+  const { data } = await apiClient.get<Question[]>(`${BASE}/questions`, { params: { post } })
+  return data
+}
+
+export async function addQuestion(body: QuestionRequest): Promise<Question> {
+  const { data } = await apiClient.post<Question>(`${BASE}/questions`, body)
+  return data
+}
+
+export async function updateQuestion(id: string, body: QuestionRequest): Promise<Question> {
+  const { data } = await apiClient.put<Question>(`${BASE}/questions/${encodeURIComponent(id)}`, body)
+  return data
+}
+
+export async function deleteQuestion(id: string, version: number): Promise<void> {
+  await apiClient.delete(`${BASE}/questions/${encodeURIComponent(id)}`, { params: { version } })
+}

@@ -12,9 +12,12 @@ export const STAFF_TYPES: { value: StaffType; label: string }[] = [
 /** The message when someone else changed the candidate first (409). */
 export const CONFLICT = 'Someone else changed this candidate. Reload to see their changes.'
 
-export function conflictOr(err: unknown, fallback: string): string {
-  return err instanceof ApiError && err.status === 409 ? CONFLICT : errorText(err, fallback)
+export function conflictOr(err: unknown, fallback: string, conflict: string = CONFLICT): string {
+  return err instanceof ApiError && err.status === 409 ? conflict : errorText(err, fallback)
 }
+
+/** The message when someone else changed or removed the question first (409). */
+export const QUESTION_CONFLICT = 'Someone else changed this question. Reload to see their changes.'
 
 /**
  * The message for a candidate after a round (owner, 2026-12-16): in our own words, with the round's own name, the post

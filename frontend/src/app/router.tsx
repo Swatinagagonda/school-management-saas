@@ -62,6 +62,7 @@ const CertificatesIssuePage = page(() => import('@/features/certificates/Certifi
 const CertificatesHistoryPage = page(() => import('@/features/certificates/CertificatesHistoryPage'), 'CertificatesHistoryPage')
 const HiringPage = page(() => import('@/features/hiring/HiringPage'), 'HiringPage')
 const CandidatePage = page(() => import('@/features/hiring/CandidatePage'), 'CandidatePage')
+const QuestionBankPage = page(() => import('@/features/hiring/QuestionBankPage'), 'QuestionBankPage')
 const AdmissionFormPrintPage = page(() => import('@/features/students/print/AdmissionFormPrintPage'), 'AdmissionFormPrintPage')
 
 const StaffListPage = page(() => import('@/features/staff/StaffListPage'), 'StaffListPage')
@@ -307,6 +308,8 @@ export const router = createBrowserRouter([
       { path: 'certificates/history', element: <RoleOnly permission="certificate:read"><CertificatesHistoryPage /></RoleOnly> },
       // Staff hiring (owner, 2026-12-15, step H1).
       { path: 'hiring', element: <RoleOnly permission="hiring:manage"><HiringPage /></RoleOnly> },
+      // The interview question bank (owner, 2026-12-16, V87, step Q1).
+      { path: 'hiring/questions', element: <RoleOnly permission="hiring:manage"><QuestionBankPage /></RoleOnly> },
       { path: 'hiring/:id', element: <RoleOnly permission="hiring:manage"><CandidatePage /></RoleOnly> },
 
       // Teachers and staff.
