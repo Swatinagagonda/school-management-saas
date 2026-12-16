@@ -102,7 +102,9 @@ public class HiringService {
                                 LocalDate stageOn, List<HiringStage> nextStages, UUID campusId, String campusName,
                                 String notes, long version,
                                 /** Only for those with hiring:pay; never sent to anyone else. */
-                                BigDecimal offeredPay) {
+                                BigDecimal offeredPay,
+                                /** The staff record made when they joined (H3). */
+                                UUID staffId, String staffNumber) {
     }
 
     /** A letter as listed: never the pay; {@code canOpen} says whether this person may open it. */
@@ -388,7 +390,9 @@ public class HiringService {
                 c.getEmail(), c.getAppliedFor(), c.getStaffType(), c.getAppliedOn(), c.getStage(), c.getStageOn(),
                 List.copyOf(c.getStage().next()), campus == null ? null : campus.getUuid(),
                 campus == null ? null : campus.getName(), c.getNotes(), c.getVersion() == null ? 0 : c.getVersion(),
-                currentUser.has(PAY) ? c.getOfferedPay() : null);
+                currentUser.has(PAY) ? c.getOfferedPay() : null,
+                c.getStaff() == null ? null : c.getStaff().getUuid(),
+                c.getStaff() == null ? null : c.getStaff().getEmployeeNumber());
     }
 
     private static String blank(String text) {

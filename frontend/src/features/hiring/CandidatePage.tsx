@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, FileText, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, FileText, Pencil, Plus, Trash2, UserCheck } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -18,6 +18,7 @@ import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
 import { showDate } from '@/lib/dates'
 import { CandidateFormDialog, CONFLICT, conflictOr, STAFF_TYPES } from './CandidateFormDialog'
+import { JoinDialog } from './JoinDialog'
 import { LetterPreview } from './LetterPreview'
 import { OfferDialog, PayDialog } from './OfferDialogs'
 import { StageBadge } from './StageBadge'
@@ -42,6 +43,7 @@ export function CandidatePage() {
   const [paying, setPaying] = useState(false)
   const [offering, setOffering] = useState(false)
   const [preview, setPreview] = useState<LetterFile | null>(null)
+  const [joining, setJoining] = useState(false)
   const { can } = useAuth()
   const canPay = can('hiring:pay')
 
@@ -89,6 +91,11 @@ export function CandidatePage() {
       <PageHeader title={c.fullName} description={`Applied for ${c.appliedFor} on ${showDate(c.appliedOn)}`}
         action={(
           <div className="flex gap-2">
+            {c.stage === 'OFFER_SENT' && can('staff:create') && (
+              <Button leftIcon={<UserCheck className="size-4" aria-hidden="true" />} onClick={() => { setError(null); setJoining(true) }}>
+                Mark as joined
+              </Button>
+            )}
             {c.stage !== 'JOINED' && (
               <Button variant="secondary" leftIcon={<Pencil className="size-4" aria-hidden="true" />} onClick={() => { setError(null); setEditing(true) }}>
                 Change details
@@ -122,6 +129,11 @@ export function CandidatePage() {
           <CardBody>
             <dl className="space-y-2 text-sm">
               <Row label="Stage"><StageBadge stage={c.stage} /> <span className="ml-1 text-xs text-ink-500">since {showDate(c.stageOn)}</span></Row>
+              {c.staffId && (
+                <Row label="Staff record">
+                  <Link to={`/staff/${c.staffId}`} className="font-medium text-brand-700 hover:underline">{c.staffNumber ?? 'Open'}</Link>
+                </Row>
+              )}
               <Row label="Phone">{c.phone}</Row>
               {c.email && <Row label="Email">{c.email}</Row>}
               <Row label="Staff type">{STAFF_TYPES.find((t) => t.value === c.staffType)?.label ?? c.staffType}</Row>
@@ -243,6 +255,15 @@ export function CandidatePage() {
           onIssued={(fresh) => { setOffering(false); show(fresh) }} />
       )}
       <LetterPreview file={preview} onClose={() => setPreview(null)} />
+      {joining && (
+        <JoinDialog candidate={c} onClose={() => setJoining(false)}
+          onJoined={(fresh) => {
+            setJoining(false)
+            show(fresh)
+            // On to the usual joining steps: documents, then classes.
+            if (fresh.candidate.staffId) navigate(`/staff/join/${fresh.candidate.staffId}/documents`)
+          }} />
+      )}
       {editing && (
         <CandidateFormDialog open editing={c} onClose={() => setEditing(false)}
           onSaved={(fresh) => { setEditing(false); show(fresh) }} />

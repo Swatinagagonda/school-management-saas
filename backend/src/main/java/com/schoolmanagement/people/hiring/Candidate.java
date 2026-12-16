@@ -1,5 +1,6 @@
 package com.schoolmanagement.people.hiring;
 
+import com.schoolmanagement.people.staff.Staff;
 import com.schoolmanagement.people.staff.StaffType;
 import com.schoolmanagement.platform.campus.Campus;
 import com.schoolmanagement.tenant.TenantAware;
@@ -63,6 +64,11 @@ public class Candidate extends TenantAware {
     @Column(name = "notes", length = 2000)
     private String notes;
 
+    /** The staff record made when the candidate joined (V84); there exactly when Joined. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "staff_id")
+    private Staff staff;
+
     /** A month's pay offered (V83); seen and set only with hiring:pay. */
     @Column(name = "offered_pay", precision = 12, scale = 2)
     private BigDecimal offeredPay;
@@ -94,6 +100,16 @@ public class Candidate extends TenantAware {
     public void moveTo(HiringStage to, LocalDate on) {
         this.stage = to;
         this.stageOn = on.isBefore(appliedOn) ? appliedOn : on;
+    }
+
+    /** Joined: linked to the staff record made from them, in the same step (H3). */
+    public void joined(Staff made, LocalDate on) {
+        this.staff = made;
+        moveTo(HiringStage.JOINED, on);
+    }
+
+    public Staff getStaff() {
+        return staff;
     }
 
     public void setOfferedPay(BigDecimal offeredPay) {

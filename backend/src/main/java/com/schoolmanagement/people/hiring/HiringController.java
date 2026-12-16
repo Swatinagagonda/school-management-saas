@@ -5,6 +5,8 @@ import com.schoolmanagement.people.hiring.HiringService.CandidateDetail;
 import com.schoolmanagement.people.hiring.HiringService.CandidateRequest;
 import com.schoolmanagement.people.hiring.HiringService.CandidateView;
 import com.schoolmanagement.people.hiring.HiringService.Counts;
+import com.schoolmanagement.people.hiring.HiringJoinService.JoinForm;
+import com.schoolmanagement.people.hiring.HiringJoinService.JoinRequest;
 import com.schoolmanagement.people.hiring.HiringLetterService.LetterFile;
 import com.schoolmanagement.people.hiring.HiringLetterService.OfferRequest;
 import com.schoolmanagement.people.hiring.HiringService.PayRequest;
@@ -39,10 +41,27 @@ public class HiringController {
 
     private final HiringService service;
     private final HiringLetterService letters;
+    private final HiringJoinService joining;
 
-    public HiringController(HiringService service, HiringLetterService letters) {
+    public HiringController(HiringService service, HiringLetterService letters, HiringJoinService joining) {
         this.service = service;
         this.letters = letters;
+        this.joining = joining;
+    }
+
+    @GetMapping("/candidates/{id}/join-form")
+    @PreAuthorize("hasAuthority('hiring:manage') and hasAuthority('staff:create')")
+    @Operation(summary = "The staff form for a joining candidate, filled from the candidate (Offer sent only)")
+    public JoinForm joinForm(@PathVariable UUID id) {
+        return joining.form(id);
+    }
+
+    @PostMapping("/candidates/{id}/join")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('hiring:manage') and hasAuthority('staff:create')")
+    @Operation(summary = "The candidate joins: their staff record is made and they are Joined, in one step, once only")
+    public CandidateDetail join(@PathVariable UUID id, @Valid @RequestBody JoinRequest request) {
+        return joining.join(id, request);
     }
 
     @PutMapping("/candidates/{id}/pay")

@@ -1,5 +1,5 @@
 import { apiClient } from '@/api/client'
-import type { PageResponse, StaffType } from '@/api/types'
+import type { Gender, PageResponse, StaffType } from '@/api/types'
 import { filenameFrom } from '@/api/endpoints/reports'
 
 /** Where a candidate stands (owner, 2026-12-15, step H1). Joined only by the joining step. */
@@ -44,6 +44,9 @@ export interface Candidate {
   version: number
   /** Only for those with hiring:pay; the server never sends it to anyone else. */
   offeredPay?: number | string | null
+  /** The staff record made when they joined (H3). */
+  staffId?: string | null
+  staffNumber?: string | null
 }
 
 export type LetterKind = 'OFFER' | 'JOINING' | 'EXPERIENCE'
@@ -178,4 +181,47 @@ export async function fetchLetterPdf(id: string): Promise<LetterFile> {
   const disposition: unknown = response.headers['content-disposition']
   const fileName = typeof disposition === 'string' && disposition.includes('filename=') ? filenameFrom(disposition, 'Letter') : 'Letter.pdf'
   return { blob: new Blob([response.data], { type: 'application/pdf' }), fileName }
+}
+
+/** The staff form for a joining candidate, filled from the candidate and their offer (H3). */
+export interface JoinForm {
+  firstName: string
+  lastName: string
+  phone: string
+  email?: string | null
+  designation: string
+  staffType: StaffType
+  campusId?: string | null
+  joiningDate: string
+  /** Only for someone who may see the pay and set salaries. */
+  basicSalary?: number | string | null
+  version: number
+}
+
+export interface JoiningStaff {
+  firstName: string
+  lastName: string
+  gender: Gender
+  phone: string
+  designation: string
+  staffType: StaffType
+  joiningDate: string
+  dateOfBirth?: string
+  campusId?: string
+  email?: string
+  address?: string
+  qualification?: string
+  experienceYears?: number
+  basicSalary?: number
+}
+
+export async function fetchJoinForm(id: string): Promise<JoinForm> {
+  const { data } = await apiClient.get<JoinForm>(`${BASE}/candidates/${encodeURIComponent(id)}/join-form`)
+  return data
+}
+
+/** The candidate joins: their staff record is made and they are Joined, in one step, once only. */
+export async function joinCandidate(id: string, staff: JoiningStaff, version: number): Promise<CandidateDetail> {
+  const { data } = await apiClient.post<CandidateDetail>(`${BASE}/candidates/${encodeURIComponent(id)}/join`, { staff, version })
+  return data
 }
