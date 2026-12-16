@@ -83,7 +83,7 @@ class HiringQuestionTest {
     void addAndList() throws Exception {
         body(principalA, post("/api/v1/hiring/candidates").contentType(MediaType.APPLICATION_JSON).content(
                 "{\"firstName\":\"Meena\",\"lastName\":\"Rao\",\"phone\":\"+919845000111\",\"appliedFor\":\"Clerk\","
-                        + "\"staffType\":\"NON_TEACHING\",\"appliedOn\":\"2026-12-01\"}"), 201);
+                        + "\"staffType\":\"NON_TEACHING\",\"appliedOn\":\"2026-12-01\",\"consentHow\":\"IN_PERSON\"}"), 201);
         JsonNode first = add(principalA, "Mathematics teacher", "What is 7 x 8?", "2", "56");
         assertThat(first.get("post").asText()).isEqualTo("Mathematics teacher");
         assertThat(new BigDecimal(first.get("marks").asText())).isEqualByComparingTo("2");
@@ -216,7 +216,7 @@ class HiringQuestionTest {
     void paperCopyGoesWithCandidate() throws Exception {
         JsonNode c = body(principalA, post("/api/v1/hiring/candidates").contentType(MediaType.APPLICATION_JSON).content(
                 "{\"firstName\":\"Meena\",\"lastName\":\"Rao\",\"phone\":\"+919845000111\",\"appliedFor\":\"Clerk\","
-                        + "\"staffType\":\"NON_TEACHING\",\"appliedOn\":\"2026-12-01\"}"), 201);
+                        + "\"staffType\":\"NON_TEACHING\",\"appliedOn\":\"2026-12-01\",\"consentHow\":\"IN_PERSON\"}"), 201);
         String candidate = c.get("candidate").get("id").asText();
         body(principalA, post("/api/v1/hiring/candidates/" + candidate + "/rounds").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"roundName\":\"Written test\",\"interviewer\":\"Principal\",\"heldOn\":\"2026-12-02\",\"result\":\"PASSED\"}"), 201);

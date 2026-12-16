@@ -128,7 +128,7 @@ class JoiningLetterTest {
     void fromHiring() throws Exception {
         String candidate = body(principalA, post(HIRING + "/candidates").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"firstName\":\"अनन्या\",\"lastName\":\"शर्मा\",\"phone\":\"+919845000111\",\"appliedFor\":\"Hindi teacher\","
-                        + "\"staffType\":\"TEACHING\",\"appliedOn\":\"2026-12-01\"}"), 201).get("candidate").get("id").asText();
+                        + "\"staffType\":\"TEACHING\",\"appliedOn\":\"2026-12-01\",\"consentHow\":\"IN_PERSON\"}"), 201).get("candidate").get("id").asText();
         stage(candidate, "SELECTED");
         body(principalA, put(HIRING + "/candidates/" + candidate + "/pay").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"offeredPay\":40000,\"version\":" + version(candidate) + "}"), 200);

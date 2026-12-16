@@ -13,7 +13,8 @@ vi.mock('@/api/endpoints/hiring', async (original) => ({
   fetchCandidates: vi.fn(), fetchStageCounts: vi.fn(), fetchCandidate: vi.fn(), addCandidate: vi.fn(),
   updateCandidate: vi.fn(), changeStage: vi.fn(), deleteCandidate: vi.fn(), addRound: vi.fn(), updateRound: vi.fn(),
   deleteRound: vi.fn(), setOfferedPay: vi.fn(), issueOffer: vi.fn(), fetchLetterPdf: vi.fn(), fetchJoinForm: vi.fn(),
-  joinCandidate: vi.fn(), issueJoiningLetter: vi.fn(),
+  joinCandidate: vi.fn(), issueJoiningLetter: vi.fn(), fetchHiringNotice: vi.fn(), uploadResume: vi.fn(), removeResume: vi.fn(),
+  fetchResume: vi.fn(),
 }))
 const perms = new Set(['hiring:manage', 'hiring:pay'])
 vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ can: (p: string) => perms.has(p), user: { schoolName: 'Greenfield School' } }) }))
@@ -53,6 +54,11 @@ beforeEach(() => {
   perms.clear()
   perms.add('hiring:manage')
   perms.add('hiring:pay')
+  vi.mocked(api.fetchHiringNotice).mockResolvedValue({
+    version: 'HIRING-NOTICE-2026-12', title: 'How Greenfield School uses your details',
+    points: ['What we collect: your name.', 'You may also complain to the Data Protection Board of India.'], agreement: 'I am 18 or older.',
+  })
+  vi.mocked(api.uploadResume).mockResolvedValue(detail({ id: 'new' }))
   vi.mocked(api.fetchStageCounts).mockResolvedValue({
     byStage: { APPLIED: 2, SHORTLISTED: 0, INTERVIEW: 1, SELECTED: 0, OFFER_SENT: 0, JOINED: 0, REJECTED: 0, WITHDRAWN: 0 }, open: 3,
   })
@@ -96,11 +102,62 @@ describe('Hiring', () => {
     await user.type(within(dialog).getByLabelText('Last name'), 'Rao')
     await user.type(within(dialog).getByLabelText('Phone'), '+919845000111')
     await user.type(within(dialog).getByLabelText('Applied for'), 'Mathematics teacher')
+    // DPDP: not until the candidate's agreement is recorded.
+    expect(await within(dialog).findByText(/Data Protection Board of India/)).toBeInTheDocument()
+    expect(save).toBeDisabled()
+    await user.selectOptions(within(dialog).getByLabelText('How did they agree?'), 'ON_PAPER')
+    expect(save).toBeDisabled()
+    await user.click(within(dialog).getByLabelText(/has been given this notice, and agreed/))
+    await user.click(within(dialog).getByLabelText(/kept on file for future openings/))
+    await user.type(within(dialog).getByLabelText('Qualification (if any)'), 'M.Sc., B.Ed.')
+    await user.type(within(dialog).getByLabelText('Years of experience (if any)'), '4')
+    await user.upload(within(dialog).getByLabelText('Resume (if any)'), new File(['%PDF-1.4'], 'Meena CV.pdf', { type: 'application/pdf' }))
     await user.click(save)
     await waitFor(() => expect(api.addCandidate).toHaveBeenCalledWith(expect.objectContaining({
       firstName: 'Meena', lastName: 'Rao', phone: '+919845000111', appliedFor: 'Mathematics teacher', staffType: 'TEACHING',
+      consentHow: 'ON_PAPER', qualification: 'M.Sc., B.Ed.', experienceYears: 4, keepOnFile: true,
     })))
+    await waitFor(() => expect(api.uploadResume).toHaveBeenCalledWith('new', expect.objectContaining({ name: 'Meena CV.pdf' })))
     expect(await screen.findByRole('link', { name: /Back to hiring/ })).toBeInTheDocument()
+  })
+
+  it('refuses a resume that is not a PDF or Word file, or over 5 MB, before saving', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    vi.mocked(api.fetchCandidates).mockResolvedValue({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0, first: true, last: true } as never)
+    show('/hiring')
+    await user.click(await screen.findByRole('button', { name: 'Add candidate' }))
+    const dialog = screen.getByRole('dialog')
+    await user.upload(within(dialog).getByLabelText('Resume (if any)'), new File(['x'], 'photo.png', { type: 'image/png' }))
+    expect(within(dialog).getByText('Choose a PDF or a Word file (.docx).')).toBeInTheDocument()
+    await user.upload(within(dialog).getByLabelText('Resume (if any)'), new File(['x'], 'old.doc', { type: 'application/msword' }))
+    expect(within(dialog).getByText('Choose a PDF or a Word file (.docx).')).toBeInTheDocument()
+    const big = new File(['x'], 'big.pdf', { type: 'application/pdf' })
+    Object.defineProperty(big, 'size', { value: 5 * 1024 * 1024 + 1 })
+    await user.upload(within(dialog).getByLabelText('Resume (if any)'), big)
+    expect(within(dialog).getByText('A resume can be at most 5 MB.')).toBeInTheDocument()
+  })
+
+  it('shows the resume and the recorded agreement on the candidate page', async () => {
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail({
+      resume: { fileName: 'Meena CV.pdf', contentType: 'application/pdf', size: 1200 }, qualification: 'M.Sc., B.Ed.', experienceYears: 4,
+      consentAt: '2026-12-16T06:30:00Z', consentHow: 'ON_PAPER', consentNotice: 'HIRING-NOTICE-2026-12', source: 'OFFICE',
+    }))
+    show('/hiring/c1')
+    expect(await screen.findByRole('button', { name: 'Download the resume, Meena CV.pdf' })).toBeInTheDocument()
+    expect(screen.getByText('M.Sc., B.Ed.')).toBeInTheDocument()
+    expect(screen.getByText('4 years')).toBeInTheDocument()
+    expect(screen.getByText('16 Dec 2026, signed on paper')).toBeInTheDocument()
+    expect(screen.getByText('No')).toBeInTheDocument()
+  })
+
+  it('warns the hiring manager about applications removed within 30 days', async () => {
+    vi.mocked(api.fetchCandidates).mockResolvedValue({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0, first: true, last: true } as never)
+    vi.mocked(api.fetchStageCounts).mockResolvedValue({
+      byStage: { APPLIED: 3, SHORTLISTED: 0, INTERVIEW: 0, SELECTED: 0, OFFER_SENT: 0, JOINED: 0, REJECTED: 0, WITHDRAWN: 0 },
+      open: 3, removingSoon: 2,
+    })
+    show('/hiring')
+    expect(await screen.findByText(/2 applications will be removed\s+in 30 days/)).toBeInTheDocument()
   })
 
   it('moves the stage with the version seen; Joined is never offered; Rejected asks first', async () => {

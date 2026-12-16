@@ -295,7 +295,7 @@ class HiringTest {
 
     private String candidate(String first, String last, String post, String appliedOn, Long version, UUID campus) {
         return "{\"firstName\":\"" + first + "\",\"lastName\":\"" + last + "\",\"phone\":\"+919845000111\","
-                + "\"appliedFor\":\"" + post + "\",\"staffType\":\"TEACHING\",\"appliedOn\":\"" + appliedOn + "\""
+                + "\"appliedFor\":\"" + post + "\",\"staffType\":\"TEACHING\",\"appliedOn\":\"" + appliedOn + "\"" + ",\"consentHow\":\"IN_PERSON\""
                 + (campus == null ? "" : ",\"campusId\":\"" + campus + "\"")
                 + (version == null ? "" : ",\"version\":" + version) + "}";
     }

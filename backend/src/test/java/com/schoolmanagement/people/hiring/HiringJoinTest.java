@@ -250,7 +250,7 @@ class HiringJoinTest {
         String post = first.equals("ಅನನ್ಯ") ? "Kannada teacher" : "Mathematics teacher";
         return body(user, post(HIRING + "/candidates").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"firstName\":\"" + first + "\",\"lastName\":\"" + last + "\",\"phone\":\"+919845000111\","
-                        + "\"appliedFor\":\"" + post + "\",\"staffType\":\"TEACHING\",\"appliedOn\":\"2026-12-01\"}"), 201)
+                        + "\"appliedFor\":\"" + post + "\",\"staffType\":\"TEACHING\",\"appliedOn\":\"2026-12-01\",\"consentHow\":\"IN_PERSON\"}"), 201)
                 .get("candidate").get("id").asText();
     }
 

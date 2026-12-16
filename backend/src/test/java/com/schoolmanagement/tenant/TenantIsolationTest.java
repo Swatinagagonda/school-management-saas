@@ -1152,7 +1152,9 @@ class TenantIsolationTest {
         // policy would be a silent, undetectable hole. Here it is a build
         // failure naming the table. pay_link_index is exempt on purpose
         // (V29): the public pay page has no signed-in school and finds it
-        // from the link; the table holds only a token hash and ids.
+        // from the link; the table holds only a token hash and ids. So is
+        // hiring_apply_link_index (V88), for the same reason: the public
+        // apply page finds its school from the link alone.
         @SuppressWarnings("unchecked")
         List<String> unprotected = transactionTemplate.execute(status ->
                 entityManager.createNativeQuery("""
@@ -1165,7 +1167,7 @@ class TenantIsolationTest {
                           AND t.table_type = 'BASE TABLE'
                           AND c.table_name NOT IN (
                                 SELECT tablename FROM pg_policies WHERE schemaname = 'public')
-                          AND c.table_name NOT IN ('users', 'roles', 'pay_link_index')
+                          AND c.table_name NOT IN ('users', 'roles', 'pay_link_index', 'hiring_apply_link_index')
                         ORDER BY c.table_name
                         """).getResultList());
 
@@ -1191,7 +1193,7 @@ class TenantIsolationTest {
                           AND EXISTS (SELECT 1 FROM information_schema.columns k
                                       WHERE k.table_schema = 'public' AND k.table_name = c.relname
                                         AND k.column_name = 'school_id')
-                          AND c.relname NOT IN ('users', 'roles', 'pay_link_index')
+                          AND c.relname NOT IN ('users', 'roles', 'pay_link_index', 'hiring_apply_link_index')
                           AND NOT (c.relrowsecurity AND c.relforcerowsecurity
                                    AND EXISTS (SELECT 1 FROM pg_policies p
                                                WHERE p.schemaname = 'public' AND p.tablename = c.relname
