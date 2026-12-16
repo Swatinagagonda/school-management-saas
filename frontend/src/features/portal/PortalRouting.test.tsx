@@ -84,7 +84,7 @@ describe('Getting into the portal', () => {
     if (!nav) throw new Error('portal navigation rendered')
     await within(nav).findByRole('link', { name: 'Attendance' })
     const labels = within(nav).getAllByRole('link').map((link) => link.textContent?.trim())
-    expect(labels).toEqual(['Home', 'Attendance', 'Results', 'Timetable', 'Homework', 'Profile', 'Leave', 'Fees', 'Payments', 'Notices', 'My alerts'])
+    expect(labels).toEqual(['Home', 'Attendance', 'Results', 'Progress', 'Timetable', 'Homework', 'Profile', 'Leave', 'Fees', 'Payments', 'Notices', 'My alerts'])
     expect(within(nav).getByRole('link', { name: 'Leave' })).toHaveAttribute('href', '/portal/children/c1/leave')
   })
 
