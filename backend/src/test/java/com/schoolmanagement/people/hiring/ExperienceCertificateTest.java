@@ -144,7 +144,8 @@ class ExperienceCertificateTest {
                 "Last working day", "31-03-2026").doesNotContain("is working with").doesNotContainIgnoringCase("resign");
 
         body(principalA, statusRequest(resigned, "ACTIVE", null));
-        assertThat(text(pdf(letter))).as("the letter as issued").isEqualTo(text);
+        // The "Printed on" line carries the minute of printing, so it is left out: a reprint a minute later is the same letter.
+        assertThat(withoutPrintedOn(text(pdf(letter)))).as("the letter as issued").isEqualTo(withoutPrintedOn(text));
 
         String terminated = staffMember("Kiran");
         body(principalA, statusRequest(terminated, "TERMINATED", "2026-06-30"));
@@ -293,5 +294,10 @@ class ExperienceCertificateTest {
         User user = tx.execute(s -> userRepository.findById(userId).orElseThrow());
         String token = jwtService.issueAccessToken(user.getId(), user.getUuid(), user.getSchoolId(), user.roleCodes());
         return mvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token)).andReturn().getResponse();
+    }
+
+    /** The letter's text without the "Printed on ..." line, which depends on the clock. */
+    private static String withoutPrintedOn(String text) {
+        return text.replaceAll("(?m)^Printed on .*$", "");
     }
 }

@@ -114,7 +114,9 @@ class JoiningLetterTest {
 
         // The designation changes afterwards: the reprint is the letter as issued.
         fixture.run(schoolA, () -> jdbc.update("UPDATE staff SET designation = 'Head teacher' WHERE uuid = ?", UUID.fromString(staff)));
-        assertThat(text(send(principalA, get(HIRING + "/letters/" + letter + "/pdf")).getContentAsByteArray())).isEqualTo(text);
+        // The "Printed on" line carries the minute of printing, so it is left out.
+        assertThat(withoutPrintedOn(text(send(principalA, get(HIRING + "/letters/" + letter + "/pdf")).getContentAsByteArray())))
+                .isEqualTo(withoutPrintedOn(text));
 
         JsonNode again = body(principalA, post(HIRING + "/staff/" + staff + "/joining-letter")
                 .contentType(MediaType.APPLICATION_JSON).content("{}"), 201);
@@ -285,5 +287,10 @@ class JoiningLetterTest {
         User user = tx.execute(s -> userRepository.findById(userId).orElseThrow());
         String token = jwtService.issueAccessToken(user.getId(), user.getUuid(), user.getSchoolId(), user.roleCodes());
         return mvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token)).andReturn().getResponse();
+    }
+
+    /** The letter's text without the "Printed on ..." line, which depends on the clock. */
+    private static String withoutPrintedOn(String text) {
+        return text.replaceAll("(?m)^Printed on .*$", "");
     }
 }
