@@ -141,6 +141,7 @@ class DriveTest {
         JsonNode trip = body(raju, start(route, "MORNING"), 201);
         assertThat(trip.get("busNumber").asText()).isEqualTo("KA 01");
         assertThat(trip.get("stops").get(0).get("name").asText()).isEqualTo("Temple Road");
+        assertThat(trip.get("stops").get(0).get("time").asText()).as("the time as the office entered it").startsWith("07:20");
         assertThat(trip.get("nextStopId").asText()).isEqualTo(templeRoad);
         assertThat(body(raju, get(D), 200).get("runningTripId").asText()).isEqualTo(trip.get("tripId").asText());
 
