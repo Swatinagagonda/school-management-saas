@@ -23,6 +23,7 @@ const PaymentsPage = page(() => import('./FeesPages'), 'PaymentsPage')
 const PortalNoticesPage = page(() => import('./PortalNoticesPage'), 'PortalNoticesPage')
 const InboxPage = page(() => import('@/features/notifications/InboxPage'), 'InboxPage')
 const ChildLeavePage = page(() => import('./ChildLeavePage'), 'ChildLeavePage')
+const ChildBusPage = page(() => import('./ChildBusPage'), 'ChildBusPage')
 const StudyHelperPage = page(() => import('@/features/ai/StudyHelperPage'), 'StudyHelperPage')
 const PortalLeavePage = page(() => import('./PortalLeavePage'), 'PortalLeavePage')
 
@@ -90,6 +91,8 @@ export const portalRoute: RouteObject = {
             ...subjectPages,
             // A parent asks for their child's leave; students do not ask for their own.
             { path: 'leave', element: <ChildLeavePage /> },
+            // The child's bus, live during a trip (owner, 2026-12-24, step T3): parents only, never the student.
+            { path: 'bus', element: <ChildBusPage /> },
             {
               path: 'invoices',
               element: (

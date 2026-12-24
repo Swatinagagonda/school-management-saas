@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   Award,
   Bell,
+  Bus,
   BookOpenCheck,
   CalendarCheck2,
   CalendarOff,
@@ -109,6 +110,8 @@ export function PortalShell() {
     )
     // Parents ask for their child's leave and see the fees; a student does neither.
     if (isParent) items.push({ label: 'Leave', to: `${root}/leave`, icon: CalendarOff })
+    // The child's bus (owner, 2026-12-24, step T3): parents only; students don't carry phones to school.
+    if (isParent) items.push({ label: 'Bus', to: `${root}/bus`, icon: Bus })
     if (isParent && can(FEES_PERMISSION)) {
       items.push({ label: 'Fees', to: `${root}/invoices`, icon: Receipt }, { label: 'Payments', to: `${root}/payments`, icon: CreditCard })
     }
