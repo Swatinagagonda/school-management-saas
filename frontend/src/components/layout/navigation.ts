@@ -149,6 +149,8 @@ export const NAV_GROUPS: NavGroup[] = [
       // Staff leave for whoever decides it; student leave for class teachers (and the principal while one is away).
       { label: 'Leave requests', to: '/leave/requests', icon: CalendarOff, anyPermission: ['leave:approve', 'attendance:mark'], count: 'pendingLeave', adminOnlyIfDecidingLeave: true },
       { label: 'My leave', to: '/leave/mine', icon: CalendarPlus, permission: 'leave:request', staffMemberOnly: true, notForRoles: ['PRINCIPAL'] },
+      // A bus driver's own trips (owner, 2026-12-24, step T2).
+      { label: 'My trips', to: '/drive', icon: Bus, permission: 'transport:drive' },
     ],
   },
   {

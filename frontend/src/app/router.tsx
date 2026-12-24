@@ -66,6 +66,7 @@ const BusesPage = page(() => import('@/features/transport/BusesPage'), 'BusesPag
 const RoutesPage = page(() => import('@/features/transport/RoutesPage'), 'RoutesPage')
 const RouteEditorPage = page(() => import('@/features/transport/RouteEditorPage'), 'RouteEditorPage')
 const TransportChildrenPage = page(() => import('@/features/transport/ChildrenPage'), 'ChildrenPage')
+const DrivePage = page(() => import('@/features/transport/DrivePage'), 'DrivePage')
 const AdmissionFormPrintPage = page(() => import('@/features/students/print/AdmissionFormPrintPage'), 'AdmissionFormPrintPage')
 
 const StaffListPage = page(() => import('@/features/staff/StaffListPage'), 'StaffListPage')
@@ -317,6 +318,8 @@ export const router = createBrowserRouter([
       { path: 'transport/routes', element: <RoleOnly permission="transport:manage"><RoutesPage /></RoleOnly> },
       { path: 'transport/routes/:id', element: <RoleOnly permission="transport:manage"><RouteEditorPage /></RoleOnly> },
       { path: 'transport/students', element: <RoleOnly permission="transport:manage"><TransportChildrenPage /></RoleOnly> },
+      // The driver's own trips (owner, 2026-12-24, step T2).
+      { path: 'drive', element: <RoleOnly permission="transport:drive"><DrivePage /></RoleOnly> },
 
       // Teachers and staff.
       { path: 'staff', element: <RoleOnly permission="staff:read"><StaffListPage /></RoleOnly> },

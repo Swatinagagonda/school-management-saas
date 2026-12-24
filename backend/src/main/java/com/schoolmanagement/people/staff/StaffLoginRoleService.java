@@ -54,7 +54,7 @@ public class StaffLoginRoleService {
 
     /** The order the dropdown lists them in: most common first, the most powerful last. */
     private static final List<String> ORDER =
-            List.of("TEACHER", "ACCOUNTANT", "OFFICE_CLERK", "PRINCIPAL", "SCHOOL_ADMIN", "STAFF");
+            List.of("TEACHER", "ACCOUNTANT", "OFFICE_CLERK", "DRIVER", "PRINCIPAL", "SCHOOL_ADMIN", "STAFF");
 
     @PersistenceContext
     private EntityManager entityManager;
