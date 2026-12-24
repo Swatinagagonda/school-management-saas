@@ -47,7 +47,34 @@ export interface Candidate {
   /** The staff record made when they joined (H3). */
   staffId?: string | null
   staffNumber?: string | null
+  /** V88: optional details, the resume (if any), where they came from, and DPDP consent. */
+  qualification?: string | null
+  experienceYears?: number | null
+  resume?: { fileName: string; contentType: string; size: number } | null
+  source?: CandidateSource
+  consentAt?: string | null
+  consentHow?: ConsentHow | null
+  consentNotice?: string | null
+  /** V89: agreed to be kept on file for future openings, and since when. */
+  keepOnFile?: boolean
+  keepOnFileAt?: string | null
 }
+
+export type CandidateSource = 'OFFICE' | 'APPLY_LINK'
+
+/** How a candidate agreed to the school's notice (DPDP Act, 2023). APPLY_LINK only by the apply link itself. */
+export type ConsentHow = 'APPLY_LINK' | 'ON_PAPER' | 'BY_EMAIL' | 'IN_PERSON' | 'BY_PHONE'
+
+export const CONSENT_LABELS: Record<ConsentHow, string> = {
+  APPLY_LINK: 'On the apply link',
+  ON_PAPER: 'Signed on paper',
+  BY_EMAIL: 'By email',
+  IN_PERSON: 'In person',
+  BY_PHONE: 'On the phone',
+}
+
+/** The school's notice to candidates (DPDP Act), with the school's name and contact filled in. */
+export interface HiringNotice { version: string; title: string; points: string[]; agreement: string }
 
 export type LetterKind = 'OFFER' | 'JOINING' | 'EXPERIENCE'
 
@@ -91,18 +118,32 @@ export interface CandidateRequest {
   notes?: string
   /** The version seen, for a change; 409 if someone changed the candidate since. */
   version?: number
+  qualification?: string
+  experienceYears?: number
+  /** Needed for a new candidate; never changed afterwards. */
+  consentHow?: ConsentHow
+  /** Optional: kept on file for future openings; can be withdrawn. */
+  keepOnFile?: boolean
 }
 
 export interface RoundRequest { roundName: string; interviewer: string; heldOn: string; result: RoundResult; notes?: string }
 
-export interface StageCounts { byStage: Record<HiringStage, number>; open: number }
+export interface StageCounts {
+  byStage: Record<HiringStage, number>
+  open: number
+  /** Open applications the 12-month rule removes within 30 days (DPDP). */
+  removingSoon?: number
+  /** A3: how many came through the apply link, in every stage. */
+  fromApplyLink?: number
+}
 
 const BASE = '/hiring'
 
-export async function fetchCandidates(f: { q?: string; stage?: HiringStage; page?: number; size?: number }): Promise<PageResponse<Candidate>> {
+export async function fetchCandidates(f: { q?: string; stage?: HiringStage; source?: CandidateSource; page?: number; size?: number }): Promise<PageResponse<Candidate>> {
   const params: Record<string, string | number> = { page: f.page ?? 0, size: f.size ?? 20 }
   if (f.q?.trim()) params.q = f.q.trim()
   if (f.stage) params.stage = f.stage
+  if (f.source) params.source = f.source
   const { data } = await apiClient.get<PageResponse<Candidate>>(`${BASE}/candidates`, { params })
   return data
 }
@@ -245,3 +286,166 @@ export async function issueExperienceCertificate(staffId: string, note?: string)
   const { data } = await apiClient.post<Letter[]>(`${BASE}/staff/${encodeURIComponent(staffId)}/experience-certificate`, { note })
   return data
 }
+
+// ── The interview question bank (owner, 2026-12-16, V87, step Q1) ─────────
+
+export interface Question { id: string; post: string; question: string; marks: number | string; answerKey?: string | null; version: number }
+export interface QuestionPost { post: string; questions: number }
+export interface QuestionRequest { post: string; question: string; marks: number; answerKey?: string; version?: number }
+
+/** Posts with questions, and posts candidates applied for, A to Z. */
+export async function fetchQuestionPosts(): Promise<QuestionPost[]> {
+  const { data } = await apiClient.get<QuestionPost[]>(`${BASE}/questions/posts`)
+  return data
+}
+
+export async function fetchQuestions(post: string): Promise<Question[]> {
+  const { data } = await apiClient.get<Question[]>(`${BASE}/questions`, { params: { post } })
+  return data
+}
+
+export async function addQuestion(body: QuestionRequest): Promise<Question> {
+  const { data } = await apiClient.post<Question>(`${BASE}/questions`, body)
+  return data
+}
+
+export async function updateQuestion(id: string, body: QuestionRequest): Promise<Question> {
+  const { data } = await apiClient.put<Question>(`${BASE}/questions/${encodeURIComponent(id)}`, body)
+  return data
+}
+
+export async function deleteQuestion(id: string, version: number): Promise<void> {
+  await apiClient.delete(`${BASE}/questions/${encodeURIComponent(id)}`, { params: { version } })
+}
+
+// ── Resume and the notice (owner, 2026-12-16, V88) ─────────────────────────
+
+export async function fetchHiringNotice(): Promise<HiringNotice> {
+  const { data } = await apiClient.get<HiringNotice>(`${BASE}/notice`)
+  return data
+}
+
+/** Add or replace the resume: a PDF or Word (.docx) file, up to 5 MB. */
+export async function uploadResume(id: string, file: File): Promise<CandidateDetail> {
+  const form = new FormData()
+  form.append('file', file, file.name)
+  const { data } = await apiClient.put<CandidateDetail>(`${BASE}/candidates/${encodeURIComponent(id)}/resume`, form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 120_000,
+  })
+  return data
+}
+
+export async function removeResume(id: string): Promise<CandidateDetail> {
+  const { data } = await apiClient.delete<CandidateDetail>(`${BASE}/candidates/${encodeURIComponent(id)}/resume`)
+  return data
+}
+
+export async function fetchResume(id: string): Promise<LetterFile & { contentType: string }> {
+  const response = await apiClient.get<Blob>(`${BASE}/candidates/${encodeURIComponent(id)}/resume`, { responseType: 'blob', timeout: 60_000 })
+  const disposition: unknown = response.headers['content-disposition']
+  const contentType = String(response.headers['content-type'] ?? 'application/pdf').split(';')[0]!
+  const fileName = typeof disposition === 'string' && disposition.includes('filename=') ? filenameFrom(disposition, 'Resume') : 'Resume'
+  return { blob: new Blob([response.data], { type: contentType }), fileName, contentType }
+}
+
+/** What the resume picker accepts, checked again by the server from the file itself. */
+export const RESUME_ACCEPT = '.pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+export const RESUME_MAX_BYTES = 5 * 1024 * 1024
+
+// ── The apply link (owner, 2026-12-16, step A2) ────────────────────────────
+
+export interface ApplyLinkSettings { enabled: boolean; link?: string | null; openPosts: string[]; version: number }
+
+export async function fetchApplyLink(): Promise<ApplyLinkSettings> {
+  const { data } = await apiClient.get<ApplyLinkSettings>(`${BASE}/apply-link`)
+  return data
+}
+
+export async function saveApplyLink(body: { enabled: boolean; openPosts: string[]; version?: number }): Promise<ApplyLinkSettings> {
+  const { data } = await apiClient.put<ApplyLinkSettings>(`${BASE}/apply-link`, body)
+  return data
+}
+
+/** A new link: the old one stops working at once. */
+export async function renewApplyLink(version: number): Promise<ApplyLinkSettings> {
+  const { data } = await apiClient.post<ApplyLinkSettings>(`${BASE}/apply-link/renew`, null, { params: { version } })
+  return data
+}
+
+/** The public apply page (no sign-in): the school, its open posts and its notice. */
+export interface ApplyPage { schoolName: string; hasLogo: boolean; openPosts: string[]; notice: HiringNotice }
+
+export async function fetchApplyPage(code: string): Promise<ApplyPage> {
+  const { data } = await apiClient.get<ApplyPage>(`/public/apply/${encodeURIComponent(code)}`)
+  return data
+}
+
+export function applyLogoUrl(code: string): string {
+  return `/api/v1/public/apply/${encodeURIComponent(code)}/logo`
+}
+
+export interface ApplyForm {
+  firstName: string
+  lastName: string
+  phone: string
+  email?: string
+  post: string
+  staffType: StaffType
+  qualification?: string
+  experienceYears?: number
+  agreed: boolean
+  keepOnFile: boolean
+  /** The hidden spam trap: always empty from a person. */
+  website: string
+  resume?: File | null
+}
+
+export async function sendApplication(code: string, form: ApplyForm): Promise<{ message: string }> {
+  const body = new FormData()
+  for (const [key, value] of Object.entries(form)) {
+    if (key === 'resume' || value === undefined || value === null || value === '') continue
+    body.append(key, String(value))
+  }
+  if (form.resume) body.append('resume', form.resume, form.resume.name)
+  const { data } = await apiClient.post<{ message: string }>(`/public/apply/${encodeURIComponent(code)}`, body, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 120_000,
+  })
+  return data
+}
+
+// ── Uploaded question papers (owner, 2026-12-17, V90) ──────────────────────
+
+export interface QuestionPaper {
+  id: string; post: string; title: string; fileName: string; contentType: string; size: number; uploadedAt: string; version: number
+}
+
+export async function fetchQuestionPapers(post: string): Promise<QuestionPaper[]> {
+  const { data } = await apiClient.get<QuestionPaper[]>(`${BASE}/question-papers`, { params: { post } })
+  return data
+}
+
+export async function uploadQuestionPaper(post: string, title: string, file: File): Promise<QuestionPaper> {
+  const body = new FormData()
+  body.append('post', post)
+  body.append('title', title)
+  body.append('file', file, file.name)
+  const { data } = await apiClient.post<QuestionPaper>(`${BASE}/question-papers`, body, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 180_000,
+  })
+  return data
+}
+
+export async function deleteQuestionPaper(id: string, version: number): Promise<void> {
+  await apiClient.delete(`${BASE}/question-papers/${encodeURIComponent(id)}`, { params: { version } })
+}
+
+export async function fetchQuestionPaperFile(id: string, fileName: string, contentType: string): Promise<{ blob: Blob; fileName: string; contentType: string }> {
+  const response = await apiClient.get<Blob>(`${BASE}/question-papers/${encodeURIComponent(id)}/file`, { responseType: 'blob', timeout: 120_000 })
+  return { blob: new Blob([response.data], { type: contentType }), fileName, contentType }
+}
+
+export const PAPER_ACCEPT = '.pdf,.docx,.jpg,.jpeg,.png,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png'
+export const PAPER_MAX_BYTES = 10 * 1024 * 1024

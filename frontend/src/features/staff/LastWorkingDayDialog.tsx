@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
+import { Required } from '@/features/hiring/Required'
 
 function today(): string {
   const d = new Date()
@@ -39,7 +40,7 @@ export function LastWorkingDayDialog({ name, label, joiningDate, current, warnin
       )}>
       <div className="space-y-3">
         {error && <Alert tone="danger">{error}</Alert>}
-        <label htmlFor={id} className="block text-sm font-medium text-ink-800">Last working day
+        <label htmlFor={id} className="block text-sm font-medium text-ink-800">Last working day<Required />
           <input id={id} type="date" value={day} min={joiningDate} onChange={(e) => setDay(e.target.value)} className={cn(fieldStyles, 'mt-1')} />
         </label>
         <p className="text-xs text-ink-500">The experience certificate prints this date.</p>

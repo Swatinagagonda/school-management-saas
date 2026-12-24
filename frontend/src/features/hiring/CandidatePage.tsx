@@ -3,7 +3,8 @@ import { ArrowLeft, FileText, Pencil, Plus, Trash2, UserCheck } from 'lucide-rea
 import { useId, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
-  addRound, changeStage, deleteCandidate, deleteRound, fetchCandidate, fetchLetterPdf, LETTER_LABELS, RESULT_LABELS,
+  addRound, changeStage, CONSENT_LABELS, deleteCandidate, deleteRound, fetchCandidate, fetchLetterPdf, fetchResume, LETTER_LABELS,
+  removeResume, RESULT_LABELS,
   STAGE_LABELS, updateRound, type CandidateDetail, type HiringStage, type LetterFile, type Round, type RoundResult,
 } from '@/api/endpoints/hiring'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
@@ -16,13 +17,17 @@ import { ErrorState, Skeleton } from '@/components/ui/States'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
+import { Required } from './Required'
 import { showDate } from '@/lib/dates'
+import { saveBlob } from '@/api/endpoints/reports'
 import { CandidateFormDialog } from './CandidateFormDialog'
-import { CONFLICT, conflictOr, STAFF_TYPES } from './hiringShared'
+import { CONFLICT, conflictOr, consentDay, STAFF_TYPES } from './hiringShared'
 import { JoinDialog } from './JoinDialog'
+import { RoundMessageDialog } from './RoundMessageDialog'
 import { JoiningLetterDialog } from './JoiningLetterDialog'
 import { LetterPreview } from './LetterPreview'
 import { OfferDialog, PayDialog } from './OfferDialogs'
+import { PapersForPostDialog } from './QuestionPapers'
 import { StageBadge } from './StageBadge'
 
 const RESULTS: RoundResult[] = ['PASSED', 'FAILED', 'ON_HOLD']
@@ -41,9 +46,11 @@ export function CandidatePage() {
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
   const [round, setRound] = useState<Round | 'new' | null>(null)
+  const [messaging, setMessaging] = useState<Round | null>(null)
   const [next, setNext] = useState<HiringStage | ''>('')
   const [paying, setPaying] = useState(false)
   const [offering, setOffering] = useState(false)
+  const [papers, setPapers] = useState(false)
   const [preview, setPreview] = useState<LetterFile | null>(null)
   const [joining, setJoining] = useState(false)
   const [joiningLetter, setJoiningLetter] = useState(false)
@@ -67,6 +74,16 @@ export function CandidatePage() {
     mutationFn: () => deleteCandidate(id),
     onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['hiring'] }); navigate('/hiring') },
     onError: (err) => setError(conflictOr(err, 'The candidate could not be deleted.')),
+  })
+  const openResume = useMutation({
+    mutationFn: () => fetchResume(id),
+    onSuccess: (file) => saveBlob(file.blob, file.fileName),
+    onError: (err) => setError(conflictOr(err, 'The resume could not be downloaded.')),
+  })
+  const dropResume = useMutation({
+    mutationFn: () => removeResume(id),
+    onSuccess: show,
+    onError: (err) => setError(conflictOr(err, 'The resume could not be removed.')),
   })
   const openLetter = useMutation({
     mutationFn: (letterId: string) => fetchLetterPdf(letterId),
@@ -137,6 +154,7 @@ export function CandidatePage() {
                   <Link to={`/staff/${c.staffId}`} className="font-medium text-brand-700 hover:underline">{c.staffNumber ?? 'Open'}</Link>
                 </Row>
               )}
+              <Row label="Came from">{c.source === 'APPLY_LINK' ? 'The apply link (they applied themselves)' : 'Added by the school'}</Row>
               <Row label="Phone">{c.phone}</Row>
               {c.email && <Row label="Email">{c.email}</Row>}
               <Row label="Staff type">{STAFF_TYPES.find((t) => t.value === c.staffType)?.label ?? c.staffType}</Row>
@@ -151,7 +169,40 @@ export function CandidatePage() {
                   )}
                 </Row>
               )}
+              {c.qualification && <Row label="Qualification">{c.qualification}</Row>}
+              {c.experienceYears != null && <Row label="Experience">{c.experienceYears === 1 ? '1 year' : `${c.experienceYears} years`}</Row>}
+              <Row label="Resume">
+                {c.resume ? (
+                  <>
+                    <Button size="sm" variant="secondary" isLoading={openResume.isPending} onClick={() => { setError(null); openResume.mutate() }}
+                      aria-label={`Download the resume, ${c.resume.fileName}`}>
+                      Download
+                    </Button>
+                    <Button size="sm" variant="dangerGhost" className="ml-1" isLoading={dropResume.isPending}
+                      onClick={async () => {
+                        setError(null)
+                        if (await confirm({
+                          title: 'Remove the resume?',
+                          description: `${c.resume?.fileName ?? 'The file'} is deleted. This cannot be undone.`,
+                          confirmLabel: 'Remove resume',
+                          tone: 'danger',
+                        })) dropResume.mutate()
+                      }}>
+                      Remove
+                    </Button>
+                    <span className="mt-1 block truncate text-xs text-ink-500" title={c.resume.fileName}>{c.resume.fileName}</span>
+                  </>
+                ) : <span className="text-ink-500">None. Add one with Change details.</span>}
+              </Row>
               {c.notes && <Row label="Notes"><span className="whitespace-pre-line">{c.notes}</span></Row>}
+              <Row label="Kept on file">
+                {c.keepOnFile && c.keepOnFileAt ? `Yes, for future openings (since ${consentDay(c.keepOnFileAt)})` : 'No'}
+              </Row>
+              <Row label="Agreed to notice">
+                {c.consentAt
+                  ? `${consentDay(c.consentAt)}, ${CONSENT_LABELS[c.consentHow ?? 'IN_PERSON'].toLowerCase()}`
+                  : <span className="text-ink-500">Not recorded (added before December 2026)</span>}
+              </Row>
             </dl>
             {open && (
               <div className="mt-4 border-t border-ink-100 pt-4">
@@ -185,9 +236,16 @@ export function CandidatePage() {
         <div className="space-y-6">
         <Card>
           <CardHeader title="Interview rounds" description="A simple record of each round: who interviewed, when, and how it went."
-            action={open ? (
-              <Button size="sm" leftIcon={<Plus className="size-4" aria-hidden="true" />} onClick={() => { setError(null); setRound('new') }}>Add round</Button>
-            ) : undefined} />
+            action={(
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" leftIcon={<FileText className="size-4" aria-hidden="true" />} onClick={() => setPapers(true)}>
+                  Question papers
+                </Button>
+                {open && (
+                  <Button size="sm" leftIcon={<Plus className="size-4" aria-hidden="true" />} onClick={() => { setError(null); setRound('new') }}>Add round</Button>
+                )}
+              </div>
+            )} />
           <CardBody>
             {detail.data.rounds.length === 0 && <p className="text-sm text-ink-600">No rounds yet.</p>}
             <ul className="divide-y divide-ink-100" aria-label="Rounds">
@@ -198,8 +256,11 @@ export function CandidatePage() {
                     <p className="text-ink-600">{showDate(r.heldOn)} · {r.interviewer}</p>
                     {r.notes && <p className="mt-1 whitespace-pre-line text-ink-700">{r.notes}</p>}
                   </div>
+                  <span className="flex flex-wrap gap-1">
+                    {/* A ready-to-send message about this round (owner, 2026-12-16): copied or opened in WhatsApp. */}
+                    <Button size="sm" variant="secondary" aria-label={`Message about ${r.roundName}`} onClick={() => setMessaging(r)}>Message</Button>
                   {open && (
-                    <span className="flex gap-1">
+                    <>
                       <Button size="sm" variant="secondary" aria-label={`Change ${r.roundName}`} onClick={() => { setError(null); setRound(r) }}>Change</Button>
                       <Button size="sm" variant="dangerGhost" aria-label={`Remove ${r.roundName}`}
                         onClick={async () => {
@@ -207,8 +268,9 @@ export function CandidatePage() {
                             dropRound.mutate(r.id)
                           }
                         }}>Remove</Button>
-                    </span>
+                    </>
                   )}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -258,10 +320,11 @@ export function CandidatePage() {
 
       {paying && <PayDialog candidate={c} onClose={() => setPaying(false)} onSaved={(fresh) => { setPaying(false); show(fresh) }} />}
       {offering && (
-        <OfferDialog candidate={c} onClose={() => setOffering(false)}
+        <OfferDialog candidate={c} onClose={() => setOffering(false)} onSetPay={() => { setOffering(false); setPaying(true) }}
           onIssued={(fresh) => { setOffering(false); show(fresh) }} />
       )}
       <LetterPreview file={preview} onClose={() => setPreview(null)} />
+      {papers && <PapersForPostDialog post={c.appliedFor} onClose={() => setPapers(false)} />}
       {joiningLetter && c.staffId && (
         <JoiningLetterDialog staffId={c.staffId} name={c.fullName} onClose={() => setJoiningLetter(false)}
           onIssued={() => { setJoiningLetter(false); void detail.refetch() }} />
@@ -279,6 +342,7 @@ export function CandidatePage() {
         <CandidateFormDialog open editing={c} onClose={() => setEditing(false)}
           onSaved={(fresh) => { setEditing(false); show(fresh) }} />
       )}
+      {messaging && <RoundMessageDialog candidate={c} round={messaging} onClose={() => setMessaging(null)} />}
       {round && (
         <RoundDialog candidateId={c.id} round={round === 'new' ? undefined : round} onClose={() => setRound(null)}
           onSaved={(fresh) => { setRound(null); show(fresh) }} />
@@ -339,20 +403,20 @@ function RoundDialog({ candidateId, round, onClose, onSaved }: {
       <div className="space-y-3">
         {error && <Alert tone="danger">{error}</Alert>}
         <div className="grid gap-3 sm:grid-cols-2">
-          <label htmlFor={ids.name} className="text-sm font-medium text-ink-800">Round
-            <input id={ids.name} value={form.roundName} maxLength={100} placeholder="Demo lesson"
+          <label htmlFor={ids.name} className="text-sm font-medium text-ink-800">Round<Required />
+            <input id={ids.name} aria-required="true" value={form.roundName} maxLength={100} placeholder="Demo lesson"
               onChange={(e) => setForm((f) => ({ ...f, roundName: e.target.value }))} className={cn(fieldStyles, 'mt-1')} />
           </label>
-          <label htmlFor={ids.who} className="text-sm font-medium text-ink-800">Who interviewed
-            <input id={ids.who} value={form.interviewer} maxLength={150} placeholder="Principal"
+          <label htmlFor={ids.who} className="text-sm font-medium text-ink-800">Who interviewed<Required />
+            <input id={ids.who} aria-required="true" value={form.interviewer} maxLength={150} placeholder="Principal"
               onChange={(e) => setForm((f) => ({ ...f, interviewer: e.target.value }))} className={cn(fieldStyles, 'mt-1')} />
           </label>
-          <label htmlFor={ids.on} className="text-sm font-medium text-ink-800">Date
-            <input id={ids.on} type="date" value={form.heldOn}
+          <label htmlFor={ids.on} className="text-sm font-medium text-ink-800">Date<Required />
+            <input id={ids.on} aria-required="true" type="date" value={form.heldOn}
               onChange={(e) => setForm((f) => ({ ...f, heldOn: e.target.value }))} className={cn(fieldStyles, 'mt-1')} />
           </label>
-          <label htmlFor={ids.result} className="text-sm font-medium text-ink-800">Result
-            <select id={ids.result} value={form.result}
+          <label htmlFor={ids.result} className="text-sm font-medium text-ink-800">Result<Required />
+            <select id={ids.result} aria-required="true" value={form.result}
               onChange={(e) => setForm((f) => ({ ...f, result: e.target.value as RoundResult }))} className={cn(fieldStyles, 'mt-1')}>
               {RESULTS.map((r) => <option key={r} value={r}>{RESULT_LABELS[r]}</option>)}
             </select>

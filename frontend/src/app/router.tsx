@@ -62,6 +62,9 @@ const CertificatesIssuePage = page(() => import('@/features/certificates/Certifi
 const CertificatesHistoryPage = page(() => import('@/features/certificates/CertificatesHistoryPage'), 'CertificatesHistoryPage')
 const HiringPage = page(() => import('@/features/hiring/HiringPage'), 'HiringPage')
 const CandidatePage = page(() => import('@/features/hiring/CandidatePage'), 'CandidatePage')
+const QuestionBankPage = page(() => import('@/features/hiring/QuestionBankPage'), 'QuestionBankPage')
+const ApplyPosterPage = page(() => import('@/features/hiring/ApplyPosterPage'), 'ApplyPosterPage')
+const ApplyPage = page(() => import('@/features/hiring/ApplyPage'), 'ApplyPage')
 const AdmissionFormPrintPage = page(() => import('@/features/students/print/AdmissionFormPrintPage'), 'AdmissionFormPrintPage')
 
 const StaffListPage = page(() => import('@/features/staff/StaffListPage'), 'StaffListPage')
@@ -176,6 +179,17 @@ export const router = createBrowserRouter([
     element: (
       <Suspense fallback={<PageSkeleton />}>
         <RegistrationClosedPage />
+      </Suspense>
+    ),
+  },
+  {
+    // Public: a candidate applying through a school's apply link (2026-12-16).
+    // No sign-in; the link's code is the key, and the page shows only the
+    // school, its open posts and its notice.
+    path: '/apply/:code',
+    element: (
+      <Suspense fallback={<PageSkeleton />}>
+        <ApplyPage />
       </Suspense>
     ),
   },
@@ -307,6 +321,10 @@ export const router = createBrowserRouter([
       { path: 'certificates/history', element: <RoleOnly permission="certificate:read"><CertificatesHistoryPage /></RoleOnly> },
       // Staff hiring (owner, 2026-12-15, step H1).
       { path: 'hiring', element: <RoleOnly permission="hiring:manage"><HiringPage /></RoleOnly> },
+      // The interview question bank (owner, 2026-12-16, V87, step Q1).
+      // The apply link's poster (owner, 2026-12-16, step A2).
+      { path: 'hiring/apply-poster', element: <RoleOnly permission="hiring:manage"><ApplyPosterPage /></RoleOnly> },
+      { path: 'hiring/questions', element: <RoleOnly permission="hiring:manage"><QuestionBankPage /></RoleOnly> },
       { path: 'hiring/:id', element: <RoleOnly permission="hiring:manage"><CandidatePage /></RoleOnly> },
 
       // Teachers and staff.

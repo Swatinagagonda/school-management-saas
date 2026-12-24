@@ -34,7 +34,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 
@@ -46,11 +48,44 @@ public class HiringController {
     private final HiringService service;
     private final HiringLetterService letters;
     private final HiringJoinService joining;
+    private final HiringNotice notice;
+    private final HiringResumeService resumes;
 
-    public HiringController(HiringService service, HiringLetterService letters, HiringJoinService joining) {
+    public HiringController(HiringService service, HiringLetterService letters, HiringJoinService joining,
+                            HiringNotice notice, HiringResumeService resumes) {
         this.service = service;
         this.letters = letters;
         this.joining = joining;
+        this.notice = notice;
+        this.resumes = resumes;
+    }
+
+    @GetMapping("/notice")
+    @PreAuthorize("hasAuthority('hiring:manage')")
+    @Operation(summary = "The school's notice to candidates (DPDP Act), as they agree to it")
+    public HiringNotice.Notice notice() {
+        return notice.current();
+    }
+
+    @PutMapping(path = "/candidates/{id}/resume", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('hiring:manage')")
+    @Operation(summary = "Add or replace the candidate's resume: a PDF or Word file, up to 5 MB")
+    public CandidateDetail uploadResume(@PathVariable UUID id, @RequestParam("file") MultipartFile file) throws IOException {
+        return resumes.attach(id, file.getOriginalFilename(), file.getBytes());
+    }
+
+    @DeleteMapping("/candidates/{id}/resume")
+    @PreAuthorize("hasAuthority('hiring:manage')")
+    @Operation(summary = "Remove the candidate's resume")
+    public CandidateDetail removeResume(@PathVariable UUID id) {
+        return resumes.remove(id);
+    }
+
+    @GetMapping("/candidates/{id}/resume")
+    @PreAuthorize("hasAuthority('hiring:manage')")
+    @Operation(summary = "The candidate's resume: a PDF opens, a Word file downloads")
+    public ResponseEntity<byte[]> resume(@PathVariable UUID id) {
+        return HiringResumeService.send(resumes.file(id));
     }
 
     @GetMapping("/candidates/{id}/join-form")
@@ -121,12 +156,13 @@ public class HiringController {
 
     @GetMapping("/candidates")
     @PreAuthorize("hasAuthority('hiring:manage')")
-    @Operation(summary = "Candidates, newest first; by name, phone or post, and by stage")
+    @Operation(summary = "Candidates, newest first; by name, phone or post, by stage, and by where they came from")
     public PageResponse<CandidateView> list(@RequestParam(required = false) String q,
                                             @RequestParam(required = false) HiringStage stage,
+                                            @RequestParam(required = false) CandidateSource source,
                                             @RequestParam(defaultValue = "0") int page,
                                             @RequestParam(defaultValue = "25") int size) {
-        return service.list(q, stage, page, size);
+        return service.list(q, stage, source, page, size);
     }
 
     @GetMapping("/candidates/counts")

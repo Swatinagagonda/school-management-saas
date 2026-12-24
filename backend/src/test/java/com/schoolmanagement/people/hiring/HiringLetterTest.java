@@ -303,7 +303,7 @@ class HiringLetterTest {
     private String candidate(Long user, String first, String last) throws Exception {
         return body(user, post(HIRING + "/candidates").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"firstName\":\"" + first + "\",\"lastName\":\"" + last + "\",\"phone\":\"+919845000111\","
-                        + "\"appliedFor\":\"Mathematics teacher\",\"staffType\":\"TEACHING\",\"appliedOn\":\"2026-12-01\"}"), 201)
+                        + "\"appliedFor\":\"Mathematics teacher\",\"staffType\":\"TEACHING\",\"appliedOn\":\"2026-12-01\",\"consentHow\":\"IN_PERSON\"}"), 201)
                 .get("candidate").get("id").asText();
     }
 

@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
-import { conflictOr } from './hiringShared'
+import { Required } from './Required'
+import { conflictOr, probationText } from './hiringShared'
 
 /** The pay offered, a month (hiring:pay only). */
 export function PayDialog({ candidate, onClose, onSaved }: { candidate: Candidate; onClose: () => void; onSaved: (d: CandidateDetail) => void }) {
@@ -30,7 +31,7 @@ export function PayDialog({ candidate, onClose, onSaved }: { candidate: Candidat
       )}>
       <div className="space-y-3">
         {error && <Alert tone="danger">{error}</Alert>}
-        <label htmlFor={id} className="block text-sm font-medium text-ink-800">Pay a month (₹)
+        <label htmlFor={id} className="block text-sm font-medium text-ink-800">Pay a month (₹)<Required />
           <input id={id} inputMode="decimal" value={amount} placeholder="45000" onChange={(e) => setAmount(e.target.value)}
             className={cn(fieldStyles, 'mt-1')} />
         </label>
@@ -49,16 +50,19 @@ function inDays(days: number): string {
  * Issue an offer letter (owner, 2026-12-16): the proposed joining date, and a few optional lines typed for this letter
  * only; no template editor. The candidate moves to Offer sent; a new version gets a new serial.
  */
-export function OfferDialog({ candidate, onClose, onIssued }: { candidate: Candidate; onClose: () => void; onIssued: (d: CandidateDetail) => void }) {
+export function OfferDialog({ candidate, onClose, onIssued, onSetPay }: {
+  candidate: Candidate; onClose: () => void; onIssued: (d: CandidateDetail) => void; onSetPay: () => void
+}) {
   const ids = { on: useId(), to: useId(), probation: useId(), hours: useId(), note: useId() }
   const [form, setForm] = useState({ joiningOn: inDays(15), reportingTo: '', probation: '', workingHours: '', note: '' })
   const [error, setError] = useState<string | null>(null)
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }))
+  const payMissing = candidate.offeredPay == null || candidate.offeredPay === ''
   const issue = useMutation({
     mutationFn: () => issueOffer(candidate.id, {
       joiningOn: form.joiningOn,
       reportingTo: form.reportingTo.trim() || undefined,
-      probation: form.probation.trim() || undefined,
+      probation: form.probation ? probationText(Number(form.probation)) : undefined,
       workingHours: form.workingHours.trim() || undefined,
       note: form.note.trim() || undefined,
       version: candidate.version,
@@ -72,13 +76,21 @@ export function OfferDialog({ candidate, onClose, onIssued }: { candidate: Candi
       footer={(
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button disabled={!form.joiningOn} isLoading={issue.isPending} onClick={() => { setError(null); issue.mutate() }}>Issue offer letter</Button>
+          <Button disabled={!form.joiningOn || payMissing} isLoading={issue.isPending} onClick={() => { setError(null); issue.mutate() }}>Issue offer letter</Button>
         </>
       )}>
       <div className="space-y-3">
+        {payMissing && (
+          <Alert tone="warning">
+            <span className="flex flex-wrap items-center justify-between gap-2">
+              Set the offered pay first.
+              <Button size="sm" variant="secondary" onClick={onSetPay}>Set pay</Button>
+            </span>
+          </Alert>
+        )}
         {error && <Alert tone="danger">{error}</Alert>}
-        <label htmlFor={ids.on} className="block max-w-xs text-sm font-medium text-ink-800">Proposed date of joining
-          <input id={ids.on} type="date" value={form.joiningOn} min={inDays(0)} onChange={set('joiningOn')} className={cn(fieldStyles, 'mt-1')} />
+        <label htmlFor={ids.on} className="block max-w-xs text-sm font-medium text-ink-800">Proposed date of joining<Required />
+          <input id={ids.on} type="date" aria-required="true" value={form.joiningOn} min={inDays(0)} onChange={set('joiningOn')} className={cn(fieldStyles, 'mt-1')} />
         </label>
         <p className="text-xs text-ink-500">These lines are for this letter only, and each is optional.</p>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -86,7 +98,10 @@ export function OfferDialog({ candidate, onClose, onIssued }: { candidate: Candi
             <input id={ids.to} value={form.reportingTo} maxLength={150} placeholder="The Principal" onChange={set('reportingTo')} className={cn(fieldStyles, 'mt-1')} />
           </label>
           <label htmlFor={ids.probation} className="text-sm font-medium text-ink-800">Probation period
-            <input id={ids.probation} value={form.probation} maxLength={100} placeholder="Six months" onChange={set('probation')} className={cn(fieldStyles, 'mt-1')} />
+            <select id={ids.probation} value={form.probation} onChange={set('probation')} className={cn(fieldStyles, 'mt-1')}>
+              <option value="">Not stated</option>
+              {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{probationText(n)}</option>)}
+            </select>
           </label>
           <label htmlFor={ids.hours} className="text-sm font-medium text-ink-800">Working hours
             <input id={ids.hours} value={form.workingHours} maxLength={100} placeholder="8:30 am to 3:30 pm" onChange={set('workingHours')} className={cn(fieldStyles, 'mt-1')} />

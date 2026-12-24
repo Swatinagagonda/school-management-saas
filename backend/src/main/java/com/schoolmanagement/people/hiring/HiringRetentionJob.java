@@ -11,7 +11,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Nightly (owner, 2026-12-15): in every school, Rejected and Withdrawn candidates are removed with their rounds
- * 12 months after that stage; joined candidates never are. The count is logged per school, never names. Every school
+ * 12 months after that stage; joined candidates never are. Since 2026-12-16 (DPDP), open applications with no
+ * activity for 12 months go too, unless the candidate agreed to be kept on file; Selected and later never. The count is logged per school, never names. Every school
  * is included, read-only ones too: keeping personal details no longer needed is not the school's choice.
  */
 @Component
@@ -34,12 +35,12 @@ public class HiringRetentionJob {
         int total = 0;
         for (School school : schools.findAll()) {
             try {
-                total += runFor(school.getId(), false);
+                total += runFor(school.getId(), false) + runInactiveFor(school.getId(), false);
             } catch (RuntimeException failure) {
                 log.error("Hiring retention failed for school {}; it is tried again tomorrow", school.getId(), failure);
             }
         }
-        log.info("Hiring retention: removed {} rejected or withdrawn candidate(s) in all", total);
+        log.info("Hiring retention: removed {} candidate(s) in all (rejected or withdrawn, and inactive applications)", total);
     }
 
     /** One school; with {@code dryRun} it only counts. */
@@ -47,6 +48,16 @@ public class HiringRetentionJob {
         int removed = TenantContext.runAs(schoolId, () -> hiring.removeOld(clock.today(), dryRun));
         if (removed > 0) {
             log.info("Hiring retention: school {}: {} {} rejected or withdrawn candidate(s) older than {} months",
+                    schoolId, dryRun ? "would remove" : "removed", removed, HiringService.KEEP_MONTHS);
+        }
+        return removed;
+    }
+
+    /** One school's open applications with no activity for 12 months, not kept on file; with {@code dryRun} it only counts. */
+    public int runInactiveFor(Long schoolId, boolean dryRun) {
+        int removed = TenantContext.runAs(schoolId, () -> hiring.removeInactive(clock.today(), dryRun));
+        if (removed > 0) {
+            log.info("Hiring retention: school {}: {} {} application(s) with no activity for {} months",
                     schoolId, dryRun ? "would remove" : "removed", removed, HiringService.KEEP_MONTHS);
         }
         return removed;

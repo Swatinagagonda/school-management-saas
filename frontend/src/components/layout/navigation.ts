@@ -5,6 +5,7 @@ import {
   BookOpen,
   BookOpenCheck,
   BriefcaseBusiness,
+  FileQuestion,
   Building2,
   CalendarCheck2,
   CalendarClock,
@@ -184,7 +185,11 @@ export const NAV_GROUPS: NavGroup[] = [
       // Staff loans were removed on 2026-11-07 (owner), so salary is a link of its own.
       { label: 'Staff salary', to: '/payroll', icon: Banknote, permission: 'payroll:read' },
       // Staff hiring (owner, 2026-12-15): candidates, interview rounds, then letters and joining.
-      { label: 'Hiring', to: '/hiring', icon: BriefcaseBusiness, permission: 'hiring:manage' },
+      // The question bank (owner, 2026-12-16, V87) is a tab beside the candidates.
+      tabbed('Hiring', BriefcaseBusiness, [
+        { label: 'Candidates', to: '/hiring', icon: BriefcaseBusiness, permission: 'hiring:manage' },
+        { label: 'Question bank', to: '/hiring/questions', icon: FileQuestion, permission: 'hiring:manage' },
+      ]),
     ],
   },
   {

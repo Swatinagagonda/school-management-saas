@@ -48,8 +48,9 @@ const BEFORE: ({ label: string; to: string } & Rule)[] = [
   { label: 'Receipts', to: '/fees/receipts', permission: 'invoice:read' },
   { label: 'Daily collection', to: '/fees/daily', permission: 'invoice:read' },
   { label: 'Staff salary', to: '/payroll', permission: 'payroll:read' },
-  // Staff hiring (owner, 2026-12-15).
-  { label: 'Hiring', to: '/hiring', permission: 'hiring:manage' },
+  // Staff hiring (owner, 2026-12-15); the question bank a tab beside it (2026-12-16, V87).
+  { label: 'Candidates', to: '/hiring', permission: 'hiring:manage' },
+  { label: 'Question bank', to: '/hiring/questions', permission: 'hiring:manage' },
   { label: 'Fee setup', to: '/fees/setup', permission: 'invoice:read' },
   { label: 'Fees overdue', to: '/fees/defaulters', permission: 'report:financial' },
   { label: 'Income & expenses', to: '/finance', permission: 'report:financial' },
