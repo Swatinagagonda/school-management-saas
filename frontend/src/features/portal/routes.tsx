@@ -25,6 +25,7 @@ const InboxPage = page(() => import('@/features/notifications/InboxPage'), 'Inbo
 const ChildLeavePage = page(() => import('./ChildLeavePage'), 'ChildLeavePage')
 const StudyHelperPage = page(() => import('@/features/ai/StudyHelperPage'), 'StudyHelperPage')
 const PortalLeavePage = page(() => import('./PortalLeavePage'), 'PortalLeavePage')
+const ProgressPage = page(() => import('./ProgressPage'), 'ProgressPage')
 
 /** The pages every subject has: a parent's child, or the student themselves. */
 const subjectPages: RouteObject[] = [
@@ -32,6 +33,8 @@ const subjectPages: RouteObject[] = [
   { path: 'attendance', element: <AttendancePage /> },
   { path: 'results', element: <ResultsListPage /> },
   { path: 'results/:examId', element: <ResultDetailPage /> },
+  // This year's own attendance and marks, exam by exam and subject by subject (owner, 2026-12-16, step P5).
+  { path: 'progress', element: <ProgressPage /> },
   { path: 'timetable', element: <PortalTimetablePage /> },
   { path: 'homework', element: <PortalHomeworkPage /> },
 ]

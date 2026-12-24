@@ -61,6 +61,9 @@ const EnquiriesPage = page(() => import('@/features/enquiries/EnquiriesPage'), '
 const CertificatesIssuePage = page(() => import('@/features/certificates/CertificatesIssuePage'), 'CertificatesIssuePage')
 const CertificatesHistoryPage = page(() => import('@/features/certificates/CertificatesHistoryPage'), 'CertificatesHistoryPage')
 const HiringPage = page(() => import('@/features/hiring/HiringPage'), 'HiringPage')
+const StudentPerformancePage = page(() => import('@/features/performance/StudentPerformancePage'), 'StudentPerformancePage')
+const SectionPerformancePage = page(() => import('@/features/performance/SectionPerformancePage'), 'SectionPerformancePage')
+const SubjectPerformancePage = page(() => import('@/features/performance/SubjectPerformancePage'), 'SubjectPerformancePage')
 const CandidatePage = page(() => import('@/features/hiring/CandidatePage'), 'CandidatePage')
 const QuestionBankPage = page(() => import('@/features/hiring/QuestionBankPage'), 'QuestionBankPage')
 const ApplyPosterPage = page(() => import('@/features/hiring/ApplyPosterPage'), 'ApplyPosterPage')
@@ -317,6 +320,9 @@ export const router = createBrowserRouter([
       { path: 'students/:id/edit', element: <RoleOnly permission="student:update"><StudentFormPage /></RoleOnly> },
       { path: 'students/:id/guardians/new', element: <RoleOnly permission="student:update"><AddGuardianPage /></RoleOnly> },
       { path: 'enquiries', element: <RoleOnly permission="enquiry:read"><EnquiriesPage /></RoleOnly> },
+      { path: 'performance', element: <RoleOnly permission="performance:read"><StudentPerformancePage /></RoleOnly> },
+      { path: 'performance/sections/:id', element: <RoleOnly permission="performance:read"><SectionPerformancePage /></RoleOnly> },
+      { path: 'performance/sections/:sectionId/subjects/:subjectId', element: <RoleOnly permission="performance:read"><SubjectPerformancePage /></RoleOnly> },
       { path: 'certificates', element: <RoleOnly permission="certificate:issue"><CertificatesIssuePage /></RoleOnly> },
       { path: 'certificates/history', element: <RoleOnly permission="certificate:read"><CertificatesHistoryPage /></RoleOnly> },
       // Staff hiring (owner, 2026-12-15, step H1).

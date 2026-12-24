@@ -10,6 +10,7 @@ import {
   CalendarCheck2,
   CalendarClock,
   CalendarDays,
+  ChartNoAxesColumn,
   CalendarOff,
   CalendarPlus,
   CalendarRange,
@@ -160,6 +161,8 @@ export const NAV_GROUPS: NavGroup[] = [
         { label: 'Past students', to: '/students/former', icon: UserMinus, permission: 'student:read' },
       ]),
       { label: 'Enquiries', to: '/enquiries', icon: Inbox, permission: 'enquiry:read' },
+      // Attendance and published results by class, as facts (owner, 2026-12-16).
+      { label: 'Student performance', to: '/performance', icon: ChartNoAxesColumn, permission: 'performance:read' },
       tabbed('Attendance', ClipboardCheck, [
         { label: 'Attendance', to: '/attendance', icon: ClipboardCheck, permission: 'attendance:read' },
         { label: 'Monthly attendance', to: '/attendance/register', icon: CalendarDays, permission: 'attendance:read' },

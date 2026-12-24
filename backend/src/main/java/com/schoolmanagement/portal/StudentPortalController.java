@@ -76,6 +76,12 @@ public class StudentPortalController {
         return ResponseEntity.ok(portal.myResults());
     }
 
+    @GetMapping("/progress")
+    @Operation(summary = "My progress this year: attendance and my own marks subject by subject; no rank, no class average")
+    public ResponseEntity<com.schoolmanagement.portal.dto.PortalProgress> progress() {
+        return ResponseEntity.ok(portal.myProgress());
+    }
+
     @GetMapping("/results/{examId}")
     @Operation(summary = "My result in one published exam")
     public ResponseEntity<StudentResultResponse> result(@PathVariable UUID examId) {
