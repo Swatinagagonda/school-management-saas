@@ -31,7 +31,7 @@ public class IdCardStyle extends TenantAware {
     @Column(name = "options", nullable = false, columnDefinition = "jsonb")
     private String options;
 
-    /** A draft saved while editing (V80, owner 2026-12-12): never printed; null when there is none. */
+    /** A draft saved while editing (V93, first V80; owner 2026-12-12): never printed; null when there is none. */
     @Column(name = "draft_name", length = 60)
     private String draftName;
 

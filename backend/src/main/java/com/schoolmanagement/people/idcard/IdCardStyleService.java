@@ -35,7 +35,7 @@ public class IdCardStyleService {
         }
     }
 
-    /** A style's draft (V80, owner 2026-12-12): saved while editing, never printed. */
+    /** A style's draft (V93, first V80; owner 2026-12-12): saved while editing, never printed. */
     public record Draft(String name, IdCardStyleOptions options, Instant savedAt) {
     }
 

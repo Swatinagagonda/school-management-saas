@@ -223,7 +223,7 @@ export interface IdCardStyle {
   name: string
   options: IdCardStyleOptions
   changedAt?: string | null
-  /** Changes saved as a draft (V80, owner 2026-12-12): never printed until saved. */
+  /** Changes saved as a draft (V93, first V80; owner 2026-12-12): never printed until saved. */
   draft?: { name: string; options: IdCardStyleOptions; savedAt: string } | null
 }
 
