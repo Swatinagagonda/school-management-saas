@@ -14,7 +14,7 @@ vi.mock('@/api/endpoints/hiring', async (original) => ({
   updateCandidate: vi.fn(), changeStage: vi.fn(), deleteCandidate: vi.fn(), addRound: vi.fn(), updateRound: vi.fn(),
   deleteRound: vi.fn(), setOfferedPay: vi.fn(), issueOffer: vi.fn(), fetchLetterPdf: vi.fn(), fetchJoinForm: vi.fn(),
   joinCandidate: vi.fn(), issueJoiningLetter: vi.fn(), fetchHiringNotice: vi.fn(), uploadResume: vi.fn(), removeResume: vi.fn(),
-  fetchResume: vi.fn(),
+  fetchResume: vi.fn(), fetchQuestionPapers: vi.fn(),
 }))
 const perms = new Set(['hiring:manage', 'hiring:pay'])
 vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ can: (p: string) => perms.has(p), user: { schoolName: 'Greenfield School' } }) }))
@@ -148,6 +148,41 @@ describe('Hiring', () => {
     expect(screen.getByText('4 years')).toBeInTheDocument()
     expect(screen.getByText('16 Dec 2026, signed on paper')).toBeInTheDocument()
     expect(screen.getByText('No')).toBeInTheDocument()
+  })
+
+  it('marks candidates from the apply link and filters to them', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchCandidates).mockResolvedValue({
+      content: [candidate({ source: 'APPLY_LINK' }), candidate({ id: 'c2', fullName: 'Ravi Kumar', source: 'OFFICE' })],
+      page: 0, size: 20, totalElements: 2, totalPages: 1, first: true, last: true,
+    } as never)
+    vi.mocked(api.fetchStageCounts).mockResolvedValue({
+      byStage: { APPLIED: 2, SHORTLISTED: 0, INTERVIEW: 0, SELECTED: 0, OFFER_SENT: 0, JOINED: 0, REJECTED: 0, WITHDRAWN: 0 },
+      open: 2, removingSoon: 0, fromApplyLink: 1,
+    })
+    show('/hiring')
+    expect(await screen.findByText('Meena Rao')).toBeInTheDocument()
+    expect(screen.getAllByText('Apply link', { selector: 'span' })).toHaveLength(1)
+    const filter = await screen.findByRole('button', { name: /From apply link \(1\)/ })
+    expect(filter).toHaveAttribute('aria-pressed', 'false')
+    await user.click(filter)
+    expect(filter).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(api.fetchCandidates).toHaveBeenLastCalledWith(expect.objectContaining({ source: 'APPLY_LINK' })))
+  })
+
+  it("opens the question papers for the candidate's post from their page", async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchCandidate).mockResolvedValue(detail())
+    vi.mocked(api.fetchQuestionPapers).mockResolvedValue([{
+      id: 'p1', post: 'Mathematics teacher', title: 'Written test, Set A', fileName: 'set a.pdf', contentType: 'application/pdf',
+      size: 2048, uploadedAt: '2026-12-17T05:00:00Z', version: 0,
+    }])
+    show('/hiring/c1')
+    await user.click(await screen.findByRole('button', { name: 'Question papers' }))
+    const dialog = screen.getByRole('dialog', { name: 'Question papers' })
+    expect(await within(dialog).findByText('Written test, Set A')).toBeInTheDocument()
+    expect(api.fetchQuestionPapers).toHaveBeenCalledWith('Mathematics teacher')
+    expect(within(dialog).queryByRole('button', { name: /Remove/ })).toBeNull()
   })
 
   it('warns the hiring manager about applications removed within 30 days', async () => {

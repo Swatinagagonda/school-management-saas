@@ -10,6 +10,11 @@ import { QuestionBankPage } from './QuestionBankPage'
 vi.mock('@/api/endpoints/hiring', async (original) => ({
   ...(await original<typeof import('@/api/endpoints/hiring')>()),
   fetchQuestionPosts: vi.fn(), fetchQuestions: vi.fn(), addQuestion: vi.fn(), updateQuestion: vi.fn(), deleteQuestion: vi.fn(),
+  fetchQuestionPapers: vi.fn(), uploadQuestionPaper: vi.fn(), deleteQuestionPaper: vi.fn(), fetchQuestionPaperFile: vi.fn(),
+}))
+vi.mock('@/lib/printPdf', () => ({ printPdf: vi.fn() }))
+vi.mock('@/api/endpoints/reports', async (original) => ({
+  ...(await original<typeof import('@/api/endpoints/reports')>()), saveBlob: vi.fn(),
 }))
 const confirmed = vi.fn(() => Promise.resolve(true))
 vi.mock('@/components/ui/ConfirmProvider', () => ({ useConfirm: () => confirmed }))
@@ -37,6 +42,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(api.fetchQuestionPosts).mockResolvedValue([{ post: 'Clerk', questions: 1 }, { post: 'Librarian', questions: 0 }])
   vi.mocked(api.fetchQuestions).mockResolvedValue([question(), question({ id: 'q2', question: 'Type a letter.', marks: '2.50', answerKey: null })])
+  vi.mocked(api.fetchQuestionPapers).mockResolvedValue([])
 })
 
 describe('QuestionBankPage', () => {
@@ -99,5 +105,37 @@ describe('QuestionBankPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Remove question 2' }))
     expect(confirmed).toHaveBeenCalled()
     await waitFor(() => expect(api.deleteQuestion).toHaveBeenCalledWith('q2', 0))
+  })
+
+  it('uploads a question paper for the post, checking the file first, and lists it with download, print and remove', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    const paper: api.QuestionPaper = {
+      id: 'p1', post: 'Clerk', title: 'Written test, Set A', fileName: 'set a.pdf', contentType: 'application/pdf',
+      size: 820_000, uploadedAt: '2026-12-17T05:00:00Z', version: 0,
+    }
+    vi.mocked(api.uploadQuestionPaper).mockResolvedValue(paper)
+    show()
+    await pick(user, 'Clerk')
+    expect(await screen.findByText('No question papers for Clerk yet.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Upload paper' }))
+    const dialog = screen.getByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Title'), 'Written test, Set A')
+    await user.upload(within(dialog).getByLabelText('File'), new File(['x'], 'old.doc', { type: 'application/msword' }))
+    expect(within(dialog).getByText('Choose a PDF, a Word file (.docx), or a JPG or PNG photo.')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Upload' })).toBeDisabled()
+    const file = new File(['%PDF-1.4'], 'set a.pdf', { type: 'application/pdf' })
+    await user.upload(within(dialog).getByLabelText('File'), file)
+    vi.mocked(api.fetchQuestionPapers).mockResolvedValue([paper, { ...paper, id: 'p2', title: 'Set B', fileName: 'set b.docx',
+      contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }])
+    await user.click(within(dialog).getByRole('button', { name: 'Upload' }))
+    await waitFor(() => expect(api.uploadQuestionPaper).toHaveBeenCalledWith('Clerk', 'Written test, Set A', file))
+    expect(await screen.findByText('Written test, Set A')).toBeInTheDocument()
+    expect(screen.getByText('set a.pdf · 801 KB')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Print Written test, Set A' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Print Set B' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Download Set B' })).toBeInTheDocument()
+    vi.mocked(api.deleteQuestionPaper).mockResolvedValue()
+    await user.click(screen.getByRole('button', { name: 'Remove Set B' }))
+    await waitFor(() => expect(api.deleteQuestionPaper).toHaveBeenCalledWith('p2', 0))
   })
 })
