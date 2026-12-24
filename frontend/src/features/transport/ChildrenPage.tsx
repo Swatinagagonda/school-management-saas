@@ -13,7 +13,7 @@ import { errorText } from '@/features/students/useStudentPdfs'
 import { cn } from '@/lib/cn'
 
 /**
- * Transport › Children (owner, 2026-12-24, step T1): every class at once (the first choice), or one class; search
+ * Transport › Children's stops (owner, 2026-12-24, step T1; renamed from Children the same day): every class at once (the first choice), or one class; search
  * by name or admission number; then each child's route and stop, saved as soon as the stop is chosen. "Not on the
  * bus" takes a child off.
  */
@@ -35,7 +35,7 @@ export function ChildrenPage() {
 
   return (
     <PageContainer>
-      <PageHeader title="Children" description="Which route and stop each child uses." />
+      <PageHeader title="Children's stops" description="Which route and stop each child uses." />
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <label htmlFor={id} className="block w-full max-w-xs text-sm font-medium text-ink-800">Class
           <select id={id} value={sectionId} onChange={(e) => setSectionId(e.target.value)} className={cn(fieldStyles, 'mt-1')}>
