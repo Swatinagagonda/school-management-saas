@@ -54,6 +54,8 @@ const BEFORE: ({ label: string; to: string } & Rule)[] = [
   { label: 'Buses', to: '/transport', permission: 'transport:manage' },
   { label: 'Routes', to: '/transport/routes', permission: 'transport:manage' },
   { label: 'Children', to: '/transport/students', permission: 'transport:manage' },
+  // A bus driver's own trips (owner, 2026-12-24, step T2, V92).
+  { label: 'My trips', to: '/drive', permission: 'transport:drive' },
   { label: 'Fee setup', to: '/fees/setup', permission: 'invoice:read' },
   { label: 'Fees overdue', to: '/fees/defaulters', permission: 'report:financial' },
   { label: 'Income & expenses', to: '/finance', permission: 'report:financial' },
@@ -120,8 +122,8 @@ describe('The shorter menu loses nothing', () => {
     }
   }
 
-  it('is shorter: 38 menu links became 19, and the admin sees 18 (20 with Homework, 2026-11-06; the admin has none; 21 and 19 with Help, 2026-11-07; 22 and 20 with AI, 2026-11-28; 23 and 21 with ID cards, 2026-11-30; 24 with Admin access, which only the principal sees; 25 and 22 with Certificates, 2026-12-13; 26 and 23 with Hiring, 2026-12-15; 27 and 24 with Transport, 2026-12-24)', () => {
-    expect(NAV_GROUPS.flatMap((g) => g.items)).toHaveLength(27)
+  it('is shorter: 38 menu links became 19, and the admin sees 18 (20 with Homework, 2026-11-06; the admin has none; 21 and 19 with Help, 2026-11-07; 22 and 20 with AI, 2026-11-28; 23 and 21 with ID cards, 2026-11-30; 24 with Admin access, which only the principal sees; 25 and 22 with Certificates, 2026-12-13; 26 and 23 with Hiring, 2026-12-15; 27 and 24 with Transport, 2026-12-24; 28 with My trips, which only a driver sees)', () => {
+    expect(NAV_GROUPS.flatMap((g) => g.items)).toHaveLength(28)
     const admin = (p: string) => ROLES.SCHOOL_ADMIN!.includes(p)
     expect(visibleGroups(admin, false).flatMap((g) => g.items)).toHaveLength(24)
   })

@@ -306,7 +306,9 @@ class RoleBoundaryTest {
                     // A whole section's ID cards (V37).
                     "id_card:bulk",
                     // Checking a staff ID card's QR code on the verify page (V42).
-                    "staff_card:verify"));
+                    "staff_card:verify"),
+            // Bus tracking, step T2 (owner, 2026-12-24, V92): the driver's own trips, and the notice board. Nothing else.
+            "DRIVER", Set.of("transport:drive", "notice:read"));
 
     @Test
     @DisplayName("every permission is decided for every system role")
