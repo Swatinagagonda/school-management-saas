@@ -96,10 +96,24 @@ public class DriveService {
 
     private final JdbcTemplate jdbc;
     private final CurrentUser currentUser;
+    private final TransportRouteRepository routeRecords;
+    private final RouteStopRepository stopRecords;
 
-    public DriveService(JdbcTemplate jdbc, CurrentUser currentUser) {
+    public DriveService(JdbcTemplate jdbc, CurrentUser currentUser, TransportRouteRepository routeRecords,
+                        RouteStopRepository stopRecords) {
         this.jdbc = jdbc;
         this.currentUser = currentUser;
+        this.routeRecords = routeRecords;
+        this.stopRecords = stopRecords;
+    }
+
+    /**
+     * A stop's time, read through its own record: times are written through the records (Hibernate, with the app's
+     * jdbc time zone), so they are read the same way, never straight from the column.
+     */
+    private LocalTime stopTime(UUID stop, Direction direction) {
+        RouteStop s = stopRecords.findByUuid(stop).orElseThrow();
+        return direction == Direction.MORNING ? s.getMorningTime() : s.getEveningTime();
     }
 
     // =====================================================================
@@ -127,8 +141,10 @@ public class DriveService {
                     }
                     UUID route = rs.getObject("route_uuid", UUID.class);
                     if (route != null) {
-                        routes.add(new RouteChoice(route, rs.getString("name"), time(rs.getTime("morning_start")),
-                                time(rs.getTime("evening_start")), rs.getInt("stops"), rs.getInt("children")));
+                        // Times through the route's own record, as the office saved them.
+                        TransportRoute r = routeRecords.findByUuid(route).orElseThrow();
+                        routes.add(new RouteChoice(route, rs.getString("name"), r.getMorningStart(), r.getEveningStart(),
+                                rs.getInt("stops"), rs.getInt("children")));
                     }
                 }, me);
         UUID running = jdbc.query("SELECT uuid FROM transport_trips WHERE driver_id = ? AND ended_at IS NULL ORDER BY started_at DESC LIMIT 1",
@@ -298,13 +314,12 @@ public class DriveService {
     private TripView view(Trip t) {
         record StopRow(long id, UUID uuid, int position, String name, BigDecimal lat, BigDecimal lng, LocalTime time) {
         }
-        String timeColumn = t.direction() == Direction.MORNING ? "morning_time" : "evening_time";
         List<StopRow> stops = new ArrayList<>(jdbc.query(
-                "SELECT id, uuid, position, name, latitude, longitude, " + timeColumn + " AS t FROM transport_stops"
+                "SELECT id, uuid, position, name, latitude, longitude FROM transport_stops"
                         + " WHERE route_id = ? ORDER BY position",
                 (rs, n) -> new StopRow(rs.getLong("id"), rs.getObject("uuid", UUID.class), rs.getInt("position"),
                         rs.getString("name"), rs.getBigDecimal("latitude"), rs.getBigDecimal("longitude"),
-                        time(rs.getTime("t"))), t.routeId()));
+                        stopTime(rs.getObject("uuid", UUID.class), t.direction())), t.routeId()));
         if (t.direction() == Direction.EVENING) {
             java.util.Collections.reverse(stops);  // from school, the last stop first
         }
@@ -368,9 +383,6 @@ public class DriveService {
         return t == null ? null : t.toInstant();
     }
 
-    private static LocalTime time(java.sql.Time t) {
-        return t == null ? null : t.toLocalTime();
-    }
 
     /** Used by the jobs: how long a trip may go with no point before it ends by itself. */
     static Instant silentSince(Instant now) {
