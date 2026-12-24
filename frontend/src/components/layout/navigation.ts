@@ -7,6 +7,7 @@ import {
   BookOpenCheck,
   BriefcaseBusiness,
   MapPinned,
+  Radio,
   Building2,
   CalendarCheck2,
   CalendarClock,
@@ -209,6 +210,9 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: Bus,
     items: [
       tabbed('Transport', Bus, [
+        // Step T5 (owner, 2026-12-24): the live view first, then the trips of the last 90 days.
+        { label: 'Live', to: '/transport/live', icon: Radio, permission: 'transport:manage' },
+        { label: 'Trips', to: '/transport/trips', icon: History, permission: 'transport:manage' },
         { label: 'Buses', to: '/transport', icon: Bus, permission: 'transport:manage' },
         { label: 'Routes', to: '/transport/routes', icon: MapPinned, permission: 'transport:manage' },
         { label: 'Children', to: '/transport/students', icon: Users, permission: 'transport:manage' },

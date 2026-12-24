@@ -67,6 +67,9 @@ const RoutesPage = page(() => import('@/features/transport/RoutesPage'), 'Routes
 const RouteEditorPage = page(() => import('@/features/transport/RouteEditorPage'), 'RouteEditorPage')
 const TransportChildrenPage = page(() => import('@/features/transport/ChildrenPage'), 'ChildrenPage')
 const DrivePage = page(() => import('@/features/transport/DrivePage'), 'DrivePage')
+const LivePage = page(() => import('@/features/transport/LivePage'), 'LivePage')
+const TripsPage = page(() => import('@/features/transport/TripsPage'), 'TripsPage')
+const TripDetailPage = page(() => import('@/features/transport/TripDetailPage'), 'TripDetailPage')
 const AdmissionFormPrintPage = page(() => import('@/features/students/print/AdmissionFormPrintPage'), 'AdmissionFormPrintPage')
 
 const StaffListPage = page(() => import('@/features/staff/StaffListPage'), 'StaffListPage')
@@ -318,6 +321,10 @@ export const router = createBrowserRouter([
       { path: 'transport/routes', element: <RoleOnly permission="transport:manage"><RoutesPage /></RoleOnly> },
       { path: 'transport/routes/:id', element: <RoleOnly permission="transport:manage"><RouteEditorPage /></RoleOnly> },
       { path: 'transport/students', element: <RoleOnly permission="transport:manage"><TransportChildrenPage /></RoleOnly> },
+      // Step T5 (owner, 2026-12-24): the live view, the trips and one trip's replay.
+      { path: 'transport/live', element: <RoleOnly permission="transport:manage"><LivePage /></RoleOnly> },
+      { path: 'transport/trips', element: <RoleOnly permission="transport:manage"><TripsPage /></RoleOnly> },
+      { path: 'transport/trips/:id', element: <RoleOnly permission="transport:manage"><TripDetailPage /></RoleOnly> },
       // The driver's own trips (owner, 2026-12-24, step T2).
       { path: 'drive', element: <RoleOnly permission="transport:drive"><DrivePage /></RoleOnly> },
 

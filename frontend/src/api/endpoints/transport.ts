@@ -152,3 +152,46 @@ export async function assignStop(studentId: string, routeId: string, stopId: str
 export async function removeFromBus(studentId: string): Promise<void> {
   await apiClient.delete(`${BASE}/students/${encodeURIComponent(studentId)}`)
 }
+
+// ── The office's live view, trips and replay (owner, 2026-12-24, step T5) ──
+
+export interface LiveWarnings { lateMinutes?: number | null; notMoving: boolean; noSignal: boolean }
+
+export interface LiveBus {
+  tripId: string; busNumber: string; routeName: string; direction: 'MORNING' | 'EVENING'; driverName: string
+  startedAt: string; lastSeenAt?: string | null; latitude?: number | string | null; longitude?: number | string | null
+  nextStop?: string | null; boarded: number; children: number; warnings: LiveWarnings
+}
+
+export interface TripRow {
+  tripId: string; day: string; busNumber: string; routeName: string; direction: 'MORNING' | 'EVENING'; driverName: string
+  startedAt: string; endedAt?: string | null; endReason?: 'ENDED' | 'NO_SIGNAL' | null; boarded: number; dropped: number; children: number
+}
+
+export interface TripDetail {
+  trip: TripRow
+  stops: { name: string; planned?: string | null; reachedAt?: string | null }[]
+  children: { name: string; stopName?: string | null; boardedAt?: string | null; droppedAt?: string | null }[]
+  replayKept: boolean
+  path: { latitude: number | string; longitude: number | string; at: string }[]
+}
+
+export async function fetchLiveBuses(): Promise<LiveBus[]> {
+  const { data } = await apiClient.get<LiveBus[]>(`${BASE}/live`)
+  return data
+}
+
+export async function fetchTrips(f: { from?: string; to?: string; busId?: string; routeId?: string }): Promise<TripRow[]> {
+  const params: Record<string, string> = {}
+  if (f.from) params.from = f.from
+  if (f.to) params.to = f.to
+  if (f.busId) params.busId = f.busId
+  if (f.routeId) params.routeId = f.routeId
+  const { data } = await apiClient.get<TripRow[]>(`${BASE}/trips`, { params })
+  return data
+}
+
+export async function fetchTripDetail(id: string): Promise<TripDetail> {
+  const { data } = await apiClient.get<TripDetail>(`${BASE}/trips/${encodeURIComponent(id)}`)
+  return data
+}
