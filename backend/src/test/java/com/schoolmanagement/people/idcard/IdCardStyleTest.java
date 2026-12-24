@@ -268,7 +268,7 @@ class IdCardStyleTest {
     }
 
     // =====================================================================
-    // Drafts (owner, 2026-12-12, V80: "after editing keep draft option")
+    // Drafts (owner, 2026-12-12, V93, first V80: "after editing keep draft option")
     // =====================================================================
 
     @Test
