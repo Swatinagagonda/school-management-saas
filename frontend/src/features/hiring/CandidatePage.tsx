@@ -27,6 +27,7 @@ import { RoundMessageDialog } from './RoundMessageDialog'
 import { JoiningLetterDialog } from './JoiningLetterDialog'
 import { LetterPreview } from './LetterPreview'
 import { OfferDialog, PayDialog } from './OfferDialogs'
+import { PapersForPostDialog } from './QuestionPapers'
 import { StageBadge } from './StageBadge'
 
 const RESULTS: RoundResult[] = ['PASSED', 'FAILED', 'ON_HOLD']
@@ -49,6 +50,7 @@ export function CandidatePage() {
   const [next, setNext] = useState<HiringStage | ''>('')
   const [paying, setPaying] = useState(false)
   const [offering, setOffering] = useState(false)
+  const [papers, setPapers] = useState(false)
   const [preview, setPreview] = useState<LetterFile | null>(null)
   const [joining, setJoining] = useState(false)
   const [joiningLetter, setJoiningLetter] = useState(false)
@@ -152,6 +154,7 @@ export function CandidatePage() {
                   <Link to={`/staff/${c.staffId}`} className="font-medium text-brand-700 hover:underline">{c.staffNumber ?? 'Open'}</Link>
                 </Row>
               )}
+              <Row label="Came from">{c.source === 'APPLY_LINK' ? 'The apply link (they applied themselves)' : 'Added by the school'}</Row>
               <Row label="Phone">{c.phone}</Row>
               {c.email && <Row label="Email">{c.email}</Row>}
               <Row label="Staff type">{STAFF_TYPES.find((t) => t.value === c.staffType)?.label ?? c.staffType}</Row>
@@ -233,9 +236,16 @@ export function CandidatePage() {
         <div className="space-y-6">
         <Card>
           <CardHeader title="Interview rounds" description="A simple record of each round: who interviewed, when, and how it went."
-            action={open ? (
-              <Button size="sm" leftIcon={<Plus className="size-4" aria-hidden="true" />} onClick={() => { setError(null); setRound('new') }}>Add round</Button>
-            ) : undefined} />
+            action={(
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" leftIcon={<FileText className="size-4" aria-hidden="true" />} onClick={() => setPapers(true)}>
+                  Question papers
+                </Button>
+                {open && (
+                  <Button size="sm" leftIcon={<Plus className="size-4" aria-hidden="true" />} onClick={() => { setError(null); setRound('new') }}>Add round</Button>
+                )}
+              </div>
+            )} />
           <CardBody>
             {detail.data.rounds.length === 0 && <p className="text-sm text-ink-600">No rounds yet.</p>}
             <ul className="divide-y divide-ink-100" aria-label="Rounds">
@@ -314,6 +324,7 @@ export function CandidatePage() {
           onIssued={(fresh) => { setOffering(false); show(fresh) }} />
       )}
       <LetterPreview file={preview} onClose={() => setPreview(null)} />
+      {papers && <PapersForPostDialog post={c.appliedFor} onClose={() => setPapers(false)} />}
       {joiningLetter && c.staffId && (
         <JoiningLetterDialog staffId={c.staffId} name={c.fullName} onClose={() => setJoiningLetter(false)}
           onIssued={() => { setJoiningLetter(false); void detail.refetch() }} />

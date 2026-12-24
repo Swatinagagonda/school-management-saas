@@ -35,12 +35,16 @@ public interface CandidateRepository extends JpaRepository<Candidate, Long> {
     @Query("""
             SELECT c FROM Candidate c
              WHERE c.stage IN :stages
+               AND c.source IN :sources
                AND (LOWER(CONCAT(c.firstName, ' ', c.lastName)) LIKE :text
                     OR c.phone LIKE :text OR LOWER(c.appliedFor) LIKE :text)
              ORDER BY c.appliedOn DESC, c.id DESC
             """)
     Page<Candidate> search(@Param("text") String text, @Param("stages") Collection<HiringStage> stages,
-                           Pageable pageable);
+                           @Param("sources") Collection<CandidateSource> sources, Pageable pageable);
+
+    /** How many came through the apply link (A3). */
+    long countBySource(CandidateSource source);
 
     @Query("SELECT c.stage, COUNT(c) FROM Candidate c GROUP BY c.stage")
     List<Object[]> countByStage();

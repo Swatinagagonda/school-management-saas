@@ -156,12 +156,13 @@ public class HiringController {
 
     @GetMapping("/candidates")
     @PreAuthorize("hasAuthority('hiring:manage')")
-    @Operation(summary = "Candidates, newest first; by name, phone or post, and by stage")
+    @Operation(summary = "Candidates, newest first; by name, phone or post, by stage, and by where they came from")
     public PageResponse<CandidateView> list(@RequestParam(required = false) String q,
                                             @RequestParam(required = false) HiringStage stage,
+                                            @RequestParam(required = false) CandidateSource source,
                                             @RequestParam(defaultValue = "0") int page,
                                             @RequestParam(defaultValue = "25") int size) {
-        return service.list(q, stage, page, size);
+        return service.list(q, stage, source, page, size);
     }
 
     @GetMapping("/candidates/counts")

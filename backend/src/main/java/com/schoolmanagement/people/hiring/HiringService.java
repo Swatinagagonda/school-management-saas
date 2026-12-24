@@ -150,7 +150,9 @@ public class HiringService {
      * {@code removingSoon}: open applications that the 12-month rule for inactive applications removes within
      * {@value #WARN_DAYS} days, unless something happens to them first.
      */
-    public record Counts(Map<HiringStage, Long> byStage, long open, long removingSoon) {
+    public record Counts(Map<HiringStage, Long> byStage, long open, long removingSoon,
+                         /** A3: how many came through the apply link, in every stage. */
+                         long fromApplyLink) {
     }
 
     /** How far ahead the hiring manager is warned (owner, 2026-12-16). */
@@ -186,9 +188,16 @@ public class HiringService {
 
     @Transactional(readOnly = true)
     public PageResponse<CandidateView> list(String search, HiringStage stage, int page, int size) {
+        return list(search, stage, null, page, size);
+    }
+
+    /** As above, and only those from one source when given (A3: "From apply link"). */
+    @Transactional(readOnly = true)
+    public PageResponse<CandidateView> list(String search, HiringStage stage, CandidateSource source, int page, int size) {
         String text = search == null || search.isBlank() ? "%" : "%" + search.strip().toLowerCase(Locale.ROOT) + "%";
         Set<HiringStage> stages = stage == null ? EnumSet.allOf(HiringStage.class) : EnumSet.of(stage);
-        return PageResponse.from(candidates.search(text, stages,
+        Set<CandidateSource> sources = source == null ? EnumSet.allOf(CandidateSource.class) : EnumSet.of(source);
+        return PageResponse.from(candidates.search(text, stages, sources,
                 PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 100))), this::view);
     }
 
@@ -203,7 +212,7 @@ public class HiringService {
         }
         long open = byStage.entrySet().stream().filter(e -> e.getKey().isOpen()).mapToLong(Map.Entry::getValue).sum();
         long soon = candidates.staleOpen(inactiveSince(clock.today().plusDays(WARN_DAYS))).size();
-        return new Counts(byStage, open, soon);
+        return new Counts(byStage, open, soon, candidates.countBySource(CandidateSource.APPLY_LINK));
     }
 
     @Transactional(readOnly = true)

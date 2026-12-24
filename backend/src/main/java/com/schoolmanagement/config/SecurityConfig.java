@@ -75,6 +75,10 @@ public class SecurityConfig {
             // The landing page's book-a-demo form. Rate limited per address,
             // validated, and it answers with a fixed thank-you.
             "/api/v1/public/demo-requests",
+            // A school's apply link for job candidates (2026-12-16): the link's
+            // code is the key; rate limited, a spam trap, and it shows only the
+            // school, its open posts and its notice.
+            "/api/v1/public/apply/**",
             "/actuator/health", "/actuator/health/**"};
 
     /** API documentation, public only where it is enabled at all. */

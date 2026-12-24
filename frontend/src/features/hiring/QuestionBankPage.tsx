@@ -13,6 +13,7 @@ import { fieldStyles } from '@/components/ui/fieldStyles'
 import { cn } from '@/lib/cn'
 import { conflictOr, QUESTION_CONFLICT } from './hiringShared'
 import { QuestionDialog } from './QuestionDialog'
+import { QuestionPapersCard } from './QuestionPapers'
 
 const NEW_POST = '__new__'
 
@@ -68,6 +69,8 @@ export function QuestionBankPage() {
       </div>
 
       {error && <div className="mb-4"><Alert tone="danger">{error}</Alert></div>}
+
+      {post && <QuestionPapersCard post={post} />}
 
       <Card>
         {!post ? (
