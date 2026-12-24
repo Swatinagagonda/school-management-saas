@@ -97,6 +97,9 @@ public enum AdminFeature {
             "school:configure", "academics:manage", "user:manage", "user:read"),
     ID_CARDS(Group.SCHOOL, "ID cards", "Print and design the ID cards.",
             "id_card:bulk", "id_card:design"),
+    /** Owner, 2026-12-24 (V91): bus tracking; off for every admin until the principal turns it on. */
+    TRANSPORT(Group.SCHOOL, "Transport", "Buses, routes, stops and which stop each child uses.",
+            "transport:manage"),
     AI(Group.SCHOOL, "AI", "Switch AI on or off, save the school's key and set the limit.",
             "ai:configure");
 
@@ -158,7 +161,7 @@ public enum AdminFeature {
      * Switches a school's first admin does not get with everything else (owner: certificates 2026-12-13, hiring
      * 2026-12-15): off for every admin until the principal turns them on.
      */
-    public static final Set<AdminFeature> PRINCIPAL_TURNS_ON = Set.of(CERTIFICATES, HIRING, HIRING_PAY);
+    public static final Set<AdminFeature> PRINCIPAL_TURNS_ON = Set.of(CERTIFICATES, HIRING, HIRING_PAY, TRANSPORT);
 
     /**
      * Everything an admin can have at once: every switch, and Full school figures for the dashboard; not the ones only

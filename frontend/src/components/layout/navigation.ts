@@ -1,10 +1,12 @@
 import {
   Award,
   Banknote,
+  Bus,
   BellRing,
   BookOpen,
   BookOpenCheck,
   BriefcaseBusiness,
+  MapPinned,
   Building2,
   CalendarCheck2,
   CalendarClock,
@@ -196,6 +198,18 @@ export const NAV_GROUPS: NavGroup[] = [
       tabbed('ID card management', IdCard, [
         { label: 'Print', to: '/id-cards', icon: IdCard, permission: 'id_card:bulk' },
         { label: 'Design', to: '/id-cards/design', icon: IdCard, permission: 'id_card:design' },
+      ]),
+    ],
+  },
+  {
+    // Bus tracking (owner, 2026-12-24, step T1): buses, routes with their stops on the map, and children's stops.
+    label: 'Transport',
+    icon: Bus,
+    items: [
+      tabbed('Transport', Bus, [
+        { label: 'Buses', to: '/transport', icon: Bus, permission: 'transport:manage' },
+        { label: 'Routes', to: '/transport/routes', icon: MapPinned, permission: 'transport:manage' },
+        { label: 'Children', to: '/transport/students', icon: Users, permission: 'transport:manage' },
       ]),
     ],
   },

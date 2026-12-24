@@ -62,6 +62,10 @@ const CertificatesIssuePage = page(() => import('@/features/certificates/Certifi
 const CertificatesHistoryPage = page(() => import('@/features/certificates/CertificatesHistoryPage'), 'CertificatesHistoryPage')
 const HiringPage = page(() => import('@/features/hiring/HiringPage'), 'HiringPage')
 const CandidatePage = page(() => import('@/features/hiring/CandidatePage'), 'CandidatePage')
+const BusesPage = page(() => import('@/features/transport/BusesPage'), 'BusesPage')
+const RoutesPage = page(() => import('@/features/transport/RoutesPage'), 'RoutesPage')
+const RouteEditorPage = page(() => import('@/features/transport/RouteEditorPage'), 'RouteEditorPage')
+const TransportChildrenPage = page(() => import('@/features/transport/ChildrenPage'), 'ChildrenPage')
 const AdmissionFormPrintPage = page(() => import('@/features/students/print/AdmissionFormPrintPage'), 'AdmissionFormPrintPage')
 
 const StaffListPage = page(() => import('@/features/staff/StaffListPage'), 'StaffListPage')
@@ -308,6 +312,11 @@ export const router = createBrowserRouter([
       // Staff hiring (owner, 2026-12-15, step H1).
       { path: 'hiring', element: <RoleOnly permission="hiring:manage"><HiringPage /></RoleOnly> },
       { path: 'hiring/:id', element: <RoleOnly permission="hiring:manage"><CandidatePage /></RoleOnly> },
+      // Bus tracking, step T1 (owner, 2026-12-24).
+      { path: 'transport', element: <RoleOnly permission="transport:manage"><BusesPage /></RoleOnly> },
+      { path: 'transport/routes', element: <RoleOnly permission="transport:manage"><RoutesPage /></RoleOnly> },
+      { path: 'transport/routes/:id', element: <RoleOnly permission="transport:manage"><RouteEditorPage /></RoleOnly> },
+      { path: 'transport/students', element: <RoleOnly permission="transport:manage"><TransportChildrenPage /></RoleOnly> },
 
       // Teachers and staff.
       { path: 'staff', element: <RoleOnly permission="staff:read"><StaffListPage /></RoleOnly> },
