@@ -431,6 +431,66 @@ public class PerformanceService {
                 heads, students);
     }
 
+    /** One place on a class's leaderboard: the rank and percentage exactly as the results page shows them. */
+    public record LeaderEntry(int rank, UUID studentId, String name, String admissionNumber, String percentage) {
+    }
+
+    /**
+     * A class's leaderboard (L1): the top {@value #TOP} of its latest published exam this year, ties sharing a rank.
+     * {@code notPlaced}: students with a paper marked Absent, who have no position (never a zero), as on the results page.
+     */
+    public record ClassBoard(UUID sectionId, String className, String sectionName, UUID examId, String examName,
+                             List<LeaderEntry> top, int notPlaced) {
+    }
+
+    /** How many places a class's leaderboard shows (owner, 2026-12-17). */
+    public static final int TOP = 10;
+
+    /**
+     * Step L1 (owner, 2026-12-17): the student leaderboard, for staff only. The principal (and an admin the principal
+     * allows) sees every class they can see; a class teacher only their own class; anyone else, nothing. The parent
+     * and student portal never call this (they lack performance:read). Ranks come straight from the results page
+     * (ResultService), so they always agree: only published exams, ties share a rank, a paper marked Absent means no
+     * position rather than a zero.
+     */
+    @Transactional(readOnly = true)
+    public List<ClassBoard> leaderboard() {
+        Long schoolId = TenantContext.require();
+        AcademicSession year = academics.requireCurrentSession();
+        boolean all = wholeSchool();
+        List<Section> sections = jdbc.query("""
+                SELECT s.id, s.uuid, c.id AS class_id, c.name AS class_name, s.name
+                  FROM sections s JOIN school_classes c ON c.id = s.class_id
+                  LEFT JOIN staff t ON t.id = s.class_teacher_id
+                 WHERE s.school_id = ? AND s.deleted_at IS NULL AND c.deleted_at IS NULL
+                   AND (? OR t.user_id = ?)
+                 ORDER BY c.numeric_level, c.display_order, c.name, s.name""",
+                (rs, n) -> new Section(rs.getLong("id"), rs.getObject("uuid", UUID.class), rs.getLong("class_id"),
+                        rs.getString("class_name"), rs.getString("name")), schoolId, all, currentUser.id());
+
+        Map<Long, java.util.Optional<Exam>> latest = new HashMap<>();
+        List<ClassBoard> boards = new ArrayList<>();
+        for (Section s : sections) {
+            java.util.Optional<Exam> exam = latest.computeIfAbsent(s.classId(), id -> exams.findPublishedForClass(year.getId(), id)
+                    .stream().max(java.util.Comparator.comparing(Exam::getStartDate).thenComparing(Exam::getName)));
+            if (exam.isEmpty()) {
+                boards.add(new ClassBoard(s.uuid(), s.className(), s.name(), null, null, List.of(), 0));
+                continue;
+            }
+            var cls = results.classResults(exam.get().getUuid(), s.uuid());
+            List<LeaderEntry> top = cls.results().stream()
+                    .filter(r -> r.sectionRank() != null && r.sectionRank() <= TOP)
+                    .sorted(java.util.Comparator.comparing(com.schoolmanagement.exams.dto.StudentResultResponse::sectionRank)
+                            .thenComparing(com.schoolmanagement.exams.dto.StudentResultResponse::studentName))
+                    .map(r -> new LeaderEntry(r.sectionRank(), r.studentId(), r.studentName(), r.admissionNumber(), r.percentage()))
+                    .toList();
+            int notPlaced = (int) cls.results().stream()
+                    .filter(r -> r.outcome() == com.schoolmanagement.exams.ResultOutcome.INCOMPLETE).count();
+            boards.add(new ClassBoard(s.uuid(), s.className(), s.name(), exam.get().getUuid(), exam.get().getName(), top, notPlaced));
+        }
+        return boards;
+    }
+
     private boolean wholeSchool() {
         return currentUser.has("dashboard:principal") || currentUser.has("dashboard:admin");
     }

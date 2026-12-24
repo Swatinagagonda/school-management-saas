@@ -28,6 +28,13 @@ public class PerformanceController {
         return service.school();
     }
 
+    @GetMapping("/leaderboard")
+    @PreAuthorize("hasAuthority('performance:read')")
+    @Operation(summary = "Staff only: each class's top 10 in its latest published exam, as ranked on the results page")
+    public List<PerformanceService.ClassBoard> leaderboard() {
+        return service.leaderboard();
+    }
+
     @GetMapping("/sections")
     @PreAuthorize("hasAuthority('performance:read')")
     @Operation(summary = "The class sections this person may open: their own as class teacher, or all for the principal")

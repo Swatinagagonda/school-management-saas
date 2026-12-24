@@ -101,3 +101,23 @@ export async function fetchSubjectPerformance(sectionId: string, subjectId: stri
     `/performance/sections/${encodeURIComponent(sectionId)}/subjects/${encodeURIComponent(subjectId)}`)
   return data
 }
+
+/** One place on a class's leaderboard (L1), exactly as ranked on the results page. */
+export interface LeaderEntry { rank: number; studentId: string; name: string; admissionNumber?: string | null; percentage: string }
+
+/** A class's top 10 in its latest published exam this year (staff only); notPlaced: a paper marked Absent, no position. */
+export interface ClassBoard {
+  sectionId: string
+  className: string
+  sectionName: string
+  examId?: string | null
+  examName?: string | null
+  top: LeaderEntry[]
+  notPlaced: number
+}
+
+/** Staff only: every class for the principal, a class teacher's own class, nothing for anyone else. */
+export async function fetchLeaderboard(): Promise<ClassBoard[]> {
+  const { data } = await apiClient.get<ClassBoard[]>('/performance/leaderboard')
+  return data
+}
