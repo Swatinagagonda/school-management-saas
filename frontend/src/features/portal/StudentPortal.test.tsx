@@ -93,6 +93,8 @@ describe('Student dashboard', () => {
     expect(within(nav).queryByRole('link', { name: /Children/ })).not.toBeInTheDocument()
     // Parents ask for leave; a student does not ask for their own.
     expect(within(nav).queryByRole('link', { name: /Leave/ })).not.toBeInTheDocument()
+    // The bus is for parents only (owner, 2026-12-24): students don't carry phones to school.
+    expect(within(nav).queryByRole('link', { name: /Bus/ })).not.toBeInTheDocument()
   })
 })
 

@@ -31,7 +31,7 @@ public enum RoleAllowList {
      * can hold. SUPER_ADMIN stays out, as it always has -- a school
      * administrator must not be able to mint a platform operator.
      */
-    STAFF(Set.of("SCHOOL_ADMIN", "PRINCIPAL", "TEACHER", "ACCOUNTANT", "OFFICE_CLERK", "STAFF")),
+    STAFF(Set.of("SCHOOL_ADMIN", "PRINCIPAL", "TEACHER", "ACCOUNTANT", "OFFICE_CLERK", "STAFF", "DRIVER")),
 
     /** What portal provisioning may grant. */
     PORTAL(Set.of("PARENT", "STUDENT"));
@@ -47,11 +47,11 @@ public enum RoleAllowList {
      * the set and left the pattern behind, making the roles ungrantable.
      */
     public static final String STAFF_PATTERN =
-            "^(SCHOOL_ADMIN|PRINCIPAL|TEACHER|ACCOUNTANT|OFFICE_CLERK|STAFF)$";
+            "^(SCHOOL_ADMIN|PRINCIPAL|TEACHER|ACCOUNTANT|OFFICE_CLERK|STAFF|DRIVER)$";
 
     /** The same list again, for a message a person has to read. */
     public static final String STAFF_MESSAGE =
-            "Role must be one of SCHOOL_ADMIN, PRINCIPAL, TEACHER, ACCOUNTANT, OFFICE_CLERK or STAFF";
+            "Role must be one of SCHOOL_ADMIN, PRINCIPAL, TEACHER, ACCOUNTANT, OFFICE_CLERK, STAFF or DRIVER";
 
     private final Set<String> roleCodes;
 

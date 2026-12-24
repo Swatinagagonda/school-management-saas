@@ -1,11 +1,14 @@
 import {
   Award,
   Banknote,
+  Bus,
   BellRing,
   BookOpen,
   BookOpenCheck,
   BriefcaseBusiness,
   FileQuestion,
+  MapPinned,
+  Radio,
   Building2,
   CalendarCheck2,
   CalendarClock,
@@ -149,6 +152,8 @@ export const NAV_GROUPS: NavGroup[] = [
       // Staff leave for whoever decides it; student leave for class teachers (and the principal while one is away).
       { label: 'Leave requests', to: '/leave/requests', icon: CalendarOff, anyPermission: ['leave:approve', 'attendance:mark'], count: 'pendingLeave', adminOnlyIfDecidingLeave: true },
       { label: 'My leave', to: '/leave/mine', icon: CalendarPlus, permission: 'leave:request', staffMemberOnly: true, notForRoles: ['PRINCIPAL'] },
+      // A bus driver's own trips (owner, 2026-12-24, step T2).
+      { label: 'My trips', to: '/drive', icon: Bus, permission: 'transport:drive' },
     ],
   },
   {
@@ -204,6 +209,21 @@ export const NAV_GROUPS: NavGroup[] = [
       tabbed('ID card management', IdCard, [
         { label: 'Print', to: '/id-cards', icon: IdCard, permission: 'id_card:bulk' },
         { label: 'Design', to: '/id-cards/design', icon: IdCard, permission: 'id_card:design' },
+      ]),
+    ],
+  },
+  {
+    // Bus tracking (owner, 2026-12-24, step T1): buses, routes with their stops on the map, and children's stops.
+    label: 'Transport',
+    icon: Bus,
+    items: [
+      tabbed('Transport', Bus, [
+        // Step T5 (owner, 2026-12-24): the live view first, then the trips of the last 90 days.
+        { label: 'Live', to: '/transport/live', icon: Radio, permission: 'transport:manage' },
+        { label: 'Trips', to: '/transport/trips', icon: History, permission: 'transport:manage' },
+        { label: 'Buses', to: '/transport', icon: Bus, permission: 'transport:manage' },
+        { label: 'Routes', to: '/transport/routes', icon: MapPinned, permission: 'transport:manage' },
+        { label: 'Children', to: '/transport/students', icon: Users, permission: 'transport:manage' },
       ]),
     ],
   },

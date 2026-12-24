@@ -84,8 +84,10 @@ describe('Getting into the portal', () => {
     if (!nav) throw new Error('portal navigation rendered')
     await within(nav).findByRole('link', { name: 'Attendance' })
     const labels = within(nav).getAllByRole('link').map((link) => link.textContent?.trim())
-    expect(labels).toEqual(['Home', 'Attendance', 'Results', 'Progress', 'Timetable', 'Homework', 'Profile', 'Leave', 'Fees', 'Payments', 'Notices', 'My alerts'])
+    expect(labels).toEqual(['Home', 'Attendance', 'Results', 'Progress', 'Timetable', 'Homework', 'Profile', 'Leave', 'Bus', 'Fees', 'Payments', 'Notices', 'My alerts'])
     expect(within(nav).getByRole('link', { name: 'Leave' })).toHaveAttribute('href', '/portal/children/c1/leave')
+    // The child's bus (owner, 2026-12-24, step T3): parents only.
+    expect(within(nav).getByRole('link', { name: 'Bus' })).toHaveAttribute('href', '/portal/children/c1/bus')
   })
 
   it('sends a parent away from the student-only pages', async () => {

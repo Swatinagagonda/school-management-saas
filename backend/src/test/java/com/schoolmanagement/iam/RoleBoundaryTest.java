@@ -295,7 +295,10 @@ class RoleBoundaryTest {
                     "role:manage", "school:configure", "school:read", "staff:create", "staff:delete",
                     "staff:read", "staff:update", "staff_attendance:mark", "staff_attendance:read", "staff_card:verify",
                     "staff_document:manage", "student:create", "student:delete", "student:read", "student:update",
-                    "timetable:manage", "timetable:read", "user:manage", "user:read"),
+                    "timetable:manage", "timetable:read",
+                    // Bus tracking (owner, 2026-12-24, V91): buses, routes, stops and children's stops.
+                    "transport:manage",
+                    "user:manage", "user:read"),
             "OFFICE_CLERK", Set.of(
                     "student:read", "student:create", "student:update", "academics:read",
                     "notice:read", "notice:manage", "dashboard:clerk",
@@ -305,7 +308,9 @@ class RoleBoundaryTest {
                     // A whole section's ID cards (V37).
                     "id_card:bulk",
                     // Checking a staff ID card's QR code on the verify page (V42).
-                    "staff_card:verify"));
+                    "staff_card:verify"),
+            // Bus tracking, step T2 (owner, 2026-12-24, V92): the driver's own trips, and the notice board. Nothing else.
+            "DRIVER", Set.of("transport:drive", "notice:read"));
 
     @Test
     @DisplayName("every permission is decided for every system role")

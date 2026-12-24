@@ -1,5 +1,25 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeftRight, Award, Bell, BookOpenCheck, CalendarCheck2, CalendarOff, CalendarRange, ChevronDown, CreditCard, Home, KeyRound, LogOut, Megaphone, Receipt, Sparkles, TrendingUp, type LucideIcon, UserRound } from 'lucide-react'
+import {
+  ArrowLeftRight,
+  Award,
+  Bell,
+  Bus,
+  BookOpenCheck,
+  CalendarCheck2,
+  CalendarOff,
+  CalendarRange,
+  ChevronDown,
+  CreditCard,
+  Home,
+  KeyRound,
+  LogOut,
+  Megaphone,
+  Receipt,
+  UserRound,
+  type LucideIcon,
+  Sparkles,
+  TrendingUp,
+} from 'lucide-react'
 import { Suspense, useMemo, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { fetchPortalDashboard } from '@/api/endpoints/portal'
@@ -92,6 +112,8 @@ export function PortalShell() {
     )
     // Parents ask for their child's leave and see the fees; a student does neither.
     if (isParent) items.push({ label: 'Leave', to: `${root}/leave`, icon: CalendarOff })
+    // The child's bus (owner, 2026-12-24, step T3): parents only; students don't carry phones to school.
+    if (isParent) items.push({ label: 'Bus', to: `${root}/bus`, icon: Bus })
     if (isParent && can(FEES_PERMISSION)) {
       items.push({ label: 'Fees', to: `${root}/invoices`, icon: Receipt }, { label: 'Payments', to: `${root}/payments`, icon: CreditCard })
     }

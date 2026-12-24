@@ -53,6 +53,15 @@ const BEFORE: ({ label: string; to: string } & Rule)[] = [
   { label: 'Question bank', to: '/hiring/questions', permission: 'hiring:manage' },
   // Student performance (owner, 2026-12-16).
   { label: 'Student performance', to: '/performance', permission: 'performance:read' },
+  // Bus tracking, step T1 (owner, 2026-12-24, V91): Buses, Routes and Children.
+  // Step T5 (owner, 2026-12-24): the live view and the trips.
+  { label: 'Live', to: '/transport/live', permission: 'transport:manage' },
+  { label: 'Trips', to: '/transport/trips', permission: 'transport:manage' },
+  { label: 'Buses', to: '/transport', permission: 'transport:manage' },
+  { label: 'Routes', to: '/transport/routes', permission: 'transport:manage' },
+  { label: 'Children', to: '/transport/students', permission: 'transport:manage' },
+  // A bus driver's own trips (owner, 2026-12-24, step T2, V92).
+  { label: 'My trips', to: '/drive', permission: 'transport:drive' },
   { label: 'Fee setup', to: '/fees/setup', permission: 'invoice:read' },
   { label: 'Fees overdue', to: '/fees/defaulters', permission: 'report:financial' },
   { label: 'Income & expenses', to: '/finance', permission: 'report:financial' },
@@ -119,10 +128,10 @@ describe('The shorter menu loses nothing', () => {
     }
   }
 
-  it('is shorter: 38 menu links became 19, and the admin sees 18 (20 with Homework, 2026-11-06; the admin has none; 21 and 19 with Help, 2026-11-07; 22 and 20 with AI, 2026-11-28; 23 and 21 with ID cards, 2026-11-30; 24 with Admin access, which only the principal sees; 25 and 22 with Certificates, 2026-12-13; 26 and 23 with Hiring, 2026-12-15; 27 and 24 with Student performance, 2026-12-16)', () => {
-    expect(NAV_GROUPS.flatMap((g) => g.items)).toHaveLength(27)
+  it('is shorter: 38 menu links became 19, and the admin sees 18 (20 with Homework, 2026-11-06; the admin has none; 21 and 19 with Help, 2026-11-07; 22 and 20 with AI, 2026-11-28; 23 and 21 with ID cards, 2026-11-30; 24 with Admin access, which only the principal sees; 25 and 22 with Certificates, 2026-12-13; 26 and 23 with Hiring, 2026-12-15; 27 and 24 with Student performance, 2026-12-16; 28 and 25 with Transport, 2026-12-24; 29 with My trips, which only a driver sees)', () => {
+    expect(NAV_GROUPS.flatMap((g) => g.items)).toHaveLength(29)
     const admin = (p: string) => ROLES.SCHOOL_ADMIN!.includes(p)
-    expect(visibleGroups(admin, false).flatMap((g) => g.items)).toHaveLength(24)
+    expect(visibleGroups(admin, false).flatMap((g) => g.items)).toHaveLength(25)
   })
 
   it('a menu link made of tabs opens the first tab the caller may see', () => {
