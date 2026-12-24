@@ -143,6 +143,8 @@ function tabbed(label: string, icon: LucideIcon, tabs: NavPage[]): NavItem {
  * address and permission -- as a link or as a tab (navigation.test.ts
  * checks it, screen by screen).
  */
+// The menu's order (owner, 2026-12-24): Home, Students, Academics, Fees, Staff, Transport, ID cards, Messages, Reports,
+// then Admin role management, AI, Settings and Help (last).
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Home',
@@ -166,8 +168,6 @@ export const NAV_GROUPS: NavGroup[] = [
         { label: 'Past students', to: '/students/former', icon: UserMinus, permission: 'student:read' },
       ]),
       { label: 'Enquiries', to: '/enquiries', icon: Inbox, permission: 'enquiry:read' },
-      // Attendance and published results by class, as facts (owner, 2026-12-16).
-      { label: 'Student performance', to: '/performance', icon: ChartNoAxesColumn, permission: 'performance:read' },
       tabbed('Attendance', ClipboardCheck, [
         { label: 'Attendance', to: '/attendance', icon: ClipboardCheck, permission: 'attendance:read' },
         { label: 'Monthly attendance', to: '/attendance/register', icon: CalendarDays, permission: 'attendance:read' },
@@ -177,6 +177,46 @@ export const NAV_GROUPS: NavGroup[] = [
         { label: 'Issue', to: '/certificates', icon: Award, permission: 'certificate:issue' },
         { label: 'History', to: '/certificates/history', icon: History, permission: 'certificate:read' },
       ]),
+    ],
+  },
+  {
+    label: 'Academics',
+    icon: Library,
+    items: [
+      tabbed('Classes & subjects', Layers, [
+        { label: 'Classes', to: '/academics/classes', icon: Layers, permission: 'academics:read' },
+        { label: 'Subjects', to: '/academics/subjects', icon: BookOpen, permission: 'academics:read' },
+      ]),
+      tabbed('Timetable', CalendarClock, [
+        { label: 'Class timetable', to: '/timetable', icon: CalendarRange, permission: 'timetable:read' },
+        { label: 'Teacher timetable', to: '/timetable/teacher', icon: UserRound, permission: 'timetable:read',
+          labelWithout: { permission: 'staff:read', label: 'My timetable' } },
+        { label: 'Period timings', to: '/timetable/periods', icon: Clock, permission: 'timetable:manage' },
+      ]),
+      tabbed('Exams', FileCheck2, [
+        { label: 'Exams', to: '/exams', icon: FileCheck2, permission: 'result:read' },
+        { label: 'Enter marks', to: '/exams/marks', icon: PenLine, permission: 'marks:enter' },
+        { label: 'Results', to: '/exams/results', icon: Award, permission: 'result:read' },
+        { label: 'Grading scale', to: '/exams/grading', icon: Scale, permission: 'result:read' },
+      ]),
+      // Student performance (owner, 2026-12-16), moved beside Exams (owner, 2026-12-24): marks and attendance over the year.
+      { label: 'Student performance', to: '/performance', icon: ChartNoAxesColumn, permission: 'performance:read' },
+      // Homework (owner, 2026-11-06): teachers only (posting, and their class as class teacher); not the admin or principal.
+      { label: 'Homework', to: '/homework', icon: BookOpenCheck, anyPermission: ['homework:read', 'homework:post'] },
+    ],
+  },
+  {
+    label: 'Fees',
+    icon: IndianRupee,
+    items: [
+      { label: 'Fee collection', to: '/fees', icon: Receipt, permission: 'fee:collect' },
+      tabbed('Fee records', FileText, [
+        { label: 'Fee bills', to: '/fees/invoices', icon: FileText, permission: 'invoice:read' },
+        { label: 'Receipts', to: '/fees/receipts', icon: ReceiptText, permission: 'invoice:read' },
+        { label: 'Daily collection', to: '/fees/daily', icon: CalendarCheck2, permission: 'invoice:read' },
+        { label: 'Fees overdue', to: '/fees/defaulters', icon: TriangleAlert, permission: 'report:financial' },
+      ]),
+      { label: 'Fee setup', to: '/fees/setup', icon: SlidersHorizontal, permission: 'invoice:read' },
     ],
   },
   {
@@ -201,6 +241,21 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    // Bus tracking (owner, 2026-12-24, step T1): buses, routes with their stops on the map, and children's stops.
+    label: 'Transport',
+    icon: Bus,
+    items: [
+      tabbed('Transport', Bus, [
+        // Step T5 (owner, 2026-12-24): the live view first, then the trips of the last 90 days.
+        { label: 'Live', to: '/transport/live', icon: Radio, permission: 'transport:manage' },
+        { label: 'Trips', to: '/transport/trips', icon: History, permission: 'transport:manage' },
+        { label: 'Buses', to: '/transport', icon: Bus, permission: 'transport:manage' },
+        { label: 'Routes', to: '/transport/routes', icon: MapPinned, permission: 'transport:manage' },
+        { label: "Children's stops", to: '/transport/students', icon: Users, permission: 'transport:manage' },
+      ]),
+    ],
+  },
+  {
     // ID cards, a line of their own in the menu (owner, 2026-11-30), not folded inside Students: printing for
     // whoever prints a section's cards, the design for the school admin. The design was a Settings tab before.
     label: 'ID card management',
@@ -213,56 +268,14 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    // Bus tracking (owner, 2026-12-24, step T1): buses, routes with their stops on the map, and children's stops.
-    label: 'Transport',
-    icon: Bus,
+    label: 'Messages',
+    icon: MessagesSquare,
     items: [
-      tabbed('Transport', Bus, [
-        // Step T5 (owner, 2026-12-24): the live view first, then the trips of the last 90 days.
-        { label: 'Live', to: '/transport/live', icon: Radio, permission: 'transport:manage' },
-        { label: 'Trips', to: '/transport/trips', icon: History, permission: 'transport:manage' },
-        { label: 'Buses', to: '/transport', icon: Bus, permission: 'transport:manage' },
-        { label: 'Routes', to: '/transport/routes', icon: MapPinned, permission: 'transport:manage' },
-        { label: 'Children', to: '/transport/students', icon: Users, permission: 'transport:manage' },
+      tabbed('Notices', Megaphone, [
+        { label: 'Notice board', to: '/notices', icon: Megaphone, permission: 'notice:read' },
+        { label: 'Manage notices', to: '/notices/manage', icon: Send, permission: 'notice:manage' },
       ]),
-    ],
-  },
-  {
-    label: 'Academics',
-    icon: Library,
-    items: [
-      tabbed('Classes & subjects', Layers, [
-        { label: 'Classes', to: '/academics/classes', icon: Layers, permission: 'academics:read' },
-        { label: 'Subjects', to: '/academics/subjects', icon: BookOpen, permission: 'academics:read' },
-      ]),
-      tabbed('Timetable', CalendarClock, [
-        { label: 'Class timetable', to: '/timetable', icon: CalendarRange, permission: 'timetable:read' },
-        { label: 'Teacher timetable', to: '/timetable/teacher', icon: UserRound, permission: 'timetable:read',
-          labelWithout: { permission: 'staff:read', label: 'My timetable' } },
-        { label: 'Period timings', to: '/timetable/periods', icon: Clock, permission: 'timetable:manage' },
-      ]),
-      tabbed('Exams', FileCheck2, [
-        { label: 'Exams', to: '/exams', icon: FileCheck2, permission: 'result:read' },
-        { label: 'Enter marks', to: '/exams/marks', icon: PenLine, permission: 'marks:enter' },
-        { label: 'Results', to: '/exams/results', icon: Award, permission: 'result:read' },
-        { label: 'Grading scale', to: '/exams/grading', icon: Scale, permission: 'result:read' },
-      ]),
-      // Homework (owner, 2026-11-06): teachers only (posting, and their class as class teacher); not the admin or principal.
-      { label: 'Homework', to: '/homework', icon: BookOpenCheck, anyPermission: ['homework:read', 'homework:post'] },
-    ],
-  },
-  {
-    label: 'Fees',
-    icon: IndianRupee,
-    items: [
-      { label: 'Fee collection', to: '/fees', icon: Receipt, permission: 'fee:collect' },
-      tabbed('Fee records', FileText, [
-        { label: 'Fee bills', to: '/fees/invoices', icon: FileText, permission: 'invoice:read' },
-        { label: 'Receipts', to: '/fees/receipts', icon: ReceiptText, permission: 'invoice:read' },
-        { label: 'Daily collection', to: '/fees/daily', icon: CalendarCheck2, permission: 'invoice:read' },
-        { label: 'Fees overdue', to: '/fees/defaulters', icon: TriangleAlert, permission: 'report:financial' },
-      ]),
-      { label: 'Fee setup', to: '/fees/setup', icon: SlidersHorizontal, permission: 'invoice:read' },
+      { label: 'Parent messages', to: '/messages', icon: MessageSquareText, permission: 'messaging:manage' },
     ],
   },
   {
@@ -273,17 +286,6 @@ export const NAV_GROUPS: NavGroup[] = [
         { label: 'All reports', to: '/reports', icon: FileBarChart, anyPermission: ['report:academic', 'report:financial', 'staff_attendance:read'] },
         { label: 'Income & expenses', to: '/finance', icon: Wallet, permission: 'report:financial' },
       ]),
-    ],
-  },
-  {
-    label: 'Messages',
-    icon: MessagesSquare,
-    items: [
-      tabbed('Notices', Megaphone, [
-        { label: 'Notice board', to: '/notices', icon: Megaphone, permission: 'notice:read' },
-        { label: 'Manage notices', to: '/notices/manage', icon: Send, permission: 'notice:manage' },
-      ]),
-      { label: 'Parent messages', to: '/messages', icon: MessageSquareText, permission: 'messaging:manage' },
     ],
   },
   // No "Administration" heading and no drop-down (owner, 2026-12-11): Admin role management, AI and Settings are each
