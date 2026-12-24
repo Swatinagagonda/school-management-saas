@@ -65,7 +65,7 @@ export function newLayer(type: CardLayerType, card: CardLayout, extra: Partial<C
   const [w, h] = sizes[type]
   const centred = type === 'PICTURE' || type === 'BACK_PICTURE'
     ? { x: 0, y: 0 } : { x: round((card.widthMm - w) / 2), y: round((card.heightMm - h) / 2) }
-  const looks: Partial<CardLayer> = {
+  const defaults: Partial<Record<CardLayerType, Partial<CardLayer>>> = {
     TEXT: { text: 'Your text', size: 9, color: '#111827' },
     FIELD: { field: 'NAME', size: 9, color: '#111827', bold: true },
     PHOTO: { stroke: '#0D2B54', strokeWidth: 0.4, radius: 2.5, shape: 'RECT' },
@@ -73,7 +73,8 @@ export function newLayer(type: CardLayerType, card: CardLayout, extra: Partial<C
     CIRCLE: { fill: '#F2B705' },
     LINE: { stroke: '#0D2B54', strokeWidth: 0.6 },
     ICON: { icon: 'STAR', fill: '#0D2B54' },
-  }[type as string] ?? {}
+  }
+  const looks: Partial<CardLayer> = defaults[type] ?? {}
   return { ...BASE, ...looks, ...extra, id: newId(), type, name: TYPE_LABELS[type], ...centred, w, h }
 }
 
