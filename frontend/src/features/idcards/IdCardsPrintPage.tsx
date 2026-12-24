@@ -10,6 +10,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { fieldStyles } from '@/components/ui/fieldStyles'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { IdCardPreviewDialog, type IdCardTarget } from '@/features/students/IdCards'
+import { QuickPrints, ReadyToPrint } from './PrintExtras'
 import { readLastPrint, rememberLastPrint, type LastPrint } from './lastPrint'
 
 const BASE_LOOKS: IdCardLook[] = ['CLASSIC', 'MODERN_UPRIGHT', 'MODERN_SIDEWAYS']
@@ -45,10 +46,13 @@ export function IdCardsPrintPage() {
   const offered = (look: string | null, list: { ready: Option[]; mine: Option[] }) =>
     look !== null && [...list.ready, ...list.mine].some((o) => o.value === look) ? look : null
   // The default is marked in the list, so the office knows which design prints unless they choose another.
-  const mark = (label: string, isDefault: boolean) => (isDefault ? `${label} (default)` : label)
+  // Owner, 2026-12-12 ("make it correct"): "(in use)", in plain words; a card's "(student)" or "(staff)" is left off,
+  // as each list is for one kind of card already.
+  const mark = (label: string, isDefault: boolean) => (isDefault ? `${label} (in use)` : label)
+  const plain = (name: string) => name.replace(/\s*\((student|staff)\)$/i, '')
   const stylesOf = (kind: 'STUDENT' | 'STAFF', byDefault?: string | null) => (saved.data?.styles ?? [])
     .filter((s) => s.kind === kind)
-    .map((s) => ({ value: `STYLE:${s.id}`, label: mark(s.name, s.id === byDefault) }))
+    .map((s) => ({ value: `STYLE:${s.id}`, label: mark(plain(s.name), s.id === byDefault) }))
   const looksOf = (picture?: boolean, look?: IdCardLook, style?: string | null) =>
     (picture ? [...BASE_LOOKS, 'OWN_PICTURE' as const] : BASE_LOOKS)
       .map((l) => ({ value: l as string, label: mark(LOOK_LABELS[l], !style && l === (look ?? 'CLASSIC')) }))
@@ -66,12 +70,22 @@ export function IdCardsPrintPage() {
   // A chosen style whose own picture was removed prints without it (2026-12-06): say so before printing.
   const missing = (look: string) => look.startsWith('STYLE:')
     && Boolean(saved.data?.styles?.find((s) => `STYLE:${s.id}` === look)?.pictureMissing)
+  // The name of what prints by default: a saved style's own name, or the ready-made design's.
+  const designName = (style?: string | null, look?: IdCardLook) => (style
+    ? saved.data?.styles?.find((x) => x.id === style)?.name ?? 'Your own card'
+    : LOOK_LABELS[look ?? 'CLASSIC'])
   const chosenClass = classes.data?.find((c) => c.id === classId)
   const section = chosenClass?.sections.find((s) => s.id === sectionId)
 
   return (
     <PageContainer>
       <PageHeader title="ID card management" description="Print student and staff ID cards in the school's card design." />
+      {/* Arranged around what a school does (owner, 2026-12-11): is it ready, the quick prints, then by class and staff. */}
+      <ReadyToPrint canStaff={canStaff}
+        studentDesign={designName(saved.data?.studentStyle, saved.data?.student)}
+        staffDesign={saved.data ? designName(saved.data.staffStyle, saved.data.staff) : null} />
+      <QuickPrints onWholeSchool={() => setShowing({ kind: 'school', look: studentLook, validFor: studentValid })}
+        onStudent={(s) => setShowing({ kind: 'student', id: s.id, name: s.name })} />
       {/* Both cards the same height, the sample and the print button lined up at the bottom (owner, 2026-12-11). */}
       <div className="grid items-stretch gap-4 md:grid-cols-2">
         <Card className="flex flex-col">
@@ -208,7 +222,7 @@ function LookSelect({ id, looks, value, onChange }: {
         {looks.ready.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
       </optgroup>
       {looks.mine.length > 0 && (
-        <optgroup label="Your card styles">
+        <optgroup label="Your own cards">
           {looks.mine.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
         </optgroup>
       )}

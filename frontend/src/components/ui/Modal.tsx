@@ -10,8 +10,11 @@ interface ModalProps {
   description?: string
   children?: ReactNode
   footer?: ReactNode
-  /** Wider dialogs for forms; the default suits a question; 'xl' for looking at a whole page, such as a PDF. */
-  size?: 'sm' | 'md' | 'xl'
+  /**
+   * Wider dialogs for forms; the default suits a question. lg (2026-12-11): wide enough for a gallery, such as the
+   * ID card templates; xl: for looking at a whole page, such as a PDF.
+   */
+  size?: 'sm' | 'md' | 'lg' | 'xl'
   /**
    * A black band for the title on a white card (owner, 2026-12-01: Add admin, like the video the owner sent). The
    * card keeps these colours in dark mode too, so the band always stands out.
@@ -142,7 +145,7 @@ export function Modal({
           dark ? 'sm:rounded-3xl' : 'sm:rounded-2xl',
           // Full width at the bottom of a phone screen, where a thumb is;
           // centred and constrained from sm up.
-          size === 'sm' ? 'sm:max-w-md' : size === 'xl' ? 'sm:max-w-6xl' : 'sm:max-w-2xl',
+          size === 'sm' ? 'sm:max-w-md' : size === 'lg' ? 'sm:max-w-5xl' : size === 'xl' ? 'sm:max-w-6xl' : 'sm:max-w-2xl',
           'max-h-[90dvh] overflow-y-auto',
         )}
       >

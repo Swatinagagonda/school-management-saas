@@ -83,6 +83,32 @@ public class IdCardController {
         return service.checkAllStaff(look);
     }
 
+    /** "Print the whole school" (owner, 2026-12-11): every student's card, class by class, in one file. */
+    @GetMapping("/id-cards/whole-school")
+    @PreAuthorize("hasAuthority('id_card:bulk')")
+    @Operation(summary = "ID cards for every student studying this session, class by class (PDF or zip)")
+    public ResponseEntity<byte[]> forWholeSchool(@RequestParam(required = false) String look,
+                                                 @RequestParam(required = false) String validFor,
+                                                 @RequestParam(required = false) String output) {
+        return pdf(service.forWholeSchool(look, IdCardService.ValidFor.of(validFor), IdCardService.Output.of(output)));
+    }
+
+    @GetMapping("/id-cards/whole-school/preview")
+    @PreAuthorize("hasAuthority('id_card:bulk')")
+    @Operation(summary = "A picture of the first sheet of the whole school's cards; X-Cards and X-Pages give the totals")
+    public ResponseEntity<byte[]> previewForWholeSchool(@RequestParam(required = false) String look,
+                                                        @RequestParam(required = false) String validFor) {
+        return png(service.previewForWholeSchool(look, IdCardService.ValidFor.of(validFor)), service.logoCheck());
+    }
+
+    /** "Ready to print?" (owner, 2026-12-11): who still has no photo. */
+    @GetMapping("/id-cards/readiness")
+    @PreAuthorize("hasAuthority('id_card:bulk')")
+    @Operation(summary = "How many students and staff have no photo yet, before printing")
+    public IdCardService.Readiness readiness() {
+        return service.readiness();
+    }
+
     @GetMapping("/id-cards/looks/preview")
     @PreAuthorize("hasAuthority('id_card:bulk') and (#kind != 'STAFF' or hasAuthority('staff:read'))")
     @Operation(summary = "A made-up sample card's front in a design, for the Print tab: a ready-made design or a card style")

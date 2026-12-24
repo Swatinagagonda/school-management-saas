@@ -182,6 +182,82 @@ public class IdCardService {
         return new IdCardPreviewImage(picture.png(), file.cards(), picture.pages(), file.twoSided(), file.withoutPhoto());
     }
 
+    // =====================================================================
+    // The whole school at once, and "Ready to print?" (owner, 2026-12-11: ID card management arranged for schools)
+
+    /** Every student studying this session, class by class (lowest first), section by section, by roll number. */
+    private List<IdCardPdf.Card> wholeSchool() {
+        AcademicSession session = sessions.findByCurrentTrue()
+                .orElseThrow(() -> new BusinessRuleException("There is no current session, so no class has students yet."));
+        List<IdCardPdf.Card> cards = enrollments.findEnrolledInSession(session.getId()).stream()
+                .filter(e -> !e.getStudent().isDeleted() && e.getStudent().getStatus() == StudentStatus.ACTIVE)
+                .sorted(Comparator.comparingInt((Enrollment e) -> e.getSchoolClass().getNumericLevel())
+                        .thenComparing(e -> e.getSchoolClass().getName(), String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(e -> e.getSection().getName(), String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(e -> e.getRollNumber() == null ? "" : e.getRollNumber(), Comparator.comparingInt(String::length)
+                                .thenComparing(Comparator.naturalOrder()))
+                        .thenComparing(e -> e.getStudent().fullName(), String.CASE_INSENSITIVE_ORDER))
+                .map(e -> card(e.getStudent(), e))
+                .toList();
+        if (cards.isEmpty()) {
+            throw new BusinessRuleException("No students are studying here this session.");
+        }
+        return cards;
+    }
+
+    /** Every student's card in one file, class by class (owner, 2026-12-11: "Print the whole school"). */
+    @Transactional(readOnly = true)
+    public IdCardFile forWholeSchool(String look, ValidFor validFor, Output output) {
+        List<IdCardPdf.Card> cards = wholeSchool();
+        Printing printing = printing(BuiltInDesigns.Kind.STUDENT, look);
+        log.info("{} ID cards for the whole school as {}", cards.size(), output);
+        if (output != Output.SHEETS) {
+            return produce(BuiltInDesigns.Kind.STUDENT, printing, cards, validFor, output, "id-cards-whole-school");
+        }
+        byte[] pdf = print(BuiltInDesigns.Kind.STUDENT, printing, cards, validFor);
+        return new IdCardFile("id-cards-whole-school.pdf", pdf, cards.size(), twoSided(printing), withoutPhoto(cards));
+    }
+
+    /** The first sheet of the whole school's cards, and the totals, without making every page just to look. */
+    @Transactional(readOnly = true)
+    public IdCardPreviewImage previewForWholeSchool(String look, ValidFor validFor) {
+        List<IdCardPdf.Card> cards = wholeSchool();
+        Printing printing = printing(BuiltInDesigns.Kind.STUDENT, look);
+        int perSheet = 9;
+        byte[] first = print(BuiltInDesigns.Kind.STUDENT, printing, cards.subList(0, Math.min(perSheet, cards.size())), validFor);
+        IdCardPreview.Picture picture = IdCardPreview.ofFirstPage(first);
+        boolean twoSided = twoSided(printing);
+        int sheets = (cards.size() + perSheet - 1) / perSheet;
+        return new IdCardPreviewImage(picture.png(), cards.size(), twoSided ? sheets * 2 : sheets, twoSided, withoutPhoto(cards));
+    }
+
+    /**
+     * "Ready to print?" (owner, 2026-12-11): how many students studying this session and how many working staff have
+     * no photo yet, so the office can add them before printing.
+     */
+    public record Readiness(int students, int studentsWithoutPhoto, int staff, int staffWithoutPhoto) {
+    }
+
+    @Transactional(readOnly = true)
+    public Readiness readiness() {
+        int students = 0;
+        int studentsWithout = 0;
+        java.util.Optional<AcademicSession> session = sessions.findByCurrentTrue();
+        if (session.isPresent()) {
+            for (Enrollment e : enrollments.findEnrolledInSession(session.get().getId())) {
+                if (!e.getStudent().isDeleted() && e.getStudent().getStatus() == StudentStatus.ACTIVE) {
+                    students++;
+                    if (e.getStudent().getPhotoUrl() == null || e.getStudent().getPhotoUrl().isBlank()) {
+                        studentsWithout++;
+                    }
+                }
+            }
+        }
+        List<Staff> staff = working();
+        int staffWithout = (int) staff.stream().filter(s -> s.getPhotoUrl() == null || s.getPhotoUrl().isBlank()).count();
+        return new Readiness(students, studentsWithout, staff.size(), staffWithout);
+    }
+
     /** Whether the school's logo will print well on every card. */
     public enum LogoCheck {
         OK, MISSING, LOW_QUALITY
@@ -258,7 +334,7 @@ public class IdCardService {
      * (the plain placeholder prints), made-up details -- never a real child of the school.
      */
     private static IdCardPdf.Card sampleStudent() {
-        return new IdCardPdf.Card("Sample Student", null, sampleDetails(), null, false);
+        return new IdCardPdf.Card("Student Name", null, sampleDetails(), null, false);
     }
 
     /** The same for staff: a made-up member of staff, with a sample code to show where the real one prints. */
@@ -269,7 +345,7 @@ public class IdCardService {
         details.put(IdCardTemplate.Field.BLOOD_GROUP, "O+");
         details.put(IdCardTemplate.Field.JOINING_DATE, "01-06-2024");
         details.put(IdCardTemplate.Field.VALID_TILL, "31-03-2027");
-        return new IdCardPdf.Card("Sample Staff", "Teacher", details, null, true, "SAMPLE CARD");
+        return new IdCardPdf.Card("Staff Name", "Teacher", details, null, true, "SAMPLE CARD");
     }
 
     /** A made-up child's details, when the school has no children yet. */
@@ -496,6 +572,14 @@ public class IdCardService {
     }
 
     private Printing printingOf(BuiltInDesigns.Kind kind, IdCardStyleOptions options) {
+        // Drawn by hand in the free designer (2026-12-11): it prints exactly as placed.
+        if (options.layout() != null) {
+            return new Printing(loaded().chosen(), options.layout());
+        }
+        // Made from a template (2026-12-12): the template, in this card's colours, details, photo and back.
+        if (options.base() != null && StarterTemplates.known(options.base())) {
+            return new Printing(loaded().chosen(), StarterTemplates.layout(options.base(), kind, options));
+        }
         if (drawnAsStyle(options)) {
             return new Printing(loaded().chosen(), IdCardStyleRenderer.layout(kind, options));
         }
@@ -542,6 +626,12 @@ public class IdCardService {
     @Transactional(readOnly = true)
     public IdCardPreviewImage previewStyle(BuiltInDesigns.Kind kind, IdCardStyleOptions options, IdCardLayoutPdf.Side side) {
         IdCardStyleOptions checked = IdCardStylePolicy.check(kind, options);
+        if (checked.layout() != null) {
+            return layoutPreview(kind, checked.layout(), side);
+        }
+        if (checked.base() != null && StarterTemplates.known(checked.base())) {
+            return layoutPreview(kind, StarterTemplates.layout(checked.base(), kind, checked), side);
+        }
         if (!drawnAsStyle(checked)) {
             // Copied from a ready-made design: the preview is that design, in the style's choices, on a sample.
             return previewDesign(fromStyle(loaded().chosen(), kind, checked), kind, null, side);
@@ -553,6 +643,142 @@ public class IdCardService {
         IdCardPreview.Picture picture = IdCardPreview.ofFirstPage(IdCardLayoutPdf.single(layout,
                 partsFor(kind, ValidFor.SESSION), sample(kind), side));
         return new IdCardPreviewImage(picture.png(), 1, picture.pages());
+    }
+
+    private IdCardPreviewImage layoutPreview(BuiltInDesigns.Kind kind, CardLayout layout, IdCardLayoutPdf.Side side) {
+        if (side == IdCardLayoutPdf.Side.BACK && layout.back() == null) {
+            throw new BusinessRuleException("The back side is off.");
+        }
+        IdCardPreview.Picture picture = IdCardPreview.ofFirstPage(IdCardLayoutPdf.single(layout,
+                partsFor(kind, ValidFor.SESSION), sample(kind), side));
+        return new IdCardPreviewImage(picture.png(), 1, picture.pages());
+    }
+
+    /**
+     * Where the free designer starts (owner, 2026-12-11): a ready-made Modern design or the school's own picture, in
+     * the school's saved colours and details, or a blank card with just the photo and the name. Classic has no
+     * hand-movable drawing, so it is not offered.
+     */
+    @Transactional(readOnly = true)
+    public CardLayout starter(BuiltInDesigns.Kind kind, String from) {
+        String start = from == null ? "BLANK_UPRIGHT" : from;
+        // One of the twenty ready templates (owner, 2026-12-11), in the school's own colour for this kind of card.
+        if (StarterTemplates.known(start)) {
+            IdCardDesignPolicy.Chosen chosen = loaded().chosen();
+            return StarterTemplates.layout(start, kind,
+                    kind == BuiltInDesigns.Kind.STAFF ? chosen.staffBrandColour() : chosen.brandColour());
+        }
+        if (start.startsWith("BLANK")) {
+            boolean sideways = start.equals("BLANK_SIDEWAYS");
+            double w = sideways ? CardLayout.LONG : CardLayout.SHORT;
+            double h = sideways ? CardLayout.SHORT : CardLayout.LONG;
+            List<CardLayout.Layer> front = sideways
+                    ? List.of(new CardLayout.Layer("photo", CardLayout.Type.PHOTO, "Photo", 4, 12, 24, 30, null, null, null,
+                            "#0D2B54", 0.4, 2.5, 0, null, false, null, "RECT", false, false),
+                    BuiltInDesigns.field("Name", CardLayout.Field.NAME, 31, 14, w - 34, 7, 11, "#111827", true, "LEFT"))
+                    : List.of(new CardLayout.Layer("photo", CardLayout.Type.PHOTO, "Photo", (w - 26) / 2, 16, 26, 32, null,
+                            null, null, "#0D2B54", 0.4, 2.5, 0, null, false, null, "RECT", false, false),
+                    BuiltInDesigns.field("Name", CardLayout.Field.NAME, 3, 52, w - 6, 7, 11, "#111827", true, "CENTER"));
+            return new CardLayout(w, h, 3, "#FFFFFF", front, null);
+        }
+        IdCardDesignPolicy.Look look;
+        try {
+            look = IdCardDesignPolicy.Look.valueOf(start);
+        } catch (IllegalArgumentException e) {
+            throw new BusinessRuleException("Start from Modern upright, Modern sideways, My own picture or a blank card.");
+        }
+        if (look == IdCardDesignPolicy.Look.CLASSIC) {
+            throw new BusinessRuleException("Classic cannot be moved about by hand. Start from a Modern design or a blank card.");
+        }
+        CardLayout layout = designs.layout(loaded().chosen().withLook(kind, look), kind);
+        if (layout == null) {
+            throw new BusinessRuleException("That design cannot be moved about by hand.");
+        }
+        return layout;
+    }
+
+    /**
+     * A card made from a template, laid out item by item so it can be moved about by hand (owner, 2026-12-12: "Move
+     * items by hand" in its Edit). Saves nothing.
+     */
+    @Transactional(readOnly = true)
+    public CardLayout layoutOf(BuiltInDesigns.Kind kind, IdCardStyleOptions options) {
+        IdCardStyleOptions checked = IdCardStylePolicy.check(kind, options);
+        if (checked.base() != null && StarterTemplates.known(checked.base())) {
+            return stableIds(StarterTemplates.layout(checked.base(), kind, checked));
+        }
+        // The ready-made designs too (owner, 2026-12-12: "make same as template"): laid out item by item from the
+        // style's choices, exactly as they print; Classic redrawn item by item.
+        IdCardDesignPolicy.Look look;
+        try {
+            look = IdCardDesignPolicy.Look.valueOf(String.valueOf(checked.base()));
+        } catch (IllegalArgumentException e) {
+            throw new BusinessRuleException("Only a card made from a template or a ready-made design can be moved about by hand this way.");
+        }
+        IdCardDesignPolicy.Chosen chosen = fromStyle(loaded().chosen(), kind, checked);
+        CardLayout layout;
+        if (look == IdCardDesignPolicy.Look.CLASSIC) {
+            layout = ClassicLayout.layout(kind, designs.template(chosen, kind), checked.secondColour());
+        } else if (look == IdCardDesignPolicy.Look.OWN_PICTURE && "PICTURE".equals(checked.background())) {
+            // My own picture as it prints today: the picture, the school's name on it when chosen, in its colour.
+            layout = IdCardStyleRenderer.layout(kind, checked);
+        } else {
+            layout = designs.layout(chosen, kind);
+            String accent = layout.front().stream().filter(l -> "Band edge".equals(l.name())).map(CardLayout.Layer::fill)
+                    .findFirst().orElse(null);
+            if (checked.secondColour() != null && accent != null) {
+                layout = recoloured(layout, accent, checked.secondColour());
+            }
+        }
+        return stableIds(layout);
+    }
+
+    /** The second colour chosen, in place of the look's own accent. */
+    private static CardLayout recoloured(CardLayout layout, String from, String to) {
+        java.util.function.UnaryOperator<List<CardLayout.Layer>> side = layers -> layers == null ? null : layers.stream()
+                .map(l -> from.equalsIgnoreCase(l.fill()) ? new CardLayout.Layer(l.id(), l.type(), l.name(), l.x(), l.y(),
+                        l.w(), l.h(), l.text(), l.field(), to, l.stroke(), l.strokeWidth(), l.radius(), l.size(), l.color(),
+                        l.bold(), l.align(), l.shape(), l.hidden(), l.locked(), l.rotation(), l.italic(), l.underline(),
+                        l.font(), l.icon()) : l)
+                .toList();
+        return new CardLayout(layout.widthMm(), layout.heightMm(), layout.cornerMm(), layout.background(),
+                side.apply(layout.front()), side.apply(layout.back()), layout.font());
+    }
+
+    /**
+     * Ids from the items' names, the same every time (2026-12-12): the designer draws a card again after a colour or
+     * detail changes and keeps what was moved by hand, matching items by id.
+     */
+    static CardLayout stableIds(CardLayout layout) {
+        java.util.function.Function<List<CardLayout.Layer>, List<CardLayout.Layer>> side = layers -> {
+            if (layers == null) {
+                return null;
+            }
+            java.util.Map<String, Integer> seen = new java.util.HashMap<>();
+            List<CardLayout.Layer> out = new java.util.ArrayList<>();
+            for (CardLayout.Layer l : layers) {
+                String base = l.name() == null || l.name().isBlank() ? l.type().name() : l.name();
+                int n = seen.merge(base, 1, Integer::sum);
+                String id = n == 1 ? base : base + " " + n;
+                out.add(new CardLayout.Layer(id, l.type(), l.name(), l.x(), l.y(), l.w(), l.h(), l.text(), l.field(),
+                        l.fill(), l.stroke(), l.strokeWidth(), l.radius(), l.size(), l.color(), l.bold(), l.align(),
+                        l.shape(), l.hidden(), l.locked(), l.rotation(), l.italic(), l.underline(), l.font(), l.icon()));
+            }
+            return out;
+        };
+        return new CardLayout(layout.widthMm(), layout.heightMm(), layout.cornerMm(), layout.background(),
+                side.apply(layout.front()), side.apply(layout.back()), layout.font());
+    }
+
+    /** The ready templates, for the designer's gallery (owner, 2026-12-11). */
+    public List<StarterTemplates.Template> templates() {
+        return StarterTemplates.ALL;
+    }
+
+    /** A small picture of a template's front on a made-up sample card, for the gallery. Saves nothing. */
+    @Transactional(readOnly = true)
+    public IdCardPreviewImage starterPreview(BuiltInDesigns.Kind kind, String from) {
+        return layoutPreview(kind, starter(kind, from), IdCardLayoutPdf.Side.FRONT);
     }
 
     /** "Try print" for a saved style: one sample card on A4, front and back. Saves nothing. */

@@ -49,7 +49,7 @@ describe('ID cards › Print (2026-12-03: choices on the tab)', () => {
     expect(looks).toHaveLength(2)
     await vi.waitFor(() => expect(looks[0]).toHaveValue('MODERN_UPRIGHT'))
     expect(looks[1]).toHaveValue('CLASSIC')
-    expect(within(looks[0]!).getAllByRole('option').map((o) => o.textContent)).toEqual(['Classic', 'Modern upright (default)', 'Modern sideways'])
+    expect(within(looks[0]!).getAllByRole('option').map((o) => o.textContent)).toEqual(['Classic', 'Modern upright (in use)', 'Modern sideways'])
     expect(within(screen.getAllByLabelText('Valid for')[0]!).getAllByRole('option').map((o) => o.textContent))
       .toEqual(['This session', '1 year', '2 years'])
   })
@@ -92,9 +92,21 @@ describe('ID cards › Print (2026-12-03: choices on the tab)', () => {
     renderPage()
     const looks = await screen.findAllByLabelText('Design')
     await vi.waitFor(() => expect(looks[0]).toHaveValue('STYLE:st-1'))
-    expect(within(looks[0]!).getByRole('option', { name: 'Prize day (default)' })).toBeInTheDocument()
+    expect(within(looks[0]!).getByRole('option', { name: 'Prize day (in use)' })).toBeInTheDocument()
     expect(within(looks[0]!).queryByRole('option', { name: 'Staff gala' })).toBeNull()
     expect(within(looks[1]!).getByRole('option', { name: 'Staff gala' })).toBeInTheDocument()
+  })
+
+  /* Owner, 2026-12-12 ("make it correct"): no "(student) (default)". */
+  it('a card\'s "(student)" is left off in the student list, and the one that prints says "(in use)"', async () => {
+    vi.mocked(designApi.fetchSavedLooks).mockResolvedValue({
+      student: 'CLASSIC', staff: 'CLASSIC', studentStyle: 'st-1',
+      styles: [{ id: 'st-1', kind: 'STUDENT', name: 'Side stripe (student)' }],
+    })
+    renderPage()
+    const looks = await screen.findAllByLabelText('Design')
+    await vi.waitFor(() => expect(looks[0]).toHaveValue('STYLE:st-1'))
+    expect(within(looks[0]!).getByRole('option', { name: 'Side stripe (in use)' })).toBeInTheDocument()
   })
 
   it('shows no staff cards to someone who cannot read the staff list', async () => {
@@ -118,13 +130,13 @@ describe('ID cards › Print, step 8 (2026-12-05): Student and Staff panels side
     const designs = await screen.findAllByLabelText('Design')
     await vi.waitFor(() => expect(designs[1]).toHaveValue('MODERN_SIDEWAYS'))
     const groups = within(designs[0]!).getAllByRole('group').map((g) => g.getAttribute('label'))
-    expect(groups).toEqual(['Ready-made designs', 'Your card styles'])
-    expect(within(designs[1]!).getByRole('option', { name: 'Modern sideways (default)' })).toBeInTheDocument()
+    expect(groups).toEqual(['Ready-made designs', 'Your own cards'])
+    expect(within(designs[1]!).getByRole('option', { name: 'Modern sideways (in use)' })).toBeInTheDocument()
     expect(within(designs[1]!).getByRole('option', { name: 'Staff gala' })).toBeInTheDocument()
     expect(student.textContent).not.toMatch(/QR|barcode/i)
   })
 
-  it('without saved styles there is no empty "Your card styles" group', async () => {
+  it('without saved styles there is no empty "Your own cards" group', async () => {
     renderPage()
     const designs = await screen.findAllByLabelText('Design')
     await vi.waitFor(() => expect(designs[0]).toHaveValue('MODERN_UPRIGHT'))

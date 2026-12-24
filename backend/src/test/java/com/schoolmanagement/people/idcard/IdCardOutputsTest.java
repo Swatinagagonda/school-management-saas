@@ -123,6 +123,29 @@ class IdCardOutputsTest {
     }
 
     @Test
+    @DisplayName("the whole school prints in one file, and its first sheet shows with the totals (owner, 2026-12-11)")
+    void wholeSchool() throws IOException {
+        IdCardService.IdCardFile file = as(() -> cards.forWholeSchool("CLASSIC", IdCardService.ValidFor.SESSION, IdCardService.Output.SHEETS));
+        assertThat(file.fileName()).isEqualTo("id-cards-whole-school.pdf");
+        assertThat(file.cards()).isEqualTo(1);
+        assertThat(pages(file.pdf())).isEqualTo(1);
+        IdCardService.IdCardPreviewImage preview = as(() -> cards.previewForWholeSchool("CLASSIC", IdCardService.ValidFor.SESSION));
+        assertThat(preview.cards()).isEqualTo(1);
+        assertThat(preview.pages()).isEqualTo(1);
+        assertThat(as(() -> cards.forWholeSchool("CLASSIC", IdCardService.ValidFor.SESSION, IdCardService.Output.PVC)).fileName())
+                .isEqualTo("id-cards-whole-school-pvc.pdf");
+    }
+
+    @Test
+    @DisplayName("ready to print: how many students and staff have no photo yet")
+    void readiness() {
+        IdCardService.Readiness ready = as(cards::readiness);
+        assertThat(ready.students()).isEqualTo(1);
+        assertThat(ready.studentsWithoutPhoto()).isEqualTo(1);
+        assertThat(ready.staffWithoutPhoto()).isLessThanOrEqualTo(ready.staff());
+    }
+
+    @Test
     @DisplayName("check before printing: a student with no photo and no blood group is listed with both")
     void check() {
         java.util.UUID section = school.sectionA().id();

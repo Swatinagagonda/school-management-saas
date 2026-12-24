@@ -15,6 +15,8 @@ import {
   type IdCardPreview,
   type PdfFile,
   fetchAllStaffIdCardCheck,
+  fetchWholeSchoolIdCards,
+  fetchWholeSchoolIdCardsPreview,
   fetchSectionIdCardCheck,
   type IdCardCheck,
   type IdCardOutput,
@@ -35,6 +37,8 @@ export type IdCardTarget =
   | { kind: 'section'; id: string; label: string; look?: string; validFor?: string }
   | { kind: 'staff'; id: string; name: string }
   | { kind: 'allStaff'; look?: string; validFor?: string }
+  /** Every student, class by class (owner, 2026-12-11). */
+  | { kind: 'school'; look?: string; validFor?: string }
 
 const OUTPUTS: { value: IdCardOutput; label: string; note: string }[] = [
   { value: 'SHEETS', label: 'A4 sheets', note: 'Nine cards to an A4 page, with cut marks.' },
@@ -84,6 +88,15 @@ function about(target: IdCardTarget): {
         title: `ID cards for ${target.label}`,
         saved: `ID cards for ${target.label} are in your downloads.`,
         alt: `First page of the ID cards for ${target.label}`,
+      }
+    case 'school':
+      return {
+        preview: () => fetchWholeSchoolIdCardsPreview(target.look, target.validFor),
+        pdf: (output) => fetchWholeSchoolIdCards(target.look, target.validFor, output),
+        single: false,
+        title: 'ID cards for the whole school',
+        saved: "The whole school's ID cards are in your downloads.",
+        alt: "First page of the whole school's ID cards",
       }
     case 'allStaff':
       return {

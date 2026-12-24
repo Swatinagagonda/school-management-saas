@@ -62,11 +62,28 @@ public record CardLayout(double widthMm, double heightMm, double cornerMm, Strin
             /** PHOTO: RECT or CIRCLE. */
             String shape,
             boolean hidden,
-            boolean locked) {
+            boolean locked,
+            /** The free designer (owner, 2026-12-11): turned clockwise about its centre, in degrees. */
+            double rotation,
+            /** TEXT, FIELD: slanted, and underlined. */
+            boolean italic,
+            boolean underline,
+            /** TEXT, FIELD: a PdfFonts.Family name for this text alone; null: the card's own font. */
+            String font,
+            /** ICON: which one (PHONE, PIN, DROP, MAIL, GLOBE, STAR), drawn in {@code fill}. */
+            String icon) {
+
+        /** A layer as drawn before the free designer (2026-12-11): upright, plain, in the card's font. */
+        public Layer(String id, Type type, String name, double x, double y, double w, double h, String text,
+                     Field field, String fill, String stroke, double strokeWidth, double radius, double size,
+                     String color, boolean bold, String align, String shape, boolean hidden, boolean locked) {
+            this(id, type, name, x, y, w, h, text, field, fill, stroke, strokeWidth, radius, size, color, bold, align,
+                    shape, hidden, locked, 0, false, false, null, null);
+        }
     }
 
     /** PICTURE (2026-12-03): the school's own card picture, filling its box; the details print on top. */
-    public enum Type { TEXT, FIELD, PHOTO, LOGO, SIGNATURE, RECT, CIRCLE, LINE, QR, BARCODE, PICTURE, BACK_PICTURE }
+    public enum Type { TEXT, FIELD, PHOTO, LOGO, SIGNATURE, RECT, CIRCLE, LINE, QR, BARCODE, PICTURE, BACK_PICTURE, ICON }
 
     /**
      * The details a card can show. Until 2026-12-06 there was on purpose no date of birth, admission number, parent

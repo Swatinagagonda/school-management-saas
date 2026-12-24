@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronDown, Copy, ImageUp, Pencil, Plus, Printer, RotateCcw, Search, Trash2, X } from 'lucide-react'
+import { Check, ChevronDown, Copy, ImageUp, Move, Pencil, Plus, Printer, RotateCcw, Search, Trash2, X } from 'lucide-react'
 import { useId, useState, type MouseEvent, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError, fetchImageDataUrl } from '@/api/client'
 import {
   contrastWithWhite,
@@ -9,6 +9,11 @@ import {
   MIN_CONTRAST,
   changeIdCardStyle,
   createIdCardStyle,
+  fetchDesignerStart,
+  fetchDesignerStartPreview,
+  fetchDesignerTemplates,
+  type DesignerTemplate,
+  type DesignerStart,
   deleteIdCardStyle,
   fetchIdCardStyles,
   makeIdCardLookDefault,
@@ -38,6 +43,7 @@ import { fetchStudents } from '@/api/endpoints/students'
 import { PageContainer, PageHeader } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
+import { Modal } from '@/components/ui/Modal'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { Input } from '@/components/ui/Input'
@@ -110,7 +116,11 @@ export function IdCardDesignPage() {
   const design = useQuery({ queryKey: ['settings', 'id-card-design'], queryFn: fetchIdCardDesign })
   // Kept here, not in the form (2026-12-06): the form starts afresh after each save or upload, but the tab and the
   // open sections stay as the admin left them.
-  const [kind, setKind] = useState<IdCardKind>('STUDENT')
+  // Opened from "Edit" in the Choose design gallery (2026-12-11): ?kind=STAFF&look=MODERN_UPRIGHT.
+  const [params] = useSearchParams()
+  const [kind, setKind] = useState<IdCardKind>(params.get('kind') === 'STAFF' ? 'STAFF' : 'STUDENT')
+  const asked = params.get('look') as IdCardLook | null
+  const startLook = asked && ['CLASSIC', 'MODERN_UPRIGHT', 'MODERN_SIDEWAYS', 'OWN_PICTURE'].includes(asked) ? asked : null
   const [open, setOpen] = useState<Record<string, boolean>>({})
 
   return (
@@ -120,7 +130,7 @@ export function IdCardDesignPage() {
       {design.isError && <ErrorState message="The ID card design could not be loaded." onRetry={() => void design.refetch()} />}
       {/* Fresh from each save or reset, so the form always starts from what is saved. */}
       {design.data && (
-        <DesignForm key={JSON.stringify(design.data)} saved={design.data} kind={kind} setKind={setKind}
+        <DesignForm key={JSON.stringify(design.data)} saved={design.data} kind={kind} setKind={setKind} startLook={startLook}
           open={open} setOpen={(title, value) => setOpen((now) => ({ ...now, [title]: value }))} />
       )}
     </PageContainer>
@@ -202,6 +212,32 @@ function optionsFrom(choice: IdCardDesignChoice, kind: IdCardKind): IdCardStyleO
   }
 }
 
+/** One template in the gallery: its picture (made on the server, in the school's colour) and its name. */
+function TemplateThumb({ kind, template, disabled, onPick }: {
+  kind: IdCardKind
+  template: DesignerTemplate
+  disabled: boolean
+  onPick: () => void
+}) {
+  const picture = useQuery({
+    queryKey: ['settings', 'id-card-template-picture', kind, template.id],
+    queryFn: () => fetchDesignerStartPreview(kind, template.id),
+    staleTime: 10 * 60_000,
+    retry: false,
+  })
+  return (
+    <button type="button" role="listitem" disabled={disabled} onClick={onPick} aria-label={`Use the template ${template.name}`}
+      className="flex flex-col items-center gap-1 rounded-lg border border-ink-200 bg-white p-2 hover:border-brand-400 hover:bg-brand-50 disabled:opacity-60">
+      <span data-fixed-colors className={cn('flex items-center justify-center', template.sideways ? 'h-24 w-full' : 'h-32 w-full')}>
+        {picture.data
+          ? <img src={picture.data} alt="" className="max-h-full max-w-full rounded shadow-sm" />
+          : <span className={cn('animate-pulse rounded bg-ink-100', template.sideways ? 'h-16 w-24' : 'h-28 w-[4.5rem]')} />}
+      </span>
+      <span className="text-center text-xs font-medium text-ink-800">{template.name}</span>
+    </button>
+  )
+}
+
 /**
  * "Your card styles" (owner, 2026-12-03): the school's saved copies for this kind, each with Default, Try print,
  * Make default, Copy and edit (2026-12-06), Rename and Delete. At most 20 per school; the server says so too.
@@ -275,6 +311,24 @@ function SavedStyles({ kind, styles, total, starting, defaultStyle, hasPicture, 
     onError: (err) => onError(errorText(err, 'The new style could not be saved.')),
   })
 
+  // "Design by hand" (owner, 2026-12-11, like sdev's maker): a card to start from, then the free designer.
+  const [starting2, setStarting2] = useState(false)
+  const templates = useQuery({ queryKey: ['settings', 'id-card-templates'], queryFn: fetchDesignerTemplates, enabled: starting2 })
+  const byHand = useMutation({
+    mutationFn: async (from: DesignerStart | string) => {
+      const layout = await fetchDesignerStart(kind, from)
+      const name = copyName(kind === 'STAFF' ? 'Staff card by hand' : 'Student card by hand', styles.map((x) => x.name))
+      return createIdCardStyle(kind, name, { ...starting, layout })
+    },
+    onSuccess: (made) => {
+      setStarting2(false)
+      toast.success(`Saved as "${made.name}". Place everything as you like, then Save.`)
+      refresh()
+      navigate(`/id-cards/design/styles/${made.id}`)
+    },
+    onError: (err) => onError(errorText(err, 'The new card could not be started.')),
+  })
+
   function onNew() {
     if (total >= MAX_STYLES) {
       onError(TOO_MANY_STYLES)
@@ -321,11 +375,49 @@ function SavedStyles({ kind, styles, total, starting, defaultStyle, hasPicture, 
     <fieldset>
       <legend className="mb-2 flex w-full items-center justify-between gap-2 text-sm font-medium text-ink-800">
         <span>Your card styles</span>
-        <Button size="sm" variant="secondary" onClick={onNew} isLoading={create.isPending}
-          leftIcon={<Plus className="size-3.5" aria-hidden="true" />} aria-label={`New ${kind === 'STAFF' ? 'staff' : 'student'} style`}>
-          New style
-        </Button>
+        <span className="flex gap-2">
+          <Button size="sm" variant="secondary" onClick={() => {
+            if (total >= MAX_STYLES) { onError(TOO_MANY_STYLES); return }
+            onError(null)
+            setStarting2(true)
+          }} leftIcon={<Move className="size-3.5" aria-hidden="true" />}>
+            Design by hand
+          </Button>
+          <Button size="sm" variant="secondary" onClick={onNew} isLoading={create.isPending}
+            leftIcon={<Plus className="size-3.5" aria-hidden="true" />} aria-label={`New ${kind === 'STAFF' ? 'staff' : 'student'} style`}>
+            New style
+          </Button>
+        </span>
       </legend>
+      {starting2 && (
+        <Modal open onClose={() => setStarting2(false)} title="Design a card by hand" size="lg"
+          description="Pick a template, a design or a blank card; then move, resize and turn anything on it.">
+          {/* Twenty ready templates (owner, 2026-12-11), drawn in your colour on a made-up sample card. */}
+          <p className="mb-2 text-sm font-semibold text-ink-900">Templates</p>
+          <div className="mb-4 grid max-h-[50vh] grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-4 lg:grid-cols-6" role="list" aria-label="Templates">
+            {(templates.data ?? []).map((t) => (
+              <TemplateThumb key={t.id} kind={kind} template={t} disabled={byHand.isPending} onPick={() => byHand.mutate(t.id)} />
+            ))}
+          </div>
+          <p className="mb-2 text-sm font-semibold text-ink-900">Or start from</p>
+          <div className="grid gap-2 sm:grid-cols-3" role="list" aria-label="Start from">
+            {([
+              ['MODERN_UPRIGHT', 'Modern upright', 'A colour band and a large photo, standing.'],
+              ['MODERN_SIDEWAYS', 'Modern sideways', 'Lying flat, the photo on the left.'],
+              ...(hasPicture ? [['OWN_PICTURE', 'My own picture', 'Your picture fills the card.']] : []),
+              ['BLANK_UPRIGHT', 'Blank, standing', 'Just the photo and the name.'],
+              ['BLANK_SIDEWAYS', 'Blank, lying flat', 'Just the photo and the name.'],
+            ] as [DesignerStart, string, string][]).map(([from, label, note]) => (
+              <button key={from} type="button" role="listitem" disabled={byHand.isPending} onClick={() => byHand.mutate(from)}
+                className="rounded-lg border border-ink-200 p-3 text-left hover:border-brand-400 hover:bg-brand-50 disabled:opacity-60">
+                <span className="block text-sm font-semibold text-ink-900">{label}</span>
+                <span className="block text-xs text-ink-600">{note}</span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-ink-600">Classic cannot be moved about by hand; use Copy and edit on it instead.</p>
+        </Modal>
+      )}
       {styles.length === 0 && (
         <p className="text-sm text-ink-600">No card styles yet. Start a new one, or use Copy and edit on a design above.</p>
       )}
@@ -448,7 +540,7 @@ const PICTURE_MAX = 2 * 1024 * 1024
  * The server checks it again, re-saves it without hidden data and keeps it with the school's own files. Once there,
  * the "My own picture" look can be chosen; removing it puts cards that used it back to Classic.
  */
-function OwnPicture({ kind, url, onChanged, onError, back = false }: {
+export function OwnPicture({ kind, url, onChanged, onError, back = false }: {
   kind: IdCardKind
   url: string | null
   onChanged: (view: IdCardDesignView) => void
@@ -549,10 +641,12 @@ function colourOk(hex: string) {
 /** Which sections are open, by title; one not yet opened or closed has its own default. */
 type OpenSections = { open: Record<string, boolean>; setOpen: (title: string, open: boolean) => void }
 
-function DesignForm({ saved, kind, setKind, open, setOpen }: {
+function DesignForm({ saved, kind, setKind, open, setOpen, startLook = null }: {
   saved: IdCardDesignView
   kind: IdCardKind
   setKind: (kind: IdCardKind) => void
+  /** The ready-made design chosen with "Edit" in the gallery, shown to start with (2026-12-11). */
+  startLook?: IdCardLook | null
 } & OpenSections) {
   const sections: OpenSections = { open, setOpen }
   const queryClient = useQueryClient()
@@ -560,7 +654,7 @@ function DesignForm({ saved, kind, setKind, open, setOpen }: {
   const toast = useToast()
   const button = useSaved()
   const { can } = useAuth()
-  const [choice, setChoice] = useState<IdCardDesignChoice>(() => choiceOf(saved))
+  const [choice, setChoice] = useState<IdCardDesignChoice>(() => startLook ? withLook(choiceOf(saved), kind, startLook) : choiceOf(saved))
   const [error, setError] = useState<string | null>(null)
   const [student, setStudent] = useState<Person | null>(null)
   const [member, setMember] = useState<Person | null>(null)

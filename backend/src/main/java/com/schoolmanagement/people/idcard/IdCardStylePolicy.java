@@ -86,7 +86,8 @@ final class IdCardStylePolicy {
         one(o.border(), BORDERS, "Choose no border, a thin one or a thick one.");
         one(o.backBackground(), BACK_BACKGROUNDS, "Choose a plain back or your own back picture.");
         one(o.schoolName(), IdCardDesignPolicy.SCHOOL_NAMES, "Choose where the school name goes: beside the logo or on its own line.");
-        if (o.base() != null) {
+        // A ready-made design, or one of the twenty templates (owner, 2026-12-12: one Templates list).
+        if (o.base() != null && !StarterTemplates.known(o.base())) {
             try {
                 IdCardDesignPolicy.Look.valueOf(o.base());
             } catch (IllegalArgumentException e) {
@@ -98,7 +99,84 @@ final class IdCardStylePolicy {
         return new IdCardStyleOptions(o.orientation(), main, second, text, background, o.background(), o.font(), details,
                 lines, o.photoShape(), o.photoSize(), o.photoPosition(), o.photoBorder(), o.logoPosition(), o.logoSize(),
                 o.signature(), o.corners(), o.border(), o.back(), backDetails, backLines, o.pictureHeader(),
-                o.backBackground(), o.schoolName(), o.base(), colour(o.headerColour(), "school name"));
+                o.backBackground(), o.schoolName(), o.base(), colour(o.headerColour(), "school name"),
+                o.layout() == null ? null : free(kind, o.layout()));
+    }
+
+    /** At most this many items on one side of a card drawn by hand. */
+    static final int MAX_FREE_ITEMS = 120;
+    static final Set<String> ICONS = Set.of("PHONE", "PIN", "DROP", "MAIL", "GLOBE", "STAR");
+    /** Details only a staff card has, and only a student's card has. */
+    private static final Set<CardLayout.Field> STAFF_ONLY = java.util.EnumSet.of(CardLayout.Field.DESIGNATION,
+            CardLayout.Field.EMPLOYEE_ID, CardLayout.Field.DEPARTMENT, CardLayout.Field.JOINING_DATE,
+            CardLayout.Field.STAFF_PHONE, CardLayout.Field.EMAIL, CardLayout.Field.QUALIFICATION, CardLayout.Field.STAFF_TYPE);
+    private static final Set<CardLayout.Field> STUDENT_ONLY = java.util.EnumSet.of(CardLayout.Field.CLASS_SECTION,
+            CardLayout.Field.ROLL_NUMBER, CardLayout.Field.DATE_OF_BIRTH, CardLayout.Field.ADMISSION_NUMBER,
+            CardLayout.Field.STUDENT_PHONE, CardLayout.Field.FATHER_NAME, CardLayout.Field.MOTHER_NAME,
+            CardLayout.Field.PARENT_PHONE, CardLayout.Field.EMERGENCY_CONTACT);
+
+    /**
+     * A card drawn in the free designer (owner, 2026-12-11), checked: the card's size, at most so many items, only
+     * the kinds of items offered, details that belong on this kind of card, real colours and fonts -- and never a QR
+     * code or a barcode on a student's card (owner, 2026-10-30).
+     */
+    static CardLayout free(BuiltInDesigns.Kind kind, CardLayout layout) {
+        boolean upright = Math.abs(layout.widthMm() - CardLayout.SHORT) < 0.5 && Math.abs(layout.heightMm() - CardLayout.LONG) < 0.5;
+        boolean sideways = Math.abs(layout.widthMm() - CardLayout.LONG) < 0.5 && Math.abs(layout.heightMm() - CardLayout.SHORT) < 0.5;
+        if (!upright && !sideways) {
+            throw new BusinessRuleException("A card is bank-card size, upright or sideways.");
+        }
+        colour(layout.background(), "card background");
+        one(layout.font(), FONTS, "Choose one of the fonts offered.");
+        side(kind, layout, layout.front());
+        if (layout.back() != null) {
+            side(kind, layout, layout.back());
+        }
+        return layout;
+    }
+
+    private static void side(BuiltInDesigns.Kind kind, CardLayout card, List<CardLayout.Layer> layers) {
+        if (layers.size() > MAX_FREE_ITEMS) {
+            throw new BusinessRuleException("A card side holds at most " + MAX_FREE_ITEMS + " items.");
+        }
+        boolean staff = kind == BuiltInDesigns.Kind.STAFF;
+        for (CardLayout.Layer l : layers) {
+            if (l.type() == null) {
+                throw new BusinessRuleException("Every item on the card needs a kind.");
+            }
+            if (!staff && (l.type() == CardLayout.Type.QR || l.type() == CardLayout.Type.BARCODE)) {
+                throw new BusinessRuleException("Student cards never carry a QR code or a barcode.");
+            }
+            if (l.type() == CardLayout.Type.FIELD && l.field() == null) {
+                throw new BusinessRuleException("Choose which detail this item shows.");
+            }
+            if (l.field() != null && (staff ? STUDENT_ONLY : STAFF_ONLY).contains(l.field())) {
+                throw new BusinessRuleException("That detail is not on " + (staff ? "a staff" : "a student's") + " card.");
+            }
+            // Big circles and angled boxes may reach well past the card's edge (curved headers, 2026-12-11), but
+            // every item must still touch the card.
+            if (l.w() <= 0 || l.h() <= 0 || l.w() > 300 || l.h() > 300
+                    || l.x() + l.w() < 0 || l.y() + l.h() < 0 || l.x() > card.widthMm() || l.y() > card.heightMm()) {
+                throw new BusinessRuleException("\"" + (l.name() == null ? "An item" : l.name()) + "\" is placed off the card.");
+            }
+            if (l.text() != null && l.text().length() > 120) {
+                throw new BusinessRuleException("A text on the card is at most 120 letters.");
+            }
+            if (l.size() < 0 || l.size() > 40) {
+                throw new BusinessRuleException("Text is at most 40 points.");
+            }
+            for (String c : java.util.Arrays.asList(l.fill(), l.stroke(), l.color())) {
+                if (c != null && !c.isBlank()) {
+                    colour(c, "item");
+                }
+            }
+            if (l.font() != null && !l.font().isBlank()) {
+                one(l.font(), FONTS, "Choose one of the fonts offered.");
+            }
+            if (l.type() == CardLayout.Type.ICON && !ICONS.contains(l.icon() == null ? "" : l.icon())) {
+                throw new BusinessRuleException("Choose one of the icons offered.");
+            }
+        }
     }
 
     private static void one(String value, Set<String> allowed, String message) {

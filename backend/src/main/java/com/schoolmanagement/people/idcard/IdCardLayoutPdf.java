@@ -158,6 +158,22 @@ final class IdCardLayoutPdf {
         PDImageXObject backPicture;
         float backPictureShape;
 
+        /** The card's own font, and any other a text asks for (the free designer, 2026-12-11), loaded once each. */
+        final com.schoolmanagement.common.pdf.PdfFonts.Family family;
+        private final java.util.Map<String, PdfText> others = new java.util.HashMap<>();
+
+        PdfText textFor(String font) throws IOException {
+            if (font == null || font.isBlank() || font.equals(family.name())) {
+                return text;
+            }
+            PdfText other = others.get(font);
+            if (other == null) {
+                other = new PdfText(document, com.schoolmanagement.common.pdf.PdfFonts.Family.valueOf(font));
+                others.put(font, other);
+            }
+            return other;
+        }
+
         Shared(PDDocument document, IdCardPdf.School school) throws IOException {
             this(document, school, com.schoolmanagement.common.pdf.PdfFonts.Family.NOTO_SANS);
         }
@@ -166,6 +182,7 @@ final class IdCardLayoutPdf {
                 throws IOException {
             this.document = document;
             this.text = new PdfText(document, family);
+            this.family = family;
             this.school = school;
             this.logo = IdCardPdf.picture(document, school.logo(), 300, false);
             this.signature = IdCardPdf.picture(document, school.signature(), 300, true);
@@ -200,7 +217,26 @@ final class IdCardLayoutPdf {
         float w = (float) layer.w() * MM;
         float h = (float) layer.h() * MM;
         float y = top - (float) layer.y() * MM - h;
+        // Turned about its centre (the free designer, 2026-12-11): clockwise on the card is negative in PDF space.
+        boolean turned = Math.abs(layer.rotation()) > 0.01;
+        if (turned) {
+            page.saveGraphicsState();
+            float cx = x + w / 2;
+            float cy = y + h / 2;
+            page.transform(org.apache.pdfbox.util.Matrix.getTranslateInstance(cx, cy));
+            page.transform(org.apache.pdfbox.util.Matrix.getRotateInstance(-Math.toRadians(layer.rotation()), 0, 0));
+            page.transform(org.apache.pdfbox.util.Matrix.getTranslateInstance(-cx, -cy));
+        }
+        drawAt(page, shared, layer, card, values, x, y, w, h);
+        if (turned) {
+            page.restoreGraphicsState();
+        }
+    }
+
+    private static void drawAt(PDPageContentStream page, Shared shared, Layer layer, IdCardPdf.Card card,
+                               Map<Field, String> values, float x, float y, float w, float h) throws IOException {
         switch (layer.type()) {
+            case ICON -> icon(page, layer, x, y, w, h);
             case RECT -> shape(page, layer, x, y, w, h, false);
             case CIRCLE -> shape(page, layer, x, y, w, h, true);
             case LINE -> {
@@ -247,6 +283,90 @@ final class IdCardLayoutPdf {
                 if (code != null && !code.isBlank()) {
                     barcode(page, code, x, y, w, h);
                 }
+            }
+        }
+    }
+
+    /**
+     * A small icon (the free designer, 2026-12-11), drawn as a shape in the layer's fill colour so it prints sharp
+     * at any size: a phone, a map pin, a blood drop, an envelope, a globe or a star.
+     */
+    private static void icon(PDPageContentStream page, Layer layer, float x, float y, float w, float h) throws IOException {
+        Color ink = colour(layer.fill() != null ? layer.fill() : layer.color(), Color.BLACK);
+        float s = Math.min(w, h);
+        float ox = x + (w - s) / 2;
+        float oy = y + (h - s) / 2;
+        page.setNonStrokingColor(ink);
+        page.setStrokingColor(ink);
+        page.setLineWidth(Math.max(0.4f, s * 0.08f));
+        switch (layer.icon() == null ? "STAR" : layer.icon()) {
+            case "PIN" -> {
+                float r = s * 0.3f;
+                float cx = ox + s / 2;
+                float cy = oy + s * 0.65f;
+                page.moveTo(cx, oy + s * 0.05f);
+                page.lineTo(cx - r * 0.95f, cy - r * 0.35f);
+                page.lineTo(cx + r * 0.95f, cy - r * 0.35f);
+                page.closePath();
+                page.fill();
+                ellipse(page, cx - r, cy - r, 2 * r, 2 * r);
+                page.fill();
+                page.setNonStrokingColor(Color.WHITE);
+                ellipse(page, cx - r * 0.4f, cy - r * 0.4f, r * 0.8f, r * 0.8f);
+                page.fill();
+            }
+            case "DROP" -> {
+                float cx = ox + s / 2;
+                float r = s * 0.28f;
+                float cy = oy + s * 0.35f;
+                page.moveTo(cx, oy + s * 0.95f);
+                page.lineTo(cx - r * 0.97f, cy + r * 0.25f);
+                page.lineTo(cx + r * 0.97f, cy + r * 0.25f);
+                page.closePath();
+                page.fill();
+                ellipse(page, cx - r, cy - r, 2 * r, 2 * r);
+                page.fill();
+            }
+            case "PHONE" -> {
+                IdCardPdf.roundedRect(page, ox + s * 0.28f, oy + s * 0.05f, s * 0.44f, s * 0.9f, s * 0.08f);
+                page.fill();
+                page.setNonStrokingColor(Color.WHITE);
+                page.addRect(ox + s * 0.34f, oy + s * 0.2f, s * 0.32f, s * 0.6f);
+                page.fill();
+            }
+            case "MAIL" -> {
+                page.addRect(ox + s * 0.08f, oy + s * 0.22f, s * 0.84f, s * 0.56f);
+                page.stroke();
+                page.moveTo(ox + s * 0.08f, oy + s * 0.78f);
+                page.lineTo(ox + s / 2, oy + s * 0.45f);
+                page.lineTo(ox + s * 0.92f, oy + s * 0.78f);
+                page.stroke();
+            }
+            case "GLOBE" -> {
+                ellipse(page, ox + s * 0.1f, oy + s * 0.1f, s * 0.8f, s * 0.8f);
+                page.stroke();
+                ellipse(page, ox + s * 0.32f, oy + s * 0.1f, s * 0.36f, s * 0.8f);
+                page.stroke();
+                page.moveTo(ox + s * 0.1f, oy + s / 2);
+                page.lineTo(ox + s * 0.9f, oy + s / 2);
+                page.stroke();
+            }
+            default -> {
+                float cx = ox + s / 2;
+                float cy = oy + s / 2;
+                for (int i = 0; i < 10; i++) {
+                    double a = Math.PI / 2 + i * Math.PI / 5;
+                    float r = i % 2 == 0 ? s * 0.48f : s * 0.2f;
+                    float px = cx + (float) (r * Math.cos(a));
+                    float py = cy + (float) (r * Math.sin(a));
+                    if (i == 0) {
+                        page.moveTo(px, py);
+                    } else {
+                        page.lineTo(px, py);
+                    }
+                }
+                page.closePath();
+                page.fill();
             }
         }
     }
@@ -302,18 +422,35 @@ final class IdCardLayoutPdf {
         float size = (float) (layer.size() > 0 ? layer.size() : 8);
         float lineHeight = size * 1.2f;
         int maxLines = Math.max(1, (int) (h / lineHeight));
-        PdfText.Lines lines = shared.text.layout(value.strip(), w, size, Math.max(4, size * 0.6f), layer.bold(), maxLines);
+        PdfText writer = shared.textFor(layer.font());
+        PdfText.Lines lines = writer.layout(value.strip(), w, size, Math.max(4, size * 0.6f), layer.bold(), maxLines);
         Color colour = colour(layer.color(), Color.BLACK);
         float used = lines.lines().size() * lines.size() * 1.2f;
         float baseline = y + h - (h - used) / 2 - lines.size();
         for (String line : lines.lines()) {
-            float width = Math.min(w, shared.text.width(line, lines.size(), layer.bold()));
+            float width = Math.min(w, writer.width(line, lines.size(), layer.bold()));
             float at = switch (layer.align() == null ? "LEFT" : layer.align()) {
                 case "CENTER" -> x + (w - width) / 2;
                 case "RIGHT" -> x + w - width;
                 default -> x;
             };
-            shared.text.drawFitted(page, line, at, baseline, w, lines.size(), lines.size(), layer.bold(), colour);
+            if (layer.italic()) {
+                // No italic in the card fonts: the line leans about 12 degrees about its own baseline.
+                page.saveGraphicsState();
+                page.transform(new org.apache.pdfbox.util.Matrix(1, 0, 0.21f, 1, -0.21f * baseline, 0));
+            }
+            writer.drawFitted(page, line, at, baseline, w, lines.size(), lines.size(), layer.bold(), colour);
+            if (layer.italic()) {
+                page.restoreGraphicsState();
+            }
+            if (layer.underline()) {
+                page.setStrokingColor(colour);
+                page.setLineWidth(Math.max(0.3f, lines.size() * 0.06f));
+                float under = baseline - lines.size() * 0.14f;
+                page.moveTo(at, under);
+                page.lineTo(at + width, under);
+                page.stroke();
+            }
             baseline -= lines.size() * 1.2f;
         }
     }

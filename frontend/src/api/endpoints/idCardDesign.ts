@@ -1,4 +1,4 @@
-import { apiClient } from '@/api/client'
+import { fetchImageDataUrl, apiClient } from '@/api/client'
 
 /** A detail an ID card may print under the name: a child's, or a member of staff's. */
 export type IdCardField =
@@ -163,10 +163,59 @@ export interface IdCardStyleOptions {
    * The ready-made design this style was copied from (owner, 2026-12-11): it keeps that design's layout, and only
    * that design's options apply. Absent: the style's own layout.
    */
-  base?: IdCardLook | null
+  base?: IdCardLook | string | null
   /** The school name's colour on the school's own picture; white when left out (owner, 2026-12-11). */
   headerColour?: string
+  /** A card drawn by hand in the free designer (owner, 2026-12-11): when set, this is what prints. */
+  layout?: CardLayout | null
 }
+
+/** The kinds of item on a card drawn by hand. QR and BARCODE are for staff cards only. */
+export type CardLayerType = 'TEXT' | 'FIELD' | 'PHOTO' | 'LOGO' | 'SIGNATURE' | 'RECT' | 'CIRCLE' | 'LINE' | 'QR'
+  | 'BARCODE' | 'PICTURE' | 'BACK_PICTURE' | 'ICON'
+
+/** One item on a card, in millimetres from the card's top-left corner (the server's CardLayout.Layer). */
+export interface CardLayer {
+  id: string
+  type: CardLayerType
+  name: string
+  x: number
+  y: number
+  w: number
+  h: number
+  text?: string | null
+  field?: string | null
+  fill?: string | null
+  stroke?: string | null
+  strokeWidth: number
+  radius: number
+  size: number
+  color?: string | null
+  bold: boolean
+  align?: 'LEFT' | 'CENTER' | 'RIGHT' | null
+  shape?: 'RECT' | 'CIRCLE' | null
+  hidden: boolean
+  locked: boolean
+  rotation: number
+  italic: boolean
+  underline: boolean
+  font?: 'NOTO_SANS' | 'NOTO_SERIF' | null
+  icon?: 'PHONE' | 'PIN' | 'DROP' | 'MAIL' | 'GLOBE' | 'STAR' | null
+}
+
+export interface CardLayout {
+  widthMm: number
+  heightMm: number
+  cornerMm: number
+  background: string
+  front: CardLayer[]
+  back: CardLayer[] | null
+  font: 'NOTO_SANS' | 'NOTO_SERIF'
+}
+
+/** Where the free designer starts (owner, 2026-12-11). */
+export type DesignerStart = 'MODERN_UPRIGHT' | 'MODERN_SIDEWAYS' | 'OWN_PICTURE' | 'BLANK_UPRIGHT' | 'BLANK_SIDEWAYS'
+
 
 export interface IdCardStyle {
   id: string
@@ -174,9 +223,42 @@ export interface IdCardStyle {
   name: string
   options: IdCardStyleOptions
   changedAt?: string | null
+  /** Changes saved as a draft (V93, first V80; owner 2026-12-12): never printed until saved. */
+  draft?: { name: string; options: IdCardStyleOptions; savedAt: string } | null
 }
 
 const STYLES = '/settings/id-card-design/styles'
+
+/** One of the twenty ready templates (owner, 2026-12-11): T01 to T20. */
+export interface DesignerTemplate {
+  id: string
+  name: string
+  sideways: boolean
+  /** The template's own colours, to start a card made from it (2026-12-12). */
+  mainColour?: string
+  secondColour?: string
+}
+
+/** A card made from a template, item by item, to move about by hand (2026-12-12). Saves nothing. */
+export async function fetchTemplateLayout(kind: IdCardKind, options: IdCardStyleOptions): Promise<CardLayout> {
+  const { data } = await apiClient.post<CardLayout>(`${STYLES}/layout`, { kind, options })
+  return data
+}
+
+export async function fetchDesignerTemplates(): Promise<DesignerTemplate[]> {
+  const { data } = await apiClient.get<DesignerTemplate[]>(`${STYLES}/templates`)
+  return data
+}
+
+/** A small picture of a template's front on a made-up sample, for the gallery. */
+export function fetchDesignerStartPreview(kind: IdCardKind, from: string): Promise<string> {
+  return fetchImageDataUrl(`${STYLES}/starter/preview?kind=${kind}&from=${encodeURIComponent(from)}`)
+}
+
+export async function fetchDesignerStart(kind: IdCardKind, from: DesignerStart | string): Promise<CardLayout> {
+  const { data } = await apiClient.get<CardLayout>(`${STYLES}/starter`, { params: { kind, from } })
+  return data
+}
 
 export async function fetchIdCardStyles(): Promise<IdCardStyle[]> {
   const { data } = await apiClient.get<IdCardStyle[]>(STYLES)
@@ -199,6 +281,17 @@ export async function changeIdCardStyle(id: string, name: string, options: IdCar
  * "Use for printing" (2026-12-06): saves the style and makes it print for its kind of card, in one call; if the
  * server refuses either part, neither is kept.
  */
+/** "Save as draft": the changes are kept with the style; what prints stays as it is. */
+export async function saveIdCardStyleDraft(id: string, name: string, options: IdCardStyleOptions): Promise<IdCardStyle> {
+  const { data } = await apiClient.put<IdCardStyle>(`${STYLES}/${encodeURIComponent(id)}/draft`, { name, options })
+  return data
+}
+
+export async function discardIdCardStyleDraft(id: string): Promise<IdCardStyle> {
+  const { data } = await apiClient.delete<IdCardStyle>(`${STYLES}/${encodeURIComponent(id)}/draft`)
+  return data
+}
+
 export async function saveAndUseIdCardStyle(id: string, name: string, options: IdCardStyleOptions): Promise<IdCardDesignView> {
   const { data } = await apiClient.put<IdCardDesignView>(`${STYLES}/${encodeURIComponent(id)}/use`, { name, options })
   return data

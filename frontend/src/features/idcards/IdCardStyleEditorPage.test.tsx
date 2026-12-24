@@ -22,9 +22,14 @@ vi.mock('@/hooks/useDebounced', () => ({ useDebounced: <T,>(value: T) => value }
 vi.mock('@/api/endpoints/idCardDesign', async (original) => ({
   ...(await original<typeof import('@/api/endpoints/idCardDesign')>()),
   fetchIdCardStyles: vi.fn(),
+  fetchDesignerTemplates: vi.fn(() => Promise.resolve([{ id: 'T05', name: 'Corner shapes', sideways: false }])),
+  fetchTemplateLayout: vi.fn(),
   fetchIdCardDesign: vi.fn(),
   previewIdCardStyle: vi.fn(),
   changeIdCardStyle: vi.fn(),
+  createIdCardStyle: vi.fn(),
+  saveIdCardStyleDraft: vi.fn(),
+  discardIdCardStyleDraft: vi.fn(),
   uploadIdCardSignature: vi.fn(),
   saveAndUseIdCardStyle: vi.fn(),
   removeIdCardSignature: vi.fn(),
@@ -105,6 +110,42 @@ describe('ID card style editor, step 3 (2026-12-03)', () => {
     await waitFor(() => expect(api.changeIdCardStyle).toHaveBeenCalledWith('st-1', 'Prize night',
       expect.objectContaining({ photoShape: 'ROUND' })))
     expect(await screen.findByText('Back on the Design page')).toBeInTheDocument()
+  })
+
+  /* Owner, 2026-12-12: "after editing keep draft option". */
+  it('Save as draft keeps the changes on the server and stays; printing is not changed', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.saveIdCardStyleDraft).mockResolvedValue({ ...STYLE, draft: { name: 'Prize day', options: STYLE.options, savedAt: '2026-12-12T10:00:00Z' } })
+    renderPage()
+    const draftButton = await screen.findByRole('button', { name: 'Save as draft' }, { timeout: 5000 })
+    expect(draftButton).toBeDisabled() // nothing changed yet
+    await user.click(screen.getByRole('button', { name: 'Photo and logo', expanded: false }))
+    await user.click(screen.getByRole('radio', { name: 'Round' }))
+    await user.click(screen.getByRole('button', { name: 'Save as draft' }))
+    await waitFor(() => expect(api.saveIdCardStyleDraft).toHaveBeenCalledWith('st-1', 'Prize day', expect.objectContaining({ photoShape: 'ROUND' })))
+    expect(await screen.findByRole('status')).toHaveTextContent('Printing still uses the card as last saved')
+    expect(api.changeIdCardStyle).not.toHaveBeenCalled()
+    expect(api.saveAndUseIdCardStyle).not.toHaveBeenCalled()
+    expect(screen.queryByText('Back on the Design page')).toBeNull()
+    // Kept in the draft: leaving does not ask.
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(confirmed.asked).toBe(0)
+    expect(await screen.findByText('Back on the Design page')).toBeInTheDocument()
+  })
+
+  it('a card with a draft opens on the draft; Discard draft goes back to the card as saved', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE,
+      draft: { name: 'Prize day new', options: { ...STYLE.options, photoShape: 'ROUND' }, savedAt: '2026-12-12T10:00:00Z' } }])
+    vi.mocked(api.discardIdCardStyleDraft).mockResolvedValue(STYLE)
+    renderPage()
+    expect(await screen.findByLabelText('Name', {}, { timeout: 5000 })).toHaveValue('Prize day new')
+    expect(screen.getByRole('status')).toHaveTextContent('Draft')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled() // the draft can be saved for real
+    await user.click(screen.getByRole('button', { name: 'Discard draft' }))
+    await waitFor(() => expect(api.discardIdCardStyleDraft).toHaveBeenCalledWith('st-1'))
+    await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue('Prize day'))
+    expect(screen.queryByRole('status')).toBeNull()
   })
 
   it('Cancel with unsaved changes asks first; saying no stays', async () => {
@@ -620,71 +661,101 @@ describe('ID card style editor (2026-12-06): the school name on its own line', (
 
 /* Owner, 2026-12-11 ("ok a"): a copy of a ready-made design keeps its layout; only that design's options show. */
 describe('ID card style editor: a copy of a ready-made design', () => {
-  it('a Classic copy says so, shows only Classic\'s options (main colour, details, logo), and no back side', async () => {
-    const user = userEvent.setup()
+  /* Owner, 2026-12-12: "make same as template": a ready-made copy opens in the same designer as a template. */
+  const LAID = { widthMm: 53.98, heightMm: 85.6, cornerMm: 3, background: '#FFFFFF', font: 'NOTO_SANS', back: null,
+    front: [{ id: 'Band', type: 'RECT', name: 'Band', x: 0, y: 0, w: 53.98, h: 20, fill: '#0D2B54' }] }
+
+  it('a Classic copy opens in the designer: colours, header with the logo side, details; no photo shape, no back side', async () => {
     vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options, base: 'CLASSIC' } }])
+    vi.mocked(api.fetchTemplateLayout).mockResolvedValue(LAID as never)
+    vi.mocked(api.previewIdCardStyle).mockResolvedValue('data:image/png;base64,AAAA' as never)
     renderPage()
-    expect(await screen.findByTestId('base-note', {}, { timeout: 5000 })).toHaveTextContent('Copied from Classic')
-    expect(screen.getAllByRole('region').map((r) => r.querySelector('button')?.textContent))
-      .toEqual(['Colours', 'Details', 'Photo and logo'])
-    const colours = screen.getByRole('button', { name: 'Colours' })
-    if (colours.getAttribute('aria-expanded') === 'false') await user.click(colours)
-    expect(screen.getByText('Main colour')).toBeInTheDocument()
-    expect(screen.queryByText('Second colour')).not.toBeInTheDocument()
-    expect(screen.queryByText('Font')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Photo and logo', expanded: false }))
-    expect(screen.queryByText('Photo size')).not.toBeInTheDocument()
-    expect(screen.getByText('Classic keeps its own photo and text.')).toBeInTheDocument()
+    const ribbon = await screen.findByRole('toolbar', { name: 'Card ribbon' }, { timeout: 5000 })
+    expect(within(ribbon).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Edit', 'Colours', 'Card', 'Header'])
+    expect(within(ribbon).getByLabelText('Logo')).toBeInTheDocument()
+    expect(within(ribbon).queryByLabelText('School name')).toBeNull()
+    expect(within(ribbon).queryByRole('checkbox', { name: 'Print a back side' })).toBeNull()
+    expect(screen.getByText(/from a ready-made design/)).toBeInTheDocument()
+    expect(api.fetchTemplateLayout).toHaveBeenCalledWith('STUDENT', expect.objectContaining({ base: 'CLASSIC' }))
   })
 
-  it('a Modern upright copy offers photo shape, the school name and the back side, nothing else of the photo', async () => {
+  it('a Modern upright copy opens in the designer with the logo side, the school name line, photo shape and back side', async () => {
     const user = userEvent.setup()
     vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options, base: 'MODERN_UPRIGHT' } }])
+    vi.mocked(api.fetchTemplateLayout).mockResolvedValue(LAID as never)
+    vi.mocked(api.previewIdCardStyle).mockResolvedValue('data:image/png;base64,AAAA' as never)
     renderPage()
-    expect(await screen.findByTestId('base-note', {}, { timeout: 5000 })).toHaveTextContent('Copied from Modern upright')
-    expect(screen.getAllByRole('region').map((r) => r.querySelector('button')?.textContent))
-      .toEqual(['Colours', 'Details', 'Photo and logo', 'Back side'])
-    await user.click(screen.getByRole('button', { name: 'Photo and logo', expanded: false }))
-    expect(screen.getByText('School name')).toBeInTheDocument()
-    expect(screen.queryByText('Photo position')).not.toBeInTheDocument()
+    const ribbon = await screen.findByRole('toolbar', { name: 'Card ribbon' }, { timeout: 5000 })
+    expect(within(ribbon).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Edit', 'Colours', 'Card', 'Header', 'Photo'])
+    expect(within(ribbon).getByRole('checkbox', { name: 'Print a back side' })).toBeInTheDocument()
+    await user.selectOptions(within(ribbon).getByLabelText('School name'), 'OWN_LINE')
+    await waitFor(() => expect(api.fetchTemplateLayout).toHaveBeenCalledWith('STUDENT', expect.objectContaining({ schoolName: 'OWN_LINE' })))
+    await user.selectOptions(within(ribbon).getByLabelText('Logo'), 'LEFT')
+    await waitFor(() => expect(api.fetchTemplateLayout).toHaveBeenCalledWith('STUDENT', expect.objectContaining({ logoPosition: 'LEFT' })))
   })
 })
 
-/* Owner, 2026-12-11: "where is the school name?" A My own picture copy can print the name and logo on top. */
+/* Owner, 2026-12-12: "only keep option that only like template": My own picture in the same designer, with only
+   what changes it; the school name and logo on the picture, in their own colour. */
 describe('ID card style editor: a copy of My own picture', () => {
-  it('offers the school name and logo at the top; ticked, it reaches the preview and the name position appears', async () => {
+  const LAID = { widthMm: 53.98, heightMm: 85.6, cornerMm: 3, background: '#FFFFFF', font: 'NOTO_SANS', back: null,
+    front: [{ id: 'Card picture', type: 'PICTURE', name: 'Card picture', x: 0, y: 0, w: 53.98, h: 85.6 }] }
+
+  it('opens in the designer without the colours a picture does not use; the name on the picture and its colour work', async () => {
     const user = userEvent.setup()
     vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options, base: 'OWN_PICTURE', background: 'PICTURE' } }])
+    vi.mocked(api.fetchTemplateLayout).mockResolvedValue(LAID as never)
+    vi.mocked(api.previewIdCardStyle).mockResolvedValue('data:image/png;base64,AAAA' as never)
     renderPage()
-    expect(await screen.findByTestId('base-note', {}, { timeout: 5000 })).toHaveTextContent('Copied from My own picture')
-    const photo = screen.getByRole('button', { name: 'Photo and logo' })
-    if (photo.getAttribute('aria-expanded') === 'false') await user.click(photo)
-    expect(screen.queryByText('School name')).not.toBeInTheDocument()
-    await user.click(screen.getByLabelText(/Print the school's name and logo at the top/))
-    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenCalledWith('STUDENT',
-      expect.objectContaining({ pictureHeader: true, base: 'OWN_PICTURE' }), 'FRONT'))
-    expect(screen.getByText('School name')).toBeInTheDocument()
+    const ribbon = await screen.findByRole('toolbar', { name: 'Card ribbon' }, { timeout: 5000 })
+    expect(within(ribbon).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Edit', 'Colours', 'Card', 'Header', 'Photo'])
+    expect(within(ribbon).queryByRole('button', { name: /^Second colour/ })).toBeNull()
+    expect(within(ribbon).queryByRole('button', { name: /^Background/ })).toBeNull()
+    expect(within(ribbon).getByRole('button', { name: /^Photo frame and class/ })).toBeInTheDocument()
+    // Name not on the picture yet: no logo side, no name colour.
+    expect(within(ribbon).queryByLabelText('Logo')).toBeNull()
+    await user.click(within(ribbon).getByRole('checkbox', { name: 'School name and logo on the picture' }))
+    await waitFor(() => expect(api.fetchTemplateLayout).toHaveBeenCalledWith('STUDENT', expect.objectContaining({ pictureHeader: true })))
+    await user.click(await within(ribbon).findByRole('button', { name: 'Name colour: #FFFFFF' }))
+    await user.click(screen.getByRole('radio', { name: 'Name colour #7A1F2B' }))
+    await waitFor(() => expect(api.fetchTemplateLayout).toHaveBeenCalledWith('STUDENT', expect.objectContaining({ headerColour: '#7A1F2B' })))
+    expect(within(ribbon).getByLabelText('Logo')).toBeInTheDocument()
   })
 })
 
-/* Owner, 2026-12-11: white was unreadable on a light picture. The school name's colour can be chosen. */
-describe('ID card style editor: the school name colour on a picture', () => {
-  it('appears once the name is printed on the picture, white to start, and reaches the preview', async () => {
+/* Owner, 2026-12-12: a template card's colours and details and moving by hand, on one page. */
+describe('ID card style editor: a card made from a template', () => {
+  const LAYOUT = { widthMm: 53.98, heightMm: 85.6, cornerMm: 3, background: '#FFFFFF', font: 'NOTO_SANS', back: null,
+    front: [{ id: 'Band', type: 'RECT', name: 'Band', x: 0, y: 0, w: 53.98, h: 20, fill: '#0F766E' }] }
+
+  it('opens in the designer: colours on the ribbon, details at the left; a change redraws it and keeps what was moved', async () => {
     const user = userEvent.setup()
-    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options, base: 'OWN_PICTURE',
-      background: 'PICTURE', pictureHeader: true } }])
+    vi.mocked(api.fetchIdCardStyles).mockResolvedValue([{ ...STYLE, options: { ...STYLE.options, base: 'T05', mainColour: '#0F766E', secondColour: '#F97362' } }])
+    vi.mocked(api.fetchIdCardDesign).mockResolvedValue({ choices: { fields: ['CLASS_SECTION', 'ROLL_NUMBER', 'BLOOD_GROUP'], staffFields: [] } } as never)
+    vi.mocked(api.previewIdCardStyle).mockResolvedValue('data:image/png;base64,AAAA' as never)
+    vi.mocked(api.fetchTemplateLayout).mockImplementation(async (_kind, o) =>
+      ({ ...LAYOUT, front: [{ ...LAYOUT.front[0]!, fill: o.mainColour }] }) as never)
+    vi.mocked(api.changeIdCardStyle).mockResolvedValue(STYLE as never)
     renderPage()
-    await screen.findByTestId('base-note', {}, { timeout: 5000 })
-    const photo = screen.getByRole('button', { name: 'Photo and logo' })
-    if (photo.getAttribute('aria-expanded') === 'false') await user.click(photo)
-    const colours = screen.getByRole('radiogroup', { name: 'School name colour' })
-    expect(within(colours).getByRole('radio', { name: 'White' })).toHaveAttribute('aria-checked', 'true')
-    // One tap on a ready colour (owner, 2026-12-11: the browser's picker stayed on white).
-    await user.click(within(colours).getByRole('radio', { name: 'Maroon' }))
-    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenCalledWith('STUDENT',
-      expect.objectContaining({ headerColour: '#7A1F2B' }), 'FRONT'))
-    fireEvent.change(screen.getByLabelText('Another school name colour'), { target: { value: '#1f4e3d' } })
-    await waitFor(() => expect(api.previewIdCardStyle).toHaveBeenCalledWith('STUDENT',
-      expect.objectContaining({ headerColour: '#1F4E3D' }), 'FRONT'))
+    // Like a word processor: the colours on the ribbon above the card, the details at its left.
+    const ribbon = await screen.findByRole('toolbar', { name: 'Card ribbon' }, { timeout: 5000 })
+    expect(within(ribbon).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Edit', 'Colours', 'Card', 'Photo'])
+    expect(within(ribbon).getByRole('button', { name: 'Main colour: #0F766E' })).toBeInTheDocument()
+    expect(within(ribbon).getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+    await user.click(await screen.findByRole('checkbox', { name: 'Blood group' }))
+    await waitFor(() => expect(api.fetchTemplateLayout).toHaveBeenCalledWith('STUDENT',
+      expect.objectContaining({ base: 'T05', details: ['ROLL_NUMBER', 'BLOOD_GROUP'] })))
+    // A word processor's colour button: sixty colours in shades, colour pairs, More colours.
+    await user.click(within(ribbon).getByRole('button', { name: 'Main colour: #0F766E' }))
+    const menu = screen.getByRole('dialog', { name: 'Main colour colours' })
+    expect(within(menu).getAllByRole('radio')).toHaveLength(60)
+    expect(within(menu).getAllByRole('button', { name: /^Colour pair / }).length).toBeGreaterThan(4)
+    await user.click(within(menu).getByRole('radio', { name: 'Main colour #7A1F2B' }))
+    await waitFor(() => expect(api.fetchTemplateLayout).toHaveBeenCalledWith('STUDENT', expect.objectContaining({ mainColour: '#7A1F2B' })))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.changeIdCardStyle).toHaveBeenCalled())
+    const saved = vi.mocked(api.changeIdCardStyle).mock.calls[0]![2]
+    expect(saved).toMatchObject({ base: 'T05', mainColour: '#7A1F2B', details: ['ROLL_NUMBER', 'BLOOD_GROUP'] })
+    expect(saved.layout!.front[0]).toMatchObject({ id: 'Band', fill: '#7A1F2B' })
   })
 })

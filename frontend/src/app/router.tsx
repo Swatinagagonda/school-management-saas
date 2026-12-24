@@ -139,6 +139,8 @@ const CampusesPage = page(() => import('@/features/settings/CampusesPage'), 'Cam
 const SessionsPage = page(() => import('@/features/settings/SessionsPage'), 'SessionsPage')
 const IdCardsPrintPage = page(() => import('@/features/idcards/IdCardsPrintPage'), 'IdCardsPrintPage')
 const IdCardDesignPage = page(() => import('@/features/settings/IdCardDesignPage'), 'IdCardDesignPage')
+const ChooseDesignPage = page(() => import('@/features/idcards/ChooseDesignPage'), 'ChooseDesignPage')
+const SchoolPicturesPage = page(() => import('@/features/idcards/SchoolPicturesPage'), 'SchoolPicturesPage')
 const IdCardStyleEditorPage = page(() => import('@/features/idcards/IdCardStyleEditorPage'), 'IdCardStyleEditorPage')
 const DocumentsSettingsPage = page(() => import('@/features/settings/DocumentsSettingsPage'), 'DocumentsSettingsPage')
 const AdminAccessPage = page(() => import('@/features/adminaccess/AdminAccessPage'), 'AdminAccessPage')
@@ -422,7 +424,11 @@ export const router = createBrowserRouter([
 
       { path: 'settings/school', element: <RoleOnly permission="school:read"><SchoolProfilePage /></RoleOnly> },
       { path: 'id-cards', element: <RoleOnly permission="id_card:bulk"><IdCardsPrintPage /></RoleOnly> },
-      { path: 'id-cards/design', element: <RoleOnly permission="id_card:design"><IdCardDesignPage /></RoleOnly> },
+      // Arranged around what a school does (owner, 2026-12-11): Print, Choose design (a gallery), School pictures;
+      // a ready-made design's options are behind its Edit.
+      { path: 'id-cards/design', element: <RoleOnly permission="id_card:design"><ChooseDesignPage /></RoleOnly> },
+      { path: 'id-cards/design/edit', element: <RoleOnly permission="id_card:design"><IdCardDesignPage /></RoleOnly> },
+      { path: 'id-cards/pictures', element: <RoleOnly permission="id_card:design"><SchoolPicturesPage /></RoleOnly> },
       // A saved card style's editor (2026-12-03): the Design page's own permission.
       { path: 'id-cards/design/styles/:id', element: <RoleOnly permission="id_card:design"><IdCardStyleEditorPage /></RoleOnly> },
       // The design was Settings › ID card design until 2026-11-30: old links still arrive.
