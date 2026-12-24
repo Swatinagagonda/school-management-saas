@@ -51,6 +51,9 @@ const BEFORE: ({ label: string; to: string } & Rule)[] = [
   // Staff hiring (owner, 2026-12-15).
   { label: 'Hiring', to: '/hiring', permission: 'hiring:manage' },
   // Bus tracking, step T1 (owner, 2026-12-24, V91): Buses, Routes and Children.
+  // Step T5 (owner, 2026-12-24): the live view and the trips.
+  { label: 'Live', to: '/transport/live', permission: 'transport:manage' },
+  { label: 'Trips', to: '/transport/trips', permission: 'transport:manage' },
   { label: 'Buses', to: '/transport', permission: 'transport:manage' },
   { label: 'Routes', to: '/transport/routes', permission: 'transport:manage' },
   { label: 'Children', to: '/transport/students', permission: 'transport:manage' },
