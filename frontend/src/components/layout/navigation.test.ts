@@ -50,6 +50,10 @@ const BEFORE: ({ label: string; to: string } & Rule)[] = [
   { label: 'Staff salary', to: '/payroll', permission: 'payroll:read' },
   // Staff hiring (owner, 2026-12-15).
   { label: 'Hiring', to: '/hiring', permission: 'hiring:manage' },
+  // Bus tracking, step T1 (owner, 2026-12-24, V91): Buses, Routes and Children.
+  { label: 'Buses', to: '/transport', permission: 'transport:manage' },
+  { label: 'Routes', to: '/transport/routes', permission: 'transport:manage' },
+  { label: 'Children', to: '/transport/students', permission: 'transport:manage' },
   { label: 'Fee setup', to: '/fees/setup', permission: 'invoice:read' },
   { label: 'Fees overdue', to: '/fees/defaulters', permission: 'report:financial' },
   { label: 'Income & expenses', to: '/finance', permission: 'report:financial' },
@@ -116,10 +120,10 @@ describe('The shorter menu loses nothing', () => {
     }
   }
 
-  it('is shorter: 38 menu links became 19, and the admin sees 18 (20 with Homework, 2026-11-06; the admin has none; 21 and 19 with Help, 2026-11-07; 22 and 20 with AI, 2026-11-28; 23 and 21 with ID cards, 2026-11-30; 24 with Admin access, which only the principal sees; 25 and 22 with Certificates, 2026-12-13; 26 and 23 with Hiring, 2026-12-15)', () => {
-    expect(NAV_GROUPS.flatMap((g) => g.items)).toHaveLength(26)
+  it('is shorter: 38 menu links became 19, and the admin sees 18 (20 with Homework, 2026-11-06; the admin has none; 21 and 19 with Help, 2026-11-07; 22 and 20 with AI, 2026-11-28; 23 and 21 with ID cards, 2026-11-30; 24 with Admin access, which only the principal sees; 25 and 22 with Certificates, 2026-12-13; 26 and 23 with Hiring, 2026-12-15; 27 and 24 with Transport, 2026-12-24)', () => {
+    expect(NAV_GROUPS.flatMap((g) => g.items)).toHaveLength(27)
     const admin = (p: string) => ROLES.SCHOOL_ADMIN!.includes(p)
-    expect(visibleGroups(admin, false).flatMap((g) => g.items)).toHaveLength(23)
+    expect(visibleGroups(admin, false).flatMap((g) => g.items)).toHaveLength(24)
   })
 
   it('a menu link made of tabs opens the first tab the caller may see', () => {
