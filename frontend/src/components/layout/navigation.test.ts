@@ -59,7 +59,7 @@ const BEFORE: ({ label: string; to: string } & Rule)[] = [
   { label: 'Trips', to: '/transport/trips', permission: 'transport:manage' },
   { label: 'Buses', to: '/transport', permission: 'transport:manage' },
   { label: 'Routes', to: '/transport/routes', permission: 'transport:manage' },
-  { label: 'Children', to: '/transport/students', permission: 'transport:manage' },
+  { label: "Children's stops", to: '/transport/students', permission: 'transport:manage' },
   // A bus driver's own trips (owner, 2026-12-24, step T2, V92).
   { label: 'My trips', to: '/drive', permission: 'transport:drive' },
   { label: 'Fee setup', to: '/fees/setup', permission: 'invoice:read' },
