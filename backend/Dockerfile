@@ -22,4 +22,5 @@ COPY --from=build /app.jar /app/app.jar
 ENV SERVER_PORT=8080 FILE_STORAGE_DIR=/app/data/files
 EXPOSE 8080
 # Small memory, to fit a 512 MB free server.
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70", "-XX:+UseSerialGC", "-Xss512k", "-jar", "/app/app.jar"]
+# TieredStopAtLevel=1: much faster start on the free plan's small CPU share.
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70", "-XX:+UseSerialGC", "-Xss512k", "-XX:TieredStopAtLevel=1", "-jar", "/app/app.jar"]

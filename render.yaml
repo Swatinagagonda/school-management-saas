@@ -10,6 +10,10 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /actuator/health
     envVars:
+      # Tells Render the app listens on 8080. Without it Render gives up looking for the port
+      # after ~5 minutes, and the free server takes about 6 minutes to start.
+      - key: PORT
+        value: "8080"
       - key: DB_URL               # the Supabase session pooler, jdbc:postgresql://...:5432/postgres?sslmode=require
         sync: false
       - key: DB_USERNAME          # postgres.<project-ref> (runs the migrations)
