@@ -1,0 +1,44 @@
+# The test site's backend on Render (owner, 2026-12-25): only for showing schools, with the demo school's data only.
+# Secrets are never written here: each "sync: false" value is typed into Render's dashboard by the owner.
+services:
+  - type: web
+    name: easyflowschool-api
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DB_URL               # the Supabase session pooler, jdbc:postgresql://...:5432/postgres?sslmode=require
+        sync: false
+      - key: DB_USERNAME          # postgres.<project-ref> (runs the migrations)
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_APP_USERNAME      # school_app.<project-ref> (the app, so row-level security applies)
+        sync: false
+      - key: DB_APP_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PAYMENTS_ENCRYPTION_KEY
+        generateValue: true
+      - key: BOOTSTRAP_ADMIN_EMAIL     # the first Super Admin, made on the first start
+        sync: false
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      - key: FRONTEND_BASE_URL         # the Vercel address, e.g. https://easyflowschool.vercel.app
+        sync: false
+      - key: CORS_ORIGINS              # the same Vercel address
+        sync: false
+      - key: PUBLIC_API_BASE_URL       # the same Vercel address (the pages pass /api on to this server)
+        sync: false
+      - key: DB_POOL_MAX
+        value: "5"
+      - key: DB_POOL_MIN
+        value: "1"
+      - key: PAYMENTS_GATEWAY
+        value: simulated
+      - key: DEMO_NIGHTLY_REBUILD
+        value: "false"
