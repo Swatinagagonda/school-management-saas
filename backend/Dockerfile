@@ -1,12 +1,13 @@
 # The backend's container for the test site (owner, 2026-12-25): built from the source by Render.
 # Stage 1 builds the jar with Maven; stage 2 runs it on a small Java runtime.
 
-FROM maven:3.9-eclipse-temurin-25 AS build
+# Uses the project's own Maven wrapper (Maven 3.9.16), the same one that builds on the owner's computer.
+FROM eclipse-temurin:25-jdk AS build
 WORKDIR /src
-COPY pom.xml .
-RUN mvn -q -B dependency:go-offline
+COPY .mvn ./.mvn
+COPY mvnw pom.xml ./
 COPY src ./src
-RUN mvn -q -B -DskipTests package && cp target/*.jar /app.jar
+RUN sh ./mvnw -B -ntp -DskipTests package && cp target/*.jar /app.jar
 
 FROM eclipse-temurin:25-jre
 WORKDIR /app
