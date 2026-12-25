@@ -5,9 +5,13 @@
 FROM eclipse-temurin:25-jdk AS build
 WORKDIR /src
 COPY .mvn ./.mvn
-COPY mvnw pom.xml ./
+COPY mvnw pom.xml docker-maven-settings.xml ./
 COPY src ./src
-RUN sh ./mvnw -B -ntp -DskipTests package && cp target/*.jar /app.jar
+# Maven itself and the libraries come from Google's copy of Maven Central (the main one answers 429 to Render).
+ENV MVNW_REPOURL=https://maven-central.storage-download.googleapis.com/maven2
+# Downloads are retried; if some still fail, a second run fetches only what is missing.
+RUN MVN="sh ./mvnw -B -ntp -s docker-maven-settings.xml -Daether.connector.http.retryHandler.count=5 -DskipTests package" \
+    && ($MVN || $MVN) && cp target/*.jar /app.jar
 
 FROM eclipse-temurin:25-jre
 WORKDIR /app
