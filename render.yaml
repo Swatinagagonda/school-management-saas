@@ -38,7 +38,9 @@ services:
         value: "5"
       - key: DB_POOL_MIN
         value: "1"
+      # "simulated" only starts under the local/test profile (a fake "pay" button would
+      # record receipts with no money). Razorpay with no school keys = online pay just stays off.
       - key: PAYMENTS_GATEWAY
-        value: simulated
+        value: razorpay
       - key: DEMO_NIGHTLY_REBUILD
         value: "false"
