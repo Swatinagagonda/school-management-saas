@@ -186,7 +186,7 @@ export function PlansSection({ onBookDemo }: { onBookDemo: () => void }) {
           </div>
         ) : query.isError || query.data.length === 0 ? (
           <p className="mx-auto mt-10 max-w-xl text-center text-ink-700">
-            The plans could not be loaded just now. Book a free demo and we will go through them with you.
+            The plans could not be loaded just now. Book a consultation and we will go through them with you.
           </p>
         ) : (
           <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">

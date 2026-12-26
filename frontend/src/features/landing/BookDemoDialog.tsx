@@ -78,7 +78,7 @@ export function BookDemoDialog({ open, onClose }: { open: boolean; onClose: () =
     <Modal
       open={open}
       onClose={close}
-      title={done ? 'Thank you' : 'Book a free demo'}
+      title={done ? 'Thank you' : 'Book a consultation'}
       description={
         done ? undefined : 'Tell us where to reach you and we will walk you through the system.'
       }
