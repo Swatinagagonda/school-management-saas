@@ -150,6 +150,8 @@ public class PaymentService {
 
         payment.setReferenceNumber(request.referenceNumber());
         payment.setNotes(request.notes());
+        payment.setReceivedFrom(request.receivedFrom() == null || request.receivedFrom().isBlank()
+                ? null : request.receivedFrom().trim());
         payment.setReceivedBy(receivedBy);
 
         for (Allocation allocation : allocations) {
@@ -505,6 +507,7 @@ public class PaymentService {
                 payment.getReceivedBy() == null
                         ? (payment.getMethod() == PaymentMethod.ONLINE ? "Online" : null)
                         : receiverNames.get(payment.getReceivedBy()),
-                allocations);
+                allocations,
+                payment.getReceivedFrom());
     }
 }

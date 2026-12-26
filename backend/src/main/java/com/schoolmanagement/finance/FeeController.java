@@ -264,6 +264,20 @@ public class FeeController {
         return ResponseEntity.ok(invoiceService.forStudent(studentId));
     }
 
+    @PostMapping("/invoices/students/{studentId}/next-bill")
+    @PreAuthorize("hasAuthority('fee:generate')")
+    @Operation(summary = "Pay next bill early: make this one student's next fee bill now")
+    public ResponseEntity<GenerateInvoicesResponse> nextBill(@PathVariable UUID studentId) {
+        return ResponseEntity.ok(invoiceService.generateNext(studentId));
+    }
+
+    @GetMapping("/invoices/students/{studentId}/summary")
+    @PreAuthorize("hasAnyAuthority('invoice:read', 'fee:collect')")
+    @Operation(summary = "The family's fee picture at the counter: plan, year totals, paid and owed")
+    public ResponseEntity<com.schoolmanagement.finance.dto.StudentFeeSummary> studentFeeSummary(@PathVariable UUID studentId) {
+        return ResponseEntity.ok(invoiceService.feeSummary(studentId));
+    }
+
     /**
      * A new student's first bill, from the class's fee list as it stands: whoever makes the monthly bills, or
      * whoever collects fees (owner, 2026-12-07: in a village school one admin admits and collects, and "Collect

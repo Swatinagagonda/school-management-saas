@@ -62,6 +62,15 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
             + "AND e.status = com.schoolmanagement.people.enrollment.EnrollmentStatus.ENROLLED")
     long countEnrolledInSession(@Param("sessionId") Long sessionId);
 
+    /**
+     * Enrolled students who had joined by {@code lastDay} (owner, 2026-12-26): the "bills not made yet"
+     * reminder counts only them, so a month before anyone joined is not flagged.
+     */
+    @Query("SELECT COUNT(e) FROM Enrollment e WHERE e.session.id = :sessionId "
+            + "AND e.status = com.schoolmanagement.people.enrollment.EnrollmentStatus.ENROLLED "
+            + "AND (e.student.admissionDate IS NULL OR e.student.admissionDate <= :lastDay)")
+    long countEnrolledJoinedBy(@Param("sessionId") Long sessionId, @Param("lastDay") java.time.LocalDate lastDay);
+
     /** Enrolled students in one class, for exam marks-entry progress. */
     @Query("SELECT COUNT(e) FROM Enrollment e "
             + "WHERE e.schoolClass.id = :classId AND e.session.id = :sessionId "

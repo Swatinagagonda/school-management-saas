@@ -149,9 +149,12 @@ public class InvoiceService {
                 continue;
             }
             int monthIndex = monthIndexWithinSession(session, month);
+            // Due only if someone had joined by the month's end (owner, 2026-12-26): a school whose
+            // students all joined in December is not told its November bills are missing.
             boolean due = items.stream()
                     .anyMatch(item -> item.getFeeHead().getHeadType().isAutomaticallyBilled()
-                            && item.getFrequency().billableInMonth(monthIndex));
+                            && item.getFrequency().billableInMonth(monthIndex))
+                    && enrollmentRepository.countEnrolledJoinedBy(session.getId(), month.atEndOfMonth()) > 0;
             months.add(new BillingMonth(month.toString(), due,
                     invoiceRepository.existsBySessionIdAndBillingPeriod(session.getId(), month.toString())));
         }
@@ -194,10 +197,64 @@ public class InvoiceService {
 
     @Transactional
     public GenerateInvoicesResponse generate(GenerateInvoicesRequest request) {
+        return generate(request, null);
+    }
+
+    /**
+     * "Pay next bill early" (owner, 2026-12-26): makes this one student's next fee bill now, so a family that has
+     * paid everything can pay ahead. The next month after their latest bill this school year (this month if they
+     * have none) that has fees due; the same rules as the monthly run, for one student. Nothing when the year has
+     * no month left with fees due.
+     */
+    @Transactional
+    public GenerateInvoicesResponse generateNext(UUID studentId) {
+        AcademicSession session = academics.requireCurrentSession();
+        Student student = studentRepository.findByUuid(studentId)
+                .filter(candidate -> !candidate.isDeleted())
+                .orElseThrow(() -> ResourceNotFoundException.of("Student", studentId));
+        Enrollment enrollment = enrollmentRepository.findByStudentIdAndSessionId(student.getId(), session.getId())
+                .orElseThrow(() -> new BusinessRuleException(
+                        "%s is not enrolled this school year.".formatted(student.fullName())));
+        YearMonth latest = invoiceRepository.findForStudent(student.getId()).stream()
+                .filter(i -> !i.isVoided() && i.getSession().getId().equals(session.getId()))
+                .map(i -> YearMonth.parse(i.getBillingPeriod()))
+                .max(YearMonth::compareTo).orElse(null);
+        YearMonth month = latest == null ? YearMonth.from(clock.today()) : latest.plusMonths(1);
+        YearMonth first = YearMonth.from(session.getStartDate());
+        if (month.isBefore(first)) {
+            month = first;
+        }
+        YearMonth last = YearMonth.from(session.getEndDate());
+        for (; !month.isAfter(last); month = month.plusMonths(1)) {
+            GenerateInvoicesResponse made = generate(
+                    new GenerateInvoicesRequest(month.toString(), clock.today(), null, null), List.of(enrollment));
+            if (made.generated() > 0 || made.skippedNoStructure() > 0) {
+                return made;
+            }
+        }
+        // Not an exception (owner, 2026-12-26): paying ahead calls this in its own transaction, and a thrown rule
+        // would mark that transaction for rollback even when caught.
+        return new GenerateInvoicesResponse(last.toString(), 0, 0, 0, "0.00",
+                List.of("%s has no fees left to bill this school year.".formatted(student.fullName())));
+    }
+
+    /** The latest month this student has a fee bill for this school year; null when none (owner, 2026-12-26). */
+    @Transactional(readOnly = true)
+    public YearMonth latestBilledMonth(UUID studentId) {
+        AcademicSession session = academics.requireCurrentSession();
+        Student student = studentRepository.findByUuid(studentId)
+                .orElseThrow(() -> ResourceNotFoundException.of("Student", studentId));
+        return invoiceRepository.findForStudent(student.getId()).stream()
+                .filter(i -> !i.isVoided() && i.getSession().getId().equals(session.getId()))
+                .map(i -> YearMonth.parse(i.getBillingPeriod()))
+                .max(YearMonth::compareTo).orElse(null);
+    }
+
+    private GenerateInvoicesResponse generate(GenerateInvoicesRequest request, List<Enrollment> only) {
         AcademicSession session = academics.requireCurrentSession();
         YearMonth period = parsePeriod(request.billingPeriod());
 
-        List<Enrollment> cohort = resolveCohort(request, session);
+        List<Enrollment> cohort = only != null ? only : resolveCohort(request, session);
         if (cohort.isEmpty()) {
             return new GenerateInvoicesResponse(
                     request.billingPeriod(), 0, 0, 0, "0.00",
@@ -231,6 +288,7 @@ public class InvoiceService {
         int generated = 0;
         int skippedInvoiced = 0;
         int skippedNoStructure = 0;
+        int skippedNotJoined = 0;
         BigDecimal totalBilled = BigDecimal.ZERO;
         List<String> warnings = new ArrayList<>();
         // Who THIS run billed, for the notification: a re-run bills only the
@@ -244,6 +302,12 @@ public class InvoiceService {
 
             if (alreadyInvoiced.contains(student.getId())) {
                 skippedInvoiced++;
+                continue;
+            }
+
+            // Not billed for a month that ended before they joined (owner, 2026-12-26).
+            if (student.getAdmissionDate() != null && student.getAdmissionDate().isAfter(period.atEndOfMonth())) {
+                skippedNotJoined++;
                 continue;
             }
 
@@ -285,8 +349,14 @@ public class InvoiceService {
             totalBilled = totalBilled.add(invoice.getNetAmount());
         }
 
-        log.info("Invoice run for {}: {} generated, {} already invoiced, {} without a structure",
-                request.billingPeriod(), generated, skippedInvoiced, skippedNoStructure);
+        log.info("Invoice run for {}: {} generated, {} already invoiced, {} without a structure, {} not yet joined",
+                request.billingPeriod(), generated, skippedInvoiced, skippedNoStructure, skippedNotJoined);
+        if (skippedNotJoined > 0) {
+            warnings.add(0, "%d %s joined after %s, so %s not billed for it."
+                    .formatted(skippedNotJoined, skippedNotJoined == 1 ? "student" : "students",
+                            period.getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH),
+                            skippedNotJoined == 1 ? "was" : "were"));
+        }
 
         // NOT-4. Only when the run actually raised something. A re-run that
         // skipped every student because they were already invoiced (FEE-5) has
@@ -586,6 +656,42 @@ public class InvoiceService {
      */
     public record YearShare(BigDecimal yearFees, BigDecimal monthsAmount, BigDecimal discount, BigDecimal toPay,
                             YearMonth from, YearMonth to, int monthsLeft, int monthsInYear) {
+    }
+
+    /**
+     * The family's fee picture for Fee collection (owner, 2026-12-26): plan, the year's totals when the class fees
+     * are yearly amounts, what this year's bills came to, what is paid and what is owed now.
+     */
+    @Transactional(readOnly = true)
+    public com.schoolmanagement.finance.dto.StudentFeeSummary feeSummary(UUID studentId) {
+        AcademicSession session = academics.requireCurrentSession();
+        Student student = studentRepository.findByUuid(studentId)
+                .filter(candidate -> !candidate.isDeleted())
+                .orElseThrow(() -> ResourceNotFoundException.of("Student", studentId));
+        List<Invoice> thisYear = invoiceRepository.findForStudent(student.getId()).stream()
+                .filter(i -> !i.isVoided() && i.getSession().getId().equals(session.getId()))
+                .toList();
+        BigDecimal billed = thisYear.stream().map(Invoice::getNetAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal paid = thisYear.stream().map(Invoice::getPaidAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        List<Invoice> open = invoiceRepository.findOutstandingForStudent(student.getId());
+        BigDecimal owed = open.stream().map(Invoice::getBalanceAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        YearShare share = yearShare(studentId);
+        FeePlan own = studentPlans.findByStudentIdAndSessionId(student.getId(), session.getId())
+                .map(StudentFeePlan::getPlan).orElse(null);
+        FeeSettings settings = feeSettings.findFirstByOrderByIdAsc().orElseGet(FeeSettings::new);
+        FeePlan fallback = settings.getDefaultPlan();
+        // This term ends the month before Term 2 falls due, while Term 2 is still ahead (owner, 2026-12-26).
+        LocalDate term2 = settings.getTerm2Due();
+        String termEnd = term2 != null && clock.today().isBefore(term2)
+                ? YearMonth.from(term2).minusMonths(1).toString() : null;
+        return new com.schoolmanagement.finance.dto.StudentFeeSummary(
+                share != null, own, fallback,
+                share == null ? null : Money.format(share.toPay()),
+                Money.format(billed), Money.format(paid),
+                share == null ? null : Money.format(share.toPay().subtract(paid).max(BigDecimal.ZERO)),
+                Money.format(owed),
+                open.isEmpty() ? null : open.get(0).getDueDate(),
+                session.getName(), termEnd, YearMonth.from(session.getEndDate()).toString());
     }
 
     @Transactional(readOnly = true)

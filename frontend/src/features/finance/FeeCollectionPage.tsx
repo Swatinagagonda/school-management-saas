@@ -3,14 +3,19 @@ import { AlertCircle, ChevronDown, Receipt, Search, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '@/api/client'
-import { fetchStudents } from '@/api/endpoints/students'
+import { fetchStudent, fetchStudents } from '@/api/endpoints/students'
 import {
   fetchBillingCheck,
+  fetchStudentFeeSummary,
   fetchStudentInvoices,
   fetchStudentPayments,
+  previewPayAhead,
   recordPayment,
+  recordPaymentAhead,
 } from '@/api/endpoints/finance'
 import type { InvoiceStatus, InvoiceSummary, PaymentMethod, PaymentResponse, StudentSummary } from '@/api/types'
+import { AmountChoice, type AmountKind } from './AmountChoice'
+import { CounterSummary, PayingNow } from './CounterSummary'
 import { MethodButtons } from './MethodButtons'
 import { NEEDS_REFERENCE } from './paymentMethods'
 import { startReceiptTab } from './print/receiptTab'
@@ -83,10 +88,14 @@ export function FeeCollectionPage() {
   const selectedStudentId = picked?.id ?? null
   const [showPaid, setShowPaid] = useState(false)
 
-  // Null until typed in: the box then shows the full balance (owner, 2026-11-02), still editable.
-  const [amount, setAmount] = useState<string | null>(null)
+  // "Amount to pay" (owner, 2026-12-26): the fees due now, to the end of the term, the full year, or another amount.
+  const [kindPicked, setKind] = useState<AmountKind | null>(null)
+  const [other, setOther] = useState('')
+  const debouncedOther = useDebounced(other, 400)
   const [method, setMethod] = useState<PaymentMethod>('CASH')
   const [reference, setReference] = useState('')
+  // Who brought the money (owner, 2026-12-26): a guardian's id, or null for the main one.
+  const [broughtBy, setBroughtBy] = useState<string | null>(null)
   // Today by default; an earlier day when a payment is entered late (a
   // cheque counted yesterday, a bank slip that arrived this morning).
   const [paymentDate, setPaymentDate] = useState(localToday())
@@ -116,6 +125,26 @@ export function FeeCollectionPage() {
     enabled: Boolean(selectedStudentId),
   })
 
+  const summaryQuery = useQuery({
+    queryKey: ['finance', 'summary', selectedStudentId],
+    queryFn: () => fetchStudentFeeSummary(selectedStudentId!),
+    enabled: Boolean(selectedStudentId),
+  })
+
+  // The family's guardians, for "Money brought by".
+  const studentQuery = useQuery({
+    queryKey: ['students', selectedStudentId],
+    queryFn: () => fetchStudent(selectedStudentId!),
+    enabled: Boolean(selectedStudentId),
+  })
+  const guardians = [...(studentQuery.data?.guardians ?? [])].sort((a, b) => Number(b.primary) - Number(a.primary))
+  // Only the student's guardians (owner, 2026-12-26: no "Someone else").
+  const broughtChoice = broughtBy ?? guardians[0]?.id ?? ''
+  const broughtGuardian = guardians.find((g) => g.id === broughtChoice)
+  const receivedFrom = broughtGuardian
+    ? `${broughtGuardian.fullName} (${broughtGuardian.relationship.charAt(0)}${broughtGuardian.relationship.slice(1).toLowerCase()})`
+    : ''
+
   const paymentsQuery = useQuery({
     queryKey: ['finance', 'payments', 'student', selectedStudentId],
     queryFn: () => fetchStudentPayments(selectedStudentId!),
@@ -136,20 +165,65 @@ export function FeeCollectionPage() {
   }, 0n)
 
   const totalDueString = `${totalDue / 100n}.${String(totalDue % 100n).padStart(2, '0')}`
-  const amountShown = amount ?? (outstanding.length > 0 ? totalDueString : '')
+
+  // Paying ahead makes bills, so it is for those who make bills (owner, 2026-12-26: principal and admin).
+  const canAhead = can('fee:generate')
+  const summary = summaryQuery.data
+  const owes = summary ? Number(summary.dueNow) > 0 : outstanding.length > 0
+  const kind: AmountKind = kindPicked ?? (owes ? 'due' : 'other')
+  const aheadKey = ['finance', 'ahead', selectedStudentId]
+  const thisMonth = localToday().slice(0, 7)
+  const monthPreview = useQuery({
+    queryKey: [...aheadKey, 'month', thisMonth],
+    queryFn: () => previewPayAhead(selectedStudentId!, { until: thisMonth }),
+    enabled: Boolean(selectedStudentId && canAhead && summary),
+  })
+  const termPreview = useQuery({
+    queryKey: [...aheadKey, 'term', summary?.termEnd],
+    queryFn: () => previewPayAhead(selectedStudentId!, { until: summary!.termEnd! }),
+    enabled: Boolean(selectedStudentId && canAhead && summary?.termEnd),
+  })
+  const yearPreview = useQuery({
+    queryKey: [...aheadKey, 'year', summary?.yearEnd],
+    queryFn: () => previewPayAhead(selectedStudentId!, { until: summary!.yearEnd }),
+    enabled: Boolean(selectedStudentId && canAhead && summary?.yearEnd),
+  })
+  const otherValid = /^\d+(\.\d{1,2})?$/.test(debouncedOther.trim()) && Number(debouncedOther) > 0
+  const otherAhead = Boolean(summary && otherValid && Number(debouncedOther) > Number(summary.dueNow))
+  const otherPreview = useQuery({
+    queryKey: [...aheadKey, 'amount', debouncedOther],
+    queryFn: () => previewPayAhead(selectedStudentId!, { amount: debouncedOther.trim() }),
+    enabled: Boolean(selectedStudentId && canAhead && kind === 'other' && otherAhead),
+  })
+  const amountShown = kind === 'due' ? (summary?.dueNow ?? totalDueString)
+    : kind === 'month' ? (monthPreview.data?.totalToPay ?? '')
+    : kind === 'term' ? (termPreview.data?.totalToPay ?? '')
+      : kind === 'year' ? (yearPreview.data?.totalToPay ?? '')
+        : other.trim()
+  // What the family owes once any bills ahead are made, for "Still due after this".
+  const owedAfterBilling = kind === 'month' ? monthPreview.data?.totalToPay
+    : kind === 'term' ? termPreview.data?.totalToPay
+    : kind === 'year' ? yearPreview.data?.totalToPay
+      : kind === 'other' && otherAhead ? otherPreview.data?.totalToPay
+        : summary?.dueNow
+  const until = kind === 'month' ? thisMonth
+    : kind === 'term' ? summary?.termEnd ?? undefined : kind === 'year' ? summary?.yearEnd : undefined
+  const ahead = kind === 'month' || kind === 'term' || kind === 'year' || (kind === 'other' && canAhead && otherAhead)
 
   function selectStudent(student: StudentSummary) {
     setPicked(student)
     setListOpen(false)
     setShowPaid(false)
-    setAmount(null)
+    setKind(null)
+    setOther('')
     setError(null)
     setReceipt(null)
+    setBroughtBy(null)
   }
 
   const submit = useMutation({
-    mutationFn: () =>
-      recordPayment({
+    mutationFn: () => {
+      const payment = {
         studentId: selectedStudentId!,
         amount: amountShown,
         method,
@@ -158,11 +232,15 @@ export function FeeCollectionPage() {
         // Empty: let the server settle oldest invoices first, which is what
         // a clerk taking a round sum means.
         allocations: [],
-      }),
+        receivedFrom: receivedFrom || undefined,
+      }
+      return ahead ? recordPaymentAhead(payment, until) : recordPayment(payment)
+    },
     onSuccess: (payment) => {
       void queryClient.invalidateQueries({ queryKey: ['finance'] })
       setReceipt(payment)
-      setAmount(null)
+      setKind(null)
+      setOther('')
       setReference('')
       setPaymentDate(localToday())
     },
@@ -435,28 +513,45 @@ export function FeeCollectionPage() {
             <Card>
               <CardHeader title="Take payment" />
               <CardBody className="space-y-4">
-                <div className="space-y-1.5">
-                  <label htmlFor="amount" className="block text-sm font-medium text-ink-700">
-                    Amount
-                  </label>
-                  <input
-                    id="amount"
-                    className={fieldStyles}
-                    inputMode="decimal"
-                    placeholder="0.00"
-                    value={amountShown}
-                    onChange={(e) => setAmount(e.target.value)}
+                {summary && (
+                  <CounterSummary summary={summary} />
+                )}
+
+                {summary && (owes || canAhead) && (
+                  <AmountChoice
+                    summary={summary}
+                    canAhead={canAhead}
+                    kind={kind}
+                    onKind={setKind}
+                    other={other}
+                    onOther={setOther}
+                    monthPreview={monthPreview.data}
+                    termPreview={termPreview.data}
+                    yearPreview={yearPreview.data}
+                    otherPreview={otherPreview.data}
                   />
-                  {outstanding.length > 0 && (
-                    <button
-                      type="button"
-                      className="text-xs text-brand-700 hover:underline"
-                      onClick={() => setAmount(totalDueString)}
-                    >
-                      Pay full balance ({formatMoney(totalDueString)})
-                    </button>
-                  )}
+                )}
+
+                {guardians.length > 0 && (
+                <div className="space-y-1.5">
+                  <label htmlFor="broughtBy" className="block text-sm font-medium text-ink-700">
+                    Money brought by
+                  </label>
+                  <select
+                    id="broughtBy"
+                    className={fieldStyles}
+                    value={broughtChoice}
+                    onChange={(e) => setBroughtBy(e.target.value)}
+                  >
+                    {guardians.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.fullName} ({g.relationship.charAt(0)}{g.relationship.slice(1).toLowerCase()})
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-ink-500">Printed on the receipt.</p>
                 </div>
+                )}
 
                 <MethodButtons value={method} onChange={setMethod} />
 
@@ -500,11 +595,25 @@ export function FeeCollectionPage() {
                   Payment is applied to the oldest unpaid fee bill first.
                 </p>
 
+                {/* Why nothing can be taken (owner, 2026-12-26): only for those who cannot bill ahead. */}
+                {picked && summary && !owes && !canAhead && (
+                  <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
+                    {invoices.length === 0
+                      ? `${picked.fullName} has no fee bill yet, so there is nothing to pay against. The principal or admin can make it.`
+                      : `${picked.fullName} owes nothing right now: every fee bill is paid. The principal or admin can take fees ahead.`}
+                  </p>
+                )}
+
+                {summary && (
+                  <PayingNow payingNow={amountShown} owed={owedAfterBilling ?? (ahead ? amountShown : summary.dueNow)} />
+                )}
+
                 <Button
                   className="w-full"
                   onClick={() => void onSubmit()}
                   isLoading={submit.isPending}
-                  disabled={!amountShown || outstanding.length === 0}
+                  disabled={!/^\d+(\.\d{1,2})?$/.test(amountShown) || Number(amountShown) <= 0
+                    || (!ahead && Number(amountShown) > Number(summary?.dueNow ?? totalDueString))}
                 >
                   Record payment
                 </Button>

@@ -51,10 +51,11 @@ export function FeeSetupGuide({ current, onOpen, showDiscounts }: {
     {
       tab: 'plans', label: 'Payment plans',
       status: yearly && plans.data ? `Default: ${PLAN_NAMES[plans.data.defaultPlan] ?? plans.data.defaultPlan}` : 'Optional, for yearly fees',
-      done: true,
+      // A tick only for what is set (owner, 2026-12-26): optional steps not used show an empty circle.
+      done: yearly && !!plans.data,
     },
-    ...(showDiscounts ? [{ tab: 'concessions' as const, label: 'Discounts', status: 'Optional, per student', done: true }] : []),
-    { tab: 'late', label: 'Late fee and bank', status: lateLine, done: true },
+    ...(showDiscounts ? [{ tab: 'concessions' as const, label: 'Discounts', status: 'Optional, per student', done: false }] : []),
+    { tab: 'late', label: 'Late fee and bank', status: lateLine, done: !!late && late.lateFeeMode !== 'NONE' },
   ]
 
   const c = check.data

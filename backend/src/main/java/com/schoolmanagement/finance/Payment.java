@@ -74,6 +74,10 @@ public class Payment extends TenantAware {
     @Column(name = "notes", length = 500)
     private String notes;
 
+    /** Who brought the money to the counter (owner, 2026-12-26, V94); null when not recorded. */
+    @Column(name = "received_from", length = 120)
+    private String receivedFrom;
+
     @OneToMany(mappedBy = "payment", cascade = CascadeType.ALL, orphanRemoval = true,
             fetch = FetchType.LAZY)
     private List<PaymentAllocation> allocations = new ArrayList<>();
@@ -168,6 +172,14 @@ public class Payment extends TenantAware {
 
     public String getNotes() {
         return notes;
+    }
+
+    public String getReceivedFrom() {
+        return receivedFrom;
+    }
+
+    public void setReceivedFrom(String receivedFrom) {
+        this.receivedFrom = receivedFrom;
     }
 
     public void setNotes(String notes) {

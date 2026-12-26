@@ -36,6 +36,14 @@ public record RecordPaymentRequest(
         @Size(max = 500) String notes,
 
         /** Empty means "oldest first, automatically". */
-        @Valid List<PaymentAllocationRequest> allocations
+        @Valid List<PaymentAllocationRequest> allocations,
+
+        /** Who brought the money (owner, 2026-12-26): printed on the receipt; optional. */
+        @Size(max = 120, message = "The name of who brought the money must be at most 120 characters") String receivedFrom
 ) {
+    /** Without who brought the money: online payments, and callers from before 2026-12-26. */
+    public RecordPaymentRequest(UUID studentId, BigDecimal amount, PaymentMethod method, String referenceNumber,
+                                LocalDate paymentDate, String notes, List<PaymentAllocationRequest> allocations) {
+        this(studentId, amount, method, referenceNumber, paymentDate, notes, allocations, null);
+    }
 }

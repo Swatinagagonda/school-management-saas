@@ -125,7 +125,7 @@ export function LateFeeSection() {
         <CardHeader
           title="Late fee"
           icon={<TimerReset className="size-[18px]" aria-hidden="true" />}
-          description="Added to unpaid fee bills after the due date. A concession can exempt a student."
+          description="Added to unpaid fee bills after the due date. A discount can exempt a student."
         />
         <CardBody className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">

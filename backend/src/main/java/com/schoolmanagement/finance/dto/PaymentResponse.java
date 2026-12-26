@@ -24,6 +24,8 @@ public record PaymentResponse(
         String notes,
         /** Who took the money at the counter; null for payments with no recorded user. */
         String receivedByName,
-        List<PaymentAllocationResponse> allocations
+        List<PaymentAllocationResponse> allocations,
+        /** Who brought the money (owner, 2026-12-26); null when not recorded. */
+        String receivedFrom
 ) {
 }
