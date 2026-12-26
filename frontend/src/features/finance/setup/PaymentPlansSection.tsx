@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarClock } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError } from '@/api/client'
-import { fetchPlanSettings, updatePlanSettings } from '@/api/endpoints/finance'
+import { fetchFeeStructures, fetchPlanSettings, updatePlanSettings } from '@/api/endpoints/finance'
 import type { FeePlan, PlanSettings } from '@/api/types'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
@@ -32,6 +32,10 @@ export function PaymentPlansSection() {
   const toast = useToast()
   const queryClient = useQueryClient()
   const query = useQuery({ queryKey: ['fees', 'plans', 'settings'], queryFn: fetchPlanSettings })
+  // Plans matter only for class fees entered as yearly amounts (owner, 2026-12-26): without any, say so and
+  // show no red "choose a date" errors for settings that do nothing yet.
+  const structures = useQuery({ queryKey: ['fees', 'structures'], queryFn: fetchFeeStructures })
+  const inUse = (structures.data ?? []).some((s) => s.active && s.amountsYearly)
   const [draft, setDraft] = useState<PlanSettings | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [justSaved, setJustSaved] = useState(false)
@@ -62,13 +66,19 @@ export function PaymentPlansSection() {
   return (
     <Card>
       <CardHeader title="Payment plans" icon={<CalendarClock className="size-[18px]" aria-hidden="true" />}
-        description="For class fees entered as yearly amounts: the plans your school offers. Each family picks one of these when the student is admitted, on the Fees step. Other class fees are not affected." />
+        description="How families may pay yearly class fees. Each family's plan is picked at admission." />
       <CardBody className="space-y-5">
         {query.isPending && <TableSkeleton rows={3} columns={2} />}
         {query.isError && <ErrorState message="Payment plans could not be loaded." onRetry={() => void query.refetch()} />}
         {current && (
           <>
             {problem && <Alert tone="danger">{problem}</Alert>}
+            {structures.data && !inUse && (
+              <Alert tone="info">
+                Not in use yet: no class fees are entered as yearly amounts. Payment plans apply only to classes with
+                &quot;Amounts are for the whole year&quot; ticked in Class fees.
+              </Alert>
+            )}
             <fieldset>
               <legend className="mb-2 text-sm font-medium text-ink-700">Plans families may choose</legend>
               <div className="grid gap-2 sm:grid-cols-3">
@@ -101,18 +111,17 @@ export function PaymentPlansSection() {
                   {/* Two terms needs both dates (owner, 2026-12-07): marked required, and said beside the box. */}
                   <Input label="Term 1 due on" type="date" required disabled={!canEdit} value={current.term1Due ?? ''}
                     hint="The date Term 1's half is due, e.g. 15 June"
-                    error={!current.term1Due ? 'Choose the Term 1 due date' : undefined}
+                    error={(inUse || draft !== null) && !current.term1Due ? 'Choose the Term 1 due date' : undefined}
                     onChange={(e) => set({ term1Due: e.target.value || null })} />
                   <Input label="Term 2 due on" type="date" required disabled={!canEdit} value={current.term2Due ?? ''}
                     hint="The date Term 2's half is due, e.g. 15 November"
-                    error={!current.term2Due ? 'Choose the Term 2 due date' : undefined}
+                    error={(inUse || draft !== null) && !current.term2Due ? 'Choose the Term 2 due date' : undefined}
                     onChange={(e) => set({ term2Due: e.target.value || null })} />
                 </>
               )}
             </div>
             <p className="text-sm text-ink-600">
-              Each part is the year divided equally, rounded down to the paisa; the last part takes the few paise left,
-              so the parts always add up to the year. A student who joins mid-year pays only for the months left.
+              Each part is an equal share of the year. A student who joins mid-year pays only for the months left.
             </p>
             {canEdit && (
               <div className="flex flex-wrap items-center gap-2">

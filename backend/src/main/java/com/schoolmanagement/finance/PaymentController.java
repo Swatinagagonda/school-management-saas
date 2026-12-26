@@ -58,12 +58,15 @@ public class PaymentController {
     private final FinanceReportService reportService;
     private final FeePrintService printService;
     private final DayCashService dayCashService;
+    private final PayAheadService payAhead;
 
     public PaymentController(PaymentService paymentService,
                              ExpenseService expenseService,
                              FinanceReportService reportService,
                              FeePrintService printService,
-                             DayCashService dayCashService) {
+                             DayCashService dayCashService,
+                             PayAheadService payAhead) {
+        this.payAhead = payAhead;
         this.paymentService = paymentService;
         this.expenseService = expenseService;
         this.reportService = reportService;
@@ -82,6 +85,30 @@ public class PaymentController {
         PaymentResponse created = paymentService.record(request);
         return ResponseEntity.created(URI.create("/api/v1/finance/payments/" + created.id()))
                 .body(created);
+    }
+
+    /**
+     * Paying ahead (owner, 2026-12-26): the term, the school year, or more than is due now. Bills ahead are made
+     * only by those who make bills, so both permissions are needed.
+     */
+    @GetMapping("/payments/ahead/preview")
+    @PreAuthorize("hasAuthority('fee:collect') and hasAuthority('fee:generate')")
+    @Operation(summary = "What paying ahead would cover; nothing is saved")
+    public ResponseEntity<com.schoolmanagement.finance.dto.PayAheadPreview> payAheadPreview(
+            @RequestParam java.util.UUID studentId,
+            @RequestParam(required = false) String until,
+            @RequestParam(required = false) java.math.BigDecimal amount) {
+        return ResponseEntity.ok(payAhead.preview(studentId, until, amount));
+    }
+
+    @PostMapping("/payments/ahead")
+    @PreAuthorize("hasAuthority('fee:collect') and hasAuthority('fee:generate')")
+    @Operation(summary = "Make the bills ahead, then record the payment against them; all or nothing")
+    public ResponseEntity<PaymentResponse> recordAhead(
+            @Valid @RequestBody RecordPaymentRequest request,
+            @RequestParam(required = false) String until) {
+        PaymentResponse created = payAhead.record(request, until);
+        return ResponseEntity.created(URI.create("/api/v1/finance/payments/" + created.id())).body(created);
     }
 
     @PostMapping("/payments/{id}/reverse")

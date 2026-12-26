@@ -30,6 +30,8 @@ import type {
   InvoiceResponse,
   InvoiceStatus,
   InvoiceSummary,
+  StudentFeeSummary,
+  PayAheadPreview,
   PageResponse,
   PaymentResponse,
   RecordPaymentRequest,
@@ -240,6 +242,18 @@ export async function fetchInvoice(id: string): Promise<InvoiceResponse> {
   return data
 }
 
+/** "Pay next bill early" (2026-12-26): this one student's next fee bill, made now. */
+export async function makeNextBill(studentId: string): Promise<GenerateInvoicesResponse> {
+  const { data } = await apiClient.post<GenerateInvoicesResponse>(`/fees/invoices/students/${studentId}/next-bill`)
+  return data
+}
+
+/** The family's fee picture for Fee collection (2026-12-26). */
+export async function fetchStudentFeeSummary(studentId: string): Promise<StudentFeeSummary> {
+  const { data } = await apiClient.get<StudentFeeSummary>(`/fees/invoices/students/${studentId}/summary`)
+  return data
+}
+
 export async function fetchStudentInvoices(studentId: string): Promise<InvoiceSummary[]> {
   const { data } = await apiClient.get<InvoiceSummary[]>(
     `/fees/invoices/students/${studentId}`,
@@ -288,6 +302,20 @@ export async function updateFeeSettings(payload: FeeSettingsRequest): Promise<Fe
 }
 
 /* ----------------------------------------------------------------- payments */
+
+/** Paying ahead (2026-12-26): what it would cover; nothing is saved. */
+export async function previewPayAhead(studentId: string, ahead: { until?: string; amount?: string }): Promise<PayAheadPreview> {
+  const { data } = await apiClient.get<PayAheadPreview>('/finance/payments/ahead/preview', {
+    params: { studentId, until: ahead.until, amount: ahead.amount },
+  })
+  return data
+}
+
+/** Paying ahead (2026-12-26): makes the bills ahead, then records the payment against them. */
+export async function recordPaymentAhead(payload: RecordPaymentRequest, until?: string): Promise<PaymentResponse> {
+  const { data } = await apiClient.post<PaymentResponse>('/finance/payments/ahead', payload, { params: { until } })
+  return data
+}
 
 export async function recordPayment(
   payload: RecordPaymentRequest,

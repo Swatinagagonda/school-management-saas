@@ -39,13 +39,10 @@ export function FeeSetupPage() {
 
   return (
     <PageContainer>
-      <PageHeader
-        title="Fee setup"
-        description="Fee heads, what each class pays, concessions, the late fee and the bank details on vouchers."
-      />
+      {/* No line under the title (owner, 2026-12-26): the five steps below already say what is here. */}
+      <PageHeader title="Fee setup" />
 
       <FeeSetupGuide current={tab} onOpen={open} showDiscounts={can('invoice:read')} />
-
 
       {tab === 'structures' && <FeeStructuresSection onNeedHeads={() => open('heads')} />}
       {tab === 'heads' && <FeeHeadsSection />}

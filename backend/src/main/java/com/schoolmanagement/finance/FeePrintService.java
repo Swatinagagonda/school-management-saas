@@ -138,14 +138,17 @@ public class FeePrintService {
         String paidThisYear = null;
         String remaining = null;
         InvoiceService.YearShare share = enrollment == null ? null : invoices.yearShare(payment.getStudent().getUuid());
-        if (share != null) {
+        if (enrollment != null) {
+            // Paid so far this year on every receipt, yearly class fees or not (owner, 2026-12-26).
             Long sessionId = enrollment.getSession().getId();
             BigDecimal paid = invoiceRepository.findForStudent(studentId).stream()
                     .filter(i -> !i.isVoided() && i.getSession().getId().equals(sessionId))
                     .map(Invoice::getPaidAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-            yearToPay = Money.format(share.toPay());
             paidThisYear = Money.format(paid);
-            remaining = Money.format(share.toPay().subtract(paid).max(BigDecimal.ZERO));
+            if (share != null) {
+                yearToPay = Money.format(share.toPay());
+                remaining = Money.format(share.toPay().subtract(paid).max(BigDecimal.ZERO));
+            }
         }
 
         return new ReceiptPrint(

@@ -136,6 +136,7 @@ function ReceiptCopy({ data, copy }: { data: ReceiptPrint; copy: string }) {
       {data.amountInWords && <p className="mt-2 italic">{data.amountInWords}</p>}
 
       <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3">
+        {payment.receivedFrom && <Field label="Received from" value={payment.receivedFrom} />}
         <Field label="Paid by" value={methodLabel(payment.method)} />
         {payment.referenceNumber && <Field label="Reference" value={payment.referenceNumber} />}
         <Field label="Received by" value={payment.receivedByName ?? '—'} />
@@ -144,15 +145,19 @@ function ReceiptCopy({ data, copy }: { data: ReceiptPrint; copy: string }) {
       {/* The year's totals, one under another, the full width like the fees above (owner, 2026-12-11). */}
       {!payment.reversal && data.yearToPay && (
         <dl className="mt-3 w-full space-y-0.5 border-t border-[#ddd] pt-2" aria-label="This year">
-          <Total label="Fees for this year" value={formatMoney(data.yearToPay, school.currency)} />
+          <Total label={`Fees for ${data.sessionName ?? 'the school year'}`} value={formatMoney(data.yearToPay, school.currency)} />
           <Total label="Paid now" value={formatMoney(payment.amount, school.currency)} />
-          <Total label="Paid so far this year" value={formatMoney(data.paidThisYear ?? '0', school.currency)} />
-          <Total label="Remaining for the year" value={formatMoney(data.remainingThisYear ?? '0', school.currency)} strong />
+          <Total label="Paid so far" value={formatMoney(data.paidThisYear ?? '0', school.currency)} />
+          <Total label={`Left to pay for ${data.sessionName ?? 'the school year'}`} value={formatMoney(data.remainingThisYear ?? '0', school.currency)} strong />
         </dl>
       )}
       {/* What is still owed on bills made, and what falls due next (owner, 2026-12-11). */}
       {!payment.reversal && data.balanceDue != null && (data.yearToPay == null || Number(data.balanceDue) > 0 || data.nextDueAmount) && (
         <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 border-t border-[#ddd] pt-2">
+          {/* Fees entered per month: paid so far in the school year too (owner, 2026-12-26). */}
+          {data.yearToPay == null && data.paidThisYear && (
+            <Field label="Paid so far" value={formatMoney(data.paidThisYear, school.currency)} />
+          )}
           <Field label="Still due on bills made" value={formatMoney(data.balanceDue, school.currency)} strong={data.yearToPay == null} />
           {data.nextDueAmount && (
             <Field

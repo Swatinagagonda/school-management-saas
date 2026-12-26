@@ -263,10 +263,12 @@ export function FeeStructuresSection({ onNeedHeads }: { onNeedHeads: () => void 
                   {structure.campusName && <Badge tone="neutral">{structure.campusName}</Badge>}
                   {!structure.active && <Badge tone="warning">not in use</Badge>}
                 </p>
+                {/* The list's name only when it says more than the class (owner, 2026-12-26): not "Grade 5" then "Grade 5 fees". */}
                 <p className="mt-0.5 text-sm text-ink-500">
+                  {!structure.name.toLowerCase().includes(structure.className.toLowerCase()) && <>{structure.name} · </>}
                   {structure.amountsYearly
-                    ? <>{structure.name} · {formatMoney(structure.yearlyTotal)} a year · <Badge tone="info">by plan</Badge></>
-                    : <>{structure.name} · {formatMoney(structure.monthlyTotal)} a month</>}
+                    ? <>{formatMoney(structure.yearlyTotal)} a year · <Badge tone="info">by plan</Badge></>
+                    : <>{formatMoney(structure.monthlyTotal)} a month</>}
                 </p>
                 {structure.amountsYearly && <PlanPreview structure={structure} />}
               </div>

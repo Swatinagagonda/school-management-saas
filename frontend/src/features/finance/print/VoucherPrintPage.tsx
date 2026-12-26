@@ -110,7 +110,7 @@ function VoucherCopy({ sheet, voucher, copy }: { sheet: VoucherSheet; voucher: V
 
       <dl className="mt-1 space-y-0.5">
         <Line label="Subtotal" value={money(invoice.grossAmount)} />
-        {isPositive(invoice.discountAmount) && <Line label="Concession" value={`- ${money(invoice.discountAmount)}`} />}
+        {isPositive(invoice.discountAmount) && <Line label="Discount" value={`- ${money(invoice.discountAmount)}`} />}
         {isPositive(invoice.fineAmount) && <Line label="Late fee" value={money(invoice.fineAmount)} />}
         {isPositive(invoice.paidAmount) && <Line label="Already paid" value={`- ${money(invoice.paidAmount)}`} />}
         <div className="flex justify-between border-y-2 border-[#111] py-1 text-[13px] font-bold">

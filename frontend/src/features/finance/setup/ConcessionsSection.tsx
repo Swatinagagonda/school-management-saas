@@ -138,7 +138,7 @@ export function ConcessionsSection() {
       toast.success(`Concession added for ${student!.fullName}.`)
       button.markSavedThen(() => setForm(null))
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : 'Could not add this concession.')
+      setFormError(err instanceof ApiError ? err.message : 'Could not add this discount.')
     }
   }
 
@@ -146,11 +146,11 @@ export function ConcessionsSection() {
     if (!removing || !removeReason.trim()) return
     try {
       await revoke.mutateAsync({ id: removing.id, reason: removeReason.trim() })
-      toast.success('Concession removed.')
+      toast.success('Discount removed.')
       setRemoving(null)
       setRemoveReason('')
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Could not remove this concession.')
+      toast.error(err instanceof ApiError ? err.message : 'Could not remove this discount.')
     }
   }
 
@@ -159,7 +159,7 @@ export function ConcessionsSection() {
   return (
     <Card>
       <CardHeader
-        title="Concessions"
+        title="Discounts"
         icon={<BadgePercent className="size-[18px]" aria-hidden="true" />}
         description="Discounts for one student, applied when their fee bills are made."
       />
@@ -217,7 +217,7 @@ export function ConcessionsSection() {
                     }}
                     leftIcon={<Plus className="size-4" aria-hidden="true" />}
                   >
-                    Add concession
+                    Add discount
                   </Button>
                 )}
                 <Button size="sm" variant="ghost" onClick={() => setStudent(null)}
@@ -290,7 +290,7 @@ export function ConcessionsSection() {
                   <span>
                     Also exempt from late fee
                     <span className="block text-xs text-ink-500">
-                      While this concession is active, no late fee is charged to this student. Enter 0 above for an
+                      While this discount is active, no late fee is charged to this student. Enter 0 above for an
                       exemption with no discount.
                     </span>
                     <span className="block text-xs text-ink-500">
@@ -300,7 +300,7 @@ export function ConcessionsSection() {
                   </span>
                 </label>
                 <div className="flex gap-2">
-                  <Button isLoading={grant.isPending} onClick={() => void onGrant()} saved={button.saved}>Save concession</Button>
+                  <Button isLoading={grant.isPending} onClick={() => void onGrant()} saved={button.saved}>Save discount</Button>
                   <Button variant="secondary" onClick={() => setForm(null)}>Cancel</Button>
                 </div>
               </div>
@@ -308,10 +308,10 @@ export function ConcessionsSection() {
 
             {concessionsQuery.isPending && <TableSkeleton rows={2} columns={2} />}
             {concessionsQuery.isError && (
-              <ErrorState message="Concessions could not be loaded." onRetry={() => void concessionsQuery.refetch()} />
+              <ErrorState message="Discounts could not be loaded." onRetry={() => void concessionsQuery.refetch()} />
             )}
             {concessionsQuery.isSuccess && concessions.length === 0 && (
-              <EmptyState title="No concessions" description={`${student.fullName} pays the full class fees.`} />
+              <EmptyState title="No discounts" description={`${student.fullName} pays the full class fees.`} />
             )}
             {concessions.length > 0 && (
               <ul className="divide-y divide-ink-100 rounded-lg border border-ink-200">

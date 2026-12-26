@@ -1108,6 +1108,8 @@ export interface RecordPaymentRequest {
   notes?: string
   /** Empty means "settle oldest invoices first". */
   allocations: PaymentAllocationRequest[]
+  /** Who brought the money (2026-12-26). */
+  receivedFrom?: string
 }
 
 export interface PaymentAllocationResponse {
@@ -1134,6 +1136,37 @@ export interface PaymentResponse {
   /** Who took the money; null when no user was recorded. */
   receivedByName: string | null
   allocations: PaymentAllocationResponse[]
+  /** Who brought the money (2026-12-26); null when not recorded. */
+  receivedFrom?: string | null
+}
+
+/** The family's fee picture at Fee collection (2026-12-26). */
+export interface StudentFeeSummary {
+  yearly: boolean
+  /** Left out (or null) when the family uses the school default. */
+  plan?: FeePlan | null
+  defaultPlan: FeePlan
+  yearToPay?: string | null
+  billedThisYear: string
+  paidThisYear: string
+  remainingThisYear?: string | null
+  dueNow: string
+  nextDueDate?: string | null
+  /** The school year, "2026-2027". */
+  sessionName: string
+  /** The current term's last month, "2026-10"; absent when there is no term ahead. */
+  termEnd?: string | null
+  /** The school year's last month, "2027-03". */
+  yearEnd: string
+}
+
+/** What paying ahead would cover (2026-12-26). */
+export interface PayAheadPreview {
+  fromMonth?: string | null
+  toMonth?: string | null
+  monthsAhead: number
+  totalToPay: string
+  yearCovered: boolean
 }
 
 /* ------------------------------------------------------ staff check-in */

@@ -315,7 +315,11 @@ class AdmissionFirstBillTest {
         assertThat(before.firstMonthPassed()).isTrue();
         assertThat(before.firstMonthBilled()).isFalse();
 
-        enrolled("Asha");
+        // Admitted by the first month: a student who joined later is not billed for it (2026-12-26).
+        StudentDetail asha = as(() -> students.admit(new StudentRequest("Asha", "Pupil", LocalDate.of(2018, 1, 1),
+                Gender.OTHER, thisMonth.minusMonths(8).atDay(1), null, null, null, null, null,
+                null, null, null, null, List.of(), null, null)));
+        as(() -> enrollments.enrol(new EnrollmentRequest(asha.id(), section.id(), null, null)));
         generate(thisMonth.minusMonths(8));
         assertThat(as(() -> invoices.firstMonthCheck()).firstMonthBilled()).isTrue();
     }
