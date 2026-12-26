@@ -1,29 +1,27 @@
-import { useMutation } from '@tanstack/react-query'
-import { AlertCircle, ArrowRight, BookOpenCheck, GraduationCap, LayoutDashboard, type LucideIcon } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
-import { ApiError } from '@/api/client'
-import { demoSignIn, type DemoRole } from '@/api/endpoints/auth'
+import { AlertCircle, ArrowRight } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
-import { useAuth } from '@/features/auth/AuthProvider'
+import { DEMO_CHOICES, demoProblem, useDemoEntry } from './demoEntry'
 
-/** The three doors into the demo school, and what each one shows. */
-const CHOICES: { role: DemoRole; title: string; blurb: string; icon: LucideIcon; tone: string; home: string }[] = [
-  { role: 'PRINCIPAL', title: 'Principal', blurb: 'The whole school at a glance: attendance, fees, results and staff.',
-    icon: LayoutDashboard, tone: 'bg-brand-100 text-brand-700', home: '/' },
-  { role: 'TEACHER', title: 'Teacher', blurb: 'Classes, the register, marks and homework, as a teacher sees them.',
-    icon: GraduationCap, tone: 'bg-teal-100 text-teal-700', home: '/' },
-  { role: 'PARENT', title: 'Parent', blurb: 'One child’s attendance, homework, results and fees, on the parent portal.',
-    icon: BookOpenCheck, tone: 'bg-orange-100 text-orange-700', home: '/portal' },
-]
-
-/** Plain words for what can go wrong; the server's own words otherwise. */
-function problem(error: unknown): string {
-  if (error instanceof ApiError) {
-    if (error.status === 503) return 'The demo school is being prepared. Please try again in a few minutes.'
-    if (error.status === 429) return 'Too many tries from this connection. Please wait a minute and try again.'
-    return error.message
+/**
+ * What happens after a role is chosen (owner, 2026-12-25): the free test
+ * server can be asleep, so a calm line says the first visit takes a while,
+ * and a problem is said in plain words.
+ */
+export function DemoEntryStatus({ pending, error, tone = 'light' }: { pending: boolean; error: unknown; tone?: 'light' | 'dark' }) {
+  if (pending) {
+    return (
+      <p role="status" className={`mt-4 text-sm ${tone === 'dark' ? 'text-ink-100' : 'text-ink-600'}`}>
+        Preparing the demo school. This can take up to a minute on first visit.
+      </p>
+    )
   }
-  return 'The demo school could not be opened. Please check your connection and try again.'
+  if (!error) return null
+  return (
+    <p role="alert" className="mt-4 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
+      <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      {demoProblem(error)}
+    </p>
+  )
 }
 
 /**
@@ -31,21 +29,13 @@ function problem(error: unknown): string {
  * Parent and look around a made-up school. Read-only: nothing is saved.
  */
 export function DemoSchoolDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { acceptSession } = useAuth()
-  const navigate = useNavigate()
-  const enter = useMutation({
-    mutationFn: (choice: (typeof CHOICES)[number]) => demoSignIn(choice.role),
-    onSuccess: (session, choice) => {
-      acceptSession(session)
-      navigate(choice.home, { replace: true })
-    },
-  })
+  const enter = useDemoEntry()
 
   return (
-    <Modal open={open} onClose={onClose} title="Try the demo school"
-      description="A made-up school to look around, with every name and number invented. Nothing you do is saved.">
+    <Modal open={open} onClose={onClose} title="Explore the demo school"
+      description="A sample school with invented data. Nothing you do is saved.">
       <ul className="space-y-3">
-        {CHOICES.map((choice) => (
+        {DEMO_CHOICES.map((choice) => (
           <li key={choice.role}>
             <button
               type="button"
@@ -70,12 +60,7 @@ export function DemoSchoolDialog({ open, onClose }: { open: boolean; onClose: ()
           </li>
         ))}
       </ul>
-      {enter.isError && (
-        <p role="alert" className="mt-4 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
-          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          {problem(enter.error)}
-        </p>
-      )}
+      <DemoEntryStatus pending={enter.isPending} error={enter.isError ? enter.error : null} />
     </Modal>
   )
 }

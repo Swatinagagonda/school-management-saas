@@ -1,11 +1,12 @@
-import { ArrowRight, Award, BookOpenCheck, Check, ChevronDown, ClipboardCheck, Clock3, FileText, Handshake, IndianRupee, LockKeyhole, GraduationCap, Mail, Maximize2, Menu as MenuIcon, Phone, Receipt, ShieldCheck, Sparkles, UsersRound, X } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, Clock3, FileText, Handshake, IndianRupee, LockKeyhole, Mail, Maximize2, Menu as MenuIcon, Phone, ShieldCheck, Sparkles, UsersRound, X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type TouchEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Menu } from '@/components/ui/Menu'
 import { Modal } from '@/components/ui/Modal'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { BookDemoDialog } from './BookDemoDialog'
-import { DemoSchoolDialog } from './DemoSchoolDialog'
+import { DemoEntryStatus, DemoSchoolDialog } from './DemoSchoolDialog'
+import { DEMO_CHOICES, useDemoEntry } from './demoEntry'
 import { DemoVideo } from './DemoVideo'
 import { WhatsAppButton } from './WhatsAppButton'
 import { BrandLockup, BRAND_NAME } from './brand'
@@ -73,7 +74,7 @@ function DemoButton({ onClick, tone = 'brand', className = '' }: { onClick: () =
       onClick={onClick}
       className={`group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 text-base font-semibold ${tone === 'brand' ? '' : 'efs-btn-lift'} ${look} ${className}`}
     >
-      Book a free demo
+      Book a consultation
       <ArrowRight className="efs-arrow size-5" aria-hidden="true" />
     </button>
   )
@@ -85,17 +86,8 @@ const ABOUT_TINTS = {
   india: 'bg-orange-50 text-orange-600', roles: 'bg-brand-50 text-brand-600', private: 'bg-violet-50 text-violet-600', setup: 'bg-teal-50 text-teal-600',
 } as const
 
-/** What we offer, on the hero's frosted card (owner, 2026-11-10): each available today. */
-const OFFER = [
-  { title: 'Students and admissions', blurb: 'Admit in three steps, with the form, receipt and ID cards.', icon: GraduationCap, tile: 'bg-brand-600' },
-  { title: 'Attendance', blurb: 'Take the register from a phone in a few taps.', icon: ClipboardCheck, tile: 'bg-teal-600' },
-  { title: 'Fees and receipts', blurb: 'Fee bills for a class at once, and a receipt for every payment.', icon: Receipt, tile: 'bg-violet-600' },
-  { title: 'Exams and results', blurb: 'Marks entry, ranked results and marksheets to print.', icon: Award, tile: 'bg-orange-600' },
-  { title: 'Parent portal', blurb: 'Attendance, homework, results and fees on a parent’s phone.', icon: BookOpenCheck, tile: 'bg-indigo-600' },
-] as const
-
 /** The main button (owner, 2026-11-09, step c): look around the read-only demo school. */
-function TryDemoButton({ onClick, label = 'Try the demo school', className = '' }: { onClick: () => void; label?: string; className?: string }) {
+function TryDemoButton({ onClick, label = 'Explore the demo school', className = '' }: { onClick: () => void; label?: string; className?: string }) {
   return (
     <button
       type="button"
@@ -106,6 +98,47 @@ function TryDemoButton({ onClick, label = 'Try the demo school', className = '' 
       {label}
       <ArrowRight className="efs-arrow size-5" aria-hidden="true" />
     </button>
+  )
+}
+
+/**
+ * The hero's right-hand panel (owner, 2026-12-25): one card per role, each
+ * opening the read-only demo school straight in that role.
+ */
+function HeroRoleCards() {
+  const enter = useDemoEntry()
+  return (
+    <aside aria-labelledby="roles-title" className="min-w-0 rounded-3xl bg-white/10 p-6 ring-1 ring-white/20 backdrop-blur-md">
+      <h2 id="roles-title" className="text-lg font-bold text-white">See it from every side</h2>
+      <p className="mt-1 text-sm text-ink-200">Open the demo school in one role.</p>
+      <ul className="mt-5 space-y-3">
+        {DEMO_CHOICES.map((choice) => (
+          <li key={choice.role}>
+            <button
+              type="button"
+              disabled={enter.isPending}
+              onClick={() => enter.mutate(choice)}
+              aria-label={`Open the demo school as ${choice.title}`}
+              className="group flex w-full items-center gap-4 rounded-2xl bg-white/95 p-4 text-left shadow-md ring-1 ring-white/30 transition-colors hover:bg-white disabled:opacity-60"
+            >
+              <span className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${choice.tone}`}>
+                <choice.icon className="size-5" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold text-ink-950">{choice.title}</span>
+                <span className="block text-sm leading-snug text-ink-600">{choice.blurb}</span>
+              </span>
+              {enter.isPending && enter.variables?.role === choice.role ? (
+                <span className="size-5 shrink-0 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" aria-hidden="true" />
+              ) : (
+                <ArrowRight className="efs-arrow size-5 shrink-0 text-ink-400" aria-hidden="true" />
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <DemoEntryStatus pending={enter.isPending} error={enter.isError ? enter.error : null} tone="dark" />
+    </aside>
   )
 }
 
@@ -279,7 +312,7 @@ export function LandingPage() {
     return () => document.removeEventListener('keydown', onKey)
   }, [menuOpen])
 
-  // The phone's sticky "Book a demo" shows once the hero's own buttons have scrolled away.
+  // The phone's sticky "Explore demo" and "Consultation" show once the hero's own buttons have scrolled away.
   const heroCta = useRef<HTMLDivElement>(null)
   const [showStickyCta, setShowStickyCta] = useState(false)
   useEffect(() => {
@@ -330,7 +363,7 @@ export function LandingPage() {
               onClick={openDemo}
               className="hidden min-h-11 items-center whitespace-nowrap rounded-lg px-3 text-sm font-semibold text-brand-800 transition-colors hover:bg-brand-50 sm:inline-flex"
             >
-              Book a free demo
+              Book a consultation
             </button>
             <Menu
               label="Sign in"
@@ -388,20 +421,21 @@ export function LandingPage() {
                   <span className="absolute inline-flex size-full rounded-full bg-orange-400 opacity-75 motion-safe:animate-ping" />
                   <span className="relative inline-flex size-2.5 rounded-full bg-orange-500" />
                 </span>
-                Made for Indian schools
+                School management for Indian schools
               </p>
               <h1 id="hero-title" className="mt-5 text-[2.6rem] font-extrabold leading-[1.04] tracking-tight text-white sm:text-6xl lg:text-[3.7rem]">
                 Less paperwork.{' '}
                 <span className="bg-linear-to-r from-sky-300 via-teal-200 to-emerald-200 bg-clip-text text-transparent">More teaching.</span>
               </h1>
               <p className="mt-5 max-w-xl text-lg leading-relaxed text-ink-100">
-                Run your whole school from one simple place: admissions, attendance, fees, exams and parent messages,
-                made for Indian schools. Set up with you.
+                Admissions, attendance, fees, exams and parent communication in one secure system.
+                Explore our demo school as a principal, teacher or parent. No sign-up required.
               </p>
               <div ref={heroCta} className="mt-8 flex flex-wrap gap-3">
                 <TryDemoButton onClick={() => setDemoSchoolOpen(true)} />
                 <DemoButton onClick={openDemo} tone="glass" />
               </div>
+              <p className="mt-3 text-sm text-ink-200">Sample school with invented data. Nothing you do is saved.</p>
               <ul className="mt-9 grid max-w-xl gap-3 sm:grid-cols-3">
                 {[
                   ['One system', 'for the office, the staff room and every family'],
@@ -416,23 +450,8 @@ export function LandingPage() {
               </ul>
             </div>
 
-            {/* What we offer: a frosted card over the photo, what the app does today. */}
-            <aside aria-labelledby="offer-title" className="min-w-0 rounded-3xl bg-white/10 p-6 ring-1 ring-white/20 backdrop-blur-md">
-              <h2 id="offer-title" className="text-lg font-bold text-white">What we offer</h2>
-              <ul className="mt-4 space-y-4">
-                {OFFER.map((item) => (
-                  <li key={item.title} className="flex gap-3">
-                    <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl text-white shadow-md ${item.tile}`}>
-                      <item.icon className="size-5" aria-hidden="true" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block font-semibold text-white">{item.title}</span>
-                      <span className="block text-sm leading-snug text-ink-200">{item.blurb}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </aside>
+            {/* See it from every side (owner, 2026-12-25): each card opens the demo school in that role. */}
+            <HeroRoleCards />
           </div>
         </section>
 
@@ -686,6 +705,17 @@ export function LandingPage() {
           </div>
         </section>
 
+        {/* ----------------------------------------- the one demo invitation */}
+        <section aria-labelledby="explore-title" className="px-4 pt-16 sm:px-6">
+          <div className="mx-auto flex max-w-6xl flex-col items-start gap-5 rounded-3xl border border-ink-200 bg-white px-6 py-8 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-10" data-reveal>
+            <div>
+              <h2 id="explore-title" className="text-xl font-bold tracking-tight text-ink-950 sm:text-2xl">Explore first. Talk to us when you’re ready.</h2>
+              <p className="mt-2 text-ink-600">See the demo school as a principal, teacher or parent. No sign-up required.</p>
+            </div>
+            <TryDemoButton onClick={() => setDemoSchoolOpen(true)} className="shrink-0" />
+          </div>
+        </section>
+
         {/* ----------------------------------------------------------- contact */}
         <section id="contact" aria-labelledby="contact-title" className="scroll-mt-16 px-4 py-16 sm:px-6">
           <div data-fixed-colors className="relative isolate mx-auto grid max-w-6xl gap-8 overflow-hidden rounded-3xl bg-linear-to-br from-brand-700 via-brand-800 to-navy-900 px-6 py-12 text-white shadow-2xl sm:px-10 lg:grid-cols-[1.3fr_1fr] lg:items-center" data-reveal>
@@ -693,7 +723,7 @@ export function LandingPage() {
             <div>
               <h2 id="contact-title" className="text-2xl font-bold tracking-tight sm:text-3xl">Less paperwork starts with one call</h2>
               <p className="mt-3 max-w-xl text-brand-100">
-                Book a free demo and we will call to find a time. Or write to us with any question.
+                Book a consultation and we will call to find a time. Or write to us with any question.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <DemoButton onClick={openDemo} tone="light" />
@@ -777,7 +807,7 @@ export function LandingPage() {
             tabIndex={showStickyCta ? 0 : -1}
             className="efs-btn-main flex min-h-12 flex-[1.4] items-center justify-center gap-2 rounded-xl text-base font-semibold text-white"
           >
-            Try demo
+            Explore demo
             <ArrowRight className="efs-arrow size-5" aria-hidden="true" />
           </button>
           <button
@@ -786,7 +816,7 @@ export function LandingPage() {
             tabIndex={showStickyCta ? 0 : -1}
             className="flex min-h-12 flex-1 items-center justify-center rounded-xl bg-white text-base font-semibold text-navy-900 ring-1 ring-ink-300"
           >
-            Book demo
+            Consultation
           </button>
         </div>
       </div>

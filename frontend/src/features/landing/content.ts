@@ -160,7 +160,7 @@ export const AUDIENCES = [
 ] as const
 
 export const STEPS = [
-  { title: 'Book a demo', blurb: 'Tell us about your school. We call to find a time and show you the system with classes and fees like yours.' },
+  { title: 'Book a consultation', blurb: 'Tell us about your school. We call to find a time and show you the system with classes and fees like yours.' },
   { title: 'Set up together', blurb: 'We set up your classes, sections, subjects and fees with you, and bring in your student list from Excel.' },
   { title: 'Invite your people', blurb: 'Staff get their sign-ins for their role; parents and students get theirs for the portal.' },
   { title: 'Run the school', blurb: 'Attendance, fees, exams and notices from day one, on the computers and phones you already have.' },
@@ -196,11 +196,11 @@ export const FAQ = [
   { q: 'Does it handle staff attendance and salary?', a: 'Yes. Staff (not students) can check in with the QR code on their ID card, and salary slips are worked out from attendance.' },
   { q: 'Who can see what?', a: 'Each school’s data is kept apart. Inside a school, each person sees only what their role needs, and a parent sees only their own children.' },
   { q: 'Can we take our data out?', a: 'Yes. Student lists and reports export to Excel at any time.' },
-  { q: 'Can we try it first?', a: 'Yes. Open the demo school from the top of this page and look around as a principal, a teacher or a parent; nothing is saved there. Or book a free demo to see it with classes and fees like yours. A new school then starts on a free trial while we set it up with you.' },
+  { q: 'Can we try it first?', a: 'Yes. Open the demo school from the top of this page and look around as a principal, a teacher or a parent; nothing is saved there. Or book a consultation to see it with classes and fees like yours. A new school then starts on a free trial while we set it up with you.' },
   { q: 'How much does it cost?', a: 'Prices are coming soon. Each plan’s limits and features are listed in Plans above, and you can pay monthly or yearly.' },
   { q: 'What happens if a plan ends?', a: 'You are told before it ends. After a short grace period the school becomes read-only: everyone can still sign in, see and download everything, and nothing is deleted.' },
   { q: 'Do you help us set it up?', a: 'Yes. We set up your classes, sections, subjects and fees with you, and bring in your student list from Excel.' },
-  { q: 'How do we start?', a: 'Book a demo. We show you the system with classes and fees like yours, then set it up with you.' },
+  { q: 'How do we start?', a: 'Book a consultation. We show you the system with classes and fees like yours, then set it up with you.' },
 ]
 
 /**
