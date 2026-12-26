@@ -191,12 +191,12 @@ describe('FeeSetupPage', () => {
     await userEvent.click(await screen.findByRole('tab', { name: 'Discounts' }))
     await userEvent.type(screen.getByRole('textbox', { name: /Find a student/ }), 'Asha')
     await userEvent.click(await screen.findByRole('button', { name: /Asha Rao/ }, { timeout: 5000 }))
-    await userEvent.click(screen.getByRole('button', { name: 'Add concession' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add discount' }))
     await userEvent.selectOptions(screen.getByLabelText('Kind'), 'FIXED')
     await userEvent.type(screen.getByRole('textbox', { name: /^Amount/ }), '0')
     await userEvent.type(screen.getByRole('textbox', { name: /^Reason/ }), 'Single parent')
     await userEvent.click(screen.getByRole('checkbox', { name: /Also exempt from late fee/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Save concession' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save discount' }))
 
     await waitFor(() => expect(finance.grantConcession).toHaveBeenCalled())
     expect(finance.grantConcession.mock.calls[0]![0]).toEqual(
@@ -371,7 +371,7 @@ describe('Class fees: copy', () => {
     auth.permissions = ['invoice:read']
     finance.fetchFeeStructures.mockResolvedValue([CLASS_5])
     renderPage()
-    expect(await screen.findByText('Class 5 fees · ₹2,500.00 a month', { exact: false })).toBeInTheDocument()
+    expect(await screen.findByText('₹2,500.00 a month', { exact: false })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /to other classes/ })).not.toBeInTheDocument()
     expect(finance.fetchLastYearFees).not.toHaveBeenCalled()
   })
@@ -433,12 +433,12 @@ describe('Discounts', () => {
     await user.click(await screen.findByRole('tab', { name: 'Discounts' }))
     await user.type(screen.getByRole('textbox', { name: /Find a student/ }), 'Asha')
     await user.click(await screen.findByRole('button', { name: /Asha Rao/ }))
-    await user.click(screen.getByRole('button', { name: 'Add concession' }))
+    await user.click(screen.getByRole('button', { name: 'Add discount' }))
     await user.click(screen.getByRole('button', { name: 'Staff child' }))
     expect(screen.getByRole('textbox', { name: /^Reason/ })).toHaveValue('Staff child')
     await user.selectOptions(screen.getByLabelText('Kind'), 'FIXED')
     await user.type(screen.getByRole('textbox', { name: /^Amount/ }), '500')
-    await user.click(screen.getByRole('button', { name: 'Save concession' }))
+    await user.click(screen.getByRole('button', { name: 'Save discount' }))
     expect(await screen.findByText(/A fixed amount must be on one fee/)).toBeInTheDocument()
     expect(finance.grantConcession).not.toHaveBeenCalled()
   })
@@ -539,7 +539,7 @@ describe('Payment plans', () => {
     finance.fetchFeeStructures.mockResolvedValue([YEARLY_LIST])
     renderPage('/fees/setup?tab=plans')
     expect(await screen.findByRole('tab', { name: 'Payment plans' })).toHaveAttribute('aria-selected', 'true')
-    expect(await screen.findByText(/Each family picks one of these when the student is admitted/)).toBeInTheDocument()
+    expect(await screen.findByText(/Each family's plan is picked at admission/)).toBeInTheDocument()
   })
 
   it('a yearly list shows its year and what each allowed plan costs, the parts adding up exactly', async () => {

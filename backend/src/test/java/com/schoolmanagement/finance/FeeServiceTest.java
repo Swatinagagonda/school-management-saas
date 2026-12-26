@@ -75,6 +75,7 @@ class FeeServiceTest {
     @Autowired private InvoiceService invoices;
     @Autowired private com.schoolmanagement.platform.school.SchoolClock clock;
     @Autowired private PaymentService payments;
+    @Autowired private PayAheadService payAhead;
     @Autowired private ExpenseService expenses;
     @Autowired private FinanceReportService reports;
     @Autowired private AcademicStructureService academics;
@@ -98,6 +99,7 @@ class FeeServiceTest {
     private static final LocalDate SESSION_START = LocalDate.of(2026, 4, 1);
     private static final String APRIL = "2026-04";
     private static final String MAY = "2026-05";
+    private static final String JUNE = "2026-06";
     private static final LocalDate ISSUE = LocalDate.of(2026, 4, 1);
 
     @BeforeEach
@@ -163,9 +165,13 @@ class FeeServiceTest {
     }
 
     private StudentDetail enrolledStudent(String first) {
+        return enrolledStudent(first, LocalDate.of(2024, 4, 1));
+    }
+
+    private StudentDetail enrolledStudent(String first, LocalDate admittedOn) {
         StudentDetail admitted = as(() -> students.admit(new StudentRequest(
                 first, "Pupil", LocalDate.of(2015, 1, 1), Gender.OTHER,
-                LocalDate.of(2024, 4, 1), null, null, null, null, null,
+                admittedOn, null, null, null, null, null,
                 null, null, null, null, List.of(), null, null)));
 
         as(() -> enrollments.enrol(new EnrollmentRequest(admitted.id(), section.id(), null, null)));
@@ -335,6 +341,41 @@ class FeeServiceTest {
             assertThat(generate(MAY).generated()).isZero();
 
             assertThat(as(() -> invoices.forStudent(ayesha.id()))).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("a student who joined after a month is not billed for it, and the run says so")
+        void lateJoinerNotBilledForEarlierMonth() {
+            structure(new BigDecimal("5000.00"));
+            enrolledStudent("Ayesha");
+            StudentDetail bilal = enrolledStudent("Bilal", LocalDate.of(2026, 5, 15));
+
+            GenerateInvoicesResponse april = generate(APRIL);
+            assertThat(april.generated()).isEqualTo(1);
+            assertThat(april.warnings()).first().asString()
+                    .isEqualTo("1 student joined after April, so was not billed for it.");
+            assertThat(as(() -> invoices.forStudent(bilal.id()))).isEmpty();
+
+            // May is the month Bilal joined, so May bills him.
+            assertThat(generate(MAY).generated()).isEqualTo(2);
+            assertThat(onlyInvoiceFor(bilal).billingPeriod()).isEqualTo(MAY);
+        }
+
+        @Test
+        @DisplayName("the fee bill check leaves out a month before anyone had joined")
+        void billingCheckIgnoresMonthBeforeAnyoneJoined() {
+            java.time.YearMonth thisMonth = java.time.YearMonth.from(as(() -> clock.today()));
+            java.time.YearMonth lastMonth = thisMonth.minusMonths(1);
+            org.junit.jupiter.api.Assumptions.assumeTrue(
+                    !lastMonth.isBefore(java.time.YearMonth.from(SESSION_START))
+                            && !thisMonth.isAfter(java.time.YearMonth.of(2027, 3)),
+                    "today is outside the test's school year");
+            structure(new BigDecimal("5000.00"));
+            enrolledStudent("Ayesha", thisMonth.atDay(1));
+
+            assertThat(as(() -> invoices.billingCheck())).containsExactly(
+                    new com.schoolmanagement.finance.dto.BillingMonth(lastMonth.toString(), false, false),
+                    new com.schoolmanagement.finance.dto.BillingMonth(thisMonth.toString(), true, false));
         }
 
         @Test
@@ -555,6 +596,82 @@ class FeeServiceTest {
             assertThat(invoice.paidAmount()).isEqualTo("5000.00");
             assertThat(invoice.balanceAmount()).isEqualTo("0.00");
             assertThat(invoice.status()).isEqualTo(InvoiceStatus.PAID);
+        }
+
+        @Test
+        @DisplayName("pay next bill early: makes the month after the latest bill, for this student only")
+        void nextBillEarly() {
+            StudentDetail bilal = enrolledStudent("Bilal");
+            as(() -> payments.record(new RecordPaymentRequest(
+                    ayesha.id(), new BigDecimal("5000.00"), PaymentMethod.CASH, null, null, null, List.of())));
+
+            GenerateInvoicesResponse made = as(() -> invoices.generateNext(ayesha.id()));
+
+            assertThat(made.generated()).isEqualTo(1);
+            assertThat(made.billingPeriod()).isEqualTo(MAY);
+            assertThat(as(() -> invoices.forStudent(ayesha.id())))
+                    .extracting(InvoiceSummary::billingPeriod).containsExactlyInAnyOrder(APRIL, MAY);
+            // Bilal joined after April's run and was not touched.
+            assertThat(as(() -> invoices.forStudent(bilal.id()))).isEmpty();
+        }
+
+        @Test
+        @DisplayName("paying ahead to a month bills those months and pays them in one receipt")
+        void payAheadToAMonth() {
+            var preview = as(() -> payAhead.preview(ayesha.id(), JUNE, null));
+            assertThat(preview.fromMonth()).isEqualTo(MAY);
+            assertThat(preview.toMonth()).isEqualTo(JUNE);
+            assertThat(preview.totalToPay()).isEqualTo("15000.00");
+            // The preview saves nothing.
+            assertThat(as(() -> invoices.forStudent(ayesha.id()))).hasSize(1);
+
+            as(() -> payAhead.record(new RecordPaymentRequest(
+                    ayesha.id(), new BigDecimal("15000.00"), PaymentMethod.CASH, null, null, null, List.of()), JUNE));
+
+            assertThat(as(() -> invoices.forStudent(ayesha.id())))
+                    .extracting(InvoiceSummary::status).containsOnly(InvoiceStatus.PAID);
+            assertThat(as(() -> invoices.feeSummary(ayesha.id())).dueNow()).isEqualTo("0.00");
+        }
+
+        @Test
+        @DisplayName("paying more than is due bills the next month and pays part of it")
+        void payAheadByAmount() {
+            as(() -> payAhead.record(new RecordPaymentRequest(
+                    ayesha.id(), new BigDecimal("7000.00"), PaymentMethod.CASH, null, null, null, List.of()), null));
+
+            assertThat(as(() -> invoices.forStudent(ayesha.id())))
+                    .extracting(InvoiceSummary::billingPeriod).containsExactlyInAnyOrder(APRIL, MAY);
+            assertThat(as(() -> invoices.feeSummary(ayesha.id())).dueNow()).isEqualTo("3000.00");
+        }
+
+        @Test
+        @DisplayName("a receipt keeps who brought the money, trimmed; blank means none")
+        void recordsWhoBroughtTheMoney() {
+            PaymentResponse first = as(() -> payments.record(new RecordPaymentRequest(
+                    ayesha.id(), new BigDecimal("1000.00"), PaymentMethod.CASH,
+                    null, null, null, List.of(), "  Ravi Kumar (uncle)  ")));
+            PaymentResponse second = as(() -> payments.record(new RecordPaymentRequest(
+                    ayesha.id(), new BigDecimal("1000.00"), PaymentMethod.CASH,
+                    null, null, null, List.of(), "   ")));
+
+            assertThat(first.receivedFrom()).isEqualTo("Ravi Kumar (uncle)");
+            assertThat(second.receivedFrom()).isNull();
+        }
+
+        @Test
+        @DisplayName("the counter summary: billed this year, paid so far and due now; no year totals for monthly fees")
+        void counterSummary() {
+            as(() -> payments.record(new RecordPaymentRequest(
+                    ayesha.id(), new BigDecimal("1500.00"), PaymentMethod.CASH, null, null, null, List.of())));
+
+            var summary = as(() -> invoices.feeSummary(ayesha.id()));
+
+            assertThat(summary.yearly()).isFalse();
+            assertThat(summary.yearToPay()).isNull();
+            assertThat(summary.billedThisYear()).isEqualTo("5000.00");
+            assertThat(summary.paidThisYear()).isEqualTo("1500.00");
+            assertThat(summary.dueNow()).isEqualTo("3500.00");
+            assertThat(summary.nextDueDate()).isNotNull();
         }
 
         @Test

@@ -103,10 +103,10 @@ describe('printouts', () => {
     expect(within(parent).getAllByText('Discount').length).toBeGreaterThan(0)
     expect(within(parent).getByText('Still due on bills made')).toBeInTheDocument()
     // The year's totals (owner, 2026-12-11): the whole, paid now, paid so far, what remains.
-    expect(within(parent).getByText('Fees for this year').nextElementSibling).toHaveTextContent('₹8,333.36')
+    expect(within(parent).getByText('Fees for 2026-2027').nextElementSibling).toHaveTextContent('₹8,333.36')
     expect(within(parent).getByText('Paid now').nextElementSibling).toHaveTextContent('₹12,500.00')
-    expect(within(parent).getByText('Paid so far this year').nextElementSibling).toHaveTextContent('₹2,083.33')
-    expect(within(parent).getByText('Remaining for the year').nextElementSibling).toHaveTextContent('₹6,250.03')
+    expect(within(parent).getByText('Paid so far').nextElementSibling).toHaveTextContent('₹2,083.33')
+    expect(within(parent).getByText('Left to pay for 2026-2027').nextElementSibling).toHaveTextContent('₹6,250.03')
     expect(within(parent).getByText(/by .*2027 \(Part 2\)/)).toBeInTheDocument()
   })
 
@@ -134,7 +134,7 @@ describe('printouts', () => {
       expect(within(copy).getByText(/pay by 15\/10\/2026 to avoid the late fee/)).toBeInTheDocument()
       expect(within(copy).getByText('CNRB0000123')).toBeInTheDocument()
       expect(within(copy).getByText('gvs@okicici')).toBeInTheDocument()
-      expect(within(copy).getByText('Concession')).toBeInTheDocument()
+      expect(within(copy).getByText('Discount')).toBeInTheDocument()
     }
   })
 

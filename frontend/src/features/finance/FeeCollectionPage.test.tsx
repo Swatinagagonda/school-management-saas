@@ -11,12 +11,15 @@ import { FeeCollectionPage } from './FeeCollectionPage'
 const auth = vi.hoisted(() => ({ permissions: [] as string[] }))
 vi.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => ({ can: (p: string) => auth.permissions.includes(p) }) }))
 vi.mock('@/hooks/useDebounced', () => ({ useDebounced: (value: string) => value }))
-vi.mock('@/api/endpoints/students', () => ({ fetchStudents: vi.fn() }))
+vi.mock('@/api/endpoints/students', () => ({ fetchStudents: vi.fn(), fetchStudent: vi.fn() }))
 vi.mock('@/api/endpoints/finance', () => ({
   fetchBillingCheck: vi.fn(),
+  fetchStudentFeeSummary: vi.fn(),
   fetchStudentInvoices: vi.fn(),
   fetchStudentPayments: vi.fn(),
+  previewPayAhead: vi.fn(),
   recordPayment: vi.fn(),
+  recordPaymentAhead: vi.fn(),
 }))
 
 const asha = {
@@ -49,6 +52,19 @@ beforeEach(() => {
     bill('1', '2026-08', '2500.00', '0.00', 'PAID'),
     bill('2', '2026-09', '2500.00', '1000.00', 'PARTIALLY_PAID'),
   ])
+  vi.mocked(financeApi.fetchStudentFeeSummary).mockResolvedValue({
+    yearly: false, defaultPlan: 'MONTHLY', billedThisYear: '7500.00', paidThisYear: '4000.00', dueNow: '3500.00',
+    nextDueDate: '2026-09-10', sessionName: '2026-2027', yearEnd: '2027-03',
+  })
+  vi.mocked(studentsApi.fetchStudent).mockResolvedValue({
+    guardians: [
+      { id: 'g2', fullName: 'Sita Rao', relationship: 'MOTHER', primary: false },
+      { id: 'g1', fullName: 'Ramesh Rao', relationship: 'FATHER', primary: true },
+    ],
+  } as never)
+  vi.mocked(financeApi.previewPayAhead).mockResolvedValue({
+    fromMonth: '2026-11', toMonth: '2027-03', monthsAhead: 5, totalToPay: '16000.00', yearCovered: false,
+  })
 })
 
 async function pickAsha(user: ReturnType<typeof userEvent.setup>) {
@@ -59,16 +75,50 @@ async function pickAsha(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('Fee collection', () => {
-  it('shows class, section and parent; closes the list on a pick; fills the full balance, still editable', async () => {
+  it('shows class, section and parent; the fee summary; the fees due now first, or a part payment', async () => {
     const user = userEvent.setup()
     renderPage()
     await pickAsha(user)
     expect(screen.queryByRole('button', { name: /Asha Rao/ })).not.toBeInTheDocument()
     expect(await screen.findByText(/Grade 5 A · Father: Ramesh Rao · ADM-1/)).toBeInTheDocument()
-    expect(await screen.findByLabelText('Amount')).toHaveValue('3500.00')
-    await user.clear(screen.getByLabelText('Amount'))
+    const summary = await screen.findByRole('region', { name: 'Fees for this family' })
+    expect(summary).toHaveTextContent('Fee summary · 2026-2027')
+    expect(summary).toHaveTextContent('Paid so far₹4,000.00')
+    expect(screen.getByRole('radio', { name: /Fees due now/ })).toBeChecked()
+    expect(screen.getByText('Still due after this').parentElement).toHaveTextContent('₹0.00')
+    await user.click(screen.getByRole('radio', { name: /Enter an amount/ }))
     await user.type(screen.getByLabelText('Amount'), '500')
-    expect(screen.getByLabelText('Amount')).toHaveValue('500')
+    expect(screen.getByText('Still due after this').parentElement).toHaveTextContent('₹3,000.00')
+    // An accountant takes no more than is due, and sees no "Full school year".
+    expect(screen.queryByRole('radio', { name: /Full school year/ })).not.toBeInTheDocument()
+  })
+
+  it('money brought by lists the guardians, the main one first, and goes on the payment', async () => {
+    vi.mocked(financeApi.recordPayment).mockResolvedValue({ id: 'pay-1', receiptNumber: 'RCP-1' } as never)
+    vi.spyOn(window, 'open').mockReturnValue(null)
+    const user = userEvent.setup()
+    renderPage()
+    await pickAsha(user)
+    const brought = await screen.findByLabelText('Money brought by')
+    expect(within(brought).getAllByRole('option').map((o) => o.textContent)).toEqual(['Ramesh Rao (Father)', 'Sita Rao (Mother)'])
+    await user.selectOptions(brought, 'g2')
+    await user.click(screen.getByRole('button', { name: /Record payment/ }))
+    expect(vi.mocked(financeApi.recordPayment).mock.calls[0]![0]).toMatchObject({ amount: '3500.00', receivedFrom: 'Sita Rao (Mother)' })
+  })
+
+  it('the principal can take the full school year: the bills ahead are made only when it is recorded', async () => {
+    auth.permissions = ['fee:collect', 'fee:generate']
+    vi.mocked(financeApi.recordPaymentAhead).mockResolvedValue({ id: 'pay-2', receiptNumber: 'RCP-2' } as never)
+    vi.spyOn(window, 'open').mockReturnValue(null)
+    const user = userEvent.setup()
+    renderPage()
+    await pickAsha(user)
+    const year = await screen.findByRole('radio', { name: /Full school year 2026-2027/ })
+    expect(year.closest('label')).toHaveTextContent('includes Nov 2026 to Mar 2027')
+    await user.click(year)
+    await user.click(screen.getByRole('button', { name: /Record payment/ }))
+    expect(financeApi.recordPayment).not.toHaveBeenCalled()
+    expect(vi.mocked(financeApi.recordPaymentAhead).mock.calls[0]).toEqual([expect.objectContaining({ amount: '16000.00' }), '2027-03'])
   })
 
   it('lists unpaid bills first, oldest first, as "due of"; paid ones fold under "Show 1 paid bill"', async () => {
@@ -129,7 +179,7 @@ describe('Fee collection: one tap and the receipt', () => {
     const user = userEvent.setup()
     renderPage()
     await pickAsha(user)
-    await screen.findByLabelText('Amount')
+    await screen.findByRole('radio', { name: /Fees due now/ })
     expect(screen.getByRole('radio', { name: 'Cash' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.queryByLabelText('Reference')).not.toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: 'UPI / Online' }))
