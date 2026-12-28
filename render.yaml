@@ -40,6 +40,9 @@ services:
         sync: false
       - key: DB_POOL_MAX
         value: "5"
+      # Fewer request threads, so the free plan's 512 MB is enough (2026-12-28).
+      - key: SERVER_TOMCAT_THREADS_MAX
+        value: "20"
       - key: DB_POOL_MIN
         value: "1"
       # "simulated" only starts under the local/test profile (a fake "pay" button would

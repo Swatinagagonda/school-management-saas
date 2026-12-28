@@ -23,4 +23,8 @@ ENV SERVER_PORT=8080 FILE_STORAGE_DIR=/app/data/files
 EXPOSE 8080
 # Small memory, to fit a 512 MB free server.
 # TieredStopAtLevel=1: much faster start on the free plan's small CPU share.
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70", "-XX:+UseSerialGC", "-Xss512k", "-XX:TieredStopAtLevel=1", "-jar", "/app/app.jar"]
+# Memory (2026-12-28): the heap, class data and compiled code must all fit in the free plan's 512 MB, or the
+# server is killed and restarts again and again. Measured: about 450 MB with a 200 MB heap (was over 500).
+ENTRYPOINT ["java", "-Xmx200m", "-Xms64m", "-XX:MaxMetaspaceSize=170m", "-XX:ReservedCodeCacheSize=40m", \
+            "-XX:MaxDirectMemorySize=32m", "-XX:+UseSerialGC", "-Xss512k", "-XX:TieredStopAtLevel=1", \
+            "-XX:+ExitOnOutOfMemoryError", "-Dspring.jmx.enabled=false", "-jar", "/app/app.jar"]
